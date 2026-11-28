@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendNote, sharedMedia, sharedText, shareTargets } from '../shareInRules';
+import { appendNote, linkParts, sharedMedia, sharedText, shareTargets } from '../shareInRules';
 
 test('shared text keeps the words, adds the page title before a bare link', () => {
   assert.equal(sharedText({ text: 'Look at this cafe https://x.com/a', webUrl: 'https://x.com/a' }), 'Look at this cafe https://x.com/a');
@@ -26,4 +26,9 @@ test('journeys you are on come first, then upcoming, then finished, everyday las
 test('notes stack with a blank line between them', () => {
   assert.equal(appendNote(null, ' Door code 4512 '), 'Door code 4512');
   assert.equal(appendNote('Wifi: goa123\n', 'Door code 4512'), 'Wifi: goa123\n\nDoor code 4512');
+});
+
+test('links in notes are tappable, punctuation after them is not', () => {
+  assert.deepEqual(linkParts('Hotel: https://maps.app/x. Code 4512'), [{ text: 'Hotel: ' }, { text: 'https://maps.app/x', url: 'https://maps.app/x' }, { text: '. Code 4512' }]);
+  assert.deepEqual(linkParts('javascript:alert(1) no link'), [{ text: 'javascript:alert(1) no link' }]);
 });

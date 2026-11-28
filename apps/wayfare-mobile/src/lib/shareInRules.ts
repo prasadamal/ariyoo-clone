@@ -54,3 +54,19 @@ export function appendNote(existing: string | null | undefined, note: string, ma
   const joined = before ? `${before}\n\n${clean}` : clean;
   return joined.slice(0, maxLength);
 }
+
+/** Splits notes into plain text and web links (only http/https links are tappable). */
+export function linkParts(text: string): { text: string; url?: string }[] {
+  const parts: { text: string; url?: string }[] = [];
+  const re = /https?:\/\/[^\s<>"']+/gi;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const url = m[0].replace(/[).,!?:;]+$/, '');
+    const at = m.index ?? 0;
+    if (at > last) parts.push({ text: text.slice(last, at) });
+    parts.push({ text: url, url });
+    last = at + url.length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
