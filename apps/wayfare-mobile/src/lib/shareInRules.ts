@@ -1,0 +1,56 @@
+// Plain rules for things shared into Wayfare from other apps (tested; no native code here).
+import { tripStatus } from './tripList';
+
+export type SharedIn = {
+  text?: string | null;
+  webUrl?: string | null;
+  meta?: { title?: string | null } | null;
+  files?: { path: string; mimeType?: string | null; size?: number | null; duration?: number | null; width?: number | null; height?: number | null }[] | null;
+};
+
+const MAX_SHARED_TEXT = 5000;
+
+/** The words to start the moment or note with: the shared text, with the page's title before a bare link. */
+export function sharedText(s: SharedIn): string {
+  const text = (s.text ?? '').trim();
+  const title = (s.meta?.title ?? '').trim();
+  const url = (s.webUrl ?? '').trim();
+  let out = text || url;
+  if (title && out && !out.includes(title)) out = `${title}\n${out}`;
+  return out.slice(0, MAX_SHARED_TEXT);
+}
+
+/** Photos and clips that came along (anything else, like PDFs, is left out). */
+export function sharedMedia(s: SharedIn) {
+  return (s.files ?? []).filter(f => /^(image|video)\//.test(f.mimeType ?? ''));
+}
+
+type TripLike = { id: string; title: string; status: string; starts_on: string | null; ends_on: string | null; trip_type?: string | null; updated_at?: string | null };
+
+/**
+ * Journeys to save into, most likely first: the ones you're on, then upcoming (soonest first), then
+ * finished ones (most recent first). Pinned journeys lead their group. The everyday journal is last.
+ */
+export function shareTargets<T extends TripLike>(trips: T[], today = new Date(), pins: string[] = []): T[] {
+  const rank = { ongoing: 0, upcoming: 1, completed: 2 } as const;
+  const everyday = trips.filter(t => t.trip_type === 'everyday');
+  const journeys = trips.filter(t => t.trip_type !== 'everyday');
+  const pinned = (t: T) => (pins.includes(t.id) ? 0 : 1);
+  journeys.sort((a, b) => {
+    const sa = tripStatus(a, today);
+    const sb = tripStatus(b, today);
+    if (sa !== sb) return rank[sa] - rank[sb];
+    if (pinned(a) !== pinned(b)) return pinned(a) - pinned(b);
+    if (sa === 'upcoming') return (a.starts_on ?? '9999').localeCompare(b.starts_on ?? '9999');
+    return (b.ends_on ?? b.starts_on ?? b.updated_at ?? '').localeCompare(a.ends_on ?? a.starts_on ?? a.updated_at ?? '');
+  });
+  return [...journeys, ...everyday];
+}
+
+/** A shared note added under the journey's notes, with a blank line between notes. */
+export function appendNote(existing: string | null | undefined, note: string, maxLength = 20000): string {
+  const clean = note.trim();
+  const before = (existing ?? '').trimEnd();
+  const joined = before ? `${before}\n\n${clean}` : clean;
+  return joined.slice(0, maxLength);
+}

@@ -5,6 +5,7 @@ import { ConfigPlugin, withInfoPlist } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'com.wayfare.app';
 const BG = '#ffffff';
+const BRAND = '#6a01a3';
 // Android push (FCM): google-services.json from the Firebase console, saved next to this file or
 // uploaded as the EAS file variable GOOGLE_SERVICES_JSON.
 const googleServicesFile =
@@ -57,6 +58,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         NSCameraUsageDescription: 'Wayfare uses the camera to take photos for your journal moments and trip covers.',
         NSMicrophoneUsageDescription: 'Wayfare records voice notes for your journal when you tap the microphone.',
         NSFaceIDUsageDescription: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.',
+        NSContactsUsageDescription: 'Wayfare reads the contact you pick so you can add them as a travel companion.',
         ITSAppUsesNonExemptEncryption: false,
       },
       // "Required reason" API declarations, merged from the PrivacyInfo.xcprivacy files of React Native
@@ -100,6 +102,11 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'android.permission.READ_MEDIA_AUDIO',
         'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
         'android.permission.SYSTEM_ALERT_WINDOW',
+        // Companions are picked from contacts (read only); Wayfare never writes contacts.
+        'android.permission.WRITE_CONTACTS',
+        // "Add to calendar" opens your calendar app with the journey filled in; no calendar access.
+        'android.permission.READ_CALENDAR',
+        'android.permission.WRITE_CALENDAR',
       ],
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
@@ -164,6 +171,63 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         },
       ],
       ['expo-local-authentication', { faceIDPermission: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.' }],
+      // Video clips in moments (kept on this phone only).
+      'expo-video',
+      // Share into Wayfare from WhatsApp, Instagram, the gallery and other apps (Android).
+      [
+        'expo-share-intent',
+        {
+          disableIOS: true,
+          androidIntentFilters: ['text/*', 'image/*', 'video/*'],
+          androidMultiIntentFilters: ['image/*', 'video/*'],
+        },
+      ],
+      // Long-press the app icon: New moment, Start a journey, Voice note, Trip notes.
+      [
+        'expo-quick-actions',
+        {
+          androidIcons: {
+            shortcut_moment: { foregroundImage: './assets/shortcuts/moment.png', backgroundColor: BRAND },
+            shortcut_journey: { foregroundImage: './assets/shortcuts/journey.png', backgroundColor: BRAND },
+            shortcut_record: { foregroundImage: './assets/shortcuts/record.png', backgroundColor: BRAND },
+            shortcut_notes: { foregroundImage: './assets/shortcuts/notes.png', backgroundColor: BRAND },
+          },
+        },
+      ],
+      // Home-screen widgets (Android): the journey you're on or the countdown; four quick buttons.
+      [
+        'react-native-android-widget',
+        {
+          widgets: [
+            {
+              name: 'WayfareTrip',
+              label: 'Wayfare journey',
+              description: "The journey you're on, or the countdown to the next",
+              minWidth: '110dp',
+              minHeight: '110dp',
+              targetCellWidth: 2,
+              targetCellHeight: 2,
+              resizeMode: 'horizontal|vertical',
+              widgetFeatures: 'reconfigurable|configuration_optional',
+              updatePeriodMillis: 3 * 60 * 60 * 1000,
+            },
+            {
+              name: 'WayfareActions',
+              label: 'Wayfare quick actions',
+              description: 'Add moment, Moments, Notes and Record for the journey you are on',
+              minWidth: '250dp',
+              minHeight: '110dp',
+              targetCellWidth: 4,
+              targetCellHeight: 2,
+              resizeMode: 'horizontal|vertical',
+              widgetFeatures: 'reconfigurable|configuration_optional',
+              updatePeriodMillis: 3 * 60 * 60 * 1000,
+            },
+          ],
+        },
+      ],
+      // Pick travel companions from your contacts (read only, asked when you tap the picker).
+      ['expo-contacts', { contactsPermission: 'Wayfare reads the contact you pick so you can add them as a travel companion.' }],
     ],
     experiments: { typedRoutes: true },
     extra: {

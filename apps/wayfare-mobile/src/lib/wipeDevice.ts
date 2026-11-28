@@ -3,6 +3,7 @@ import { wipeLocalData } from './localDb';
 import { PARTIAL_WIPE_MESSAGE, removeMediaFolders } from './mediaWipe';
 import { clearPackingLists } from './packingListsStore';
 import { clearPins } from './pins';
+import { clearWidgets } from '../widgets/widgetStore';
 import { refreshPackingNudges } from './packingReminders';
 import { clearSafetyData } from './safety';
 import { clearAllUnsavedCopies } from './unsavedChangesStore';
@@ -18,6 +19,7 @@ export async function wipeDevice() {
   await wipeLocalData();
   await clearPackingLists().catch(() => undefined);
   await clearPins().catch(() => undefined);
+  await clearWidgets().catch(() => undefined);
   await clearSafetyData().catch(() => undefined);
   await clearUpiIds().catch(() => undefined);
   await clearAllUnsavedCopies().catch(() => undefined);

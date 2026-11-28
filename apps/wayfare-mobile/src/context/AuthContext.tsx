@@ -8,6 +8,7 @@ import { withJournalLock } from '../lib/journalGate';
 import { resolveJournalOwnership } from '../lib/ownership';
 import { countTrips } from '../lib/localDb';
 import { wipeDevice } from '../lib/wipeDevice';
+import { clearWidgets } from '../widgets/widgetStore';
 import { isGuestMode, setGuestMode } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { getLocalOwner, setLocalOwner } from '../lib/sync';
@@ -180,6 +181,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async (opts?: { wipeLocal?: boolean }) => {
     await stopDeviceActivity();
+    // Widgets on the home screen stop showing this account's journeys.
+    await clearWidgets().catch(() => undefined);
     if (opts?.wipeLocal) {
       await wipeDevice();
       await setLocalOwner(null);

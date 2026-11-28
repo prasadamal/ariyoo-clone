@@ -18,6 +18,7 @@ import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
 import { backupLabel, backupState } from '../../src/lib/backupStatus';
 import { featuredTrips, pinnedFirst, recentFirst, statusCounts, tripStatus, type TripStatus } from '../../src/lib/tripList';
+import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
 import { useToast } from '../../src/context/ToastContext';
 import { useAppTheme } from '../../src/theme';
@@ -90,6 +91,8 @@ export default function JourneysTab() {
     shown.current = count;
     setPins(pinned);
     setAll(list);
+    // Home-screen widgets read a small copy of the journeys (Android).
+    void refreshWidgets(list, pinned).catch(() => undefined);
     // Packing nudges follow packing and date changes; re-planned at most every 10 minutes.
     if (Date.now() - nudgedAt.current > 10 * 60 * 1000) {
       nudgedAt.current = Date.now();

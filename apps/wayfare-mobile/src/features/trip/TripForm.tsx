@@ -1,7 +1,7 @@
 import { amountProblem } from '../../lib/momentMoney';
 import { capitalizeWords } from '../../lib/names';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Button, HelperText, Switch, Text, TextInput } from 'react-native-paper';
 import type { Destination } from '../../content/destinations';
 import { TRIP_TYPES } from '../../content/tripTypes';
@@ -14,6 +14,8 @@ import { DateRangeField } from '../../ui/DateRangeField';
 import { CoverPicker } from './CoverPicker';
 import { PlaceField } from '../../ui/PlaceField';
 import { SOCIAL_ENABLED } from '../../lib/features';
+import { pickContactName } from '../../lib/phoneLinks';
+import { addCompanion } from '../../lib/phoneLinkRules';
 
 export type TripFormValues = {
   title: string;
@@ -63,6 +65,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit }: Props) {
   const canConnect = useCanConnect();
   const [v, setV] = useState<TripFormValues>(initial);
   const [titleTouched, setTitleTouched] = useState(!!initial.title);
+  const [contactError, setContactError] = useState<string | null>(null);
   // A type that isn't one of the built-in ones is your own ("Custom"): its name, or null.
   const [customType, setCustomType] = useState<string | null>(
     initial.tripType && !TRIP_TYPES.some(t => t.value === initial.tripType) ? (initial.tripType === 'custom' ? '' : initial.tripType) : null
@@ -143,7 +146,24 @@ export function TripForm({ initial, submitLabel, busy, onSubmit }: Props) {
         onChangeText={t => set({ companions: capitalizeWords(t) })}
         maxLength={200}
         left={<TextInput.Icon icon="account-multiple-outline" />}
+        right={
+          Platform.OS === 'android' ? (
+            <TextInput.Icon
+              icon="account-plus-outline"
+              accessibilityLabel="Pick from contacts"
+              onPress={async () => {
+                try {
+                  const name = await pickContactName();
+                  if (name) set({ companions: addCompanion(v.companions, capitalizeWords(name)) });
+                } catch (e) {
+                  setContactError(e instanceof Error ? e.message : 'Could not open contacts');
+                }
+              }}
+            />
+          ) : undefined
+        }
       />
+      {contactError ? <HelperText type="error">{contactError}</HelperText> : null}
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: -6 }}>Names, separated by commas. Used to split costs in Budget.</Text>
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Trip currency</Text>
       <ChipSelect scroll options={POPULAR_CURRENCIES.map(c => ({ value: c, label: c }))} value={v.currency} onChange={c => set({ currency: c })} />

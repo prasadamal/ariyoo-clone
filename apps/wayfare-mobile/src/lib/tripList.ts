@@ -26,7 +26,7 @@ export function applyTripFilter<T extends TripLike>(trips: T[], filter: TripFilt
 }
 
 export type TripStatus = 'ongoing' | 'upcoming' | 'completed';
-type DatedTrip = TripLike & { updated_at?: string | null };
+export type DatedTrip = TripLike & { updated_at?: string | null };
 
 /** On the road, coming up (dated or still a plan), or done. */
 export function tripStatus(t: TripLike, today = new Date()): TripStatus {

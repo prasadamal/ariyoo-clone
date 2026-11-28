@@ -6,12 +6,15 @@ import { flushTelemetry, installGlobalErrorReporting, reportError, track } from 
 installGlobalErrorReporting();
 import { Stack, DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Button, Dialog, Provider as PaperProvider, Portal, Text } from 'react-native-paper';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
+import * as QuickActions from 'expo-quick-actions';
+import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
 import { AppLockProvider } from '../src/context/AppLockContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { InboxProvider } from '../src/context/InboxContext';
@@ -49,6 +52,36 @@ function AuthRouteGuard() {
     }, 0); // after this render's screen changes have committed
     return () => clearTimeout(t);
   }, [user?.id, loading, journalReady, guest, offlineMode, first]);
+  return null;
+}
+
+/** Something shared into Wayfare from another app opens the "Save to Wayfare" screen. */
+function ShareIntentRouter() {
+  const { user, loading, journalReady, guest, offlineMode } = useAuth();
+  const { hasShareIntent } = useShareIntentContext();
+  const segments = useSegments();
+  const first = (segments[0] as string | undefined) ?? '';
+  useEffect(() => {
+    if (!hasShareIntent || loading || !journalReady || first === 'shared') return;
+    if (!user && !guest && !offlineMode) return; // after sign-in (or "just journal") it opens
+    const t = setTimeout(() => router.push('/shared' as never), 0);
+    return () => clearTimeout(t);
+  }, [hasShareIntent, user?.id, loading, journalReady, guest, offlineMode, first]);
+  return null;
+}
+
+/** Long-press the app icon: New moment, Start a journey, Voice note, Notes. */
+function AppShortcuts() {
+  useQuickActionRouting();
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    void QuickActions.setItems<RouterAction>([
+      { id: 'moment', title: 'New moment', icon: 'shortcut_moment', params: { href: '/quick/moment' } },
+      { id: 'journey', title: 'Start a journey', icon: 'shortcut_journey', params: { href: '/quick/journey' } },
+      { id: 'record', title: 'Record a voice note', icon: 'shortcut_record', params: { href: '/quick/record' } },
+      { id: 'notes', title: 'Trip notes', icon: 'shortcut_notes', params: { href: '/quick/notes' } },
+    ]).catch(() => undefined);
+  }, []);
   return null;
 }
 
@@ -123,6 +156,8 @@ function RootStack() {
     <View style={{ flex: 1 }} pointerEvents={blocked ? 'none' : 'auto'} accessibilityElementsHidden={blocked} importantForAccessibility={blocked ? 'no-hide-descendants' : 'auto'}>
     <SocialRouteGuard />
     <AuthRouteGuard />
+    <ShareIntentRouter />
+    <AppShortcuts />
     {/* Rebuilt once per account (not again when the journal check finishes): two rebuilds in a row
         during sign-in crashed the native screens on Android. The cover below hides the screens
         until this phone's journal is confirmed for the account. */}
@@ -173,6 +208,8 @@ function RootStack() {
       <Stack.Screen name="trips/[status]" options={{ title: 'Journeys' }} />
       <Stack.Screen name="passport" options={{ title: 'Passport' }} />
       <Stack.Screen name="blocked" options={{ title: 'Blocked travellers' }} />
+      <Stack.Screen name="shared" options={{ title: 'Save to Wayfare', presentation: 'modal' }} />
+      <Stack.Screen name="quick/[action]" options={{ headerShown: false, animation: 'none' }} />
     </Stack>
     </View>
     {blocked ? <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: c.background }}>
@@ -259,11 +296,14 @@ export default function RootLayout() {
   return (
     // Gestures (swipe-up sheets) and the keyboard tracker wrap the whole app.
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <KeyboardProvider>
-        <ThemeProvider>
-          <ThemedRoot />
-        </ThemeProvider>
-      </KeyboardProvider>
+      {/* Things shared into Wayfare from other apps (Android share sheet). Off on the web. */}
+      <ShareIntentProvider options={{ resetOnBackground: true }}>
+        <KeyboardProvider>
+          <ThemeProvider>
+            <ThemedRoot />
+          </ThemeProvider>
+        </KeyboardProvider>
+      </ShareIntentProvider>
     </GestureHandlerRootView>
   );
 }

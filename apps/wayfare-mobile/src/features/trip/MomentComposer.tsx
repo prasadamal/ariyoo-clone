@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
 import { Button, Chip, IconButton, Menu, Text, TextInput } from 'react-native-paper';
 import { MOODS } from '../../components/MoodChips';
 import { amountProblem, parseAmount, formatMoney } from '../../lib/momentMoney';
@@ -18,6 +18,8 @@ export type MomentMoney = { amount: number; category: string };
 
 type Props = {
   placeholder: string;
+  /** Changes to put the cursor in the box (a shortcut or widget asked for a new moment). */
+  focusSignal?: number;
   text: string;
   onText: (t: string) => void;
   mood: string;
@@ -96,6 +98,12 @@ function photoTimeLabel(iso: string) {
 export const MAX_MOMENT_TEXT = 5000;
 
 export function MomentComposer(p: Props) {
+  const inputRef = useRef<RNTextInput>(null);
+  useEffect(() => {
+    if (!p.focusSignal) return;
+    const t = setTimeout(() => inputRef.current?.focus(), 350);
+    return () => clearTimeout(t);
+  }, [p.focusSignal]);
   const { colors } = useAppTheme();
   // Thumbnails that have finished drawing (big photos take a moment): the others show a ring.
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
@@ -220,6 +228,7 @@ export function MomentComposer(p: Props) {
       ) : null}
 
       <TextInput
+        ref={inputRef}
         mode="flat"
         placeholder={p.placeholder}
         value={p.text}

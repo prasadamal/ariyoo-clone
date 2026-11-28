@@ -51,6 +51,8 @@ type Props = {
   onJumpTo?: (y: number) => void;
   /** The cover's moments pill asks for the list, its photos pill for the grid (a new `at` each tap). */
   viewRequest?: { grid: boolean; at: number };
+  /** From a shortcut or widget: open the moment box ready to type, or start a voice note. */
+  startRequest?: { kind: 'compose' | 'record'; at: number };
 };
 
 /** A journey's moments load this many at a time as you scroll. */
@@ -68,7 +70,7 @@ async function currentFix() {
   return pos.coords;
 }
 
-export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest }: Props) {
+export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const canConnect = useCanConnect();
@@ -88,6 +90,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   useEffect(() => {
     if (viewRequest) setGrid(viewRequest.grid);
   }, [viewRequest]);
+  const [focusSignal, setFocusSignal] = useState(0);
   const [money, setMoney] = useState<MomentMoney | null>(null);
   // The moment's place: where you are now (the pin) or typed (long-press the pin).
   const [typedPlace, setTypedPlace] = useState<FoundPlace | HerePlace | null>(null);
@@ -436,6 +439,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const toggleVoiceRef = useRef<(() => Promise<void>) | null>(null);
   toggleVoiceRef.current = toggleVoice;
 
+  // A shortcut or widget asked for a new moment (cursor in the box) or a voice note (starts now).
+  const handledStart = useRef(0);
+  useEffect(() => {
+    if (!startRequest || handledStart.current === startRequest.at) return;
+    handledStart.current = startRequest.at;
+    if (startRequest.kind === 'compose') setFocusSignal(startRequest.at);
+    else if (!recording) void toggleVoiceRef.current?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startRequest]);
+
   const remove = (e: LocalEntry) =>
     Alert.alert('Delete this moment?', 'Photos and voice notes in it are deleted too.', [
       { text: 'Cancel', style: 'cancel' },
@@ -557,6 +570,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onMood={setMood}
         photos={photos}
         onPhotos={setPhotos}
+        focusSignal={focusSignal}
         onAddPhotos={addPhotosToDraft}
         money={money}
         onMoney={setMoney}

@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { exportPhotoBook } from '../../src/lib/photoBook';
 import { Image as ExpoImage } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Button, Menu, Text } from 'react-native-paper';
 import { tripTypeIcon } from '../../src/components/TripCard';
 import { getDestination } from '../../src/content/destinations';
@@ -27,6 +27,7 @@ import { JournalTab } from '../../src/features/trip/JournalTab';
 import { PackingTab } from '../../src/features/trip/PackingTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
+import { addTripToCalendar } from '../../src/lib/phoneLinks';
 import { daysUntil, formatDateRange, formatKm, toDayString, tripPhase } from '../../src/lib/format';
 import { deleteTrip, getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
 import { persistCoverPhoto } from '../../src/lib/media';
@@ -71,7 +72,9 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
 }
 
 export default function TripDetailScreen() {
-  const params = useLocalSearchParams<{ id: string; tab?: string }>();
+  const params = useLocalSearchParams<{ id: string; tab?: string; start?: string }>();
+  // From a shortcut or widget: open ready to write a moment, or recording a voice note.
+  const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));
   const tripId = String(params.id);
   const { colors } = useAppTheme();
   const { user, profile } = useAuth();
@@ -351,6 +354,16 @@ export default function TripDetailScreen() {
                 }}
               />
             ) : null}
+            {!everyday && trip.starts_on && Platform.OS === 'android' ? (
+              <Menu.Item
+                leadingIcon="calendar-plus"
+                title="Add to calendar"
+                onPress={() => {
+                  setMenu(false);
+                  addTripToCalendar(trip).catch(() => toast('Could not open your calendar app'));
+                }}
+              />
+            ) : null}
             <Menu.Item leadingIcon="image-outline" title="Share Recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
             <Menu.Item leadingIcon="file-pdf-box" title="Export PDF journal" onPress={() => { setMenu(false); exportPdf(); }} />
             <Menu.Item
@@ -487,6 +500,7 @@ export default function TripDetailScreen() {
             trip={trip}
             onChanged={load}
             viewRequest={journalView}
+            startRequest={startRequest}
             crewNames={crewNames}
             registerLoadMore={registerLoadMore}
             onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8), animated: true })}
