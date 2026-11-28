@@ -19,6 +19,6 @@ name: Without an account, Start a journey leads to sign-up
     timeout: 20000
 - tapOn: "Create a free account"
 - extendedWaitUntil:
-    visible: "Journeys need a free account.*"
+    visible: "Journeys need an account"
     timeout: 20000
 - takeScreenshot: 10-guest-journey-needs-account

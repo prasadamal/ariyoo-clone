@@ -4,10 +4,14 @@ import { View } from 'react-native';
 import { Button, Text, TextInput } from 'react-native-paper';
 import { useAuth } from '../src/context/AuthContext';
 import { useAppTheme } from '../src/theme';
-import { Hero } from '../src/ui/Hero';
+import { Image } from 'expo-image';
+import { signInWithGoogle } from '../src/lib/googleSignIn';
+import { GoogleButton, OrLine } from '../src/ui/GoogleButton';
 import { Notice } from '../src/ui/Notice';
 import { useGuestBackupNotice } from '../src/lib/guestJournal';
 import { Screen } from '../src/ui/Screen';
+
+const LOGO = require('../assets/logo-mark.png');
 
 export default function LoginScreen() {
   const { signIn, offlineMode, continueAsGuest } = useAuth();
@@ -18,6 +22,7 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   if (offlineMode) {
     return (
@@ -48,15 +53,26 @@ export default function LoginScreen() {
     }
   };
 
+  const google = async () => {
+    setGoogleBusy(true);
+    setError('');
+    try {
+      await signInWithGoogle();
+    } catch (e: unknown) {
+      setError((e as Error).message || 'Google sign-in did not finish. Try again.');
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
   return (
     <Screen>
-      <Hero>
-        <Text variant="headlineMedium" style={{ color: '#fff', fontWeight: '800' }}>
-          Welcome back
-        </Text>
-        <Text style={{ color: '#ffffffd9', marginTop: 4 }}>Your journeys are waiting.</Text>
-      </Hero>
-      <View style={{ marginTop: 20, gap: 12 }}>
+      <View style={{ paddingTop: 24, gap: 12 }}>
+        <Image source={LOGO} style={{ width: 54, height: 32 }} tintColor={colors.primary} contentFit="contain" accessibilityLabel="Wayfare" />
+        <Text style={{ fontSize: 30, fontWeight: '900', letterSpacing: -0.5, marginTop: 6 }}>Welcome back</Text>
+        <Text style={{ color: colors.muted, marginTop: -6, marginBottom: 8 }}>Your journeys are waiting.</Text>
+        <GoogleButton onPress={google} busy={googleBusy} />
+        <OrLine text="or" />
         <TextInput
           mode="outlined"
           label="Email"
@@ -80,25 +96,23 @@ export default function LoginScreen() {
         />
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
         {error ? <Notice tone="error" text={error} /> : null}
-        <Button mode="contained" onPress={submit} loading={loading} disabled={loading || !email || !password}>
+        <Button mode="contained" onPress={submit} loading={loading} disabled={loading || !email || !password} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
           Sign in
         </Button>
-        <Link href="/forgot-password" asChild>
-          <Button compact>Forgot password?</Button>
-        </Link>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+          <Link href="/forgot-password" asChild>
+            <Button compact>Forgot password</Button>
+          </Link>
+          <Text style={{ color: colors.muted }}>·</Text>
+          <Link href="/register" asChild>
+            <Button compact>Sign up</Button>
+          </Link>
+        </View>
       </View>
-      <View style={{ marginTop: 28, gap: 8 }}>
-        <Link href="/register" asChild>
-          <Button mode="outlined" icon="account-plus-outline">
-            Create a free account
-          </Button>
-        </Link>
-        <Button onPress={continueAsGuest} icon="notebook-outline">
+      <View style={{ marginTop: 36, alignItems: 'center' }}>
+        <Button onPress={continueAsGuest} icon="notebook-outline" textColor={colors.muted}>
           Just journal for now (no account)
         </Button>
-        <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 4 }}>
-          Without an account your journal stays on this phone. Sign up any time to back it up and share trips with the people you travel with.
-        </Text>
       </View>
     </Screen>
   );

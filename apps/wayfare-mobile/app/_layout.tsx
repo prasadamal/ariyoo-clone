@@ -47,7 +47,7 @@ function AuthRouteGuard() {
   useEffect(() => {
     if (loading || !journalReady) return;
     const t = setTimeout(() => {
-      if (user && (first === 'login' || first === 'register')) router.replace('/(tabs)');
+      if (user && (first === 'login' || first === 'register' || first === 'auth-callback')) router.replace('/(tabs)');
       else if (!user && !guest && !offlineMode && (first === '(tabs)' || first === 'settings')) router.replace('/login');
     }, 0); // after this render's screen changes have committed
     return () => clearTimeout(t);
@@ -173,8 +173,8 @@ function RootStack() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-      <Stack.Screen name="login" options={{ title: 'Sign in' }} />
-      <Stack.Screen name="register" options={{ title: 'Join Wayfare' }} />
+      <Stack.Screen name="login" options={{ title: '', headerShadowVisible: false }} />
+      <Stack.Screen name="register" options={{ title: '', headerShadowVisible: false }} />
       <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
       <Stack.Screen name="reset-password" options={{ title: 'New password' }} />
       <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
@@ -183,7 +183,7 @@ function RootStack() {
       <Stack.Screen name="trip/recap/[id]" options={{ title: 'Journey recap', presentation: 'modal' }} />
       <Stack.Screen name="guidelines" options={{ title: 'Community guidelines', presentation: 'modal' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="trip/new" options={{ title: 'New journey', presentation: 'modal' }} />
+      <Stack.Screen name="trip/new" options={{ headerShown: false, presentation: 'modal' }} />
       <Stack.Screen name="trip/[id]" options={{ title: 'Journey' }} />
       <Stack.Screen name="trip/edit/[id]" options={{ title: 'Edit journey', presentation: 'modal' }} />
       <Stack.Screen name="entry/[id]" options={{ title: 'Edit moment', presentation: 'modal' }} />
@@ -210,6 +210,7 @@ function RootStack() {
       <Stack.Screen name="blocked" options={{ title: 'Blocked travellers' }} />
       <Stack.Screen name="shared" options={{ title: 'Save to Wayfare', presentation: 'modal' }} />
       <Stack.Screen name="quick/[action]" options={{ headerShown: false, animation: 'none' }} />
+      <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
     </Stack>
     </View>
     {blocked ? <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: c.background }}>
