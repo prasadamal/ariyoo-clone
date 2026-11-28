@@ -1,6 +1,6 @@
 import { capitalizeWords } from '../src/lib/names';
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, Text, TextInput } from 'react-native-paper';
 import { PRIVACY_URL, TERMS_URL } from '../src/config';
@@ -19,6 +19,7 @@ export default function RegisterScreen() {
   const { colors } = useAppTheme();
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
+  const usernameFocused = useRef(false);
   const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -98,8 +99,19 @@ export default function RegisterScreen() {
           mode="outlined"
           label="Username"
           value={username}
-          onChangeText={t => setUsername(normalizeUsername(t))}
+          onChangeText={t => {
+            // Only typing changes the username: the phone's autofill (filling the email) must not.
+            if (!usernameFocused.current) return;
+            setUsername(normalizeUsername(t));
+          }}
+          onFocus={() => (usernameFocused.current = true)}
+          onBlur={() => (usernameFocused.current = false)}
           autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          importantForAutofill="no"
+          textContentType="none"
+          maxLength={24}
           left={<TextInput.Affix text="@" />}
           style={{ marginTop: 8 }}
         />

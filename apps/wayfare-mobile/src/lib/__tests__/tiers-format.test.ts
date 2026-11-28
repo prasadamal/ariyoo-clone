@@ -47,7 +47,7 @@ test('date helpers treat YYYY-MM-DD as calendar days', () => {
   const today = new Date(2026, 9, 6);
   assert.equal(tripPhase('2026-10-10', '2026-10-12', today), 'upcoming');
   assert.equal(tripPhase('2026-10-05', '2026-10-07', today), 'ongoing');
-  assert.equal(tripPhase('2026-09-01', null, today), 'past');
+  assert.equal(tripPhase('2026-09-01', null, today), 'ongoing'); // open-ended: on the road until ended
   assert.equal(tripPhase(null, null, today), 'undated');
   assert.equal(daysUntil('2026-10-16', today), 10);
 });

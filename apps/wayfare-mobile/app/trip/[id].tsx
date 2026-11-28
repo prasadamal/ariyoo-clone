@@ -27,7 +27,7 @@ import { JournalTab } from '../../src/features/trip/JournalTab';
 import { PackingTab } from '../../src/features/trip/PackingTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
-import { daysUntil, formatDateRange, formatKm, tripPhase } from '../../src/lib/format';
+import { daysUntil, formatDateRange, formatKm, toDayString, tripPhase } from '../../src/lib/format';
 import { deleteTrip, getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
 import { persistCoverPhoto } from '../../src/lib/media';
 import { pickPhotos } from '../../src/features/trip/photoPicker';
@@ -186,7 +186,10 @@ export default function TripDetailScreen() {
   };
 
   const markComplete = async (done: boolean) => {
-    await updateTrip(trip.id, { status: done ? 'completed' : 'active' });
+    // Ending an open-ended journey fixes its last day as today.
+    const today = toDayString(new Date());
+    const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: today < trip.starts_on ? trip.starts_on : today } : {};
+    await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
     if (done && (await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
     await load();
     if (done && social) {
@@ -362,7 +365,7 @@ export default function TripDetailScreen() {
             {canEdit ? (
               <Menu.Item
                 leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}
-                title={trip.status === 'completed' ? 'Reopen journey' : 'Mark complete'}
+                title={trip.status === 'completed' ? 'Reopen journey' : trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete'}
                 onPress={() => {
                   setMenu(false);
                   markComplete(trip.status !== 'completed');
