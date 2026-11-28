@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { tripStatus } from '../../lib/tripList';
 import { ActivityIndicator, Alert, Animated, PanResponder, ScrollView, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
@@ -14,9 +15,9 @@ import { countEntries, deleteEntry, listEntries, listEntriesOnDay, listEntriesPa
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
+import { MAX_VIDEOS_PER_MOMENT, persistVideo, videoProblem } from '../../lib/video';
 import { VOICE_NOTE_PRESET, cancelVoiceRecording, startVoiceRecording, stopVoiceRecordingToDraft, type VoiceDraft } from '../../lib/voiceNote';
-import { startWriteOutRecording, writeOutEnabled, type WriteOutRecording } from '../../lib/voiceTranscribe';
-import { bodyWithTranscripts } from '../../lib/transcript';
+import { earliestTakenAt } from '../../lib/photoTime';
 import { persistFile } from '../../lib/upload';
 import { fetchWeatherSummary } from '../../lib/weather';
 import { useAppTheme } from '../../theme';
@@ -31,6 +32,7 @@ import { TripGalleryCard } from './TripGalleryCard';
 import { galleryAvailable } from '../../lib/galleryPhotos';
 import { PhotoGrid } from './PhotoGrid';
 import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
+import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
 
@@ -47,10 +49,18 @@ type Props = {
   registerLoadMore?: (loadMore: () => void) => void;
   /** Scroll the page to this position (within the journal) — used by the day-jump strip. */
   onJumpTo?: (y: number) => void;
+  /** The cover's moments pill asks for the list, its photos pill for the grid (a new `at` each tap). */
+  viewRequest?: { grid: boolean; at: number };
+  /** From a shortcut or widget: open the moment box ready to type, or start a voice note. */
+  startRequest?: { kind: 'compose' | 'record'; at: number };
 };
 
 /** A journey's moments load this many at a time as you scroll. */
 const MOMENTS_PER_PAGE = 5;
+/** What one moment holds: photos, voice notes, and how long one recording may run. */
+const MAX_PHOTOS_PER_MOMENT = 10;
+const MAX_VOICE_PER_MOMENT = 5;
+const MAX_RECORDING_MS = 8 * 60 * 1000;
 
 async function currentFix() {
   const { status } = await Location.requestForegroundPermissionsAsync();
@@ -60,7 +70,7 @@ async function currentFix() {
   return pos.coords;
 }
 
-export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo }: Props) {
+export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const canConnect = useCanConnect();
@@ -72,23 +82,52 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const attachContext = false;
   // Which day's moments are shown (null: every day), and in which order.
   const [dayFilter, setDayFilter] = useState<string | null>(null);
-  const [newestFirst, setNewestFirst] = useState(false);
+  // On the road and coming up: newest first. A finished journey reads like a story: oldest first.
+  const [newestFirst, setNewestFirst] = useState(() => !everyday && tripStatus(trip) !== 'completed');
   const [sortOpen, setSortOpen] = useState(false);
   // Moments as a list, or every photo as a grid.
-  const [grid, setGrid] = useState(false);  const [money, setMoney] = useState<MomentMoney | null>(null);
-  const [typedPlace, setTypedPlace] = useState<FoundPlace | null>(null);
+  const [grid, setGrid] = useState(false);
+  useEffect(() => {
+    if (viewRequest) setGrid(viewRequest.grid);
+  }, [viewRequest]);
+  const [focusSignal, setFocusSignal] = useState(0);
+  const [money, setMoney] = useState<MomentMoney | null>(null);
+  // The moment's place: where you are now (the pin) or typed (long-press the pin).
+  const [typedPlace, setTypedPlace] = useState<FoundPlace | HerePlace | null>(null);
+  const [placeBusy, setPlaceBusy] = useState(false);
+  const addPlaceHere = async () => {
+    if (placeBusy) return;
+    setPlaceBusy(true);
+    try {
+      const here = await placeHere();
+      setTypedPlace(here);
+      toast(here.verified ? `Added ${here.name ?? 'this place'} · verified` : `Added ${here.name ?? 'this place'} (the reading couldn\u2019t be verified)`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Couldn\u2019t find where you are');
+    } finally {
+      setPlaceBusy(false);
+    }
+  };
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  // The phone is handing over picked photos (a spinner tile shows in the moment box).
+  const [addingPhotos, setAddingPhotos] = useState(false);
+  // While saving, how many of the moment's photos are stored so far.
+  const [savedPhotos, setSavedPhotos] = useState<number | null>(null);
+  // The moment takes its earliest photo's time unless you tap × on it.
+  const [usePhotoTime, setUsePhotoTime] = useState(true);
+  const photoTime = usePhotoTime ? earliestTakenAt(photos.map(p => p.takenAt)) : null;
   const [saving, setSaving] = useState(false);
+  // A second tap on Save while the first is still running does nothing (checked before any await).
+  const saveLock = useRef(false);
   const voiceLock = useRef(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   // Voice notes recorded for the moment being written; saved with it, like photos.
   const [voices, setVoices] = useState<VoiceDraft[]>([]);
-  // "Write out voice notes" (Settings): the recording in progress and the words heard so far.
-  const writeOut = useRef<WriteOutRecording | null>(null);
-  const [liveWords, setLiveWords] = useState('');
   const recorder = useAudioRecorder(VOICE_NOTE_PRESET);
+  // A long recording stops itself (and is kept) so the file stays small enough to back up.
+  const autoStop = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mediaKey, setMediaKey] = useState(0);
   // Years of daily pages would render all at once; show recent days and load older ones on request.
   const [shownDays, setShownDays] = useState(DAYS_PER_PAGE);
@@ -144,16 +183,32 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   useEffect(
     () => () => {
+      if (autoStop.current) clearTimeout(autoStop.current);
       void cancelVoiceRecording(recorder).catch(() => undefined);
-      writeOut.current?.cancel();
-      writeOut.current = null;
     },
     [recorder]
   );
 
-  const attachPhotos = async (entryId: string, picked: PickedPhoto[]) => {
+  const attachPhotos = async (entryId: string, picked: PickedPhoto[], onStored?: (count: number) => void) => {
+    let count = 0;
     for (const p of picked) {
       const mediaId = uuid();
+      if (p.video) {
+        // Video clips stay on this phone: 'local' rows are never uploaded or replaced by a sync.
+        const clip = await persistVideo(p.uri, mediaId);
+        await upsertEntryMedia({
+          id: mediaId,
+          trip_id: trip.id,
+          entry_id: entryId,
+          local_uri: clip.uri,
+          storage_path: null,
+          mime_type: clip.mimeType,
+          sync_status: 'local',
+          updated_at: new Date().toISOString(),
+        });
+        onStored?.(++count);
+        continue;
+      }
       const stored = await persistJournalPhoto(p.uri, mediaId, p);
       await upsertEntryMedia({
         id: mediaId,
@@ -165,6 +220,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         sync_status: 'pending',
         updated_at: new Date().toISOString(),
       });
+      onStored?.(++count);
     }
   };
 
@@ -188,8 +244,9 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     });
   };
 
-  const createEntry = async (body: string, withMoney = true) => {
-    const now = new Date().toISOString();
+  const createEntry = async (body: string, withMoney = true, at: string | null = null) => {
+    // The moment's time: now, or when its earliest photo was taken.
+    const now = at ?? new Date().toISOString();
     let weather: string | null = null;
     let coords: Location.LocationObjectCoords | null = null;
     // A place typed or picked from the list (no GPS needed).
@@ -209,6 +266,11 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       } catch {
         // offline / no fix — the entry still saves
       }
+    }
+    // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified.
+    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified ? typedPlace : null;
+    if (!coords && here?.latitude != null && here.longitude != null) {
+      coords = { latitude: here.latitude, longitude: here.longitude, altitude: here.altitude, accuracy: null, altitudeAccuracy: null, heading: null, speed: null };
     }
     const entry: LocalEntry = {
       id: uuid(),
@@ -232,11 +294,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   };
 
   const save = async () => {
+    if (saveLock.current || addingPhotos) return;
     if (recording || (!text.trim() && !photos.length && !money && !voices.length)) return;
+    saveLock.current = true;
     setSaving(true);
     try {
-      const entry = await createEntry(bodyWithTranscripts(text, voices.map(v => v.transcript)) ?? (photos.length ? '📷' : voices.length ? '🎙 Voice note' : '💰'));
-      if (photos.length) await attachPhotos(entry.id, photos);
+      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : '💰'), true, photoTime);
+      if (photos.length) {
+        setSavedPhotos(0);
+        await attachPhotos(entry.id, photos, setSavedPhotos);
+      }
       for (const v of voices) {
         await upsertEntryMedia({
           id: v.id,
@@ -257,6 +324,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setVoices([]);
       setMoney(null);
       setTypedPlace(null);
+      setUsePhotoTime(true);
       // A new moment is the latest, so it sits at the end: show everything down to it.
       if (!everyday) setLimit(total + 1);
       await load();
@@ -264,22 +332,59 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save entry');
     } finally {
+      saveLock.current = false;
+      setSavedPhotos(null);
       setSaving(false);
     }
   };
 
+  /** Drops clips that are too long or too big (saying why) and keeps at most 3 clips a moment. */
+  const keepGoodClips = (picked: PickedPhoto[], clipsAlready: number) => {
+    let clips = clipsAlready;
+    const kept: PickedPhoto[] = [];
+    for (const p of picked) {
+      if (!p.video) {
+        kept.push(p);
+        continue;
+      }
+      const problem = videoProblem(p.video);
+      if (problem) {
+        toast(problem);
+        continue;
+      }
+      if (clips >= MAX_VIDEOS_PER_MOMENT) {
+        toast(`A moment holds up to ${MAX_VIDEOS_PER_MOMENT} video clips.`);
+        continue;
+      }
+      clips += 1;
+      kept.push(p);
+    }
+    return kept;
+  };
+
   const addPhotosToDraft = async () => {
+    if (addingPhotos) return;
+    if (photos.length >= MAX_PHOTOS_PER_MOMENT) {
+      toast(`A moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos. Save this one and start another.`);
+      return;
+    }
     try {
-      const picked = await pickPhotos(true);
-      if (picked.length) setPhotos(prev => [...prev, ...picked].slice(0, 10));
+      const picked = keepGoodClips(await pickPhotos(true, () => setAddingPhotos(true), { videos: true }), photos.filter(p => p.video).length);
+      if (picked.length) {
+        const room = MAX_PHOTOS_PER_MOMENT - photos.length;
+        if (picked.length > room) toast(`Added ${room} of ${picked.length}: a moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos.`);
+        setPhotos(prev => [...prev, ...picked].slice(0, MAX_PHOTOS_PER_MOMENT));
+      }
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not add photos');
+    } finally {
+      setAddingPhotos(false);
     }
   };
 
   const addPhotosToEntry = async (entryId: string) => {
     try {
-      const picked = await pickPhotos(true);
+      const picked = keepGoodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), 0);
       if (!picked.length) return;
       await attachPhotos(entryId, picked);
       setMediaKey(k => k + 1);
@@ -289,37 +394,39 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
   };
 
-  /** Record, then stop: the voice note waits in the moment box (with your words) until you tap Save. */
+  /**
+   * Record, then stop: the voice note waits in the moment box until you tap Save. One recording at a
+   * time across the app (the recorder refuses a second), up to 5 notes a moment, and a recording
+   * stops itself after 8 minutes (it is kept) so the file stays small enough to back up.
+   */
   const toggleVoice = async () => {
     if (voiceLock.current) return;
+    if (!recording && voices.length >= MAX_VOICE_PER_MOMENT) {
+      toast(`A moment holds up to ${MAX_VOICE_PER_MOMENT} voice notes.`);
+      return;
+    }
     voiceLock.current = true;
     setVoiceBusy(true);
     try {
       if (!recording) {
-        if (await writeOutEnabled()) {
-          setLiveWords('');
-          writeOut.current = await startWriteOutRecording(setLiveWords);
-        } else await startVoiceRecording(recorder);
+        await startVoiceRecording(recorder);
         setRecording(true);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-      } else if (writeOut.current) {
-        const rec = writeOut.current;
-        writeOut.current = null;
-        const { uri, transcript } = await rec.stop();
-        const id = uuid();
-        const stored = await persistFile(uri, 'voice', `${id}.wav`);
-        setRecording(false);
-        setLiveWords('');
-        setVoices(prev => [...prev, { id, uri: stored, mime: 'audio/wav', transcript }]);
+        autoStop.current = setTimeout(() => {
+          autoStop.current = null;
+          toast('Voice notes stop at 8 minutes. This one is kept; tap the mic to record more.');
+          void toggleVoiceRef.current?.();
+        }, MAX_RECORDING_MS);
       } else {
+        if (autoStop.current) clearTimeout(autoStop.current);
+        autoStop.current = null;
         const draft = await stopVoiceRecordingToDraft(recorder);
         setRecording(false);
         setVoices(prev => [...prev, draft]);
       }
     } catch (e) {
-      writeOut.current?.cancel();
-      writeOut.current = null;
-      setLiveWords('');
+      if (autoStop.current) clearTimeout(autoStop.current);
+      autoStop.current = null;
       await cancelVoiceRecording(recorder).catch(() => undefined);
       setRecording(false);
       toast(e instanceof Error ? e.message : 'Could not record');
@@ -328,6 +435,19 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setVoiceBusy(false);
     }
   };
+  // The auto-stop timer calls the latest toggleVoice (it sees the current recording state).
+  const toggleVoiceRef = useRef<(() => Promise<void>) | null>(null);
+  toggleVoiceRef.current = toggleVoice;
+
+  // A shortcut or widget asked for a new moment (cursor in the box) or a voice note (starts now).
+  const handledStart = useRef(0);
+  useEffect(() => {
+    if (!startRequest || handledStart.current === startRequest.at) return;
+    handledStart.current = startRequest.at;
+    if (startRequest.kind === 'compose') setFocusSignal(startRequest.at);
+    else if (!recording) void toggleVoiceRef.current?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startRequest]);
 
   const remove = (e: LocalEntry) =>
     Alert.alert('Delete this moment?', 'Photos and voice notes in it are deleted too.', [
@@ -450,20 +570,27 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onMood={setMood}
         photos={photos}
         onPhotos={setPhotos}
+        focusSignal={focusSignal}
         onAddPhotos={addPhotosToDraft}
         money={money}
         onMoney={setMoney}
-        place={typedPlace}
+        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace ? typedPlace.verified : false } : null}
         onPlace={setTypedPlace}
+        onPlaceHere={addPlaceHere}
+        placeBusy={placeBusy}
         currencySymbol={symbol}
         recording={recording}
         voiceCount={voices.length}
         onRemoveVoice={i => setVoices(prev => prev.filter((_, j) => j !== i))}
         voiceBusy={voiceBusy}
-        liveWords={liveWords}
+        voiceFull={voices.length >= MAX_VOICE_PER_MOMENT}
         onToggleVoice={toggleVoice}
+        addingPhotos={addingPhotos}
+        savedPhotos={savedPhotos}
+        photoTime={photoTime}
+        onClearPhotoTime={() => setUsePhotoTime(false)}
         saving={saving}
-        canSave={!recording && Boolean(text.trim() || photos.length || money || voices.length)}
+        canSave={!recording && !addingPhotos && Boolean(text.trim() || photos.length || money || voices.length)}
         onSave={save}
       />
       ) : (
@@ -488,7 +615,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         />
       ) : null}
 
-      {groups.length > shownDays ? (
+      {/* Oldest first: the earlier days wait above. (Newest first: below, after the shown days.) */}
+      {!newestFirst && groups.length > shownDays ? (
         <Button mode="outlined" onPress={() => setShownDays(n => n + DAYS_PER_PAGE)} style={{ alignSelf: 'center', marginBottom: 12 }}>
           Show earlier days ({groups.length - shownDays} more)
         </Button>
@@ -530,7 +658,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
       {grid ? <PhotoGrid tripId={trip.id} refreshKey={mediaKey} /> : null}
       <Animated.View style={{ transform: [{ translateX: slide }] }} {...(pills.length ? swipe.panHandlers : {})}>
-      {(grid ? [] : groups.slice(-shownDays)).map(g => (
+      {(grid ? [] : newestFirst ? groups.slice(0, shownDays) : groups.slice(-shownDays)).map(g => (
         <View
           key={g.day}
           onLayout={e => {
@@ -582,6 +710,11 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       ))}
       {dayFilter && !grid && !entries.length ? (
         <Text style={{ color: colors.muted, textAlign: 'center', paddingVertical: 28 }}>Nothing written this day yet.</Text>
+      ) : null}
+      {newestFirst && !grid && groups.length > shownDays ? (
+        <Button mode="outlined" onPress={() => setShownDays(n => n + DAYS_PER_PAGE)} style={{ alignSelf: 'center', marginTop: 4, marginBottom: 12 }}>
+          Show earlier days ({groups.length - shownDays} more)
+        </Button>
       ) : null}
       </Animated.View>
       {hasMore && !grid ? (

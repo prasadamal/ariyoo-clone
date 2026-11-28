@@ -22,6 +22,31 @@ export function isAudio(mimeType: string | null | undefined) {
   return (mimeType ?? '').startsWith('audio');
 }
 
+/** Video clips stay on this phone only (never uploaded; see video.ts). */
+export function isVideo(mimeType: string | null | undefined) {
+  return (mimeType ?? '').startsWith('video');
+}
+
+/** A still photo (not a voice note or a video clip). */
+export function isPhoto(mimeType: string | null | undefined) {
+  return !isAudio(mimeType) && !isVideo(mimeType);
+}
+
+/** A video clip's file on this phone (clips are always stored with their video extension). */
+export function isVideoUri(uri: string | null | undefined) {
+  return /\.(mp4|mov|m4v|webm|3gp)$/i.test(uri ?? '');
+}
+
+/** What to draw for a tile: the photo itself, or a clip's still frame. */
+export function stillFor(uri: string) {
+  return isVideoUri(uri) ? videoThumbUri(uri) : uri;
+}
+
+/** The still frame saved next to a video clip ("…/abc.mp4" → "…/abc.thumb.jpg"). */
+export function videoThumbUri(localUri: string) {
+  return localUri.replace(/\.[a-z0-9]+$/i, '') + '.thumb.jpg';
+}
+
 /** Compresses a picked photo and stores it durably for the journal. */
 export async function persistJournalPhoto(uri: string, mediaId: string, size?: { width?: number; height?: number }) {
   const prepared = await prepareImage(uri, 1600, 0.72, size);

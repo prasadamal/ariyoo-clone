@@ -13,7 +13,7 @@ import { screenText } from '../../src/lib/contentFilter';
 import { dayCount, formatKm } from '../../src/lib/format';
 import { trackDistanceKm, elevationStats } from '../../src/lib/geo';
 import { getEntry, getTrip, listEntryMedia, listTrackPoints, type LocalTrip } from '../../src/lib/localDb';
-import { isAudio } from '../../src/lib/media';
+import { isPhoto } from '../../src/lib/media';
 import { matchDestination, placeKeyFor } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
 import { computeTripStats } from '../../src/lib/tripStats';
@@ -76,7 +76,7 @@ export default function NewPostScreen() {
           setBody(e.body && e.body !== '📷' && e.body !== '🎙 Voice note' ? e.body : '');
           if (e.place_name) setPlaceText(prev => prev || e.place_name || '');
           const media = await listEntryMedia(e.id);
-          setPhotos(media.filter(m => !isAudio(m.mime_type) && m.local_uri).map(m => ({ uri: m.local_uri })));
+          setPhotos(media.filter(m => isPhoto(m.mime_type) && m.local_uri).map(m => ({ uri: m.local_uri })));
         }
       }
       if (params.placeKey) {

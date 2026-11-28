@@ -3,7 +3,7 @@
  * Photos, covers and voice notes live in app folders (see upload.persistFile); picker/recorder
  * copies sit in the cache. Pure so it can be tested without a device.
  */
-export const MEDIA_FOLDERS = ['journal', 'covers', 'voice'] as const;
+export const MEDIA_FOLDERS = ['journal', 'covers', 'voice', 'video'] as const;
 /** Temporary copies made by the photo picker, image resizer and voice recorder. Best effort. */
 export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio'] as const;
 

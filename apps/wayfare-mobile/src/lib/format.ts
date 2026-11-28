@@ -56,7 +56,7 @@ export function formatDateRange(start: string | null | undefined, end: string | 
   const s = parseDay(start);
   const e = parseDay(end);
   if (!s && !e) return '';
-  if (s && !e) return `From ${formatDay(start, { year: true })}`;
+  if (s && !e) return `From ${formatDay(start, { year: true })} · no end date`;
   if (!s && e) return `Until ${formatDay(end, { year: true })}`;
   const sameYear = s!.getFullYear() === e!.getFullYear();
   const sameMonth = sameYear && s!.getMonth() === e!.getMonth();
@@ -81,9 +81,11 @@ export type TripPhase = 'upcoming' | 'ongoing' | 'past' | 'undated';
 export function tripPhase(start: string | null | undefined, end: string | null | undefined, today = new Date()) {
   const s = parseDay(start);
   if (!s) return 'undated' as TripPhase;
-  const e = parseDay(end) ?? s;
+  const e = parseDay(end);
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (t < s) return 'upcoming' as TripPhase;
+  // No end date yet: an open-ended journey is on the road until you end it.
+  if (!e) return 'ongoing' as TripPhase;
   if (t > e) return 'past' as TripPhase;
   return 'ongoing' as TripPhase;
 }

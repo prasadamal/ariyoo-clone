@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
+import { MediaThumb } from '../ui/MediaThumb';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from 'react-native-paper';
 import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
-import { isAudio, resolveMediaUri } from '../lib/media';
+import { isAudio, isVideo, resolveMediaUri } from '../lib/media';
 import { useAppTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 import { PhotoViewer } from '../ui/PhotoGrid';
@@ -39,7 +39,10 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
   if (!items.length) return null;
 
   const remove = (m: LocalEntryMedia) =>
-    Alert.alert('Remove photo?', 'It will be removed from this moment on all your devices.', [
+    Alert.alert(
+      isVideo(m.mime_type) ? 'Remove clip?' : 'Remove photo?',
+      isVideo(m.mime_type) ? 'It is kept on this phone only, so it will be gone for good.' : 'It will be removed from this moment on all your devices.',
+      [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -77,7 +80,7 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
                 onLongPress={canEdit ? () => remove(item.media) : undefined}
                 accessibilityLabel={`Photo ${i + 1} of ${items.length}. Tap to enlarge${canEdit ? ', long press to remove' : ''}.`}
               >
-                <Image source={{ uri: item.uri }} style={{ width, aspectRatio: 4 / 3 }} contentFit="cover" transition={150} />
+                <MediaThumb uri={item.uri} style={{ width, aspectRatio: 4 / 3 }} transition={150} />
               </Pressable>
             ))}
           </ScrollView>
