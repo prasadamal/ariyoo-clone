@@ -7,7 +7,8 @@ import {
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, TextInput as RNTextInput, View } from 'react-native';
-import { Text, TextInput } from 'react-native-paper';
+import { Text } from 'react-native-paper';
+import { TextInput } from './TextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme';
 import { Icon } from './Icon';

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { typedAmount } from '../../src/lib/amountInput';
 import { View } from 'react-native';
-import { IconButton, Text, TextInput } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { POPULAR_CURRENCIES, convert, formatMoney } from '../../src/lib/currencyMath';
 import { timeAgoPhrase } from '../../src/lib/format';

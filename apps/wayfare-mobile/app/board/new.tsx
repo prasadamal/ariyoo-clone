@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, HelperText, IconButton, Text, TextInput } from 'react-native-paper';
+import { Button, HelperText, IconButton, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { MEETUP_SAFETY } from '../../src/content/safety';
 import { useToast } from '../../src/context/ToastContext';
