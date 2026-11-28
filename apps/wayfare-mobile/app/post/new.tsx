@@ -185,7 +185,7 @@ export default function NewPostScreen() {
                 Shown as a shape with a verified-distance badge. Start and end points are visible — skip it if you started from home.
               </Text>
             </View>
-            <Switch value={includeRoute} onValueChange={setIncludeRoute} />
+            <Switch accessibilityLabel="Include the route" value={includeRoute} onValueChange={setIncludeRoute} />
           </View>
         ) : null}
         <Text style={{ fontWeight: '600', marginTop: 16, marginBottom: 6 }}>Who can see this?</Text>

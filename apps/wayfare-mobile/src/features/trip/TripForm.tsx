@@ -276,7 +276,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                       : 'Sign in to find travellers heading the same way.'}
                   </Text>
                 </View>
-                <Switch value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
+                <Switch accessibilityLabel="Open to meet travellers" value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
               </View>
               {v.openToMeet && canConnect && (!v.startsOn || !v.destinationMatch) ? (
                 <HelperText type="info">Tip: pick a listed destination and add dates so we can match you.</HelperText>
@@ -421,7 +421,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                   : 'Sign in to find travellers heading the same way.'}
               </Text>
             </View>
-            <Switch value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
+            <Switch accessibilityLabel="Open to meet travellers" value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
           </View>
           {v.openToMeet && canConnect && (!v.startsOn || !v.destinationMatch) ? (
             <HelperText type="info">Tip: pick a listed destination and add dates so we can match you.</HelperText>

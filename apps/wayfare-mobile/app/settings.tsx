@@ -40,7 +40,7 @@ function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: str
         <Text style={{ fontWeight: '600' }}>{title}</Text>
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>{body}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
     </View>
   );
 }
