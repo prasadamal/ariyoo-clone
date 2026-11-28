@@ -1,5 +1,5 @@
 import { isVerifiedPlace } from '../../lib/fixTrust';
-import { Image } from 'expo-image';
+import { MediaThumb } from '../../ui/MediaThumb';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -33,7 +33,7 @@ type Props = {
   onDelete: () => void;
 };
 
-const PLACEHOLDER_BODIES = new Set(['📷', '🎙 Voice note', '💰']);
+const PLACEHOLDER_BODIES = new Set(['📷', '🎬', '🎙 Voice note', '💰']);
 const FOLD_LINES = 4;
 const PHOTO_RADIUS = 16;
 const GAP = 2;
@@ -123,7 +123,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       accessibilityLabel={`Photo ${i + 1} of ${photos.length}, ${a11yWhen}. Tap to enlarge${canEdit ? ', long press for options' : ''}.`}
       style={{ width: w, height: h }}
     >
-      <Image source={{ uri: photos[i].uri }} style={{ width: w, height: h }} contentFit="cover" transition={150} />
+      <MediaThumb uri={photos[i].uri} style={{ width: w, height: h }} transition={150} small={w < 140} />
       {more ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059', alignItems: 'center', justifyContent: 'center' }]}>
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>+{more}</Text>

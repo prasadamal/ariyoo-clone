@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { MediaThumb } from '../../ui/MediaThumb';
 import { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { ActivityIndicator, Text } from 'react-native-paper';
@@ -34,7 +34,7 @@ export function PhotoGrid({ tripId, refreshKey }: { tripId: string; refreshKey?:
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {uris.map((uri, i) => (
         <Pressable key={uri + i} onPress={() => setOpen(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1} of ${uris.length}`}>
-          <Image source={{ uri }} style={{ width: size, height: size, borderRadius: 10, backgroundColor: colors.surfaceVariant }} contentFit="cover" transition={120} />
+          <MediaThumb uri={uri} style={{ width: size, height: size, borderRadius: 10, backgroundColor: colors.surfaceVariant }} small />
         </Pressable>
       ))}
       <PhotoViewer uris={uris} index={open} onClose={() => setOpen(null)} />

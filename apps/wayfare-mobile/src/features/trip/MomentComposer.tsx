@@ -152,10 +152,15 @@ export function MomentComposer(p: Props) {
                   source={{ uri: photo.uri }}
                   style={[styles.thumb, { backgroundColor: colors.surfaceVariant }]}
                   contentFit="cover"
-                  accessibilityLabel={`Photo ${i + 1}${busy ? ', loading' : ''}`}
+                  accessibilityLabel={`${photo.video ? 'Video clip' : 'Photo'} ${i + 1}${busy ? ', loading' : ''}`}
                   onLoad={() => setLoaded(prev => (prev[photo.uri] ? prev : { ...prev, [photo.uri]: true }))}
                   onError={() => setLoaded(prev => ({ ...prev, [photo.uri]: true }))}
                 />
+                {photo.video && !busy ? (
+                  <View style={[styles.thumb, styles.playBadge]} pointerEvents="none">
+                    <Icon name="play-circle" size={26} color="#fff" />
+                  </View>
+                ) : null}
                 {busy ? (
                   <View style={[styles.thumb, styles.busy]} pointerEvents="none">
                     <ActivityIndicator color="#fff" />
@@ -386,6 +391,7 @@ const styles = StyleSheet.create({
   box: { borderRadius: 20, borderWidth: 1, padding: 8, marginBottom: 16 },
   tray: { gap: 8, alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, flexGrow: 0 },
   thumb: { width: 60, height: 60, borderRadius: 12 },
+  playBadge: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.18)' },
   busy: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   remove: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   input: { backgroundColor: 'transparent', minHeight: 64, maxHeight: 180 },

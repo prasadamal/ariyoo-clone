@@ -3,7 +3,7 @@ import { isSpending } from './split';
 import { formatKm } from './format';
 import { elevationStats, trackDistanceKm } from './geo';
 import { listEntries, listExpenses, listItinerary, listPacking, listTrackPoints, listTripMedia } from './localDb';
-import { isAudio } from './media';
+import { isAudio, isPhoto, isVideo } from './media';
 import { isVerifiedPlace } from './fixTrust';
 import { defaultListFor, packCounts } from './packingLists';
 import { loadPackingLists, loadTripList } from './packingListsStore';
@@ -11,6 +11,8 @@ import { loadPackingLists, loadTripList } from './packingListsStore';
 export type TripStats = {
   entryCount: number;
   photoCount: number;
+  /** Video clips (kept on this phone only). */
+  videoCount: number;
   voiceCount: number;
   distanceKm: number;
   gainM: number;
@@ -50,7 +52,8 @@ export async function computeTripStats(tripId: string, dates?: { starts_on: stri
   return {
     entryCount: entries.length,
     verifiedPlaces: entries.filter(isVerifiedPlace).length,
-    photoCount: media.filter(m => !isAudio(m.mime_type)).length,
+    photoCount: media.filter(m => isPhoto(m.mime_type)).length,
+    videoCount: media.filter(m => isVideo(m.mime_type)).length,
     voiceCount: media.filter(m => isAudio(m.mime_type)).length,
     distanceKm: trackDistanceKm(points),
     gainM: elev.gainM,

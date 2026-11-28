@@ -822,7 +822,7 @@ export async function countAllMedia() {
   const database = await getDb();
   const row = await database.getFirstAsync<{ photos: number; voice: number }>(
     `SELECT
-       SUM(CASE WHEN mime_type LIKE 'audio%' THEN 0 ELSE 1 END) as photos,
+       SUM(CASE WHEN mime_type LIKE 'audio%' OR mime_type LIKE 'video%' THEN 0 ELSE 1 END) as photos,
        SUM(CASE WHEN mime_type LIKE 'audio%' THEN 1 ELSE 0 END) as voice
      FROM entry_media`
   );
@@ -854,6 +854,11 @@ export async function upsertEntryMedia(media: LocalEntryMedia) {
 export async function deleteEntryMedia(id: string) {
   const database = await getDb();
   const media = await database.getFirstAsync<LocalEntryMedia>('SELECT * FROM entry_media WHERE id = ?', [id]);
+  // A clip kept on this phone only was never uploaded: nothing to delete in the cloud.
+  if (media?.sync_status === 'local') {
+    await database.runAsync('DELETE FROM entry_media WHERE id = ?', [id]);
+    return;
+  }
   if (media?.storage_path && !media.author_id) await tombstone('entry_media', id, media.storage_path);
   else await tombstone('entry_media', id);
   await database.runAsync('DELETE FROM entry_media WHERE id = ?', [id]);

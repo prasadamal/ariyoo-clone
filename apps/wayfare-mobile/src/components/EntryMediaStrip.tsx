@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { MediaThumb } from '../ui/MediaThumb';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
@@ -50,7 +50,7 @@ export function EntryMediaStrip({ entryId, refreshKey = 0, onChanged }: { entryI
             onLongPress={() => remove(item.media)}
             accessibilityLabel={`Photo ${i + 1}. Long press to remove.`}
           >
-            <Image source={{ uri: item.uri }} style={{ width: 84, height: 84, borderRadius: 10 }} contentFit="cover" transition={120} />
+            <MediaThumb uri={item.uri} style={{ width: 84, height: 84, borderRadius: 10 }} small />
           </Pressable>
         ))}
       </View>

@@ -15,6 +15,7 @@ import { countEntries, deleteEntry, listEntries, listEntriesOnDay, listEntriesPa
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
+import { MAX_VIDEOS_PER_MOMENT, persistVideo, videoProblem } from '../../lib/video';
 import { VOICE_NOTE_PRESET, cancelVoiceRecording, startVoiceRecording, stopVoiceRecordingToDraft, type VoiceDraft } from '../../lib/voiceNote';
 import { earliestTakenAt } from '../../lib/photoTime';
 import { persistFile } from '../../lib/upload';
@@ -189,6 +190,22 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     let count = 0;
     for (const p of picked) {
       const mediaId = uuid();
+      if (p.video) {
+        // Video clips stay on this phone: 'local' rows are never uploaded or replaced by a sync.
+        const clip = await persistVideo(p.uri, mediaId);
+        await upsertEntryMedia({
+          id: mediaId,
+          trip_id: trip.id,
+          entry_id: entryId,
+          local_uri: clip.uri,
+          storage_path: null,
+          mime_type: clip.mimeType,
+          sync_status: 'local',
+          updated_at: new Date().toISOString(),
+        });
+        onStored?.(++count);
+        continue;
+      }
       const stored = await persistJournalPhoto(p.uri, mediaId, p);
       await upsertEntryMedia({
         id: mediaId,
@@ -279,7 +296,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     saveLock.current = true;
     setSaving(true);
     try {
-      const entry = await createEntry(text.trim() || (photos.length ? '📷' : voices.length ? '🎙 Voice note' : '💰'), true, photoTime);
+      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : '💰'), true, photoTime);
       if (photos.length) {
         setSavedPhotos(0);
         await attachPhotos(entry.id, photos, setSavedPhotos);
@@ -318,6 +335,30 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
   };
 
+  /** Drops clips that are too long or too big (saying why) and keeps at most 3 clips a moment. */
+  const keepGoodClips = (picked: PickedPhoto[], clipsAlready: number) => {
+    let clips = clipsAlready;
+    const kept: PickedPhoto[] = [];
+    for (const p of picked) {
+      if (!p.video) {
+        kept.push(p);
+        continue;
+      }
+      const problem = videoProblem(p.video);
+      if (problem) {
+        toast(problem);
+        continue;
+      }
+      if (clips >= MAX_VIDEOS_PER_MOMENT) {
+        toast(`A moment holds up to ${MAX_VIDEOS_PER_MOMENT} video clips.`);
+        continue;
+      }
+      clips += 1;
+      kept.push(p);
+    }
+    return kept;
+  };
+
   const addPhotosToDraft = async () => {
     if (addingPhotos) return;
     if (photos.length >= MAX_PHOTOS_PER_MOMENT) {
@@ -325,7 +366,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       return;
     }
     try {
-      const picked = await pickPhotos(true, () => setAddingPhotos(true));
+      const picked = keepGoodClips(await pickPhotos(true, () => setAddingPhotos(true), { videos: true }), photos.filter(p => p.video).length);
       if (picked.length) {
         const room = MAX_PHOTOS_PER_MOMENT - photos.length;
         if (picked.length > room) toast(`Added ${room} of ${picked.length}: a moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos.`);
@@ -340,7 +381,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const addPhotosToEntry = async (entryId: string) => {
     try {
-      const picked = await pickPhotos(true, () => toast('Adding photos…'));
+      const picked = keepGoodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), 0);
       if (!picked.length) return;
       await attachPhotos(entryId, picked);
       setMediaKey(k => k + 1);

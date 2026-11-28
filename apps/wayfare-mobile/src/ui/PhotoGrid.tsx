@@ -1,8 +1,10 @@
-import { Image } from 'expo-image';
 import { useCallback, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { IconButton, Text } from 'react-native-paper';
+import { isVideoUri } from '../lib/media';
+import { MediaThumb } from './MediaThumb';
+import { VideoClip } from './VideoClip';
 import { ZoomableImage } from './ZoomableImage';
 
 type Props = { uris: string[]; height?: number; radius?: number };
@@ -15,7 +17,7 @@ export function PhotoGrid({ uris, height = 220, radius = 14 }: Props) {
   const extra = uris.length - shown.length;
   const tile = (uri: string, i: number, style: object) => (
     <Pressable key={uri + i} style={[{ overflow: 'hidden' }, style]} onPress={() => setOpen(i)} accessibilityLabel={`Photo ${i + 1} of ${uris.length}`}>
-      <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={120} />
+      <MediaThumb uri={uri} style={{ width: '100%', height: '100%' }} />
       {i === 3 && extra > 0 ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }]}>
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>+{extra}</Text>
@@ -65,8 +67,14 @@ export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: n
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={e => setAt(Math.round(e.nativeEvent.contentOffset.x / width))}
           keyExtractor={(u, i) => u + i}
-          extraData={zoomed}
-          renderItem={({ item }) => <ZoomableImage uri={item} width={width} height={height} zoomed={zoomed} onZoomChange={onZoomChange} onTap={toggleChrome} />}
+          extraData={`${zoomed}-${at}`}
+          renderItem={({ item, index: i }) =>
+            isVideoUri(item) ? (
+              <VideoClip uri={item} width={width} height={height} active={i === at} />
+            ) : (
+              <ZoomableImage uri={item} width={width} height={height} zoomed={zoomed} onZoomChange={onZoomChange} onTap={toggleChrome} />
+            )
+          }
         />
         {chrome ? (
           <View style={{ position: 'absolute', top: 40, left: 8, right: 8, flexDirection: 'row', alignItems: 'center' }} pointerEvents="box-none">
