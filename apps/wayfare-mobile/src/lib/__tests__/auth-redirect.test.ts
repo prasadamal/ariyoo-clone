@@ -31,3 +31,8 @@ test('new password rules', () => {
   assert.equal(newPasswordProblem('longenough', 'longenougX'), 'Passwords don’t match');
   assert.equal(newPasswordProblem('longenough', 'longenough'), null);
 });
+
+test('a return link with tokens straight on it is not an accepted Google result (only a code is)', () => {
+  assert.equal(parseAuthRedirect('wayfare://auth-callback#access_token=a&refresh_token=b').kind, 'tokens');
+  assert.equal(parseAuthRedirect('wayfare://auth-callback?code=abc').kind, 'code');
+});
