@@ -9,7 +9,8 @@ name: Start a journey and open Plan with the keyboard up
     timeout: 60000
 - takeScreenshot: 02-home-empty
 - tapOn: "Start a journey"
-- tapOn: "Journey title"
+- tapOn:
+    id: "journey-title"
 - inputText: "Device test trip"
 # The form is long: the button sits below the fold (and under the keyboard).
 - scrollUntilVisible:

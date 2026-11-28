@@ -5,35 +5,40 @@ name: Sign up (a throwaway account made for this run; deleted at the end)
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Skip|Create a free account"
+    visible: "Skip|Sign up"
     timeout: 120000
 - runFlow:
     when:
       visible: "Skip"
     commands:
       - tapOn: "Skip"
-- tapOn: "Create a free account"
+- tapOn: "Sign up"
 - extendedWaitUntil:
     visible: "Your name"
     timeout: 20000
 - tapOn: "Your name"
 - inputText: ${CI_NAME}
-- tapOn: "Username"
-- inputText: ${CI_USER}
 - tapOn: "Email"
 - inputText: ${CI_EMAIL}
 - tapOn: "Password.*"
 - inputText: ${CI_PASS}
+# The username is suggested from the name; change it to this run's one.
+- hideKeyboard
+- tapOn: "Your username:.*"
+- tapOn:
+    id: "username"
+- eraseText: 30
+- inputText: ${CI_USER}
 - scrollUntilVisible:
-    element: "I am 18 or older"
+    element: "I am 18 or older.*"
     direction: DOWN
     timeout: 10000
-- tapOn: "I am 18 or older"
+- tapOn: "I am 18 or older.*"
 - scrollUntilVisible:
-    element: "Create account"
+    element: "Sign up with email"
     direction: DOWN
     timeout: 10000
-- tapOn: "Create account"
+- tapOn: "Sign up with email"
 - extendedWaitUntil:
     visible: "Where to next\\?|Start a journey"
     timeout: 90000

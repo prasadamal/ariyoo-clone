@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Switch, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
-import { formatDateRange, parseDay, toDayString } from '../lib/format';
+import { formatDateRange, formatDay, parseDay, toDayString } from '../lib/format';
 import { useAppTheme } from '../theme';
 import { Icon } from './Icon';
 
@@ -13,13 +13,15 @@ type Props = {
   endsOn: string | null;
   onChange: (range: { startsOn: string | null; endsOn: string | null }) => void;
   label?: string;
+  /** Two boxes, From and To ("Open" with no end date), instead of one. */
+  split?: boolean;
 };
 
 /**
  * Start and end date picked on ONE calendar: tap the first day, then the last day. A single day
  * (tap it twice) is a one-day trip. Days are stored as YYYY-MM-DD.
  */
-export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates' }: Props) {
+export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', split = false }: Props) {
   const { colors } = useAppTheme();
   const [open, setOpen] = useState(false);
   const text = startsOn || endsOn ? formatDateRange(startsOn, endsOn) : '';
@@ -32,7 +34,22 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates' }: 
 
   return (
     <View>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${text || 'not set'}. Opens a calendar.`}>
+      {split ? (
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${text || 'not set'}. Opens a calendar.`} style={{ flexDirection: 'row', gap: 8 }}>
+          {[
+            { key: 'From', value: startsOn ? formatDay(startsOn, { weekday: true }) : '' },
+            { key: 'To', value: endsOn ? formatDay(endsOn, { weekday: true }) : openEnded ? 'Open' : '' },
+          ].map(box => (
+            <View key={box.key} pointerEvents="none" style={{ flex: 1 }}>
+              <TextInput mode="outlined" label={box.key} value={box.value} placeholder="Pick a day" editable={false} />
+              <View style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}>
+                <Icon name={box.key === 'From' ? 'calendar-start' : 'calendar-end'} size={20} color={colors.onSurfaceVariant} />
+              </View>
+            </View>
+          ))}
+        </Pressable>
+      ) : (
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${text || 'not set'}. Opens a calendar.`}>
         <View pointerEvents="none">
           <TextInput
             mode="outlined"
@@ -47,19 +64,15 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates' }: 
           </View>
         </View>
       </Pressable>
-      <Pressable
-        onPress={toggleOpenEnded}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: openEnded }}
-        accessibilityLabel="No end date yet"
-        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, paddingHorizontal: 4 }}
-      >
-        <View style={{ flex: 1 }}>
+      )}
+      {/* The words toggle it too; the switch is its own control (no button inside a button). */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 4 }}>
+        <Pressable onPress={toggleOpenEnded} style={{ flex: 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={{ fontWeight: '600' }}>No end date yet</Text>
           <Text style={{ color: colors.muted, fontSize: 12 }}>Open-ended: you end the journey when you're back</Text>
-        </View>
-        <Switch value={openEnded} onValueChange={toggleOpenEnded} />
-      </Pressable>
+        </Pressable>
+        <Switch value={openEnded} onValueChange={toggleOpenEnded} accessibilityLabel="No end date yet" />
+      </View>
       {text ? (
         <Button compact style={{ alignSelf: 'flex-end', marginTop: -4 }} textColor={colors.muted} onPress={() => onChange({ startsOn: null, endsOn: null })}>
           Clear dates

@@ -78,8 +78,15 @@ export default function NewTripScreen() {
 
   if (!canStart) return null;
   return (
-    <Screen>
-      <TripForm initial={initial} submitLabel="Create journey" busy={busy} onSubmit={create} />
+    <Screen padded={false} bottomSpace={32}>
+      <TripForm
+        layout="cover"
+        initial={initial}
+        submitLabel="Create journey"
+        busy={busy}
+        onSubmit={create}
+        onClose={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+      />
     </Screen>
   );
 }

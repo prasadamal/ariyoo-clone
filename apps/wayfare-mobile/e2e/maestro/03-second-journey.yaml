@@ -7,7 +7,8 @@ name: A second journey
     visible: "Device test trip"
     timeout: 60000
 - tapOn: "Start a new journey"
-- tapOn: "Journey title"
+- tapOn:
+    id: "journey-title"
 - inputText: "Second test trip"
 - scrollUntilVisible:
     element: "Create journey"
