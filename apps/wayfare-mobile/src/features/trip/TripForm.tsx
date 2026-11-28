@@ -1,4 +1,5 @@
 import { amountProblem } from '../../lib/momentMoney';
+import { typedAmount } from '../../lib/amountInput';
 import { capitalizeWords } from '../../lib/names';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, TextInput as RNTextInput, View } from 'react-native';
@@ -231,7 +232,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                 mode="outlined"
                 label={`Expected budget (${v.currency}, optional)`}
                 value={v.budget}
-                onChangeText={t => set({ budget: t.replace(/[^0-9.]/g, '') })}
+                onChangeText={t => set({ budget: typedAmount(t) })}
                 keyboardType="decimal-pad"
                 error={budgetInvalid}
                 maxLength={14}
@@ -377,7 +378,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         mode="outlined"
         label={`Expected budget (${v.currency}, optional)`}
         value={v.budget}
-        onChangeText={t => set({ budget: t.replace(/[^0-9.]/g, '') })}
+        onChangeText={t => set({ budget: typedAmount(t) })}
         keyboardType="decimal-pad"
         error={budgetInvalid}
         maxLength={14}

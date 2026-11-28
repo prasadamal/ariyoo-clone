@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { typedAmount } from '../../lib/amountInput';
 import { amountProblem, parseAmount } from '../../lib/momentMoney';
 import { track } from '../../lib/telemetry';
 import { Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native';
@@ -250,7 +251,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
 
   const saveBudget = async () => {
     if (amountProblem(budgetText)) return;
-    const value = Number(budgetText.replace(/[^0-9.]/g, ''));
+    const value = Number(typedAmount(budgetText));
     await updateTrip(trip.id, { budget_total: value > 0 ? Math.round(value) : null });
     setBudgetOpen(false);
     onChanged();
@@ -499,7 +500,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
           mode="outlined"
           label={`Amount (${tripCurrency})`}
           value={amount}
-          onChangeText={t => setAmount(t.replace(/[^0-9.]/g, ''))}
+          onChangeText={t => setAmount(typedAmount(t))}
           keyboardType="decimal-pad"
           autoFocus
           maxLength={14}
@@ -538,7 +539,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
           mode="outlined"
           label={`Budget (${tripCurrency})`}
           value={budgetText}
-          onChangeText={t => setBudgetText(t.replace(/[^0-9.]/g, ''))}
+          onChangeText={t => setBudgetText(typedAmount(t))}
           keyboardType="decimal-pad"
           autoFocus
           maxLength={14}
