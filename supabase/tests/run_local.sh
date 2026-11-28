@@ -32,9 +32,17 @@ for f in "$ROOT"/migrations/*.sql; do
 done
 echo "• re-run of v2 migrations ok"
 
-for t in "$HERE"/test_*.sql; do
+# psql reads the files itself (-f, so \ir includes work); it may run as the postgres user, who
+# can't read the checkout's folder on CI, so the tests are copied somewhere it can.
+COPY="$(mktemp -d)"
+trap 'rm -rf "$COPY"' EXIT
+mkdir -p "$COPY/tests" "$COPY/migrations"
+cp "$HERE"/*.sql "$COPY/tests/"
+cp "$ROOT"/migrations/*.sql "$COPY/migrations/"
+chmod -R a+rX "$COPY"
+for t in "$COPY"/tests/test_*.sql; do
   echo "• $(basename "$t")"
-  "${PSQL[@]}" -d "$DB" < "$t"
+  "${PSQL[@]}" -d "$DB" -f "$t"
 done
 
 echo "All Wayfare database tests passed."

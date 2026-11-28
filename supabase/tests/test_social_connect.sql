@@ -74,6 +74,11 @@ grant usage on schema tests to anon, authenticated;
 grant select, insert, update on all tables in schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 
+-- Social is switched off on the server until launch (20261128090000_security_round1.sql). These
+-- tests check the social logic as it will run at launch, so switch it back on in this test database.
+-- test_zz_security_round1.sql re-applies the lockdown afterwards and checks it holds.
+\ir social_on.sql
+
 -- ---------------------------------------------------------------------------
 -- Users + profiles
 -- ---------------------------------------------------------------------------

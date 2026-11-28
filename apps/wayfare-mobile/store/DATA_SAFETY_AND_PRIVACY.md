@@ -22,13 +22,15 @@ matching) are switched off in this release, so they are not declared.
 | Personal info → User IDs | Yes | Required for an account | App functionality | Username (used to add people to a journey) |
 | Personal info → Other info | Yes | Optional | App functionality | Bio, home region |
 | Photos and videos → Photos | Yes | Optional | App functionality | Photos added to moments, trip covers, profile photo |
+| Photos and videos → Videos | No | | | Video clips in moments stay on the phone and are never uploaded |
 | Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice notes |
 | App activity → Other user-generated content | Yes | Optional | App functionality | Journal text, plans, packing lists, expenses |
 | App activity → App interactions | Yes | Optional (can be switched off) | Analytics | Anonymous usage counts ("app opened", "moment added") |
 | App info and performance → Crash logs, Diagnostics | Yes | Optional (can be switched off) | Analytics | Crash reports with personal details removed |
 | Device or other IDs | Yes | Optional | App functionality, Analytics | Push token (if notifications are on); random install ID for usage counts |
 | Financial info | No | | | Expenses are notes the user types, not payment data; UPI payments happen in the user's own UPI app |
-| Contacts, Messages, Calendar, Web history, Health | No | | | |
+| Contacts | Yes | Optional | App functionality | Only the name of a contact the user picks as a travel companion (Android contact picker); the rest of the address book is never read or uploaded |
+| Messages, Calendar, Web history, Health | No | | | "Add to calendar" hands the journey to the calendar app; Wayfare has no calendar access |
 
 For every row: **collected, not shared; processed ephemerally: No; data is encrypted in transit: Yes.**
 

@@ -18,3 +18,19 @@ export function firstName(name: string, max = 12): string {
   const first = name.trim().split(/\s+/)[0] ?? '';
   return first.length > max ? `${first.slice(0, max - 1)}…` : first;
 }
+
+/** A username suggested from your name ("Amal Prasad" → "amal.prasad"); empty when too short. */
+export function suggestUsername(name: string): string {
+  const base = name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .map(w => w.replace(/[^a-z0-9_]/g, ''))
+    .filter(Boolean)
+    .join('.')
+    .slice(0, 24)
+    .replace(/\.+$/, '');
+  return base.length >= 3 ? base : '';
+}

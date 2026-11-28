@@ -83,3 +83,12 @@ test('a journey tile has a count when it has dates (to go, day of, length); none
   assert.deepEqual(tileCount(t('2026-12-01', '2026-12-03', 'completed'), today), { value: '3', caption: 'day trip' });
   assert.equal(tileCount(t(null, null, 'completed'), today), null);
 });
+
+test('open-ended journeys stay on the road from the start until you end them', () => {
+  const now = new Date('2026-11-28T10:00:00');
+  const open = { id: 'o', status: 'active', starts_on: '2026-11-20', ends_on: null };
+  assert.equal(tripStatus(open, now), 'ongoing');
+  assert.equal(tripStatus({ ...open, starts_on: '2026-12-05' }, now), 'upcoming');
+  assert.equal(tripStatus({ ...open, status: 'completed' }, now), 'completed');
+  assert.deepEqual(tileCount(open, now), { value: 'Day 9', caption: 'on the road' });
+});

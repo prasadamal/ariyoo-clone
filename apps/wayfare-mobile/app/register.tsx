@@ -1,6 +1,10 @@
-import { capitalizeWords } from '../src/lib/names';
-import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { capitalizeWords, suggestUsername } from '../src/lib/names';
+import { Image } from 'expo-image';
+import { signInWithGoogle } from '../src/lib/googleSignIn';
+import { GoogleButton, OrLine } from '../src/ui/GoogleButton';
+import { Icon } from '../src/ui/Icon';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, Text, TextInput } from 'react-native-paper';
 import { PRIVACY_URL, TERMS_URL } from '../src/config';
@@ -12,11 +16,20 @@ import { Notice } from '../src/ui/Notice';
 import { useGuestBackupNotice } from '../src/lib/guestJournal';
 import { Screen } from '../src/ui/Screen';
 
+const LOGO = require('../assets/logo-mark.png');
+
 export default function RegisterScreen() {
   const { signUp } = useAuth();
+  // Opened by "Start a journey" while journaling without an account.
+  const { reason } = useLocalSearchParams<{ reason?: string }>();
   const { colors } = useAppTheme();
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
+  const usernameFocused = useRef(false);
+  // Suggested from your name until you change it yourself; after that it's never replaced.
+  const usernameTouched = useRef(false);
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +39,11 @@ export default function RegisterScreen() {
   // Accounts are for adults: under-18s would need a parent's verifiable consent (DPDP Act, s. 9).
   const [adult, setAdult] = useState(false);
   const backupNotice = useGuestBackupNotice();
+
+  useEffect(() => {
+    if (usernameTouched.current) return;
+    setUsername(suggestUsername(displayName));
+  }, [displayName]);
 
   useEffect(() => {
     if (!username) {
@@ -80,38 +98,51 @@ export default function RegisterScreen() {
 
   // A username is required: it is how people find and add you to a shared trip.
   const valid = displayName.trim().length >= 2 && /.+@.+\..+/.test(email) && password.length >= 8 && usernameState === 'ok' && adult;
+  const showUsernameField = editingUsername || usernameState === 'taken' || usernameState === 'invalid';
+
+  const google = async () => {
+    setGoogleBusy(true);
+    setError('');
+    try {
+      await signInWithGoogle();
+    } catch (e: unknown) {
+      setError((e as Error).message || 'Google sign-in did not finish. Try again.');
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const legal = (
+    <>
+      <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(TERMS_URL)}>
+        Terms of Use
+      </Text>{' '}
+      (including our zero-tolerance policy for objectionable content) and the{' '}
+      <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(PRIVACY_URL)}>
+        Privacy Policy
+      </Text>
+    </>
+  );
 
   return (
     <Screen>
-      <Text variant="headlineSmall" style={{ fontWeight: '800' }}>
-        Create your Wayfare account
-      </Text>
-      <Text style={{ color: colors.muted, marginTop: 4, marginBottom: 16 }}>
-        Free forever for journaling. Your trips stay private unless you choose to share.
-      </Text>
-      <View style={{ gap: 4 }}>
+      <View style={{ paddingTop: 12, gap: 12 }}>
+        <Image source={LOGO} style={{ width: 54, height: 32 }} tintColor={colors.primary} contentFit="contain" accessibilityLabel="Wayfare" />
+        <Text style={{ fontSize: 28, fontWeight: '900', letterSpacing: -0.5, marginTop: 4 }}>
+          {reason === 'journey' ? 'Journeys need an account' : 'Start your travel journal'}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -6, marginBottom: 6 }}>
+          <Icon name="cloud-check-outline" size={18} color={colors.primary} />
+          <Text style={{ color: colors.muted, flex: 1 }}>Free. Your diary comes with you, backed up.</Text>
+        </View>
+        {backupNotice ? <Notice text={backupNotice} icon="notebook-outline" /> : null}
+        <GoogleButton onPress={google} busy={googleBusy} />
+        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: -4 }}>
+          By continuing with Google you confirm you are 18 or older and agree to the {legal}.
+        </Text>
+        <OrLine text="or with email" />
         <TextInput mode="outlined" label="Your name" value={displayName} onChangeText={t => setDisplayName(capitalizeWords(t))} autoComplete="name" maxLength={60} error={displayName.length > 0 && displayName.trim().length < 2} />
-        {displayName.length > 0 && displayName.trim().length < 2 ? <HelperText type="error">At least 2 letters</HelperText> : null}
-        <TextInput
-          mode="outlined"
-          label="Username"
-          value={username}
-          onChangeText={t => setUsername(normalizeUsername(t))}
-          autoCapitalize="none"
-          left={<TextInput.Affix text="@" />}
-          style={{ marginTop: 8 }}
-        />
-        <HelperText type={usernameState === 'taken' || usernameState === 'invalid' ? 'error' : 'info'} visible>
-          {usernameState === 'taken'
-            ? 'That username is taken'
-            : usernameState === 'invalid'
-              ? '3–24 characters: letters, numbers, dots, underscores'
-              : usernameState === 'ok'
-                ? '✓ Available'
-                : usernameState === 'checking'
-                  ? 'Checking…'
-                  : 'Pick a username: people use it to add you to a trip or @mention you'}
-        </HelperText>
+        {displayName.length > 0 && displayName.trim().length < 2 ? <HelperText type="error" style={{ marginTop: -10 }}>At least 2 letters</HelperText> : null}
         <TextInput
           mode="outlined"
           label="Email"
@@ -122,46 +153,73 @@ export default function RegisterScreen() {
           autoComplete="email"
           error={email.length > 3 && !/.+@.+\..+/.test(email)}
         />
-        {email.length > 3 && !/.+@.+\..+/.test(email) ? <HelperText type="error">That doesn't look like an email address</HelperText> : null}
-        <TextInput
-          mode="outlined"
-          label="Password (8+ characters)"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="new-password"
-          style={{ marginTop: 8 }}
-        />
-        {password.length > 0 && password.length < 8 ? <HelperText type="error">{8 - password.length} more character{8 - password.length === 1 ? '' : 's'} needed</HelperText> : null}
+        {email.length > 3 && !/.+@.+\..+/.test(email) ? <HelperText type="error" style={{ marginTop: -10 }}>That doesn't look like an email address</HelperText> : null}
+        <TextInput mode="outlined" label="Password (8+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" />
+        {password.length > 0 && password.length < 8 ? <HelperText type="error" style={{ marginTop: -10 }}>{8 - password.length} more character{8 - password.length === 1 ? '' : 's'} needed</HelperText> : null}
+        {showUsernameField ? (
+          <View>
+            <TextInput
+              mode="outlined"
+              label="Username"
+              value={username}
+              onChangeText={t => {
+                // Only typing changes the username: the phone's autofill (filling the email) must not.
+                if (!usernameFocused.current) return;
+                usernameTouched.current = true;
+                setUsername(normalizeUsername(t));
+              }}
+              onFocus={() => (usernameFocused.current = true)}
+              onBlur={() => (usernameFocused.current = false)}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              importantForAutofill="no"
+              textContentType="none"
+              maxLength={24}
+              autoFocus={editingUsername}
+              testID="username"
+              left={<TextInput.Affix text="@" />}
+            />
+            <HelperText type={usernameState === 'taken' || usernameState === 'invalid' ? 'error' : 'info'} visible>
+              {usernameState === 'taken'
+                ? 'That username is taken'
+                : usernameState === 'invalid'
+                  ? '3–24 characters: letters, numbers, dots, underscores'
+                  : usernameState === 'ok'
+                    ? '✓ Available'
+                    : usernameState === 'checking'
+                      ? 'Checking…'
+                      : 'People use it to add you to a trip'}
+            </HelperText>
+          </View>
+        ) : username ? (
+          <Pressable onPress={() => setEditingUsername(true)} accessibilityRole="button" accessibilityLabel={`Your username: ${username}. Change`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
+            <Text style={{ color: colors.muted }}>Your username:</Text>
+            <Text style={{ fontWeight: '800' }}>@{username}</Text>
+            {usernameState === 'ok' ? <Icon name="check-circle" size={16} color={colors.success ?? colors.primary} /> : usernameState === 'checking' ? <Text style={{ color: colors.muted }}>…</Text> : null}
+            <Text style={{ color: colors.primary, fontWeight: '700' }}> · change</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          onPress={() => setAdult(v => !v)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: adult }}
+          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginLeft: -8 }}
+        >
+          <Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />
+          <Text style={{ flex: 1, marginTop: 8, fontSize: 13, lineHeight: 18 }}>I am 18 or older and agree to the {legal}.</Text>
+        </Pressable>
+        {error ? <Notice tone="error" text={error} /> : null}
+        <Button mode="contained" onPress={submit} loading={loading} disabled={!valid || loading} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+          {reason === 'journey' ? 'Create account and back up' : 'Sign up with email'}
+        </Button>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: colors.muted }}>Already have an account?</Text>
+          <Link href="/login" asChild>
+            <Button compact>Sign in</Button>
+          </Link>
+        </View>
       </View>
-      <Pressable
-        onPress={() => setAdult(v => !v)}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: adult }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 10, marginLeft: -8 }}
-      >
-        <Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />
-        <Text style={{ flex: 1 }}>I am 18 or older</Text>
-      </Pressable>
-      {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
-      {error ? <Notice tone="error" text={error} /> : null}
-      <Button mode="contained" onPress={submit} loading={loading} disabled={!valid || loading} style={{ marginTop: 16 }}>
-        Create account
-      </Button>
-      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12, lineHeight: 18 }}>
-        By creating an account you agree to the{' '}
-        <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(TERMS_URL)}>
-          Terms of Use
-        </Text>{' '}
-        (including our zero-tolerance policy for objectionable content) and the{' '}
-        <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(PRIVACY_URL)}>
-          Privacy Policy
-        </Text>
-        .
-      </Text>
-      <Link href="/login" asChild>
-        <Button style={{ marginTop: 12 }}>I already have an account</Button>
-      </Link>
     </Screen>
   );
 }

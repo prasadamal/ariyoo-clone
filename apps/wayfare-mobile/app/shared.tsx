@@ -1,0 +1,178 @@
+import { useShareIntentContext } from 'expo-share-intent';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { Button, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { useAuth } from '../src/context/AuthContext';
+import { useToast } from '../src/context/ToastContext';
+import { canEditTrip } from '../src/lib/crewRules';
+import { ensureEverydayTrip } from '../src/lib/everyday';
+import { listTrips, type LocalTrip } from '../src/lib/localDb';
+import { loadPins } from '../src/lib/pins';
+import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
+import { sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
+import { tripStatus } from '../src/lib/tripList';
+import { useAppTheme } from '../src/theme';
+import { Icon } from '../src/ui/Icon';
+import { MediaThumb } from '../src/ui/MediaThumb';
+import { Screen } from '../src/ui/Screen';
+
+const STATUS_WORD = { ongoing: 'On the road', upcoming: 'Coming up', completed: 'Done' } as const;
+
+/**
+ * Something shared into Wayfare from WhatsApp, Instagram, the gallery or any app: pick the journey,
+ * keep it as a moment or a note. A moment saves and goes straight back to the app you came from;
+ * a note opens the journey's notes.
+ */
+export default function SharedIntoWayfare() {
+  const { colors } = useAppTheme();
+  const toast = useToast();
+  const { user } = useAuth();
+  const { shareIntent, resetShareIntent } = useShareIntentContext();
+  const [trips, setTrips] = useState<LocalTrip[]>([]);
+  const [tripId, setTripId] = useState<string | null>(null);
+  const [kind, setKind] = useState<'moment' | 'note'>('moment');
+  const [text, setText] = useState(() => sharedText(shareIntent));
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const media = sharedMedia(shareIntent);
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      (async () => {
+        await ensureEverydayTrip().catch(() => null);
+        const [list, pins] = await Promise.all([listTrips(), loadPins(user?.id ?? 'guest')]);
+        if (!live) return;
+        const ordered = shareTargets(list, new Date(), pins);
+        setTrips(ordered);
+        setTripId(prev => prev ?? ordered[0]?.id ?? null);
+      })();
+      return () => {
+        live = false;
+      };
+    }, [user?.id])
+  );
+
+  const trip = trips.find(t => t.id === tripId) ?? null;
+  const noteAllowed = !!trip && trip.trip_type !== 'everyday' && canEditTrip(trip);
+  const mode = kind === 'note' && !noteAllowed ? 'moment' : kind;
+  const nothing = !text.trim() && !media.length;
+
+  const done = (backToApp: boolean) => {
+    resetShareIntent();
+    if (backToApp) {
+      // Back to the app you shared from (Wayfare steps aside, it doesn't close your journal).
+      router.replace('/');
+      BackHandler.exitApp();
+    }
+  };
+
+  const save = async () => {
+    if (busy.current || !trip || nothing) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      if (mode === 'note') {
+        if (!text.trim()) throw new Error('Notes keep words and links. Save photos as a moment instead.');
+        await saveSharedNote(trip.id, text);
+        toast(`Saved to ${trip.title} notes`);
+        done(false);
+        router.replace({ pathname: '/trip/[id]', params: { id: trip.id, tab: 'pack' } });
+      } else {
+        const { skipped } = await saveSharedMoment(trip.id, text, shareIntent);
+        toast(skipped ? `Saved to ${trip.title}. ${skipped} clip${skipped === 1 ? ' was' : 's were'} too long or too big.` : `Saved to ${trip.title}`);
+        done(true);
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not save it. Try again.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <Text style={{ color: colors.muted, marginBottom: 14 }}>Pick the journey, then keep it as a moment or a note.</Text>
+
+      <Text style={{ fontWeight: '700', marginBottom: 8 }}>Journey</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+        {trips.map(t => {
+          const on = t.id === tripId;
+          const everyday = t.trip_type === 'everyday';
+          return (
+            <Pressable
+              key={t.id}
+              onPress={() => setTripId(t.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, maxWidth: 220, borderWidth: on ? 2 : 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryContainer : colors.surface }}
+            >
+              <Text numberOfLines={1} style={{ fontWeight: '700', color: on ? colors.onPrimaryContainer : colors.onSurface }}>
+                {t.title}
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.muted }}>{everyday ? 'Diary' : STATUS_WORD[tripStatus(t)]}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <SegmentedButtons
+        style={{ marginTop: 16 }}
+        value={mode}
+        onValueChange={v => {
+          if (v === 'note' && !noteAllowed) {
+            toast(trip?.trip_type === 'everyday' ? 'Notes belong to a journey. Pick one above.' : 'Only the journey owner and admins add notes.');
+            return;
+          }
+          setKind(v as 'moment' | 'note');
+        }}
+        buttons={[
+          { value: 'moment', label: 'Moment', icon: 'image-text' },
+          { value: 'note', label: 'Note', icon: 'note-text-outline' },
+        ]}
+      />
+
+      {media.length && mode === 'moment' ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 14 }}>
+          {media.slice(0, 10).map((f, i) => (
+            <MediaThumb key={f.path + i} uri={f.path} style={{ width: 84, height: 84, borderRadius: 12, backgroundColor: colors.surfaceVariant }} small />
+          ))}
+        </ScrollView>
+      ) : null}
+      {media.length && mode === 'note' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+          <Icon name="information-outline" size={16} color={colors.muted} />
+          <Text style={{ color: colors.muted, flex: 1 }}>Notes keep the words and links. Photos and clips go in a moment.</Text>
+        </View>
+      ) : null}
+
+      <TextInput
+        mode="outlined"
+        label={mode === 'note' ? 'Note' : 'What about it?'}
+        value={text}
+        onChangeText={setText}
+        multiline
+        maxLength={5000}
+        style={{ marginTop: 14, minHeight: 110 }}
+      />
+      {media.some(f => f.mimeType?.startsWith('video')) && mode === 'moment' ? (
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Video clips stay on this phone (they are not backed up).</Text>
+      ) : null}
+
+      <Button mode="contained" onPress={save} loading={saving} disabled={saving || !trip || nothing} style={{ marginTop: 18 }}>
+        {mode === 'note' ? 'Save note' : 'Save moment'}
+      </Button>
+      <Button
+        onPress={() => {
+          resetShareIntent();
+          router.replace('/');
+        }}
+        style={{ marginTop: 6 }}
+      >
+        Cancel
+      </Button>
+    </Screen>
+  );
+}

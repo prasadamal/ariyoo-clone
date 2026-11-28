@@ -4,7 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { formatDateRange } from './format';
 import { listEntries, listTripMedia, type LocalTrip } from './localDb';
-import { isAudio, resolveMediaUri } from './media';
+import { isPhoto, resolveMediaUri } from './media';
 import { buildPhotoBookHtml, type BookPage } from './photoBookHtml';
 import { stripRich } from './richText';
 import { tripCoverUri } from './tripCover';
@@ -33,7 +33,7 @@ async function printable(uri: string): Promise<string | null> {
 /** Builds the journey's photo book as a PDF and opens the share sheet (save, print or send it). */
 export async function exportPhotoBook(trip: LocalTrip) {
   const [entries, media, coverUri] = await Promise.all([listEntries(trip.id), listTripMedia(trip.id), tripCoverUri(trip).catch(() => null)]);
-  const photos = media.filter(m => !isAudio(m.mime_type)).slice(0, MAX_PHOTOS);
+  const photos = media.filter(m => isPhoto(m.mime_type)).slice(0, MAX_PHOTOS);
   const byEntry = new Map<string, string[]>();
   for (const m of photos) {
     const uri = await resolveMediaUri(m).catch(() => null);
