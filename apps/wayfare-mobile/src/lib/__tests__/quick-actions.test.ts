@@ -19,6 +19,7 @@ test('shortcuts land in the journey you are on', () => {
 test('with no journey on the road, a moment goes to the diary; guests sign up to start a journey', () => {
   const trips = [t('soon', '2026-12-05', '2026-12-06')];
   assert.equal(quickTarget('moment', trips, { today, canStartJourney: false }), '/(tabs)/journal');
+  assert.equal(quickTarget('record', trips, { today, canStartJourney: false }), '/(tabs)');
   assert.equal(quickTarget('notes', trips, { today, canStartJourney: false }), '/trip/soon?tab=pack');
   assert.equal(quickTarget('journey', [], { today, canStartJourney: false }), '/register?reason=journey');
   assert.equal(quickTarget('journey', [], { today, canStartJourney: true }), '/trip/new');

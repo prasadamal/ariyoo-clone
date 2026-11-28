@@ -2378,31 +2378,35 @@
           "text": "import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';"
         },
         {
-          "line": 10,
+          "line": 11,
           "text": "phase: SyncState['phase'];"
         },
         {
-          "line": 15,
+          "line": 16,
           "text": "pending: number | null;"
         },
         {
-          "line": 28,
+          "line": 29,
           "text": "const [state, dispatch] = useReducer(syncReducer, initialSyncState(scope));"
         },
         {
-          "line": 29,
+          "line": 30,
           "text": "const current = state.scope === scope ? state : initialSyncState(scope);"
         },
         {
-          "line": 32,
+          "line": 33,
           "text": "const [pending, setPending] = useState<number | null>(null);"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 85,
+          "line": 83,
+          "text": "const timer = setInterval(() => {"
+        },
+        {
+          "line": 101,
           "text": "<SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, syncNow, refreshPending }}>"
         }
       ]
