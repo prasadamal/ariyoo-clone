@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
-import { Button, Dialog, Portal, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { Button, Dialog, Portal, SegmentedButtons, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { ConversationRow } from '../../src/components/ConversationRow';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { useInbox } from '../../src/context/InboxContext';

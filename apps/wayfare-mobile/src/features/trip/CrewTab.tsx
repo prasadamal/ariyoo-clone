@@ -140,7 +140,7 @@ export function CrewTab({ trip, onChanged }: Props) {
             Matching shows your name and dates to travellers heading to the same place — never your journal or location.
           </Text>
         </View>
-        <Switch value={trip.open_to_meet === 1} onValueChange={toggleOpen} disabled={busy} />
+        <Switch accessibilityLabel="Open to meet travellers" value={trip.open_to_meet === 1} onValueChange={toggleOpen} disabled={busy} />
       </View>
       {!trip.place_key || !trip.starts_on ? (
         <Notice tone="info" text="Add a destination and start date (Edit) so we can find travellers around your dates." />

@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { MoodChips } from '../../src/components/MoodChips';
 import { useToast } from '../../src/context/ToastContext';
 import { deleteEntry, getEntry, upsertEntry, type LocalEntry } from '../../src/lib/localDb';

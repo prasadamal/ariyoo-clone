@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, Switch, Text } from 'react-native-paper';
+import { TextInput } from './TextInput';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { formatDateRange, formatDay, parseDay, toDayString } from '../lib/format';
 import { useAppTheme } from '../theme';

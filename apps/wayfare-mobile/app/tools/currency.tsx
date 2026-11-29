@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { typedAmount } from '../../src/lib/amountInput';
 import { View } from 'react-native';
-import { IconButton, Text, TextInput } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { POPULAR_CURRENCIES, convert, formatMoney } from '../../src/lib/currencyMath';
 import { timeAgoPhrase } from '../../src/lib/format';
@@ -45,7 +47,7 @@ export default function CurrencyScreen() {
         mode="outlined"
         label={`Amount in ${from}`}
         value={amount}
-        onChangeText={t => setAmount(t.replace(/[^0-9.]/g, ''))}
+        onChangeText={t => setAmount(typedAmount(t))}
         keyboardType="decimal-pad"
         style={{ fontSize: 22 }}
       />

@@ -1,9 +1,11 @@
 import { amountProblem } from '../../lib/momentMoney';
+import { typedAmount } from '../../lib/amountInput';
 import { capitalizeWords } from '../../lib/names';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, HelperText, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, HelperText, Switch, Text } from 'react-native-paper';
+import { TextInput } from '../../ui/TextInput';
 import type { Destination } from '../../content/destinations';
 import { TRIP_TYPES } from '../../content/tripTypes';
 import { useCanConnect } from '../../context/AuthContext';
@@ -231,7 +233,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                 mode="outlined"
                 label={`Expected budget (${v.currency}, optional)`}
                 value={v.budget}
-                onChangeText={t => set({ budget: t.replace(/[^0-9.]/g, '') })}
+                onChangeText={t => set({ budget: typedAmount(t) })}
                 keyboardType="decimal-pad"
                 error={budgetInvalid}
                 maxLength={14}
@@ -274,7 +276,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                       : 'Sign in to find travellers heading the same way.'}
                   </Text>
                 </View>
-                <Switch value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
+                <Switch accessibilityLabel="Open to meet travellers" value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
               </View>
               {v.openToMeet && canConnect && (!v.startsOn || !v.destinationMatch) ? (
                 <HelperText type="info">Tip: pick a listed destination and add dates so we can match you.</HelperText>
@@ -377,7 +379,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         mode="outlined"
         label={`Expected budget (${v.currency}, optional)`}
         value={v.budget}
-        onChangeText={t => set({ budget: t.replace(/[^0-9.]/g, '') })}
+        onChangeText={t => set({ budget: typedAmount(t) })}
         keyboardType="decimal-pad"
         error={budgetInvalid}
         maxLength={14}
@@ -419,7 +421,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                   : 'Sign in to find travellers heading the same way.'}
               </Text>
             </View>
-            <Switch value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
+            <Switch accessibilityLabel="Open to meet travellers" value={v.openToMeet && canConnect} onValueChange={o => set({ openToMeet: o })} disabled={!canConnect} />
           </View>
           {v.openToMeet && canConnect && (!v.startsOn || !v.destinationMatch) ? (
             <HelperText type="info">Tip: pick a listed destination and add dates so we can match you.</HelperText>

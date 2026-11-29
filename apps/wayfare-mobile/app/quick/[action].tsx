@@ -6,6 +6,7 @@ import { journeysOnly } from '../../src/lib/everyday';
 import { listTrips } from '../../src/lib/localDb';
 import { loadPins } from '../../src/lib/pins';
 import { quickTarget } from '../../src/lib/quickActions';
+import { useToast } from '../../src/context/ToastContext';
 import { useAppTheme } from '../../src/theme';
 
 /**
@@ -17,6 +18,7 @@ export default function QuickAction() {
   const { action, trip } = useLocalSearchParams<{ action: string; trip?: string }>();
   const { user, guest, offlineMode, loading, journalReady } = useAuth();
   const canStartJourney = useCanStartJourney();
+  const toast = useToast();
 
   useEffect(() => {
     if (loading || !journalReady) return;
@@ -28,7 +30,9 @@ export default function QuickAction() {
       }
       const [trips, pins] = await Promise.all([listTrips().then(journeysOnly), loadPins(user?.id ?? 'guest')]);
       if (!live) return;
-      router.replace(quickTarget(String(action), trips, { pins, canStartJourney, tripId: trip ?? null }) as never);
+      const target = quickTarget(String(action), trips, { pins, canStartJourney, tripId: trip ?? null });
+      if (action === 'record' && !target.startsWith('/trip/')) toast('No journey is on the road. Open a journey to record a voice note.');
+      router.replace(target as never);
     })().catch(() => router.replace('/(tabs)'));
     return () => {
       live = false;

@@ -13,7 +13,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { ActivityIndicator, Button, Dialog, IconButton, Portal, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MomentPhotos } from '../../src/components/MomentPhotos';

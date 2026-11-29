@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { Text, TextInput } from 'react-native-paper';
+import { Text } from 'react-native-paper';
+import { TextInput } from '../src/ui/TextInput';
 import { formatDay, toDayString } from '../src/lib/format';
 import { searchJournal } from '../src/lib/journalSearch';
 import { listAllEntries, listTrips, type LocalEntry, type LocalTrip } from '../src/lib/localDb';

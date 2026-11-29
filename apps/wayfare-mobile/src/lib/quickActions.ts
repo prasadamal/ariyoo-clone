@@ -6,7 +6,7 @@ export type QuickAction = 'moment' | 'record' | 'moments' | 'notes' | 'journey' 
 export const QUICK_ACTIONS: readonly QuickAction[] = ['moment', 'record', 'moments', 'notes', 'journey', 'trip'];
 
 /**
- * moment/record: the journey you're on (ready to write, or recording), else today's diary page.
+ * moment/record: the journey you're on (ready to write, or recording); with none, a moment goes to today's diary page and record to Journeys.
  * moments: that journey's moments (or the last one you finished). notes: the journey you're on or
  * the next one. journey: a new journey (sign-up first for guests). trip: that journey.
  */
@@ -21,7 +21,8 @@ export function quickTarget<T extends DatedTrip>(
     case 'moment':
       return ongoing ? `/trip/${ongoing.id}?start=compose` : diary;
     case 'record':
-      return ongoing ? `/trip/${ongoing.id}?start=record` : `${diary}?start=record`;
+      // The diary has no voice notes: with no journey on the road the shortcut opens Journeys (and says why).
+      return ongoing ? `/trip/${ongoing.id}?start=record` : '/(tabs)';
     case 'moments': {
       const t = ongoing ?? completed ?? upcoming;
       return t ? `/trip/${t.id}` : diary;
