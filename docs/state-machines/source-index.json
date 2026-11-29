@@ -3186,27 +3186,23 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 82,
+          "line": 80,
           "text": "const [v, setV] = useState<TripFormValues>(initial);"
         },
         {
-          "line": 83,
+          "line": 81,
           "text": "const [titleTouched, setTitleTouched] = useState(!!initial.title);"
         },
         {
-          "line": 84,
-          "text": "const [contactError, setContactError] = useState<string | null>(null);"
-        },
-        {
-          "line": 85,
+          "line": 82,
           "text": "const [more, setMore] = useState(false);"
         },
         {
-          "line": 87,
+          "line": 84,
           "text": "const [customType, setCustomType] = useState<string | null>("
         },
         {
-          "line": 456,
+          "line": 413,
           "text": "const [busy, setBusy] = useState(false);"
         }
       ]

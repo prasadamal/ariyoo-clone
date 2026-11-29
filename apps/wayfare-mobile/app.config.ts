@@ -58,7 +58,6 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         NSCameraUsageDescription: 'Wayfare uses the camera to take photos for your journal moments and trip covers.',
         NSMicrophoneUsageDescription: 'Wayfare records voice notes for your journal when you tap the microphone.',
         NSFaceIDUsageDescription: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.',
-        NSContactsUsageDescription: 'Wayfare reads the contact you pick so you can add them as a travel companion.',
         ITSAppUsesNonExemptEncryption: false,
       },
       // "Required reason" API declarations, merged from the PrivacyInfo.xcprivacy files of React Native
@@ -102,7 +101,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'android.permission.READ_MEDIA_AUDIO',
         'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
         'android.permission.SYSTEM_ALERT_WINDOW',
-        // Companions are picked from contacts (read only); Wayfare never writes contacts.
+        // Wayfare never reads or writes your contacts (companions are typed).
+        'android.permission.READ_CONTACTS',
         'android.permission.WRITE_CONTACTS',
         // "Add to calendar" opens your calendar app with the journey filled in; no calendar access.
         'android.permission.READ_CALENDAR',
@@ -226,8 +226,6 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           ],
         },
       ],
-      // Pick travel companions from your contacts (read only, asked when you tap the picker).
-      ['expo-contacts', { contactsPermission: 'Wayfare reads the contact you pick so you can add them as a travel companion.' }],
     ],
     experiments: { typedRoutes: true },
     extra: {

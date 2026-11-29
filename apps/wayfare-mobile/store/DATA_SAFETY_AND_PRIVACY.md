@@ -29,8 +29,7 @@ matching) are switched off in this release, so they are not declared.
 | App info and performance → Crash logs, Diagnostics | Yes | Optional (can be switched off) | Analytics | Crash reports with personal details removed |
 | Device or other IDs | Yes | Optional | App functionality, Analytics | Push token (if notifications are on); random install ID for usage counts |
 | Financial info | No | | | Expenses are notes the user types, not payment data; UPI payments happen in the user's own UPI app |
-| Contacts | Yes | Optional | App functionality | Only the name of a contact the user picks as a travel companion (Android contact picker); the rest of the address book is never read or uploaded |
-| Messages, Calendar, Web history, Health | No | | | "Add to calendar" hands the journey to the calendar app; Wayfare has no calendar access |
+| Contacts, Messages, Calendar, Web history, Health | No | | | "Add to calendar" hands the journey to the calendar app; Wayfare has no calendar access |
 
 For every row: **collected, not shared; processed ephemerally: No; data is encrypted in transit: Yes.**
 
