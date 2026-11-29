@@ -18,7 +18,34 @@ permissions:
   actions: read
 
 jobs:
+  # A push that also changes the app rebuilds the APK, and the APK workflow runs these same checks
+  # on the NEW APK. Running here too would test the previous APK against the new checks (and fail
+  # for no real reason), so this run only goes ahead when the push changed nothing but the checks.
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          app=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" \
+            | grep -vE '^(apps/wayfare-mobile/e2e/|\.github/workflows/wayfare-device-checks\.yml$)' | head -1 || true)
+          if [ -n "$app" ]; then
+            echo "The APK is being rebuilt by this push ($app changed); its workflow runs these checks on it."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   device:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

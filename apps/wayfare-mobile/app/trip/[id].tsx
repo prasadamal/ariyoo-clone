@@ -183,6 +183,7 @@ export default function TripDetailScreen() {
       if (!photo) return;
       await setTripCover(trip.id, await persistCoverPhoto(photo.uri, photo));
       await load();
+      toast('Cover photo set. It stays on this phone (your moments and their photos are backed up).');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not change the cover photo');
     }

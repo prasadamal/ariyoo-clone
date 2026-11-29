@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendNote, linkParts, sharedMedia, sharedText, shareTargets } from '../shareInRules';
+import { appendNote, heldClips, linkParts, sharedMedia, sharedText, shareTargets } from '../shareInRules';
 
 test('shared text keeps the words, adds the page title before a bare link', () => {
   assert.equal(sharedText({ text: 'Look at this cafe https://x.com/a', webUrl: 'https://x.com/a' }), 'Look at this cafe https://x.com/a');
@@ -10,7 +10,11 @@ test('shared text keeps the words, adds the page title before a bare link', () =
 
 test('only photos and clips come along', () => {
   const files = [{ path: 'a.jpg', mimeType: 'image/jpeg' }, { path: 'b.mp4', mimeType: 'video/mp4' }, { path: 'c.pdf', mimeType: 'application/pdf' }];
-  assert.deepEqual(sharedMedia({ files }).map(f => f.path), ['a.jpg', 'b.mp4']);
+  assert.deepEqual(sharedMedia({ files }, true).map(f => f.path), ['a.jpg', 'b.mp4']);
+  // Video on hold: only the photo comes through, and the clip is counted so the screen can say so.
+  assert.deepEqual(sharedMedia({ files }, false).map(f => f.path), ['a.jpg']);
+  assert.equal(heldClips({ files }, false), 1);
+  assert.equal(heldClips({ files }, true), 0);
 });
 
 test('journeys you are on come first, then upcoming, then finished, everyday last', () => {
