@@ -1443,7 +1443,7 @@
       "evidence": [
         {
           "line": 7,
-          "text": "import { useEffect, useRef, useState } from 'react';"
+          "text": "import { useEffect, useRef, useState, type ComponentRef } from 'react';"
         },
         {
           "line": 27,
@@ -1454,47 +1454,47 @@
           "text": "const [username, setUsername] = useState('');"
         },
         {
-          "line": 32,
+          "line": 34,
           "text": "const [editingUsername, setEditingUsername] = useState(false);"
         },
         {
-          "line": 33,
+          "line": 35,
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
         },
         {
-          "line": 34,
+          "line": 36,
           "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
         },
         {
-          "line": 35,
+          "line": 37,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 36,
+          "line": 38,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 37,
+          "line": 39,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 38,
+          "line": 40,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 39,
+          "line": 41,
           "text": "const [confirmEmail, setConfirmEmail] = useState<string | null>(null);"
         },
         {
-          "line": 41,
+          "line": 43,
           "text": "const [adult, setAdult] = useState(false);"
         },
         {
-          "line": 61,
+          "line": 63,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 210,
+          "line": 216,
           "text": "<Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />"
         }
       ]
@@ -2398,15 +2398,15 @@
           "text": "const [pending, setPending] = useState<number | null>(null);"
         },
         {
-          "line": 75,
+          "line": 77,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 83,
+          "line": 85,
           "text": "const timer = setInterval(() => {"
         },
         {
-          "line": 101,
+          "line": 110,
           "text": "<SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, syncNow, refreshPending }}>"
         }
       ]
@@ -3186,27 +3186,23 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 82,
+          "line": 80,
           "text": "const [v, setV] = useState<TripFormValues>(initial);"
         },
         {
-          "line": 83,
+          "line": 81,
           "text": "const [titleTouched, setTitleTouched] = useState(!!initial.title);"
         },
         {
-          "line": 84,
-          "text": "const [contactError, setContactError] = useState<string | null>(null);"
-        },
-        {
-          "line": 85,
+          "line": 82,
           "text": "const [more, setMore] = useState(false);"
         },
         {
-          "line": 87,
+          "line": 84,
           "text": "const [customType, setCustomType] = useState<string | null>("
         },
         {
-          "line": 456,
+          "line": 413,
           "text": "const [busy, setBusy] = useState(false);"
         }
       ]
@@ -5182,6 +5178,15 @@
         {
           "line": 182,
           "text": "execute format('create policy social_off_insert on public.%I as restrictive for insert to anon, authenticated with check (false)', t);"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261129090000_rls_auth_once_per_query.sql",
+      "evidence": [
+        {
+          "line": 22,
+          "text": "if new_check is not null then stmt := stmt || format(' with check (%s)', new_check); end if;"
         }
       ]
     }

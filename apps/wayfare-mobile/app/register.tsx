@@ -4,7 +4,7 @@ import { signInWithGoogle } from '../src/lib/googleSignIn';
 import { GoogleButton, OrLine } from '../src/ui/GoogleButton';
 import { Icon } from '../src/ui/Icon';
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
@@ -29,6 +29,8 @@ export default function RegisterScreen() {
   const usernameFocused = useRef(false);
   // Suggested from your name until you change it yourself; after that it's never replaced.
   const usernameTouched = useRef(false);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [editingUsername, setEditingUsername] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');
@@ -142,7 +144,7 @@ export default function RegisterScreen() {
           By continuing with Google you confirm you are 18 or older and agree to the {legal}.
         </Text>
         <OrLine text="or with email" />
-        <TextInput mode="outlined" label="Your name" value={displayName} onChangeText={t => setDisplayName(capitalizeWords(t))} autoComplete="name" maxLength={60} error={displayName.length > 0 && displayName.trim().length < 2} />
+        <TextInput mode="outlined" label="Your name" value={displayName} onChangeText={t => setDisplayName(capitalizeWords(t))} autoComplete="name" maxLength={60} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} error={displayName.length > 0 && displayName.trim().length < 2} />
         {displayName.length > 0 && displayName.trim().length < 2 ? <HelperText type="error" style={{ marginTop: -10 }}>At least 2 letters</HelperText> : null}
         <TextInput
           mode="outlined"
@@ -152,10 +154,14 @@ export default function RegisterScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           autoComplete="email"
+          ref={emailRef}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
           error={email.length > 3 && !/.+@.+\..+/.test(email)}
         />
         {email.length > 3 && !/.+@.+\..+/.test(email) ? <HelperText type="error" style={{ marginTop: -10 }}>That doesn't look like an email address</HelperText> : null}
-        <TextInput mode="outlined" label="Password (8+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" />
+        <TextInput mode="outlined" label="Password (8+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" ref={passwordRef} />
         {password.length > 0 && password.length < 8 ? <HelperText type="error" style={{ marginTop: -10 }}>{8 - password.length} more character{8 - password.length === 1 ? '' : 's'} needed</HelperText> : null}
         {showUsernameField ? (
           <View>

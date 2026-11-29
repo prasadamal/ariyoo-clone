@@ -1,4 +1,4 @@
-// Plain rules for the calendar and contacts helpers (tested; no native code here).
+// Plain rules for the calendar helper (tested; no native code here).
 
 export type CalendarTrip = { title: string; starts_on: string | null; ends_on: string | null; destination?: string | null; notes?: string | null };
 
@@ -17,13 +17,4 @@ export function calendarEventFor(trip: CalendarTrip) {
     location: trip.destination?.trim() || undefined,
     notes: trip.ends_on ? 'Planned in Wayfare' : 'Planned in Wayfare (no end date yet)',
   };
-}
-
-/** Adds a picked name to the comma-separated companions, once, within the field's length. */
-export function addCompanion(current: string, name: string, maxLength = 200): string {
-  const clean = name.trim();
-  const list = current.split(',').map(s => s.trim()).filter(Boolean);
-  if (!clean || list.some(n => n.toLowerCase() === clean.toLowerCase())) return list.join(', ');
-  const next = [...list, clean].join(', ');
-  return next.length > maxLength ? list.join(', ') : next;
 }

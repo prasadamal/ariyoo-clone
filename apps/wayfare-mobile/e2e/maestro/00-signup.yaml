@@ -16,14 +16,30 @@ name: Sign up (a throwaway account made for this run; deleted at the end)
 - extendedWaitUntil:
     visible: "Your name"
     timeout: 20000
+# The Google button sits on top, so with the keyboard up the next box can be off screen:
+# close the keyboard after each box and scroll to the next one before tapping it.
 - tapOn: "Your name"
 - inputText: ${CI_NAME}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Email"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Email"
 - inputText: ${CI_EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Password.*"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Password.*"
 - inputText: ${CI_PASS}
 # The username is suggested from the name; change it to this run's one.
 - hideKeyboard
+- scrollUntilVisible:
+    element: "Your username:.*"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Your username:.*"
 - tapOn:
     id: "username"
