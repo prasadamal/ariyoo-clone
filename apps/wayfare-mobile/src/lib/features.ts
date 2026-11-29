@@ -7,6 +7,10 @@ export const SOCIAL_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_SOCIAL === '1';
 // for this version. Turn it back on with EXPO_PUBLIC_WAYFARE_CREW=1; nothing was deleted.
 export const CREW_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_CREW === '1';
 
+// Video clips in moments are on hold for this version: no recording, picking or sharing clips in.
+// Clips added before stay and play. EXPO_PUBLIC_WAYFARE_VIDEO=1 turns adding them back on.
+export const VIDEO_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1';
+
 /** Screens that only exist for crew (invite links). */
 export const CREW_ROUTES = new Set(['invite']);
 

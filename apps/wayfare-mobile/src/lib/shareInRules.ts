@@ -1,4 +1,5 @@
 // Plain rules for things shared into Wayfare from other apps (tested; no native code here).
+import { VIDEO_ENABLED } from './features';
 import { tripStatus } from './tripList';
 
 export type SharedIn = {
@@ -20,9 +21,14 @@ export function sharedText(s: SharedIn): string {
   return out.slice(0, MAX_SHARED_TEXT);
 }
 
-/** Photos and clips that came along (anything else, like PDFs, is left out). */
-export function sharedMedia(s: SharedIn) {
-  return (s.files ?? []).filter(f => /^(image|video)\//.test(f.mimeType ?? ''));
+/** Photos (and clips, while video is on) that came along; anything else, like PDFs, is left out. */
+export function sharedMedia(s: SharedIn, videos = VIDEO_ENABLED) {
+  return (s.files ?? []).filter(f => (videos ? /^(image|video)\// : /^image\//).test(f.mimeType ?? ''));
+}
+
+/** Clips that came along but can't be kept while video is on hold. */
+export function heldClips(s: SharedIn, videos = VIDEO_ENABLED) {
+  return videos ? 0 : (s.files ?? []).filter(f => /^video\//.test(f.mimeType ?? '')).length;
 }
 
 type TripLike = { id: string; title: string; status: string; starts_on: string | null; ends_on: string | null; trip_type?: string | null; updated_at?: string | null };

@@ -178,8 +178,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'expo-share-intent',
         {
           disableIOS: true,
-          androidIntentFilters: ['text/*', 'image/*', 'video/*'],
-          androidMultiIntentFilters: ['image/*', 'video/*'],
+          // Video clips are on hold (EXPO_PUBLIC_WAYFARE_VIDEO=1 brings them back): Wayfare isn't
+          // offered in the share menu for videos.
+          androidIntentFilters: ['text/*', 'image/*', ...(process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1' ? ['video/*'] : [])],
+          androidMultiIntentFilters: ['image/*', ...(process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1' ? ['video/*'] : [])],
         },
       ],
       // Long-press the app icon: New moment, Start a journey, Voice note, Trip notes.

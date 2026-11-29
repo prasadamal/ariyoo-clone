@@ -7,7 +7,7 @@ account's email and password in the credential fields there (never in this repos
 
 | Account | Email | Purpose |
 | --- | --- | --- |
-| Reviewer | `demo.traveller@example.com` | Twelve journeys with moments, photos, voice notes, plans, packing, expenses and routes |
+| Reviewer | `demo.traveller@example.com` | Fifteen journeys with moments, photos, voice notes, plans, packing, expenses and routes |
 
 ## Notes for the reviewer
 

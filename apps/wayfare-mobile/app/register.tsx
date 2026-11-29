@@ -143,7 +143,7 @@ export default function RegisterScreen() {
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -6, marginBottom: 6 }}>
           <Icon name="cloud-check-outline" size={18} color={colors.primary} />
-          <Text style={{ color: colors.muted, flex: 1 }}>Free. Your diary comes with you, backed up.</Text>
+          <Text style={{ color: colors.muted, flex: 1 }}>Free. Your moments, photos and voice notes are backed up.</Text>
         </View>
         {backupNotice ? <Notice text={backupNotice} icon="notebook-outline" /> : null}
         <GoogleButton onPress={google} busy={googleBusy} />

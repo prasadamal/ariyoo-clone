@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
 import { holdLock } from '../../lib/lockHold';
 import { exifTakenAt } from '../../lib/photoTime';
+import { VIDEO_ENABLED } from '../../lib/features';
 import { MAX_VIDEO_SECONDS } from '../../lib/videoRules';
 
 /**
@@ -62,6 +63,8 @@ async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPho
  * soon as a source is chosen, so the screen can show it's busy while the phone hands the photos over.
  */
 export function pickPhotos(multiple = true, onPicking?: () => void, opts: { videos?: boolean } = {}): Promise<PickedPhoto[]> {
+  // Video clips are on hold for this version: the picker offers photos only.
+  opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>) => () => { onPicking?.(); fn().then(resolve, reject); };
     Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? 'Video clips stay on this phone (they are not backed up).' : undefined, [
