@@ -20,9 +20,11 @@ import { Screen } from '../src/ui/Screen';
 const LOGO = require('../assets/logo-mark.png');
 
 export default function RegisterScreen() {
-  const { signUp } = useAuth();
+  const { signUp, continueAsGuest } = useAuth();
   // Opened by "Start a journey" while journaling without an account.
-  const { reason } = useLocalSearchParams<{ reason?: string }>();
+  const { reason, email: emailParam } = useLocalSearchParams<{ reason?: string; email?: string }>();
+  // Google first; the email form opens from "Use email instead" (or /register?email=1).
+  const [useEmail, setUseEmail] = useState(emailParam === '1');
   const { colors } = useAppTheme();
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -89,12 +91,17 @@ export default function RegisterScreen() {
       <Screen>
         <EmptyState
           icon="email-check-outline"
-          title="Check your inbox"
-          body={`We sent a confirmation link to ${confirmEmail}. Open it on this phone, then sign in.`}
+          title="Check your email"
+          body={`We sent a confirmation link to ${confirmEmail}. Open it on this phone, then sign in.\n\nNot there in a few minutes? Look in Spam or Promotions.`}
         />
-        <Link href="/login" asChild>
-          <Button mode="contained">Go to sign in</Button>
+        <Link href="/login?email=1" asChild>
+          <Button mode="contained" contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+            Back to sign in
+          </Button>
         </Link>
+        <Button style={{ marginTop: 8 }} onPress={() => setConfirmEmail(null)}>
+          Wrong email? Start again
+        </Button>
       </Screen>
     );
   }
@@ -143,89 +150,103 @@ export default function RegisterScreen() {
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: -4 }}>
           By continuing with Google you confirm you are 18 or older and agree to the {legal}.
         </Text>
-        <OrLine text="or with email" />
-        <TextInput mode="outlined" label="Your name" value={displayName} onChangeText={t => setDisplayName(capitalizeWords(t))} autoComplete="name" maxLength={60} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} error={displayName.length > 0 && displayName.trim().length < 2} />
-        {displayName.length > 0 && displayName.trim().length < 2 ? <HelperText type="error" style={{ marginTop: -10 }}>At least 2 letters</HelperText> : null}
-        <TextInput
-          mode="outlined"
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          autoComplete="email"
-          ref={emailRef}
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          error={email.length > 3 && !/.+@.+\..+/.test(email)}
-        />
-        {email.length > 3 && !/.+@.+\..+/.test(email) ? <HelperText type="error" style={{ marginTop: -10 }}>That doesn't look like an email address</HelperText> : null}
-        <TextInput mode="outlined" label="Password (8+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" ref={passwordRef} />
-        {password.length > 0 && password.length < 8 ? <HelperText type="error" style={{ marginTop: -10 }}>{8 - password.length} more character{8 - password.length === 1 ? '' : 's'} needed</HelperText> : null}
-        {showUsernameField ? (
-          <View>
-            <TextInput
-              mode="outlined"
-              label="Username"
-              value={username}
-              onChangeText={t => {
-                // Only typing changes the username: the phone's autofill (filling the email) must not.
-                if (!usernameFocused.current) return;
-                usernameTouched.current = true;
-                setUsername(normalizeUsername(t));
-              }}
-              onFocus={() => (usernameFocused.current = true)}
-              onBlur={() => (usernameFocused.current = false)}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              importantForAutofill="no"
-              textContentType="none"
-              maxLength={24}
-              autoFocus={editingUsername}
-              testID="username"
-              left={<TextInput.Affix text="@" />}
-            />
-            <HelperText type={usernameState === 'taken' || usernameState === 'invalid' ? 'error' : 'info'} visible>
-              {usernameState === 'taken'
-                ? 'That username is taken'
-                : usernameState === 'invalid'
-                  ? '3–24 characters: letters, numbers, dots, underscores'
-                  : usernameState === 'ok'
-                    ? '✓ Available'
-                    : usernameState === 'checking'
-                      ? 'Checking…'
-                      : 'People use it to add you to a trip'}
-            </HelperText>
-          </View>
-        ) : username ? (
-          <Pressable onPress={() => setEditingUsername(true)} accessibilityRole="button" accessibilityLabel={`Your username: ${username}. Change`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
-            <Text style={{ color: colors.muted }}>Your username:</Text>
-            <Text style={{ fontWeight: '800' }}>@{username}</Text>
-            {usernameState === 'ok' ? <Icon name="check-circle" size={16} color={colors.success ?? colors.primary} /> : usernameState === 'checking' ? <Text style={{ color: colors.muted }}>…</Text> : null}
-            <Text style={{ color: colors.primary, fontWeight: '700' }}> · change</Text>
+        {useEmail ? (
+          <>
+          <OrLine text="or with email" />
+          <TextInput mode="outlined" label="Your name" value={displayName} onChangeText={t => setDisplayName(capitalizeWords(t))} autoComplete="name" maxLength={60} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} error={displayName.length > 0 && displayName.trim().length < 2} />
+          {displayName.length > 0 && displayName.trim().length < 2 ? <HelperText type="error" style={{ marginTop: -10 }}>At least 2 letters</HelperText> : null}
+          <TextInput
+            mode="outlined"
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+            ref={emailRef}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            error={email.length > 3 && !/.+@.+\..+/.test(email)}
+          />
+          {email.length > 3 && !/.+@.+\..+/.test(email) ? <HelperText type="error" style={{ marginTop: -10 }}>That doesn't look like an email address</HelperText> : null}
+          <TextInput mode="outlined" label="Password (8+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" ref={passwordRef} />
+          {password.length > 0 && password.length < 8 ? <HelperText type="error" style={{ marginTop: -10 }}>{8 - password.length} more character{8 - password.length === 1 ? '' : 's'} needed</HelperText> : null}
+          {showUsernameField ? (
+            <View>
+              <TextInput
+                mode="outlined"
+                label="Username"
+                value={username}
+                onChangeText={t => {
+                  // Only typing changes the username: the phone's autofill (filling the email) must not.
+                  if (!usernameFocused.current) return;
+                  usernameTouched.current = true;
+                  setUsername(normalizeUsername(t));
+                }}
+                onFocus={() => (usernameFocused.current = true)}
+                onBlur={() => (usernameFocused.current = false)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                textContentType="none"
+                maxLength={24}
+                autoFocus={editingUsername}
+                testID="username"
+                left={<TextInput.Affix text="@" />}
+              />
+              <HelperText type={usernameState === 'taken' || usernameState === 'invalid' ? 'error' : 'info'} visible>
+                {usernameState === 'taken'
+                  ? 'That username is taken'
+                  : usernameState === 'invalid'
+                    ? '3–24 characters: letters, numbers, dots, underscores'
+                    : usernameState === 'ok'
+                      ? '✓ Available'
+                      : usernameState === 'checking'
+                        ? 'Checking…'
+                        : 'People use it to add you to a trip'}
+              </HelperText>
+            </View>
+          ) : username ? (
+            <Pressable onPress={() => setEditingUsername(true)} accessibilityRole="button" accessibilityLabel={`Your username: ${username}. Change`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
+              <Text style={{ color: colors.muted }}>Your username:</Text>
+              <Text style={{ fontWeight: '800' }}>@{username}</Text>
+              {usernameState === 'ok' ? <Icon name="check-circle" size={16} color={colors.success ?? colors.primary} /> : usernameState === 'checking' ? <Text style={{ color: colors.muted }}>…</Text> : null}
+              <Text style={{ color: colors.primary, fontWeight: '700' }}> · change</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => setAdult(v => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: adult }}
+            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginLeft: -8 }}
+          >
+            <Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />
+            <Text style={{ flex: 1, marginTop: 8, fontSize: 13, lineHeight: 18 }}>I am 18 or older and agree to the {legal}.</Text>
           </Pressable>
+          <Button mode="contained" onPress={submit} loading={loading} disabled={!valid || loading} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+            {reason === 'journey' ? 'Create account and back up' : 'Sign up with email'}
+          </Button>
+          </>
         ) : null}
-        <Pressable
-          onPress={() => setAdult(v => !v)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: adult }}
-          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginLeft: -8 }}
-        >
-          <Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />
-          <Text style={{ flex: 1, marginTop: 8, fontSize: 13, lineHeight: 18 }}>I am 18 or older and agree to the {legal}.</Text>
-        </Pressable>
         {error ? <Notice tone="error" text={error} /> : null}
-        <Button mode="contained" onPress={submit} loading={loading} disabled={!valid || loading} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
-          {reason === 'journey' ? 'Create account and back up' : 'Sign up with email'}
-        </Button>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+      </View>
+      <View style={{ marginTop: 36, gap: 4, alignItems: 'center' }}>
+        {reason === 'journey' ? null : (
+          <Button mode="outlined" onPress={continueAsGuest} icon="notebook-outline" style={{ alignSelf: 'stretch', borderRadius: 24, borderColor: colors.border }} contentStyle={{ height: 46 }}>
+            Just journal for now (no account)
+          </Button>
+        )}
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 6 }}>
           <Text style={{ color: colors.muted }}>Already have an account?</Text>
           <Link href="/login" asChild>
             <Button compact>Sign in</Button>
           </Link>
         </View>
+        <Button compact textColor={colors.muted} onPress={() => setUseEmail(v => !v)} labelStyle={{ fontSize: 13, textDecorationLine: 'underline' }}>
+          {useEmail ? 'Hide email sign-up' : 'Use email instead'}
+        </Button>
       </View>
     </Screen>
   );
