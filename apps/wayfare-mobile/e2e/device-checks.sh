@@ -23,6 +23,10 @@ crashlog() {  # after a failed step: why the app died or misbehaved (native cras
   if grep -qE "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)|AndroidRuntime: Process: $PKG|Force finishing activity $PKG|Process $PKG.*has died" "$OUT/logcat-$1.txt"; then
     grep -B2 -A14 -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)" "$OUT/logcat-$1.txt" | head -50 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
     grep -E "Process $PKG.*has died|Force finishing activity $PKG" "$OUT/logcat-$1.txt" | tail -3 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
+    # No Java crash? Then say what closed it: a native crash, the system, or the app finishing itself.
+    grep -B40 -m1 "Force finishing activity $PKG" "$OUT/logcat-$1.txt" \
+      | grep -E "Fatal signal|libc|DEBUG|ActivityTaskManager|ActivityManager|ReactNativeJS|BiometricPrompt|KeyguardManager|$PKG" \
+      | grep -v "Force finishing" | tail -15 | sed 's/^/    | before: /' | tee -a "$SUM" > /dev/null
   else
     say "    (no crash in logcat)"
   fi
