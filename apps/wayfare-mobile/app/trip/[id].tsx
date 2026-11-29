@@ -43,7 +43,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
 import { TabStrip, type TabItem } from '../../src/ui/TabStrip';
-import { SOCIAL_ENABLED } from '../../src/lib/features';
+import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { BudgetBar } from '../../src/ui/BudgetBar';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { splitSpend } from '../../src/lib/currencyMath';
@@ -168,7 +168,7 @@ export default function TripDetailScreen() {
   const canEdit = canEditTrip(trip);
   const everyday = isEverydayTrip(trip);
   // Members only look, so no route recording; the everyday journal is never shared.
-  const tabs = ALL_TABS.filter(t => !(t.value === 'route' && !canEdit) && !(t.value === 'crew' && everyday));
+  const tabs = ALL_TABS.filter(t => !(t.value === 'route' && !canEdit) && !(t.value === 'crew' && (everyday || !CREW_ENABLED)));
   const crewNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, p.username ? `@${p.username}` : personName(p)]));
   // Budget: crew members by name, and every name that means the viewer.
   const authorNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, personName(p)]));
@@ -284,7 +284,7 @@ export default function TripDetailScreen() {
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginRight: 10 }}>
-          {everyday ? null : (
+          {everyday || !CREW_ENABLED ? null : (
             <CoverButton
               icon={shared ? 'account-group' : 'account-plus-outline'}
               label={shared ? `Crew, ${trip.crew_count} people` : 'Add crew'}
@@ -510,7 +510,7 @@ export default function TripDetailScreen() {
       {tab === 'pack' ? <PackingTab trip={trip} onChanged={load} /> : null}
       {tab === 'budget' ? <BudgetTab trip={trip} onChanged={load} readOnly={!canEdit} authorNames={authorNames} myNames={myNames} /> : null}
       {tab === 'route' && canEdit ? <RouteTab trip={trip} onChanged={load} /> : null}
-      {tab === 'crew' && !everyday ? (
+      {tab === 'crew' && !everyday && CREW_ENABLED ? (
         <>
           <TripCrew trip={trip} onChanged={load} onCrew={setCrew} />
           {SOCIAL_ENABLED ? <CrewTab trip={trip} onChanged={load} /> : null}

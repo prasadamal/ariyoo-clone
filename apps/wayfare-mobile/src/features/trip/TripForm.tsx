@@ -22,7 +22,7 @@ import { TripCover } from '../../ui/TripCover';
 import { coverArtFor } from '../../ui/coverArt';
 import { Icon } from '../../ui/Icon';
 import { PlaceField } from '../../ui/PlaceField';
-import { SOCIAL_ENABLED } from '../../lib/features';
+import { CREW_ENABLED, SOCIAL_ENABLED } from '../../lib/features';
 
 export type TripFormValues = {
   title: string;
@@ -181,21 +181,25 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
               paddingVertical: 6,
             }}
           >
-            <Text style={{ color: colors.muted, flex: 1 }}>{more ? 'Less' : 'More: companions, currency, budget'}</Text>
+            <Text style={{ color: colors.muted, flex: 1 }}>{more ? 'Less' : CREW_ENABLED ? 'More: companions, currency, budget' : 'More: currency, budget'}</Text>
             <Icon name={more ? 'chevron-up' : 'chevron-right'} size={20} color={colors.muted} />
           </Pressable>
           {more ? (
             <>
-              <TextInput
-                mode="outlined"
-                label="Travelling with"
-                placeholder="Arif, Neha"
-                value={v.companions}
-                onChangeText={t => set({ companions: capitalizeWords(t) })}
-                maxLength={200}
-                left={<TextInput.Icon icon="account-multiple-outline" />}
-              />
-              <Text style={{ color: colors.muted, fontSize: 12, marginTop: -6 }}>Names, separated by commas. Used to split costs in Budget.</Text>
+              {CREW_ENABLED ? (
+                <>
+                  <TextInput
+                    mode="outlined"
+                    label="Travelling with"
+                    placeholder="Arif, Neha"
+                    value={v.companions}
+                    onChangeText={t => set({ companions: capitalizeWords(t) })}
+                    maxLength={200}
+                    left={<TextInput.Icon icon="account-multiple-outline" />}
+                  />
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: -6 }}>Names, separated by commas. Used to split costs in Budget.</Text>
+                </>
+              ) : null}
               <Text style={{ fontWeight: '600', marginTop: 4 }}>Trip currency</Text>
               <ChipSelect
                 scroll
@@ -320,16 +324,20 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
       ) : null}
       <DateRangeField startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} />
       {datesInvalid ? <HelperText type="error">The end date is before the start date.</HelperText> : null}
-      <TextInput
-        mode="outlined"
-        label="Travelling with"
-        placeholder="Arif, Neha"
-        value={v.companions}
-        onChangeText={t => set({ companions: capitalizeWords(t) })}
-        maxLength={200}
-        left={<TextInput.Icon icon="account-multiple-outline" />}
-      />
-      <Text style={{ color: colors.muted, fontSize: 12, marginTop: -6 }}>Names, separated by commas. Used to split costs in Budget.</Text>
+      {CREW_ENABLED ? (
+        <>
+          <TextInput
+            mode="outlined"
+            label="Travelling with"
+            placeholder="Arif, Neha"
+            value={v.companions}
+            onChangeText={t => set({ companions: capitalizeWords(t) })}
+            maxLength={200}
+            left={<TextInput.Icon icon="account-multiple-outline" />}
+          />
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: -6 }}>Names, separated by commas. Used to split costs in Budget.</Text>
+        </>
+      ) : null}
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Trip currency</Text>
       <ChipSelect scroll options={POPULAR_CURRENCIES.map(c => ({ value: c, label: c }))} value={v.currency} onChange={c => set({ currency: c })} />
       <TextInput

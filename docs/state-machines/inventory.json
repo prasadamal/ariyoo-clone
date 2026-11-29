@@ -180,9 +180,9 @@
     {
       "id": "W23",
       "flow": "Crew invitation / membership",
-      "sources": "`src/features/trip/CrewTab.tsx`, `app/join/[code].tsx`, connect migration",
+      "sources": "`src/features/trip/CrewTab.tsx`, `src/features/trip/TripCrew.tsx`, `app/invite/[token].tsx`, `app/join/[code].tsx`, connect migration",
       "transitions": "invite unknown → validated → joined / rejected; member → left/removed",
-      "decision": "Server capacity, roles and membership checks remain authoritative. Keep.",
+      "decision": "**On hold this version** (`CREW_ENABLED` off in `src/lib/features.ts`): no Crew tab or cover button, no companions box, no split / Settle up, invite links blocked by the route guard. Server checks stay authoritative. Keep.",
       "inventory": "WAYFARE.md"
     },
     {

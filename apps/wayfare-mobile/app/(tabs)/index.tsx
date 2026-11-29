@@ -25,7 +25,7 @@ import { useAppTheme } from '../../src/theme';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
-import { SOCIAL_ENABLED } from '../../src/lib/features';
+import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
@@ -363,8 +363,8 @@ export default function JourneysTab() {
                 title="Where to next?"
                 body={
                   canStart
-                    ? 'Start a journey to journal moments offline, plan each day, split costs and add your crew.'
-                    : 'Journeys need a free account: they back up, and you can plan each day, split costs and add your crew. Your diary works without one.'
+                    ? CREW_ENABLED ? 'Start a journey to journal moments offline, plan each day, split costs and add your crew.' : 'Start a journey to journal moments offline, plan each day and track what you spend.'
+                    : CREW_ENABLED ? 'Journeys need a free account: they back up, and you can plan each day, split costs and add your crew. Your diary works without one.' : 'Journeys need a free account: they back up, and you can plan each day and track spending. Your diary works without one.'
                 }
                 action={canStart ? 'Start a journey' : 'Create a free account'}
                 onAction={startJourney}
