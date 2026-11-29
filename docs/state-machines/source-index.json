@@ -2398,15 +2398,15 @@
           "text": "const [pending, setPending] = useState<number | null>(null);"
         },
         {
-          "line": 75,
+          "line": 77,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 83,
+          "line": 85,
           "text": "const timer = setInterval(() => {"
         },
         {
-          "line": 101,
+          "line": 110,
           "text": "<SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, syncNow, refreshPending }}>"
         }
       ]

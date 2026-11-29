@@ -4,7 +4,7 @@ import { isSupabaseConfigured } from '../config';
 import { countPendingSync } from '../lib/localDb';
 import { syncAll, type SyncResult } from '../lib/sync';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
-import { AUTO_SYNC_CHECK_MS, shouldAutoSync } from '../lib/syncRules';
+import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
 
 type Ctx = {
@@ -32,6 +32,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const sequence = useRef(0);
   const [pending, setPending] = useState<number | null>(null);
   const lastAuto = useRef(0);
+  // Grows after failed automatic syncs (see nextAutoSyncGap), back to a minute after a clean one.
+  const autoGap = useRef(AUTO_SYNC_MIN_GAP_MS);
 
   const refreshPending = useCallback(async () => {
     setPending(await countPendingSync().catch(() => null));
@@ -84,11 +86,18 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       void (async () => {
         const waiting = await countPendingSync().catch(() => 0);
         if (
-          !shouldAutoSync({ appState: AppState.currentState, syncing: inFlight.current != null, waiting, sinceLastAutoMs: Date.now() - lastAuto.current })
+          !shouldAutoSync({
+            appState: AppState.currentState,
+            syncing: inFlight.current != null,
+            waiting,
+            sinceLastAutoMs: Date.now() - lastAuto.current,
+            gapMs: autoGap.current,
+          })
         )
           return;
         lastAuto.current = Date.now();
-        void syncNow();
+        const result = await syncNow();
+        autoGap.current = nextAutoSyncGap(autoGap.current, !!result && result.errors.length === 0);
       })();
     }, AUTO_SYNC_CHECK_MS);
     return () => {
