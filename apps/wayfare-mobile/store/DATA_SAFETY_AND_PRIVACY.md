@@ -21,8 +21,8 @@ matching) are switched off in this release, so they are not declared.
 | Personal info → Email address | Yes | Required for an account | Account management | Sign-in; never shown to others |
 | Personal info → User IDs | Yes | Required for an account | App functionality | Username (used to add people to a journey) |
 | Personal info → Other info | Yes | Optional | App functionality | Bio, home region |
-| Photos and videos → Photos | Yes | Optional | App functionality | Photos added to moments, trip covers, profile photo |
-| Photos and videos → Videos | No | | | Video clips in moments stay on the phone and are never uploaded |
+| Photos and videos → Photos | Yes | Optional | App functionality | Photos added to moments (journey covers stay on the phone) |
+| Photos and videos → Videos | No | | | Adding video clips is switched off in this version; older clips stay on the phone and are never uploaded |
 | Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice notes |
 | App activity → Other user-generated content | Yes | Optional | App functionality | Journal text, plans, packing lists, expenses |
 | App activity → App interactions | Yes | Optional (can be switched off) | Analytics | Anonymous usage counts ("app opened", "moment added") |

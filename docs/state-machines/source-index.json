@@ -3755,7 +3755,7 @@
       "path": "apps/wayfare-mobile/src/lib/shareInRules.ts",
       "evidence": [
         {
-          "line": 28,
+          "line": 34,
           "text": "type TripLike = { id: string; title: string; status: string; starts_on: string | null; ends_on: string | null; trip_type?: string | null; updated_at?: string | null };"
         }
       ]

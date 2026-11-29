@@ -11,7 +11,7 @@ import { ensureEverydayTrip } from '../src/lib/everyday';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
-import { sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
+import { heldClips, sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
 import { tripStatus } from '../src/lib/tripList';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
@@ -37,6 +37,7 @@ export default function SharedIntoWayfare() {
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const media = sharedMedia(shareIntent);
+  const clipsLeftOut = heldClips(shareIntent);
 
   useFocusEffect(
     useCallback(() => {
@@ -145,10 +146,18 @@ export default function SharedIntoWayfare() {
       {media.length && mode === 'note' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
           <Icon name="information-outline" size={16} color={colors.muted} />
-          <Text style={{ color: colors.muted, flex: 1 }}>Notes keep the words and links. Photos and clips go in a moment.</Text>
+          <Text style={{ color: colors.muted, flex: 1 }}>Notes keep the words and links. Photos go in a moment.</Text>
         </View>
       ) : null}
 
+      {clipsLeftOut ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+          <Icon name="information-outline" size={16} color={colors.muted} />
+          <Text style={{ color: colors.muted, flex: 1 }}>
+            {clipsLeftOut === 1 ? 'The video clip' : `${clipsLeftOut} video clips`} can’t be saved in Wayfare yet. Photos and words are kept.
+          </Text>
+        </View>
+      ) : null}
       <TextInput
         mode="outlined"
         label={mode === 'note' ? 'Note' : 'What about it?'}
