@@ -11,8 +11,8 @@ account's email and password in the credential fields there (never in this repos
 
 ## Notes for the reviewer
 
-Wayfare is a private travel journal. It works offline; an account backs the journal up and lets
-the user share a journey with people they choose.
+Wayfare is a private travel journal. It works offline; an account backs the journal up. Sharing a
+journey with other people (crew) is switched off in this version.
 
 1. **Journal:** Journeys → open "Ladakh road trip" → Journal: write a moment, add a photo
    (system photo picker), record a voice note. Swipe the moments sideways to change day.
@@ -21,19 +21,15 @@ the user share a journey with people they choose.
    location *While using the app* (the only location access Wayfare asks for). A notification
    shows while recording, with the screen off too. Tap Stop recording to end.
 4. **Sharing:** the journey's ⋯ menu → Share story link (asks to confirm first; never includes
-   money, routes or voice notes) and Stop sharing story. The person icon on the cover adds people
-   to the journey by username or invite link.
+   money, routes or voice notes) and Stop sharing story.
 5. **Account deletion:** You tab → gear (Settings) → Delete account → type DELETE. Deletes the
    account and its cloud data at once. Web: https://ariyoo-docs.onrender.com/privacy/wayfare-delete-account.html
 6. **Safety:** Journeys → shield icon: SOS opens the SMS app pre-filled for the user's own
    emergency contacts; nothing is sent automatically. Live-location links are user-started and
    end within 72 hours.
-7. **Settle up / UPI:** Budget → Settle up → Pay with UPI opens the phone's own UPI app with the
-   payee's UPI ID, the amount and the journey name; Wayfare never handles money or payment data.
-   "Mark as paid" only records it in the journal.
-8. **Altitude guidance (Safety screen):** fixed general information, labelled "not medical
+7. **Altitude guidance (Safety screen):** fixed general information, labelled "not medical
    advice". No health data is collected.
-9. **Reporting content:** every public story page has "Report this page", which emails the
+8. **Reporting content:** every public story page has "Report this page", which emails the
    Grievance Officer with the link's id; admins can turn a story link off at once.
 
 Privacy policy: https://ariyoo-docs.onrender.com/privacy/wayfare.html

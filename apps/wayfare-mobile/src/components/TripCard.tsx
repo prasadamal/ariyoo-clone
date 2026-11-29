@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { getDestination } from '../content/destinations';
-import { SOCIAL_ENABLED } from '../lib/features';
+import { CREW_ENABLED, SOCIAL_ENABLED } from '../lib/features';
 import { formatDateRange } from '../lib/format';
 import type { LocalTrip } from '../lib/localDb';
 import { tileCount, tripStatus, type TripStatus } from '../lib/tripList';
@@ -109,7 +109,7 @@ export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true
           <View style={{ flex: 1 }} />
           {tracking ? <Pill icon="record-circle" label="Recording" color="#fff" background="#dc2626" /> : null}
           {SOCIAL_ENABLED && trip.open_to_meet ? <Icon name="account-group" size={18} color="#fff" /> : null}
-          {(trip.crew_count ?? 0) > 1 ? (
+          {CREW_ENABLED && (trip.crew_count ?? 0) > 1 ? (
             <View accessibilityLabel={`Shared with ${trip.crew_count} people`} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <Icon name="account-multiple" size={16} color="#fff" />
               <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{trip.crew_count}</Text>

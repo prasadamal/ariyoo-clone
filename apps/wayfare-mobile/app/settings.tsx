@@ -24,7 +24,7 @@ import { Icon } from '../src/ui/Icon';
 import { Notice } from '../src/ui/Notice';
 import { Screen } from '../src/ui/Screen';
 import { SectionHeader } from '../src/ui/SectionHeader';
-import { SOCIAL_ENABLED } from '../src/lib/features';
+import { CREW_ENABLED, SOCIAL_ENABLED } from '../src/lib/features';
 import { cleanUpiId, isValidUpiId } from '../src/lib/upi';
 import { getUpiIds, MY_UPI, setUpiId } from '../src/lib/upiIds';
 import { packingNudgesEnabled, setPackingNudgesEnabled } from '../src/lib/packingReminders';
@@ -208,7 +208,7 @@ export default function SettingsScreen() {
       <ToggleRow
         icon="bell-outline"
         title="Push notifications"
-        body="Reminders, check-in timer alerts and crew updates."
+        body={CREW_ENABLED ? 'Reminders, check-in timer alerts and crew updates.' : 'Reminders and check-in timer alerts.'}
         value={push === 'on'}
         onChange={togglePush}
         disabled={!canConnect}

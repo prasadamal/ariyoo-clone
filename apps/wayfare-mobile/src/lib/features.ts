@@ -3,12 +3,19 @@
 // EXPO_PUBLIC_WAYFARE_SOCIAL=1 in the build environment; nothing was deleted.
 export const SOCIAL_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_SOCIAL === '1';
 
+// Crew (sharing a journey with other people, invite links, companions and splitting costs) is on hold
+// for this version. Turn it back on with EXPO_PUBLIC_WAYFARE_CREW=1; nothing was deleted.
+export const CREW_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_CREW === '1';
+
+/** Screens that only exist for crew (invite links). */
+export const CREW_ROUTES = new Set(['invite']);
+
 /** First path segments of screens that only exist for the social side. */
 export const SOCIAL_ROUTES = new Set(['discover', 'connect', 'inbox', 'post', 'user', 'follows', 'search', 'chat', 'join', 'board', 'place', 'guidelines', 'blocked']);
 
 /** True when a route (as segments from useSegments) is a social screen that is switched off. */
 export function isHiddenSocialRoute(segments: readonly string[]): boolean {
-  if (SOCIAL_ENABLED) return false;
   const first = segments[0] === '(tabs)' ? segments[1] : segments[0];
-  return Boolean(first && SOCIAL_ROUTES.has(first));
+  if (!first) return false;
+  return (!SOCIAL_ENABLED && SOCIAL_ROUTES.has(first)) || (!CREW_ENABLED && CREW_ROUTES.has(first));
 }

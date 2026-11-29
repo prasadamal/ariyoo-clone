@@ -54,8 +54,8 @@ For every row: **collected, not shared; processed ephemerally: No; data is encry
 - Category: Reference, News or Educational? No → choose **Utility, Productivity, Communication
   or Other**.
 - Violence, sexuality, language, controlled substances, gambling: **No** to all.
-- Users can interact or exchange content: **Yes** (journeys shared with chosen people, public
-  story links). Shares location: **Yes** (live-location links the user starts).
+- Users can interact or exchange content: **Yes** (public story links; sharing a journey with
+  other people is switched off in this version). Shares location: **Yes** (live-location links the user starts).
 - Expected result: rated for everyone or teens; the app itself is 18+ by its Terms.
 
 ## Target audience and content (Play Console)
@@ -64,11 +64,9 @@ For every row: **collected, not shared; processed ephemerally: No; data is encry
 - Ads: **No ads.**
 - News app: No. Government app: No.
 - **Financial features declaration:** answer "My app doesn't provide any financial features".
-  Wayfare never moves money, holds balances, or reads bank or card data. Settle up only opens the
-  user's own UPI app (GPay, PhonePe, Paytm…) through a standard `upi://pay` link with the UPI ID
-  the user typed, the amount and the journey's name as the note; the payment happens and is
-  confirmed in that app. Explain this in the reviewer notes. If Play's form later adds a
-  "payment hand-off" option, pick that.
+  Wayfare never moves money, holds balances, or reads bank or card data. Expenses are notes the
+  user types. (Settle up with UPI hand-off is built but switched off with crew in this version;
+  if it comes back, it only opens the user's own UPI app through a standard `upi://pay` link.)
 - **Health apps declaration:** the Safety screen shows fixed, general altitude-sickness
   guidance, marked "General guidance, not medical advice". No health data is collected, nothing
   is measured, and nothing is personalised. Answer that the app has no health features; if the
