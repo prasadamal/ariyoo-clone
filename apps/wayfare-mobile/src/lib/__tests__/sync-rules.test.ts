@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mayReconcile, shouldApplyRemote, shouldAutoSync } from '../syncRules';
+import { AUTO_SYNC_MAX_GAP_MS, mayReconcile, nextAutoSyncGap, shouldApplyRemote, shouldAutoSync } from '../syncRules';
 
 test('empty cloud result removes local copies only when access was verified', () => {
   assert.equal(mayReconcile(3, false), true);
@@ -22,4 +22,14 @@ test('background auto-sync only when in front, idle, something waiting and not t
   assert.equal(shouldAutoSync({ ...base, syncing: true }), false);
   assert.equal(shouldAutoSync({ ...base, waiting: 0 }), false);
   assert.equal(shouldAutoSync({ ...base, sinceLastAutoMs: 20_000 }), false);
+});
+
+test('failed automatic syncs back off (1, 2, 4 … 10 minutes); a clean one resets to a minute', () => {
+  let gap = 60_000;
+  const seen: number[] = [];
+  for (let i = 0; i < 7; i++) { gap = nextAutoSyncGap(gap, false); seen.push(gap / 60_000); }
+  assert.deepEqual(seen, [2, 4, 8, 10, 10, 10, 10]);
+  assert.equal(nextAutoSyncGap(AUTO_SYNC_MAX_GAP_MS, true), 60_000);
+  assert.equal(shouldAutoSync({ appState: 'active', syncing: false, waiting: 1, sinceLastAutoMs: 61_000, gapMs: 120_000 }), false);
+  assert.equal(shouldAutoSync({ appState: 'active', syncing: false, waiting: 1, sinceLastAutoMs: 121_000, gapMs: 120_000 }), true);
 });

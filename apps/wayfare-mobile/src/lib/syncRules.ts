@@ -30,6 +30,19 @@ export const AUTO_SYNC_MIN_GAP_MS = 60_000;
  * Whether the quiet background check should start a sync now: the app is in front, nothing is
  * syncing already, something is waiting, and the last automatic sync was a while ago.
  */
-export function shouldAutoSync(s: { appState: string; syncing: boolean; waiting: number; sinceLastAutoMs: number }): boolean {
-  return s.appState === 'active' && !s.syncing && s.waiting > 0 && s.sinceLastAutoMs >= AUTO_SYNC_MIN_GAP_MS;
+export function shouldAutoSync(s: { appState: string; syncing: boolean; waiting: number; sinceLastAutoMs: number; gapMs?: number }): boolean {
+  return s.appState === 'active' && !s.syncing && s.waiting > 0 && s.sinceLastAutoMs >= (s.gapMs ?? AUTO_SYNC_MIN_GAP_MS);
+}
+
+/** The longest wait between automatic retries after failures. */
+export const AUTO_SYNC_MAX_GAP_MS = 10 * 60_000;
+
+/**
+ * The wait before the next automatic sync: back to a minute after a clean sync; doubled (up to 10
+ * minutes) after one that failed or left errors, so a row the server keeps refusing can't make the
+ * app re-download everything every minute.
+ */
+export function nextAutoSyncGap(previousGapMs: number, clean: boolean): number {
+  if (clean) return AUTO_SYNC_MIN_GAP_MS;
+  return Math.min(Math.max(previousGapMs, AUTO_SYNC_MIN_GAP_MS) * 2, AUTO_SYNC_MAX_GAP_MS);
 }
