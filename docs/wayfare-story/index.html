@@ -101,18 +101,19 @@
       $('sub').textContent = [t.destination, dates, moments.length + (moments.length === 1 ? ' moment' : ' moments'), photoCount ? photoCount + (photoCount === 1 ? ' photo' : ' photos') : '']
         .filter(Boolean).join(' · ');
 
-      // Sign the photo links (only allowed while the journey's story link is on).
+      // Photo links come from the story-photos function, which signs only this story's photos
+      // (and only while its link is on). Storage itself never lets visitors list or read photos.
       const paths = moments.flatMap(m => m.photos || []);
-      const urls = {};
+      let urls = {};
       if (paths.length) {
         try {
           const cfg = window.WAYFARE_CONFIG;
-          const res = await fetch(cfg.supabaseUrl + '/storage/v1/object/sign/entry-media', {
+          const res = await fetch(cfg.supabaseUrl + '/functions/v1/story-photos', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey },
-            body: JSON.stringify({ expiresIn: 600, paths }),
+            body: JSON.stringify({ share }),
           });
-          if (res.ok) for (const r of await res.json()) if (r.signedURL) urls[r.path] = cfg.supabaseUrl + '/storage/v1' + r.signedURL;
+          if (res.ok) urls = (await res.json()).urls || {};
         } catch (e) { /* photos are optional */ }
       }
       const cover = paths.map(p => urls[p]).find(Boolean);

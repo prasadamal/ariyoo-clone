@@ -1,18 +1,22 @@
-// Wayfare sign-up (Supabase Edge Function, Deno).
+// Wayfare sign-up check (Supabase Edge Function, Deno).
 //
-// Creates an account that is already confirmed, so nobody has to wait for an email that may never
-// arrive (Supabase's built-in mailer is rate-limited). The app calls this, then signs in.
+// Checks the name and username, then answers { verify: true }: the app falls back to Supabase's
+// normal sign-up, which emails a confirmation link. Accounts are never created here already
+// confirmed, because that let anyone claim someone else's email address (and so their account, once
+// that person later signed in with Google, which links accounts by confirmed email).
 //
-// That skips proving the email belongs to the person. Once a real mail sender (custom SMTP) is set
-// up, set the function secret SIGNUP_VERIFY_EMAIL=on (and keep "Confirm email" on in Auth settings):
-// this function then only checks the name and username and answers { verify: true }, and the app
-// (every version) falls back to Supabase's normal sign-up, which emails a confirmation link.
+// One narrow exception keeps the automated phone checks working: ci-<digits>@example.com addresses
+// (example.com is reserved; nobody owns a real mailbox there) are created confirmed, at most
+// MAX_CI_ACCOUNTS at a time. The checks delete their account at the end of every run.
 // Deploy: supabase functions deploy signup --no-verify-jwt
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+const CI_EMAIL = /^ci-\d{10,16}@example\.com$/;
+const MAX_CI_ACCOUNTS = 5;
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -46,7 +50,12 @@ Deno.serve(async req => {
   const { data: taken } = await admin.from('profiles').select('id').eq('username', username).maybeSingle();
   if (taken) return json(409, { error: 'That username is taken. Try another.' });
 
-  if (Deno.env.get('SIGNUP_VERIFY_EMAIL') === 'on') return json(200, { verify: true });
+  if (!CI_EMAIL.test(email)) return json(200, { verify: true });
+
+  // Phone-check accounts only: cap how many can exist at once.
+  const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  const ciAccounts = (list?.users ?? []).filter(u => CI_EMAIL.test(u.email ?? '')).length;
+  if (ciAccounts >= MAX_CI_ACCOUNTS) return json(429, { error: 'Too many test accounts. Try again later.' });
 
   const { error } = await admin.auth.admin.createUser({
     email,

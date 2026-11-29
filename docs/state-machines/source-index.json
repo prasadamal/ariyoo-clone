@@ -4563,7 +4563,20 @@
       "path": "supabase/functions/signup/index.ts",
       "evidence": [
         {
-          "line": 23,
+          "line": 1,
+          "text": "// Wayfare sign-up check (Supabase Edge Function, Deno)."
+        },
+        {
+          "line": 27,
+          "text": "const json = (status: number, body: Record<string, unknown>) =>"
+        }
+      ]
+    },
+    {
+      "path": "supabase/functions/story-photos/index.ts",
+      "evidence": [
+        {
+          "line": 18,
           "text": "const json = (status: number, body: Record<string, unknown>) =>"
         }
       ]
