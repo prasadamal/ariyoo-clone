@@ -1822,51 +1822,51 @@
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 195,
+          "line": 196,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 242,
+          "line": 243,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 259,
+          "line": 260,
           "text": "{trip.status === 'completed'"
         },
         {
-          "line": 261,
+          "line": 262,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 263,
+          "line": 264,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 265,
+          "line": 266,
           "text": ": phase === 'past'"
         },
         {
-          "line": 319,
+          "line": 320,
           "text": "title={trip.visibility === 'link' ? 'Share trip link again' : 'Share trip link'}"
         },
         {
-          "line": 333,
+          "line": 334,
           "text": "if (trip.visibility === 'link') return void go();"
         },
         {
-          "line": 342,
+          "line": 343,
           "text": "{role === 'owner' && user && trip.visibility === 'link' ? ("
         },
         {
-          "line": 380,
+          "line": 381,
           "text": "leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}"
         },
         {
-          "line": 381,
+          "line": 382,
           "text": "title={trip.status === 'completed' ? 'Reopen journey' : trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete'}"
         },
         {
-          "line": 448,
+          "line": 449,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         }
       ]
