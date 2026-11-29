@@ -18,6 +18,17 @@ sleep 20
 adb logcat -c
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 0; fi
 
+crashlog() {  # after a failed step: why the app died or misbehaved (native crash, JS error), from logcat
+  adb logcat -d > "$OUT/logcat-$1.txt" 2>/dev/null
+  if grep -qE "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)|AndroidRuntime: Process: $PKG|Force finishing activity $PKG|Process $PKG.*has died" "$OUT/logcat-$1.txt"; then
+    grep -B2 -A14 -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)" "$OUT/logcat-$1.txt" | head -50 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
+    grep -E "Process $PKG.*has died|Force finishing activity $PKG" "$OUT/logcat-$1.txt" | tail -3 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
+  else
+    say "    (no crash in logcat)"
+  fi
+  adb logcat -c
+}
+
 # Cold start: three launches from scratch.
 times=""
 for i in 1 2 3; do
@@ -26,6 +37,7 @@ for i in 1 2 3; do
   times="$times ${t:-?}"; sleep 6
 done
 say "- Cold start (ms, 3 launches):$times"
+crashlog cold-start
 
 texts() {  # what is on screen now, for the log when a step fails
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
@@ -44,7 +56,8 @@ flow() {  # name, file (the run's account details are passed to every flow)
     say "- Flow $1: PASS"
   else
     say "- Flow $1: FAIL"; grep -E '\[Failed\]|Assertion|not found' "$OUT/$1.log" | head -5 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
-    say "    on screen: $(texts)"
+    say "    on screen: $(texts) · app running: $(alive)"
+    crashlog "$1"
   fi
 }
 keyboard() {  # label, button regex
@@ -136,3 +149,9 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 flow delete-account 99-delete-account.yaml
 if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
 flow guest-journey-needs-account 06-guest-diary.yaml
+
+# A green job must mean every check passed: fail the run when any line says FAIL.
+fails=$(grep -c ": FAIL" "$SUM" || true)
+say ""
+say "Checks failed: $fails"
+if [ "$fails" != "0" ]; then exit 1; fi
