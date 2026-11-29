@@ -64,3 +64,48 @@ friend you'd take on your next trip.
 - Add posts 1 and 5 to a "Coming soon" highlight on Stories.
 - Share each post to Stories with a poll or question sticker, for example "Mountains or
   beaches?" on post 2.
+
+---
+
+# Posts 6–10: the second teaser wave
+
+Keep the same rhythm: one every 2 to 3 days, 7 to 9 pm IST, in this order.
+
+| # | File | When |
+| --- | --- | --- |
+| 6 | `wayfare-post-06-reached.png` | Day 11 |
+| 7 | `wayfare-post-07-forget-list.png` | Day 13 |
+| 8 | `wayfare-post-08-mountains-or-beaches.png` | Day 15 (weekend) |
+| 9 | `wayfare-post-09-just-yours.png` | Day 17 |
+| 10 | `wayfare-post-10-packing.png` | Day 19, launch week |
+
+**6. Reached?**
+Every Indian traveller knows this lock screen. 📱
+"Reached?" → "ya" → 14 more questions. 😅
+Some messages deserve a better answer than "ya". We're working on it.
+Tag the person who sends you these. 👇
+#IndianParents #SoloTravelIndia #TravelIndia #RelatableTravel #Ladakh
+
+**7. Things you'll forget by next year**
+We tested this. You will forget at least 3 of these. 🙈
+The chai stall, the homestay dog, the exact blue of the lake…
+…unless you keep them somewhere.
+Save this post and come back next year. 📌
+#TravelMemories #Pangong #Ladakh #TravelDiary #Wanderlust
+
+**8. Mountains or beaches?**
+The oldest debate in travel. 🏔️ vs 🏖️
+Comment your answer, and the one place that proves it. 👇
+#MountainsOrBeaches #TravelIndia #Himachal #Goa #Kerala
+
+**9. Just yours.**
+Not a social network. Not a booking app. Not a photo gallery.
+Just yours: private by default. No ads, no followers, no feed. 🔒
+Coming soon.
+#PrivateJournal #TravelApp #DigitalDiary #ComingSoon #TravelCompanion
+
+**10. Packing… 87%**
+Status update: we're almost packed. 🧳
+Offline ✓  Little things ✓  Privacy ✓  One last surprise…
+Turn on notifications 🔔. Boarding is close.
+#ComingSoon #LaunchWeek #TravelApp #Wanderlust #NextTrip
