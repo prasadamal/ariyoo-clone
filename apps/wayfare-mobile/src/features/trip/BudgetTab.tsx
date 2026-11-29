@@ -21,6 +21,7 @@ import { capitalizeName, firstName } from '../../lib/names';
 import { cleanUpiId, isValidUpiId, upiKey, upiPayLink, upiRequestMessage } from '../../lib/upi';
 import { getUpiIds, MY_UPI, setUpiId } from '../../lib/upiIds';
 import { useToast } from '../../context/ToastContext';
+import { CREW_ENABLED } from '../../lib/features';
 
 /** How a person shows on a chip or row: "You" for yourself, otherwise just a first name. */
 const personLabel = (name: string) => (name === ME ? 'You' : firstName(name));
@@ -62,6 +63,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   // Companions the owner typed, minus the viewer's own name (that's "You").
   const companions = useMemo(() => {
     const mine = new Set(myNames.map(n => n.toLowerCase()));
+    if (!CREW_ENABLED) return [];
     return parseCompanions(trip.companions).filter(c => !mine.has(c.toLowerCase()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.companions, myNames.join('|')]);
@@ -143,6 +145,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
 
   // Settle up separately per currency — never silently mix exchange rates into debts.
   const settlements = useMemo(() => {
+    if (!CREW_ENABLED) return [];
     const byCur = new Map<string, LocalExpense[]>();
     for (const e of expenses) byCur.set(e.currency, [...(byCur.get(e.currency) ?? []), e]);
     return [...byCur.entries()]
@@ -420,9 +423,9 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontWeight: '600', textTransform: 'capitalize' }} numberOfLines={1}>{e.note || e.category}</Text>
                         <Text style={{ color: colors.muted, fontSize: 12 }}>
-                          {view(e).paidBy || companions.length || !e.note ? '' : categoryLabel(e.category)}
-                          {view(e).paidBy ? `Paid by ${firstName(view(e).paidBy!)}` : companions.length || e.author_id ? 'Paid by you' : ''}
-                          {split.length > 1 ? ` · split ${split.length} ways` : ''}
+                          {CREW_ENABLED && (view(e).paidBy || companions.length) ? '' : e.note ? categoryLabel(e.category) : ''}
+                          {!CREW_ENABLED ? '' : view(e).paidBy ? `Paid by ${firstName(view(e).paidBy!)}` : companions.length || e.author_id ? 'Paid by you' : ''}
+                          {CREW_ENABLED && split.length > 1 ? ` · split ${split.length} ways` : ''}
                         </Text>
                       </View>
                       <Text style={{ fontWeight: '800' }}>{formatMoney(e.amount, e.currency)}</Text>
@@ -528,9 +531,9 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
             <Text style={{ fontWeight: '700' }}>Split between</Text>
             <ChipSelect multi options={people.map(p => ({ value: p, label: personLabel(p) }))} value={splitWith} onChange={setSplitWith} />
           </View>
-        ) : (
+        ) : CREW_ENABLED ? (
           <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10 }}>Add companions to this journey (Edit) to split costs.</Text>
-        )}
+        ) : null}
         <Button mode="contained" icon="check" onPress={add} disabled={parseAmount(amount) === null || (companions.length > 0 && !splitWith.length)} style={{ marginTop: 16 }} contentStyle={{ height: 48 }}>
           Add {amount ? formatMoney(Number(amount) || 0, currency) : 'expense'}
         </Button>

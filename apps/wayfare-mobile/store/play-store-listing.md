@@ -25,16 +25,14 @@ up so you can restore it on a new phone.
 • An everyday diary with a mood calendar, for the days between trips
 • Recap, photo book PDF and your year in travel when a journey ends
 
-**Plan, pack and split costs**
+**Plan, pack and track spending**
 • Day plans with forecasts, packing lists and packing reminders
-• Expenses in any currency, split with your companions; Settle up shows who owes whom
-• Pay or request with your own UPI app (Wayfare never handles money)
+• Expenses in any currency against your trip budget
 
 **Record the route**
 • Record a journey's route with a notification shown the whole time; export it as GPX
 
 **Share only what you choose**
-• Add people to a journey by username or invite link
 • A story link for family: moments and photos, never money, routes or voice notes; turn it off any time
 
 **Stay safe**
