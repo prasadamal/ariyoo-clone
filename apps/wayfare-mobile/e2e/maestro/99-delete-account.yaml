@@ -3,11 +3,16 @@ name: Delete the run's account (Settings)
 ---
 - launchApp:
     stopApp: true
+# The app is up once any screen shows (home tabs, or a journey page with its back button).
 - extendedWaitUntil:
-    visible: "You"
+    visible: "You|Journal|Navigate up"
     timeout: 60000
-- tapOn: "You"
-- tapOn: "Settings"
+# Open Settings by its link: earlier flows (and the random-tap run) can leave the app on any
+# screen, and a journey page has its own words that match "You" or "Settings".
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 20000
 - scrollUntilVisible:
     element: "Delete account"
     direction: DOWN
