@@ -10,6 +10,8 @@ name: A second journey
 - tapOn:
     id: "journey-title"
 - inputText: "Second test trip"
+# Close the keyboard first: the cover form is short, so a swipe can't scroll it away.
+- hideKeyboard
 - scrollUntilVisible:
     element: "Create journey"
     direction: DOWN
