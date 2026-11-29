@@ -5184,6 +5184,15 @@
           "text": "execute format('create policy social_off_insert on public.%I as restrictive for insert to anon, authenticated with check (false)', t);"
         }
       ]
+    },
+    {
+      "path": "supabase/migrations/20261129090000_rls_auth_once_per_query.sql",
+      "evidence": [
+        {
+          "line": 22,
+          "text": "if new_check is not null then stmt := stmt || format(' with check (%s)', new_check); end if;"
+        }
+      ]
     }
   ]
 }
