@@ -44,3 +44,14 @@ export function amountProblem(text: string): string | null {
   if (n > MAX_AMOUNT) return 'That is more than 9,99,99,999. Check the amount.';
   return null;
 }
+
+/**
+ * Keeps what you type in an amount box to digits and one decimal point. A phone set to a comma-decimal
+ * language ("12,50") sends a comma for the decimal key: it becomes the point instead of being dropped
+ * (which would turn 12,50 into 1250). Thousands separators are removed.
+ */
+export function cleanAmountInput(text: string, decimalSeparator: string = '.'): string {
+  let t = text.replace(/[\s₹]/g, '');
+  if (decimalSeparator === ',' && t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  return t.replace(/[^0-9.]/g, '');
+}

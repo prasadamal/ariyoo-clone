@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { ActivityIndicator, Button, IconButton, Menu, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, IconButton, Menu, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { ReportDialog } from '../../src/components/ReportDialog';
 import { UserRow } from '../../src/components/UserRow';

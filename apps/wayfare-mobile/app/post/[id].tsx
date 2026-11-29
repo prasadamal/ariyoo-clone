@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
-import { ActivityIndicator, IconButton, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, IconButton, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { PostCard } from '../../src/components/PostCard';
 import { ReportDialog } from '../../src/components/ReportDialog';
 import { useAuth } from '../../src/context/AuthContext';

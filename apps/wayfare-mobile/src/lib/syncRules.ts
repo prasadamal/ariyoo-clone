@@ -20,3 +20,16 @@ export function shouldApplyRemote(
 export function mayReconcile(remoteCount: number, accessVerified: boolean) {
   return remoteCount > 0 || accessVerified;
 }
+
+/** How often the app checks whether something is waiting to be backed up while it is open. */
+export const AUTO_SYNC_CHECK_MS = 30_000;
+/** At least this long between automatic syncs (also the wait before retrying after a failure). */
+export const AUTO_SYNC_MIN_GAP_MS = 60_000;
+
+/**
+ * Whether the quiet background check should start a sync now: the app is in front, nothing is
+ * syncing already, something is waiting, and the last automatic sync was a while ago.
+ */
+export function shouldAutoSync(s: { appState: string; syncing: boolean; waiting: number; sinceLastAutoMs: number }): boolean {
+  return s.appState === 'active' && !s.syncing && s.waiting > 0 && s.sinceLastAutoMs >= AUTO_SYNC_MIN_GAP_MS;
+}

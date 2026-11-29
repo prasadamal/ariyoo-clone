@@ -19,6 +19,8 @@ command -v "$BIN" >/dev/null || [ -x "$BIN" ] || { echo "PostgREST binary not fo
 "${PSQL[@]}" -d postgres -c "create database $DB" >/dev/null
 "${PSQL[@]}" -d "$DB" < "$HERE/supabase_stub.sql" >/dev/null
 for f in "$ROOT"/migrations/*.sql; do "${PSQL[@]}" -d "$DB" < "$f" >/dev/null; done
+# The API checks include the social features (off on the server until launch): switch them on here.
+"${PSQL[@]}" -d "$DB" < "$HERE/social_on.sql" >/dev/null
 
 "${PSQL[@]}" -d postgres >/dev/null <<SQL
 do \$\$ begin

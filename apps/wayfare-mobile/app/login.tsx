@@ -1,7 +1,8 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
+import { TextInput } from '../src/ui/TextInput';
 import { useAuth } from '../src/context/AuthContext';
 import { useAppTheme } from '../src/theme';
 import { Image } from 'expo-image';

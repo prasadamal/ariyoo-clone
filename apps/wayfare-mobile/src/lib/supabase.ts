@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
 
-const storage = {
+export const authStorage = {
   getItem: async (key: string) => {
     if (Platform.OS === 'web') return globalThis.localStorage?.getItem(key) ?? null;
     return SecureStore.getItemAsync(key);
@@ -27,6 +27,20 @@ const storage = {
 
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { storage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+      auth: { storage: authStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+    })
+  : null;
+
+/**
+ * A second client used only for "Continue with Google". It uses the code-exchange flow (PKCE): the
+ * return link carries a one-time code that is worthless without a secret kept inside the app, so
+ * another app that registered the same wayfare:// link can't use it to sign in as you. The signed-in
+ * session is then handed to the main client above and this client's own copy is erased.
+ */
+export const OAUTH_STORAGE_KEY = 'wayfare-oauth';
+
+export const oauthClient = isSupabaseConfigured
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { storage: authStorage, storageKey: OAUTH_STORAGE_KEY, flowType: 'pkce', autoRefreshToken: false, persistSession: true, detectSessionInUrl: false },
     })
   : null;

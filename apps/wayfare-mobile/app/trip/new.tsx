@@ -13,14 +13,15 @@ import { Screen } from '../../src/ui/Screen';
 
 export default function NewTripScreen() {
   const params = useLocalSearchParams<{ placeKey?: string; title?: string; tripType?: string; startsOn?: string; endsOn?: string }>();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const canStart = useCanStartJourney();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   // Journaling without an account: journeys need one, so sign-up comes first (from any link here).
   useEffect(() => {
-    if (!canStart) router.replace(NEW_JOURNEY_SIGNUP as never);
-  }, [canStart]);
+    // Wait until sign-in has been checked: a signed-in person opening this link isn't a guest.
+    if (!loading && !canStart) router.replace(NEW_JOURNEY_SIGNUP as never);
+  }, [canStart, loading]);
 
   const initial = useMemo(() => {
     const d = getDestination(params.placeKey ? String(params.placeKey) : null);

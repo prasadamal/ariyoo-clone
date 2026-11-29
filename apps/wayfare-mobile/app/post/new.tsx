@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { Button, IconButton, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { Button, IconButton, SegmentedButtons, Text } from 'react-native-paper';
+import { TextInput } from '../../src/ui/TextInput';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import type { Destination } from '../../src/content/destinations';
 import { useAuth } from '../../src/context/AuthContext';
@@ -184,7 +185,7 @@ export default function NewPostScreen() {
                 Shown as a shape with a verified-distance badge. Start and end points are visible — skip it if you started from home.
               </Text>
             </View>
-            <Switch value={includeRoute} onValueChange={setIncludeRoute} />
+            <Switch accessibilityLabel="Include the route" value={includeRoute} onValueChange={setIncludeRoute} />
           </View>
         ) : null}
         <Text style={{ fontWeight: '600', marginTop: 16, marginBottom: 6 }}>Who can see this?</Text>

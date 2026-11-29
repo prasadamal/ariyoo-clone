@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
-import { Button, Dialog, Portal, RadioButton, Text, TextInput } from 'react-native-paper';
+import { Button, Dialog, Portal, RadioButton, Text } from 'react-native-paper';
+import { TextInput } from '../ui/TextInput';
 import { useToast } from '../context/ToastContext';
 import { REPORT_REASONS, report } from '../social/moderation';
 import type { ReportReason, ReportTarget } from '../social/types';

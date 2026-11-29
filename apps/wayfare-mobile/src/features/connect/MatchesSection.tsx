@@ -84,7 +84,7 @@ export function MatchesSection() {
                 {[placeLabel(trip.place_key, trip.destination), formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ') || 'Add destination & dates'}
               </Text>
             </View>
-            <Switch value={trip.open_to_meet === 1} onValueChange={v => (v ? open(trip) : updateTrip(trip.id, { open_to_meet: 0 }).then(load))} />
+            <Switch accessibilityLabel="Open to meet travellers" value={trip.open_to_meet === 1} onValueChange={v => (v ? open(trip) : updateTrip(trip.id, { open_to_meet: 0 }).then(load))} />
           </View>
           {error ? <Notice tone="warning" text={error} /> : null}
           {trip.open_to_meet && (!trip.place_key || !trip.starts_on) ? (

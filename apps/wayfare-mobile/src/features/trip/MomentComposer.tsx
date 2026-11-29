@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
+import { typedAmount } from '../../lib/amountInput';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
-import { Button, Chip, IconButton, Menu, Text, TextInput } from 'react-native-paper';
+import { Button, Chip, IconButton, Menu, Text } from 'react-native-paper';
+import { TextInput } from '../../ui/TextInput';
 import { MOODS } from '../../components/MoodChips';
 import { amountProblem, parseAmount, formatMoney } from '../../lib/momentMoney';
 import { typingMention } from '../../lib/mentions';
@@ -369,7 +371,7 @@ export function MomentComposer(p: Props) {
           mode="outlined"
           label="Amount"
           value={amountText}
-          onChangeText={t => setAmountText(t.replace(/[^0-9.]/g, ''))}
+          onChangeText={t => setAmountText(typedAmount(t))}
           keyboardType="decimal-pad"
           left={<TextInput.Affix text={p.currencySymbol} />}
           autoFocus

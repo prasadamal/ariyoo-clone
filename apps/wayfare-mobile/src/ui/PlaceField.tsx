@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { SOCIAL_ENABLED } from '../lib/features';
 import { View } from 'react-native';
-import { Chip, Text, TextInput } from 'react-native-paper';
+import { Chip, Text } from 'react-native-paper';
+import { TextInput } from './TextInput';
 import type { Destination } from '../content/destinations';
 import { matchDestination, searchDestinations } from '../lib/places';
 import { useAppTheme } from '../theme';

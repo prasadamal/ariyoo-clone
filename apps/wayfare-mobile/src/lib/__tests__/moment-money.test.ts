@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amountProblem, formatMoney, parseAmount, totalSpent, totalsByMoment } from '../momentMoney';
+import { amountProblem, cleanAmountInput, formatMoney, parseAmount, totalSpent, totalsByMoment } from '../momentMoney';
 
 test('money per moment adds up, and plain expenses are not attached to any moment', () => {
   const totals = totalsByMoment([
@@ -40,4 +40,14 @@ test('amount boxes explain what is wrong in plain words', () => {
   assert.match(amountProblem('10.505') ?? '', /2 decimals/);
   assert.match(amountProblem('0') ?? '', /more than 0/);
   assert.match(amountProblem('100000000') ?? '', /Check the amount/);
+});
+
+test('amount boxes keep digits and one point; a comma-decimal phone keeps its decimal', () => {
+  assert.equal(cleanAmountInput('1,250'), '1250');
+  assert.equal(cleanAmountInput('1,25,000.50'), '125000.50');
+  assert.equal(cleanAmountInput('₹ 99.5'), '99.5');
+  assert.equal(cleanAmountInput('12,50', ','), '12.50');
+  assert.equal(cleanAmountInput('1.250,50', ','), '1250.50');
+  assert.equal(cleanAmountInput('12.5', ','), '12.5');
+  assert.equal(cleanAmountInput('abc'), '');
 });

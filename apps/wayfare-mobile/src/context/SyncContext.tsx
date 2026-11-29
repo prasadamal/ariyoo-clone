@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from '../config';
 import { countPendingSync } from '../lib/localDb';
 import { syncAll, type SyncResult } from '../lib/sync';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
+import { AUTO_SYNC_CHECK_MS, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
 
 type Ctx = {
@@ -78,7 +79,22 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       lastAuto.current = Date.now();
       syncNow();
     });
-    return () => sub.remove();
+    // New work is backed up within about a minute, not only when you next leave and come back.
+    const timer = setInterval(() => {
+      void (async () => {
+        const waiting = await countPendingSync().catch(() => 0);
+        if (
+          !shouldAutoSync({ appState: AppState.currentState, syncing: inFlight.current != null, waiting, sinceLastAutoMs: Date.now() - lastAuto.current })
+        )
+          return;
+        lastAuto.current = Date.now();
+        void syncNow();
+      })();
+    }, AUTO_SYNC_CHECK_MS);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
   }, [user?.id, journalReady, ownerConflict, syncNow, refreshPending]);
 
   return (
