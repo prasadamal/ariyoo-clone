@@ -1,9 +1,10 @@
-import { Link, router } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { useAuth } from '../src/context/AuthContext';
+import { PRIVACY_URL, TERMS_URL } from '../src/config';
 import { useAppTheme } from '../src/theme';
 import { Image } from 'expo-image';
 import { signInWithGoogle } from '../src/lib/googleSignIn';
@@ -24,6 +25,10 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  // Google is the way in; email and password sit behind "Use email instead" (Play reviewers, the
+  // automated phone checks, and the rare person who won't use Google). /login?email=1 opens it.
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [useEmail, setUseEmail] = useState(params.email === '1');
 
   if (offlineMode) {
     return (
@@ -73,46 +78,67 @@ export default function LoginScreen() {
         <Text style={{ fontSize: 30, fontWeight: '900', letterSpacing: -0.5, marginTop: 6 }}>Welcome back</Text>
         <Text style={{ color: colors.muted, marginTop: -6, marginBottom: 8 }}>Your journeys are waiting.</Text>
         <GoogleButton onPress={google} busy={googleBusy} />
-        <OrLine text="or" />
-        <TextInput
-          mode="outlined"
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          autoComplete="email"
-          textContentType="emailAddress"
-        />
-        <TextInput
-          mode="outlined"
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry={!showPassword}
-          autoComplete="password"
-          textContentType="password"
-          right={<TextInput.Icon icon={showPassword ? 'eye-off' : 'eye'} onPress={() => setShowPassword(!showPassword)} />}
-          onSubmitEditing={submit}
-        />
+        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: -4 }}>
+          New here? Continuing with Google creates your free account. You confirm you are 18 or older and agree to the{' '}
+          <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(TERMS_URL)}>
+            Terms of Use
+          </Text>{' '}
+          and{' '}
+          <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(PRIVACY_URL)}>
+            Privacy Policy
+          </Text>
+          .
+        </Text>
+        {useEmail ? (
+          <>
+            <OrLine text="or with email" />
+            <TextInput
+              mode="outlined"
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              returnKeyType="next"
+            />
+            <TextInput
+              mode="outlined"
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoComplete="password"
+              textContentType="password"
+              right={<TextInput.Icon icon={showPassword ? 'eye-off' : 'eye'} onPress={() => setShowPassword(!showPassword)} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} />}
+              onSubmitEditing={submit}
+            />
+            <Button mode="contained" onPress={submit} loading={loading} disabled={loading || !email || !password} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+              Sign in
+            </Button>
+            <Link href="/forgot-password" asChild>
+              <Button compact style={{ alignSelf: 'center' }}>
+                Forgot password?
+              </Button>
+            </Link>
+          </>
+        ) : null}
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
         {error ? <Notice tone="error" text={error} /> : null}
-        <Button mode="contained" onPress={submit} loading={loading} disabled={loading || !email || !password} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
-          Sign in
+      </View>
+      <View style={{ marginTop: 36, gap: 4, alignItems: 'center' }}>
+        <Button mode="outlined" onPress={continueAsGuest} icon="notebook-outline" style={{ alignSelf: 'stretch', borderRadius: 24, borderColor: colors.border }} contentStyle={{ height: 46 }}>
+          Just journal for now (no account)
         </Button>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-          <Link href="/forgot-password" asChild>
-            <Button compact>Forgot password</Button>
-          </Link>
-          <Text style={{ color: colors.muted }}>·</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 6 }}>
+          <Text style={{ color: colors.muted }}>New here?</Text>
           <Link href="/register" asChild>
             <Button compact>Sign up</Button>
           </Link>
         </View>
-      </View>
-      <View style={{ marginTop: 36, alignItems: 'center' }}>
-        <Button onPress={continueAsGuest} icon="notebook-outline" textColor={colors.muted}>
-          Just journal for now (no account)
+        <Button compact textColor={colors.muted} onPress={() => setUseEmail(v => !v)} labelStyle={{ fontSize: 13, textDecorationLine: 'underline' }}>
+          {useEmail ? 'Hide email sign-in' : 'Use email instead'}
         </Button>
       </View>
     </Screen>

@@ -13,6 +13,12 @@ name: Sign up (a throwaway account made for this run; deleted at the end)
     commands:
       - tapOn: "Skip"
 - tapOn: "Sign up"
+# Google comes first; the email form opens from the small link at the bottom.
+- scrollUntilVisible:
+    element: "Use email instead"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Use email instead"
 - extendedWaitUntil:
     visible: "Your name"
     timeout: 20000

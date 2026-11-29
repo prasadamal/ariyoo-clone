@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { useAuth } from '../src/context/AuthContext';
@@ -27,14 +28,17 @@ export default function ForgotPasswordScreen() {
   return (
     <Screen>
       <Text style={{ color: colors.muted, marginBottom: 16, lineHeight: 21 }}>
-        Enter the email you signed up with and we will send you a link to set a new password.
+        Enter the email you signed up with. We'll send a link to set a new password. Open it on this phone.
       </Text>
       <TextInput mode="outlined" label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-      {state === 'sent' ? <Notice tone="success" text="Reset link sent. Open it on this phone to choose a new password (check spam too). It works once and expires in an hour." /> : null}
+      {state === 'sent' ? <Notice tone="success" text="If an account uses that email, a reset link is on its way. Open it on this phone (check Spam too). It works once and expires in an hour." /> : null}
       {state === 'error' ? <Notice tone="error" text={error} /> : null}
       <Button mode="contained" style={{ marginTop: 16 }} onPress={submit} loading={state === 'sending'} disabled={!/.+@.+\..+/.test(email) || state === 'sending'}>
         Send reset link
       </Button>
+      <View style={{ marginTop: 20 }}>
+        <Notice icon="google" text="Signed up with Google? You have no Wayfare password. Go back and tap Continue with Google." />
+      </View>
     </Screen>
   );
 }

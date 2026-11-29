@@ -1077,27 +1077,27 @@
           "text": "import { useState } from 'react';"
         },
         {
-          "line": 12,
+          "line": 13,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 13,
+          "line": 14,
           "text": "const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');"
         },
         {
-          "line": 14,
+          "line": 15,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 33,
-          "text": "{state === 'sent' ? <Notice tone=\"success\" text=\"Reset link sent. Open it on this phone to choose a new password (check spam too). It works once and expires in an hour.\" /> : null}"
-        },
-        {
           "line": 34,
-          "text": "{state === 'error' ? <Notice tone=\"error\" text={error} /> : null}"
+          "text": "{state === 'sent' ? <Notice tone=\"success\" text=\"If an account uses that email, a reset link is on its way. Open it on this phone (check Spam too). It works once and expires in an hour.\" /> : null}"
         },
         {
           "line": 35,
+          "text": "{state === 'error' ? <Notice tone=\"error\" text={error} /> : null}"
+        },
+        {
+          "line": 36,
           "text": "<Button mode=\"contained\" style={{ marginTop: 16 }} onPress={submit} loading={state === 'sending'} disabled={!/.+@.+\\..+/.test(email) || state === 'sending'}>"
         }
       ]
@@ -1207,28 +1207,32 @@
           "text": "import { useState } from 'react';"
         },
         {
-          "line": 21,
+          "line": 22,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 22,
+          "line": 23,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 23,
+          "line": 24,
           "text": "const [showPassword, setShowPassword] = useState(false);"
         },
         {
-          "line": 24,
+          "line": 25,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 25,
+          "line": 26,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 26,
+          "line": 27,
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
+        },
+        {
+          "line": 31,
+          "text": "const [useEmail, setUseEmail] = useState(params.email === '1');"
         }
       ]
     },
@@ -1447,54 +1451,58 @@
         },
         {
           "line": 27,
+          "text": "const [useEmail, setUseEmail] = useState(emailParam === '1');"
+        },
+        {
+          "line": 29,
           "text": "const [displayName, setDisplayName] = useState('');"
         },
         {
-          "line": 28,
+          "line": 30,
           "text": "const [username, setUsername] = useState('');"
         },
         {
-          "line": 34,
+          "line": 36,
           "text": "const [editingUsername, setEditingUsername] = useState(false);"
         },
         {
-          "line": 35,
+          "line": 37,
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
         },
         {
-          "line": 36,
+          "line": 38,
           "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
         },
         {
-          "line": 37,
+          "line": 39,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 38,
+          "line": 40,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 39,
+          "line": 41,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 40,
+          "line": 42,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 41,
+          "line": 43,
           "text": "const [confirmEmail, setConfirmEmail] = useState<string | null>(null);"
         },
         {
-          "line": 43,
+          "line": 45,
           "text": "const [adult, setAdult] = useState(false);"
         },
         {
-          "line": 63,
+          "line": 65,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 216,
+          "line": 225,
           "text": "<Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />"
         }
       ]
