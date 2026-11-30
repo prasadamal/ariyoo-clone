@@ -1,3 +1,4 @@
+import { NOTES_ENABLED } from '../lib/features';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { type TripWidgetView, widgetLink } from './widgetView';
 
@@ -70,7 +71,7 @@ export function ActionsWidget({ view }: { view: TripWidgetView }) {
         <Action label="Moments" emoji="🗂️" uri={widgetLink('moments')} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-        <Action label="Notes" emoji="📝" uri={widgetLink('notes')} />
+        <Action label={NOTES_ENABLED ? 'Notes' : 'Pack'} emoji={NOTES_ENABLED ? '📝' : '🎒'} uri={widgetLink('notes')} />
         <Action label="Record" emoji="🎙️" uri={widgetLink('record')} />
       </FlexWidget>
     </FlexWidget>

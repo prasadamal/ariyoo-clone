@@ -52,10 +52,10 @@ type Tab = 'journal' | 'plan' | 'pack' | 'budget' | 'route' | 'crew';
 
 const ALL_TABS: TabItem<Tab>[] = [
   { value: 'journal', label: 'Journal', icon: 'notebook-outline' },
-  { value: 'plan', label: 'Plan', icon: 'calendar-text-outline' },
-  { value: 'pack', label: 'Pack', icon: 'bag-checked' },
-  { value: 'budget', label: 'Budget', icon: 'wallet-outline' },
   { value: 'route', label: 'Route', icon: 'map-marker-path' },
+  { value: 'budget', label: 'Budget', icon: 'wallet-outline' },
+  { value: 'pack', label: 'Pack', icon: 'bag-checked' },
+  { value: 'plan', label: 'Plan', icon: 'calendar-text-outline' },
   { value: 'crew', label: 'Crew', icon: 'account-group-outline' },
 ];
 

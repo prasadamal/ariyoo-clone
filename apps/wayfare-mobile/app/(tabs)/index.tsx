@@ -17,7 +17,7 @@ import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
 import { backupLabel, backupState } from '../../src/lib/backupStatus';
-import { featuredTrips, pinnedFirst, recentFirst, statusCounts, tripStatus, type TripStatus } from '../../src/lib/tripList';
+import { homeTiles, pinnedFirst, recentFirst } from '../../src/lib/tripList';
 import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
 import { useToast } from '../../src/context/ToastContext';
@@ -40,6 +40,10 @@ function greeting() {
   return 'Good evening';
 }
 
+/** The most tiles on Journeys, and the tile height that still reads comfortably. */
+const MAX_TILES = 5;
+const TILE_COMFORT = 170;
+
 export default function JourneysTab() {
   const { colors } = useAppTheme();
   const { user, profile, guest, offlineMode, journalReady } = useAuth();
@@ -47,8 +51,8 @@ export default function JourneysTab() {
   // Every journey's basic details (cheap); the three featured tiles; the full list, a page at a time.
   const [all, setAll] = useState<LocalTrip[]>([]);
   const [rows, setRows] = useState<TripRow[]>([]);
-  const [featured, setFeatured] = useState<TripRow[]>([]);
-  const [counts, setCounts] = useState<Record<TripStatus, number>>({ ongoing: 0, upcoming: 0, completed: 0 });
+  // Covers and details for every journey that can show as a tile (on any screen size).
+  const [tileRows, setTileRows] = useState<Map<string, TripRow>>(new Map());
   // The home page doesn't scroll: the three tiles share whatever room is left under the greeting
   // (measured on the tiles' own box, so it's right on every phone). All trips is a panel that slides
   // up over them: tap "All trips", or swipe up firmly on the tiles.
@@ -82,8 +86,8 @@ export default function JourneysTab() {
 
   const load = useCallback(async () => {
     const [list, pinned] = await Promise.all([listTrips().then(journeysOnly), loadPins(pinOwner)]);
-    const f = featuredTrips(list, new Date(), pinned);
-    const top = [f.ongoing, f.upcoming, f.completed].filter((t): t is LocalTrip => Boolean(t));
+    // Tiles for 3 up to MAX_TILES slots: whichever the screen fits, its tiles are among these.
+    const top = [...new Map(Array.from({ length: MAX_TILES - 2 }, (_, i) => homeTiles(list, i + 3, new Date(), pinned)).flat().map(x => [x.trip.id, x.trip])).values()];
     const sorted = pinnedFirst(recentFirst(list), pinned);
     // Keep as many cards as were already on screen, at least one page.
     const count = Math.max(PAGE_SIZE, Math.min(shown.current, sorted.length));
@@ -99,8 +103,7 @@ export default function JourneysTab() {
       void refreshPackingNudges(list);
     }
     setRows(page);
-    setFeatured(topRows);
-    setCounts(statusCounts(list));
+    setTileRows(new Map(topRows.map(r => [r.id, r])));
     setRecordingTripId(await getActiveTrackingTripId());
     setLoaded(true);
     refreshPending();
@@ -201,6 +204,13 @@ export default function JourneysTab() {
         ? `Backed up ${timeAgoPhrase(lastSyncAt)}`
         : backupLabel(backup);
 
+  // As many tiles as the screen fits comfortably (3 on most phones, more on tall ones); journeys are
+  // grouped only when they don't all fit.
+  const slots = tilesArea ? Math.max(3, Math.min(MAX_TILES, Math.floor((tilesArea + 14) / (TILE_COMFORT + 14)))) : 3;
+  const featured = useMemo(
+    () => homeTiles(all, slots, new Date(), pins).flatMap(x => (tileRows.has(x.trip.id) ? [{ ...x, trip: tileRows.get(x.trip.id)! }] : [])),
+    [all, slots, pins, tileRows]
+  );
   const hasList = all.length > featured.length || all.length > 1;
   const openList = () => sheetRef.current?.expand();
   const closeList = () => sheetRef.current?.close();
@@ -258,17 +268,16 @@ export default function JourneysTab() {
 
   // The three tiles share the room left under the greeting, less the gaps (a stacked group tile
   // needs a little more room underneath).
-  const gaps = featured.reduce((sum, t) => sum + (counts[tripStatus(t)] > 1 ? 30 : 14), 0);
+  const gaps = featured.reduce((sum, x) => sum + (x.count > 1 ? 30 : 14), 0);
   const tileHeight = tilesArea && featured.length
     ? Math.max(96, Math.min(240, Math.floor((tilesArea - gaps) / Math.max(featured.length, 3))))
     : undefined;
   /** A tile: the journey itself when it's the only one in its group, else that group's list. */
-  const openTile = (t: TripRow) => {
+  const openTile = (x: (typeof featured)[number]) => {
     if (swiping.current) return;
-    const status = tripStatus(t);
-    // Several journeys on the road (or coming up, or done): the tile opens that group's list.
-    if (counts[status] > 1) router.push({ pathname: '/trips/[status]', params: { status } } as never);
-    else router.push(`/trip/${t.id}`);
+    // A group of journeys on the road (or coming up, or done): the tile opens that group's list.
+    if (x.count > 1) router.push({ pathname: '/trips/[status]', params: { status: x.status } } as never);
+    else router.push(`/trip/${x.trip.id}`);
   };
 
   const top = (
@@ -324,18 +333,18 @@ export default function JourneysTab() {
 
   const tiles = featured.length ? (
     <Reanimated.View style={liftStyle}>
-      {featured.map(t => (
+      {featured.map(({ trip: t, ...x }) => (
         <TripCard
           key={t.id}
           trip={t}
           synopsis={t.synopsis}
           large
           height={tileHeight}
-          onPress={() => openTile(t)}
+          onPress={() => openTile({ trip: t, ...x })}
           onLongPress={() => void togglePin(t)}
           pinned={pins.includes(t.id)}
           imageKey={coverEpoch}
-          groupCount={counts[tripStatus(t)]}
+          groupCount={x.count}
           tracking={t.id === recordingTripId}
           coverUri={t.cover}
           showUpload={Boolean(user)}
