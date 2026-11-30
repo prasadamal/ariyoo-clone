@@ -15,28 +15,36 @@ function GoogleG({ size = 20 }: { size?: number }) {
   );
 }
 
-/** The big outlined "Continue with Google" button (first on sign-up and sign-in). */
+/**
+ * The main "Continue with Google" button: Google's own filled styles (dark on a light screen, light on
+ * a dark one), so it reads as the first choice next to the outlined buttons below it.
+ */
 export function GoogleButton({ onPress, busy }: { onPress: () => void; busy?: boolean }) {
-  const { colors } = useAppTheme();
+  const { colors, dark } = useAppTheme();
+  const bg = dark ? '#ffffff' : '#131314';
+  const fg = dark ? '#1f1f1f' : '#ffffff';
   return (
     <Pressable
       onPress={busy ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel="Continue with Google"
       style={({ pressed }) => ({
-        height: 52,
-        borderRadius: 26,
-        borderWidth: 1.5,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.surfaceVariant : colors.surface,
+        height: 54,
+        borderRadius: 27,
+        backgroundColor: bg,
+        opacity: pressed ? 0.85 : 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 10,
+        gap: 12,
       })}
     >
-      {busy ? <ActivityIndicator color={colors.primary} /> : <GoogleG />}
-      <Text style={{ fontWeight: '700', fontSize: 16 }}>Continue with Google</Text>
+      {busy ? <ActivityIndicator color={dark ? colors.primary : '#ffffff'} /> : (
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' }}>
+          <GoogleG size={18} />
+        </View>
+      )}
+      <Text style={{ fontWeight: '700', fontSize: 16, color: fg }}>Continue with Google</Text>
     </Pressable>
   );
 }

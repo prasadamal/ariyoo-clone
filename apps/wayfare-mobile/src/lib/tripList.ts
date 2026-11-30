@@ -122,3 +122,26 @@ export function tileCount(t: TripLike, today = new Date()): { value: string; cap
   if (length) return { value: String(length), caption: 'day trip' };
   return null;
 }
+
+/** One tile on Journeys: a journey on its own (count 1), or a group of journeys with the same status. */
+export type HomeTile<T> = { trip: T; status: TripStatus; count: number };
+
+/**
+ * The tiles on top of Journeys. When every journey fits (as many as `slots`), each gets its own tile
+ * and nothing is grouped. Otherwise whole groups fold into one tile, finished journeys first, then
+ * the ones coming up, then the ones on the road, until the tiles fit. A group's tile shows its pinned
+ * journey (or the one that leads it) with the group's count. Order: on the road, coming up, done.
+ */
+export function homeTiles<T extends DatedTrip>(trips: T[], slots = 3, today = new Date(), pins: string[] = []): HomeTile<T>[] {
+  const order: TripStatus[] = ['ongoing', 'upcoming', 'completed'];
+  const groups = Object.fromEntries(order.map(s => [s, statusTrips(trips, s, today, pins)])) as Record<TripStatus, T[]>;
+  const folded = new Set<TripStatus>();
+  const shown = () => order.reduce((n, s) => n + (folded.has(s) ? Math.min(1, groups[s].length) : groups[s].length), 0);
+  for (const s of ['completed', 'upcoming', 'ongoing'] as TripStatus[]) {
+    if (shown() <= Math.max(1, slots)) break;
+    if (groups[s].length > 1) folded.add(s);
+  }
+  return order.flatMap(s =>
+    !groups[s].length ? [] : folded.has(s) ? [{ trip: groups[s][0], status: s, count: groups[s].length }] : groups[s].map(t => ({ trip: t, status: s, count: 1 }))
+  );
+}

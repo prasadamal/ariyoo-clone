@@ -107,6 +107,7 @@ export function MomentComposer(p: Props) {
     return () => clearTimeout(t);
   }, [p.focusSignal]);
   const { colors } = useAppTheme();
+  const [focused, setFocused] = useState(false);
   // Thumbnails that have finished drawing (big photos take a moment): the others show a ring.
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const [moodOpen, setMoodOpen] = useState(false);
@@ -149,7 +150,8 @@ export function MomentComposer(p: Props) {
   );
 
   return (
-    <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    // While you type, the box outline turns the brand colour so it's clear where the words go.
+    <View style={[styles.box, { backgroundColor: colors.surface, borderColor: focused ? colors.primary : colors.border, borderWidth: focused ? 2 : 1, padding: focused ? 7 : 8 }]}>
       {hasTray ? (
         <View style={{ height: trayHeight }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tray} keyboardShouldPersistTaps="handled">
@@ -240,6 +242,11 @@ export function MomentComposer(p: Props) {
         style={styles.input}
         underlineColor="transparent"
         activeUnderlineColor="transparent"
+        // Paper takes the caret colour from the (transparent) underline: set it, or the caret is invisible on Android.
+        cursorColor={colors.primary}
+        selectionColor={colors.primary + '55'}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
       />
       {(() => {
         // Typing "@" in a shared journey offers the crew's usernames.

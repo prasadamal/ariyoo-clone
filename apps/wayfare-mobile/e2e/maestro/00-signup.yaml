@@ -5,20 +5,29 @@ name: Sign up (a throwaway account made for this run; deleted at the end)
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Skip|Sign up"
+    visible: "Skip|Continue with Google"
     timeout: 120000
 - runFlow:
     when:
       visible: "Skip"
     commands:
       - tapOn: "Skip"
-- tapOn: "Sign up"
-# Google comes first; the email form opens from the small link at the bottom.
+# One welcome screen for signing in and up. Google comes first; the email form opens from the small
+# link at the bottom, with a switch between "Sign in" and "New account".
 - scrollUntilVisible:
     element: "Use email instead"
     direction: DOWN
     timeout: 15000
 - tapOn: "Use email instead"
+- scrollUntilVisible:
+    element: "New account"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "New account"
+- scrollUntilVisible:
+    element: "Your name"
+    direction: DOWN
+    timeout: 10000
 - extendedWaitUntil:
     visible: "Your name"
     timeout: 20000

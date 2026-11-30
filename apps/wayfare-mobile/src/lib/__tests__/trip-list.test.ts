@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyTripFilter, featuredTrips, pickNextUp, recentFirst, statusCounts, statusTrips, tileCount, tripStatus } from '../tripList';
+import { applyTripFilter, featuredTrips, homeTiles, pickNextUp, recentFirst, statusCounts, statusTrips, tileCount, tripStatus } from '../tripList';
 
 const today = new Date('2026-11-22T10:00:00');
 const trip = (id: string, starts_on: string | null, ends_on: string | null = starts_on, status = 'active') => ({ id, starts_on, ends_on, status });
@@ -91,4 +91,25 @@ test('open-ended journeys stay on the road from the start until you end them', (
   assert.equal(tripStatus({ ...open, starts_on: '2026-12-05' }, now), 'upcoming');
   assert.equal(tripStatus({ ...open, status: 'completed' }, now), 'completed');
   assert.deepEqual(tileCount(open, now), { value: 'Day 9', caption: 'on the road' });
+});
+
+test('home tiles: nothing is grouped while every journey fits', () => {
+  const today = new Date(2026, 10, 24);
+  const t = (id: string, s: string, e: string, status = 'active') => ({ id, status, starts_on: s, ends_on: e, updated_at: null });
+  const done1 = t('d1', '2026-10-01', '2026-10-05'), done2 = t('d2', '2026-11-01', '2026-11-03');
+  const up1 = t('u1', '2026-12-10', '2026-12-12'), up2 = t('u2', '2027-01-10', '2027-01-12');
+  const now = t('n', '2026-11-20', '2026-11-28');
+  // 3 journeys, 2 of them done: three tiles, no group.
+  assert.deepEqual(homeTiles([done1, done2, up1], 3, today).map(x => [x.trip.id, x.count]), [['u1', 1], ['d2', 1], ['d1', 1]]);
+  // 2 coming up: both shown.
+  assert.deepEqual(homeTiles([up1, up2], 3, today).map(x => [x.trip.id, x.count]), [['u1', 1], ['u2', 1]]);
+  // 4 journeys (2 done, 2 coming up): the finished ones fold into one tile, the other two stay.
+  assert.deepEqual(homeTiles([done1, done2, up1, up2], 3, today).map(x => [x.trip.id, x.count]), [['u1', 1], ['u2', 1], ['d2', 2]]);
+  // A bigger screen with room for 4: all four on their own.
+  assert.equal(homeTiles([done1, done2, up1, up2], 4, today).every(x => x.count === 1), true);
+  // Still too many after folding the finished ones: the coming-up ones fold too.
+  const up3 = t('u3', '2027-02-10', '2027-02-12');
+  assert.deepEqual(homeTiles([done1, done2, up1, up2, up3, now], 3, today).map(x => [x.trip.id, x.count]), [['n', 1], ['u1', 3], ['d2', 2]]);
+  // A pinned journey leads its group's tile.
+  assert.equal(homeTiles([done1, done2, up1, up2], 3, today, ['d1'])[2].trip.id, 'd1');
 });

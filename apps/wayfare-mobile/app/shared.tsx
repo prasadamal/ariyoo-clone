@@ -1,3 +1,4 @@
+import { NOTES_ENABLED } from '../src/lib/features';
 import { useShareIntentContext } from 'expo-share-intent';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export default function SharedIntoWayfare() {
   );
 
   const trip = trips.find(t => t.id === tripId) ?? null;
-  const noteAllowed = !!trip && trip.trip_type !== 'everyday' && canEditTrip(trip);
+  const noteAllowed = NOTES_ENABLED && !!trip && trip.trip_type !== 'everyday' && canEditTrip(trip);
   const mode = kind === 'note' && !noteAllowed ? 'moment' : kind;
   const nothing = !text.trim() && !media.length;
 
@@ -120,7 +121,7 @@ export default function SharedIntoWayfare() {
         })}
       </ScrollView>
 
-      <SegmentedButtons
+      {NOTES_ENABLED ? <SegmentedButtons
         style={{ marginTop: 16 }}
         value={mode}
         onValueChange={v => {
@@ -134,7 +135,7 @@ export default function SharedIntoWayfare() {
           { value: 'moment', label: 'Moment', icon: 'image-text' },
           { value: 'note', label: 'Note', icon: 'note-text-outline' },
         ]}
-      />
+      /> : null}
 
       {media.length && mode === 'moment' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 14 }}>
