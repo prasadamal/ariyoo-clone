@@ -3982,8 +3982,12 @@
           "text": "export type HomeTile<T> = { trip: T; status: TripStatus; count: number };"
         },
         {
-          "line": 145,
-          "text": "!groups[s].length ? [] : folded.has(s) ? [{ trip: groups[s][0], status: s, count: groups[s].length }] : groups[s].map(t => ({ trip: t, status: s, count: 1 }))"
+          "line": 153,
+          "text": "const tiles: HomeTile<T>[] = list.slice(0, own).map(t => ({ trip: t, status: s, count: 1 }));"
+        },
+        {
+          "line": 154,
+          "text": "if (folded[s]) tiles.push({ trip: list[own], status: s, count: folded[s] });"
         }
       ]
     },
