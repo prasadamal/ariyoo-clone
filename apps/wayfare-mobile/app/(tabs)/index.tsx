@@ -275,8 +275,12 @@ export default function JourneysTab() {
   /** A tile: the journey itself when it's the only one in its group, else that group's list. */
   const openTile = (x: (typeof featured)[number]) => {
     if (swiping.current) return;
-    // A group of journeys on the road (or coming up, or done): the tile opens that group's list.
-    if (x.count > 1) router.push({ pathname: '/trips/[status]', params: { status: x.status } } as never);
+    // A group of journeys on the road (or coming up, or done): the tile opens that group's list, without
+    // the ones of that kind that already have their own tile, so the list matches the tile's count.
+    if (x.count > 1) {
+      const skip = featured.filter(f => f.status === x.status && f.count === 1).map(f => f.trip.id).join(',');
+      router.push({ pathname: '/trips/[status]', params: skip ? { status: x.status, skip } : { status: x.status } } as never);
+    }
     else router.push(`/trip/${x.trip.id}`);
   };
 

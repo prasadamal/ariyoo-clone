@@ -604,8 +604,12 @@
           "text": "else setTimeout(() => (swiping.current = false), 250);"
         },
         {
-          "line": 279,
-          "text": "if (x.count > 1) router.push({ pathname: '/trips/[status]', params: { status: x.status } } as never);"
+          "line": 281,
+          "text": "const skip = featured.filter(f => f.status === x.status && f.count === 1).map(f => f.trip.id).join(',');"
+        },
+        {
+          "line": 282,
+          "text": "router.push({ pathname: '/trips/[status]', params: skip ? { status: x.status, skip } : { status: x.status } } as never);"
         }
       ]
     },
@@ -1872,23 +1876,23 @@
           "text": "import { useCallback, useState } from 'react';"
         },
         {
-          "line": 24,
-          "text": "const params = useLocalSearchParams<{ status: string }>();"
-        },
-        {
           "line": 25,
-          "text": "const status: TripStatus = params.status === 'upcoming' || params.status === 'ongoing' ? params.status : 'completed';"
-        },
-        {
-          "line": 26,
-          "text": "const [rows, setRows] = useState<TripRow[] | null>(null);"
+          "text": "const params = useLocalSearchParams<{ status: string; skip?: string }>();"
         },
         {
           "line": 27,
-          "text": "const [pins, setPins] = useState<string[]>([]);"
+          "text": "const status: TripStatus = params.status === 'upcoming' || params.status === 'ongoing' ? params.status : 'completed';"
         },
         {
           "line": 28,
+          "text": "const [rows, setRows] = useState<TripRow[] | null>(null);"
+        },
+        {
+          "line": 29,
+          "text": "const [pins, setPins] = useState<string[]>([]);"
+        },
+        {
+          "line": 30,
           "text": "const [epoch, setEpoch] = useState(0);"
         }
       ]

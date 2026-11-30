@@ -229,16 +229,17 @@ export default function SafetyScreen() {
       </Pressable>
 
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Button mode="contained-tonal" icon="phone" style={{ flex: 1 }} onPress={() => callNumber(numbers.general)}>
-          Call {numbers.general}
+        {/* Numbers only, so all three fit on a small phone; the icons and the line below say which is which. */}
+        <Button mode="contained-tonal" icon="phone" style={{ flex: 1 }} onPress={() => callNumber(numbers.general)} accessibilityLabel={`Call ${numbers.general}, emergency`}>
+          {numbers.general}
         </Button>
         {numbers.ambulance && numbers.ambulance !== numbers.general ? (
-          <Button mode="contained-tonal" icon="ambulance" style={{ flex: 1 }} onPress={() => callNumber(numbers.ambulance as string)}>
+          <Button mode="contained-tonal" icon="ambulance" style={{ flex: 1 }} onPress={() => callNumber(numbers.ambulance as string)} accessibilityLabel={`Call ${numbers.ambulance}, ambulance`}>
             {numbers.ambulance}
           </Button>
         ) : null}
         {numbers.tourist ? (
-          <Button mode="contained-tonal" icon="account-tie-hat-outline" style={{ flex: 1 }} onPress={() => callNumber(numbers.tourist as string)}>
+          <Button mode="contained-tonal" icon="account-tie-hat-outline" style={{ flex: 1 }} onPress={() => callNumber(numbers.tourist as string)} accessibilityLabel={`Call ${numbers.tourist}, tourist helpline`}>
             {numbers.tourist}
           </Button>
         ) : null}

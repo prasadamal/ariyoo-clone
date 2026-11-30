@@ -71,7 +71,7 @@ export default function EditTripScreen() {
   if (!initial) return <ActivityIndicator style={{ marginTop: 40 }} />;
   return (
     <Screen>
-      <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} />
+      <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} coverSeed={id} />
     </Screen>
   );
 }
