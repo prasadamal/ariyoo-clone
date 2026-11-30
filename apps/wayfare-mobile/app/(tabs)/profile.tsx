@@ -215,7 +215,7 @@ export default function ProfileTab() {
         {signedIn ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <Button mode="outlined" icon="pencil-outline" onPress={() => router.push('/profile/edit')} style={{ flex: 1 }}>
-              Edit profile
+              Edit
             </Button>
             <Button mode="outlined" icon="share-variant-outline" onPress={share} style={{ flex: 1 }}>
               Share
