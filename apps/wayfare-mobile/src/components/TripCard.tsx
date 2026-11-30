@@ -98,7 +98,7 @@ export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true
       accessibilityLabel={`${trip.title}, ${STATUS[status].label}${pinned ? ', pinned' : ''}${stacked ? `, one of ${groupCount}` : ''}`}
       accessibilityHint={onLongPress ? (pinned ? 'Long-press to unpin' : 'Long-press to pin to the top') : undefined}
     >
-      <TripCover uri={cover} imageKey={imageKey} art={coverArtFor(trip.trip_type)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
+      <TripCover uri={cover} imageKey={imageKey} art={coverArtFor(trip.trip_type, trip.id)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StatusChip status={status} count={groupCount} />
           {pinned ? (

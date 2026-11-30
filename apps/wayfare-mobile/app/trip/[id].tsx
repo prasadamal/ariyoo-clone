@@ -248,7 +248,7 @@ export default function TripDetailScreen() {
       <TripCover
         glass
         uri={coverUri}
-        art={coverArtFor(trip.trip_type)}
+        art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
         style={{ borderRadius: 22, padding: 16, paddingRight: 6, minHeight: coverUri ? 210 : undefined }}
       >

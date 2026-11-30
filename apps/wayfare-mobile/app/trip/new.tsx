@@ -36,10 +36,12 @@ export default function NewTripScreen() {
     });
   }, [params.placeKey, params.title, params.tripType, params.startsOn, params.endsOn]);
 
+  // Made up front so the cover shown while you fill this in is the one the journey keeps.
+  const [newId] = useState(uuid);
   const create = async (v: TripFormValues) => {
     setBusy(true);
     try {
-      const id = uuid();
+      const id = newId;
       const d = v.destinationMatch;
       await upsertTrip({
         id,
@@ -84,6 +86,7 @@ export default function NewTripScreen() {
         layout="cover"
         initial={initial}
         submitLabel="Create journey"
+        coverSeed={newId}
         busy={busy}
         onSubmit={create}
         onClose={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}

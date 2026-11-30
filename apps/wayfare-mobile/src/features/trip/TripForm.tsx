@@ -70,11 +70,13 @@ type Props = {
   layout?: 'classic' | 'cover';
   /** The × on the cover (layout "cover"). */
   onClose?: () => void;
+  /** The journey's id: picks the same default cover the journey will show. */
+  coverSeed?: string;
 };
 
 const CUSTOM = '__custom__';
 
-export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'classic', onClose }: Props) {
+export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'classic', onClose, coverSeed }: Props) {
   const { colors } = useAppTheme();
   const canConnect = useCanConnect();
   const [v, setV] = useState<TripFormValues>(initial);
@@ -120,6 +122,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
       <View>
         <CoverHero
           uri={v.coverUri}
+          coverSeed={coverSeed}
           tripType={v.tripType}
           title={v.title}
           onTitle={t => {
@@ -407,7 +410,9 @@ function CoverHero({
   onTitle,
   onCover,
   onClose,
+  coverSeed,
 }: {
+  coverSeed?: string;
   uri: string | null;
   tripType: string;
   title: string;
@@ -443,7 +448,7 @@ function CoverHero({
   return (
     <TripCover
       uri={uri}
-      art={coverArtFor(tripType)}
+      art={coverArtFor(tripType, coverSeed)}
       gradient={[colors.heroStart, colors.heroEnd]}
       style={{
         height: 240 + insets.top,

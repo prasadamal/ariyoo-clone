@@ -116,7 +116,7 @@ export default function TripRecapScreen() {
       {/* The picture that gets shared: square-ish, cover on top, the journey in numbers below. */}
       <View ref={card} collapsable={false} style={{ width: '100%', maxWidth: 420, borderRadius: 28, overflow: 'hidden', backgroundColor: '#ffffff' }}>
         <View style={{ height: 230 }}>
-          <Image source={cover ? { uri: cover } : coverArtFor(trip.trip_type)} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <Image source={cover ? { uri: cover } : coverArtFor(trip.trip_type, trip.id)} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFill} />
           <View style={{ position: 'absolute', left: 20, right: 20, bottom: 18 }}>
             <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900' }} numberOfLines={2}>
