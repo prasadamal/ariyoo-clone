@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useAuth } from '../src/context/AuthContext';
-import { isOnboardingComplete } from '../src/lib/onboarding';
+import { completeOnboarding, isOnboardingComplete } from '../src/lib/onboarding';
 import { useAppTheme } from '../src/theme';
 
 export default function Index() {
@@ -24,6 +24,12 @@ export default function Index() {
     );
   }
 
+  // Someone already signed in (a reinstall, or a sign-in reached from a link) has nothing to learn
+  // from the intro screens: remember that and go straight to their journal.
+  if (!onboardingDone && session) {
+    void completeOnboarding();
+    return <Redirect href="/(tabs)" />;
+  }
   if (!onboardingDone) return <Redirect href="/onboarding" />;
   if (offlineMode || session || guest) return <Redirect href="/(tabs)" />;
   return <Redirect href="/login" />;
