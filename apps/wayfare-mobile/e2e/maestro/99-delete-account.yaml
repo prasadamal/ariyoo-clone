@@ -22,6 +22,20 @@ name: Delete the run's account (Settings)
 - inputText: "DELETE"
 - tapOn: "Delete forever"
 - extendedWaitUntil:
+    visible: "Account deleted|Account not deleted yet"
+    timeout: 90000
+# A dropped connection (the emulator just had its network switched off and on) shows "Account not
+# deleted yet" with nothing deleted; the form stays open, so try once more.
+- runFlow:
+    when:
+      visible: "Account not deleted yet"
+    commands:
+      - tapOn: "OK"
+      - extendedWaitUntil:
+          notVisible: "Account not deleted yet"
+          timeout: 10000
+      - tapOn: "Delete forever"
+- extendedWaitUntil:
     visible: "Account deleted"
     timeout: 90000
 - takeScreenshot: 99-account-deleted

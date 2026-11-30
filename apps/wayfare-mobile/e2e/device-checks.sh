@@ -115,6 +115,12 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 10
 if [ "$(alive)" = yes ] && texts | grep -q "Device test trip"; then say "- Launch with no network: PASS"; else say "- Launch with no network: FAIL · on screen: $(texts)"; fi
 adb exec-out screencap -p > "$OUT/screens/10-offline-launch.png"
 adb shell svc wifi enable; adb shell svc data enable
+# The emulator can take a while to get its network back; later flows (deleting the account) need it.
+for i in $(seq 1 45); do
+  if adb shell dumpsys connectivity 2>/dev/null | grep -q "Active default network: [0-9]"; then break; fi
+  sleep 2
+done
+sleep 3
 
 adb shell am force-stop $PKG
 adb shell settings put system font_scale 1.3

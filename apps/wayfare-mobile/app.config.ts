@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ExpoConfig, ConfigContext } from 'expo/config';
-import { ConfigPlugin, withInfoPlist } from 'expo/config-plugins';
+import { ConfigPlugin, withAndroidManifest, withInfoPlist } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'com.wayfare.app';
 const BG = '#ffffff';
@@ -25,8 +25,21 @@ const withOnlyLocationBackgroundMode: ConfigPlugin = c =>
     return cfg;
   });
 
+/**
+ * Android's GWP-ASan memory sampler watches a random few app launches. On Android 14 its own stack
+ * walker can fault while recording a JavaScript-engine (Hermes) allocation and close the app at
+ * start-up (seen on the device checks: SIGSEGV in android_unsafe_frame_pointer_chase, 80 ms after
+ * launch). It is a debugging aid with nothing in it for travellers, so it is switched off for Wayfare.
+ */
+const withoutGwpAsan: ConfigPlugin = c =>
+  withAndroidManifest(c, cfg => {
+    const app = cfg.modResults.manifest.application?.[0];
+    if (app) (app.$ as Record<string, string>)['android:gwpAsanMode'] = 'never';
+    return cfg;
+  });
+
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withOnlyLocationBackgroundMode({
+  withoutGwpAsan(withOnlyLocationBackgroundMode({
     ...config,
     name: 'Wayfare',
     slug: 'wayfare',
@@ -233,4 +246,4 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
-  });
+  }));
