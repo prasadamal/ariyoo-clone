@@ -11,6 +11,10 @@ export const CREW_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_CREW === '1';
 // Clips added before stay and play. EXPO_PUBLIC_WAYFARE_VIDEO=1 turns adding them back on.
 export const VIDEO_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1';
 
+// Trip notes (Wi-Fi passwords, door codes, booking links) are on hold for this version: the Pack tab is
+// just the packing list. Notes saved before are kept. EXPO_PUBLIC_WAYFARE_NOTES=1 shows them again.
+export const NOTES_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_NOTES === '1';
+
 /** Screens that only exist for crew (invite links). */
 export const CREW_ROUTES = new Set(['invite']);
 

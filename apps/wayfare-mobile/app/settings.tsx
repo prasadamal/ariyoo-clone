@@ -4,7 +4,7 @@ import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
-import { Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
 import { useAppLock } from '../src/context/AppLockContext';
@@ -124,35 +124,46 @@ export default function SettingsScreen() {
 
   // Removing journals is only offered once a backup is verified; otherwise "keep" is the safe choice
   // and "Sync first" lets the traveller verify before trying again.
-  const confirmSignOut = () =>
-    Alert.alert(
-      'Sign out?',
-      signOutMessage(backup),
-      backupVerified
-        ? [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Sign out, keep journals here', onPress: signOutKeep },
-            {
-              text: 'Sign out & remove from phone',
-              style: 'destructive',
-              onPress: async () => {
-                try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
-                catch (e) { toast(e instanceof Error ? e.message : 'Could not sign out and clear this device. Retry.'); }
-              },
-            },
-          ]
-        : [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Sync first',
-              onPress: async () => {
-                const r = await syncNow();
-                toast(r && !r.errors.length ? 'Backed up. You can sign out now.' : 'Backup didn’t finish. Your journals are still on this phone.');
-              },
-            },
-            { text: 'Sign out, keep journals here', onPress: signOutKeep },
-          ]
-    );
+  // The sign-out box follows the backup as it runs: "still running" turns into "backed up" (and the
+  // option to remove journals from this phone appears) without closing and reopening it.
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signOutBusy, setSignOutBusy] = useState(false);
+  const confirmSignOut = () => setSignOutOpen(true);
+  const signOutAndWipe = async () => {
+    setSignOutBusy(true);
+    try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not sign out and clear this device. Retry.'); }
+    finally { setSignOutBusy(false); }
+  };
+  const signOutDialog = (
+    <Portal>
+      <Dialog visible={signOutOpen} onDismiss={() => !signOutBusy && setSignOutOpen(false)}>
+        <Dialog.Title>Sign out?</Dialog.Title>
+        <Dialog.Content>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {syncing ? <ActivityIndicator size={18} color={colors.primary} /> : <Icon name={backupVerified ? 'cloud-check-outline' : 'cloud-alert-outline'} size={20} color={backupVerified ? colors.success : colors.warning} />}
+            <Text style={{ flex: 1, lineHeight: 20 }}>{signOutMessage(backup)}</Text>
+          </View>
+        </Dialog.Content>
+        <View style={{ paddingHorizontal: 24, paddingBottom: 20, gap: 8 }}>
+          {!backupVerified ? (
+            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || signOutBusy} onPress={() => void syncNow()}>
+              {syncing ? 'Backing up…' : 'Back up now'}
+            </Button>
+          ) : null}
+          <Button mode={backupVerified ? 'contained' : 'outlined'} disabled={signOutBusy} onPress={() => { setSignOutOpen(false); void signOutKeep(); }}>
+            Sign out, keep journals here
+          </Button>
+          {backupVerified ? (
+            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy} onPress={signOutAndWipe}>
+              Sign out & remove from phone
+            </Button>
+          ) : null}
+          <Button disabled={signOutBusy} onPress={() => setSignOutOpen(false)}>Cancel</Button>
+        </View>
+      </Dialog>
+    </Portal>
+  );
 
   const deleteAccount = async () => {
     setDeleting(true);
@@ -173,7 +184,7 @@ export default function SettingsScreen() {
   };
 
   const clearDeviceData = () =>
-    Alert.alert('Remove journals from this phone?', backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and saved UPI IDs. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and saved UPI IDs.', [
+    Alert.alert('Remove journals from this phone?', backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -299,8 +310,9 @@ export default function SettingsScreen() {
         }}
       />
 
+      {CREW_ENABLED ? (<>
       <SectionHeader title="Payments" />
-      {/* Your UPI ID: used by "Request" in a journey's Settle up. Saved on this phone only. */}
+      {/* Your UPI ID: used by "Request" in a journey's Settle up (crew). Saved on this phone only. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="cellphone-arrow-down" size={22} color={colors.onSurfaceVariant} />
         <View style={{ flex: 1 }}>
@@ -322,6 +334,7 @@ export default function SettingsScreen() {
           </Dialog.Actions>
         </Dialog>
       </Portal>
+      </>) : null}
 
       <SectionHeader title="Help us improve" />
       <ToggleRow
@@ -380,6 +393,7 @@ export default function SettingsScreen() {
           </Dialog.Actions>
         </Dialog>
       </Portal>
+      {signOutDialog}
     </Screen>
   );
 }

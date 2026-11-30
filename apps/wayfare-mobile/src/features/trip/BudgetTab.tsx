@@ -75,7 +75,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   const currency = tripCurrency;
   const [category, setCategory] = useState('other');
   const [noteFocused, setNoteFocused] = useState(false);
-  const [showCategories, setShowCategories] = useState(false);
+  const [showCategories, setShowCategories] = useState(true);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [budgetText, setBudgetText] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -115,7 +115,8 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       void Share.share({ message: upiRequestMessage({ to: firstName(sheet.who), amount: formatMoney(sheet.t.amount, 'INR'), trip: trip.title, myUpiId: id, link }) });
     }
   };
-  const [showExpenses, setShowExpenses] = useState(false);
+  // The expense list is open by default; the arrow folds it away.
+  const [showExpenses, setShowExpenses] = useState(true);
   const [note, setNote] = useState('');
   const [paidBy, setPaidBy] = useState(ME);
   const [splitWith, setSplitWith] = useState<string[]>(people);
@@ -262,9 +263,22 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   };
   const used = budget > 0 ? total.total / budget : 0;
 
+  const openBudget = () => {
+    setBudgetText(budget > 0 ? String(budget) : '');
+    setBudgetOpen(true);
+  };
+  // No budget yet: tapping anywhere on the card sets one (the pencil still works too).
+  const tapToSet = !readOnly && budget <= 0;
+
   return (
     <View>
-      <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16 }}>
+      <Pressable
+        disabled={!tapToSet}
+        onPress={openBudget}
+        // No button role: the card holds the pencil and arrow buttons (screen readers use the pencil).
+        accessible={false}
+        style={({ pressed }) => ({ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16, opacity: pressed ? 0.85 : 1 })}
+      >
         {/* The money spent is the title; the bar below runs from 0 to the budget. */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text variant="displaySmall" style={{ fontWeight: '900', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${formatMoney(total.total, tripCurrency)} spent`}>
@@ -275,16 +289,13 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
               icon="pencil-outline"
               size={20}
               iconColor={colors.primary}
-              onPress={() => {
-                setBudgetText(budget > 0 ? String(budget) : '');
-                setBudgetOpen(true);
-              }}
+              onPress={openBudget}
               accessibilityLabel={budget > 0 ? 'Edit budget' : 'Set budget'}
               style={{ margin: 0 }}
             />
           )}
           {byCategory.length ? (
-            // Spending by category stays folded until you open it with the arrow.
+            // Spending by category is open by default; the arrow folds it away.
             <IconButton
               icon={showCategories ? 'chevron-up' : 'chevron-down'}
               size={22}
@@ -307,7 +318,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
           </View>
         ) : null}
         {budget <= 0 ? (
-          <Text style={{ color: colors.muted, marginTop: 8, fontSize: 13 }}>{readOnly ? 'No budget set for this journey.' : 'No budget yet. Tap the pencil to set one.'}</Text>
+          <Text style={{ color: colors.muted, marginTop: 8, fontSize: 13 }}>{readOnly ? 'No budget set for this journey.' : 'No budget yet. Tap here to set one.'}</Text>
         ) : null}
         {total.unconverted.length ? (
           <Notice tone="warning" text={`${total.unconverted.join(', ')} not included — connect once to download exchange rates.`} />
@@ -330,7 +341,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
             ))}
           </View>
         ) : null}
-      </View>
+      </Pressable>
 
       {readOnly ? null : (
         <Button mode="contained" icon="plus" onPress={() => setFormOpen(true)} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>

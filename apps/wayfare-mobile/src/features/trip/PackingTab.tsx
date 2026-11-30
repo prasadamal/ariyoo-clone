@@ -29,6 +29,7 @@ import { Meter } from '../../ui/Meter';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { TripNotes } from './TripNotes';
+import { NOTES_ENABLED } from '../../lib/features';
 import { getDestination } from '../../content/destinations';
 import { tripForecast, weatherTip, type WeatherTip } from '../../lib/packingNudges';
 import { fetchForecast } from '../../lib/weather';
@@ -204,7 +205,7 @@ export function PackingTab({ trip, onChanged }: Props) {
 
   return (
     <View>
-      <TripNotes trip={trip} onChanged={onChanged} />
+      {NOTES_ENABLED ? <TripNotes trip={trip} onChanged={onChanged} /> : null}
       {/* How much is packed, and which checklist this journey uses. */}
       <View style={{ padding: 14, borderRadius: 18, backgroundColor: colors.surfaceVariant, marginBottom: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 }} accessible accessibilityLabel={`${packed} of ${all.length} packed`}>

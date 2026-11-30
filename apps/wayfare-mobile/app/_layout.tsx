@@ -22,7 +22,7 @@ import { SyncProvider } from '../src/context/SyncContext';
 import { ThemeProvider, useWayfareTheme } from '../src/context/ThemeContext';
 import { ToastProvider } from '../src/context/ToastContext';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
-import { isHiddenSocialRoute } from '../src/lib/features';
+import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
@@ -79,7 +79,7 @@ function AppShortcuts() {
       { id: 'moment', title: 'New moment', icon: 'shortcut_moment', params: { href: '/quick/moment' } },
       { id: 'journey', title: 'Start a journey', icon: 'shortcut_journey', params: { href: '/quick/journey' } },
       { id: 'record', title: 'Record a voice note', icon: 'shortcut_record', params: { href: '/quick/record' } },
-      { id: 'notes', title: 'Trip notes', icon: 'shortcut_notes', params: { href: '/quick/notes' } },
+      { id: 'notes', title: NOTES_ENABLED ? 'Trip notes' : 'Packing list', icon: 'shortcut_notes', params: { href: '/quick/notes' } },
     ]).catch(() => undefined);
   }, []);
   return null;
