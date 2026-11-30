@@ -128,20 +128,30 @@ export type HomeTile<T> = { trip: T; status: TripStatus; count: number };
 
 /**
  * The tiles on top of Journeys. When every journey fits (as many as `slots`), each gets its own tile
- * and nothing is grouped. Otherwise whole groups fold into one tile, finished journeys first, then
- * the ones coming up, then the ones on the road, until the tiles fit. A group's tile shows its pinned
- * journey (or the one that leads it) with the group's count. Order: on the road, coming up, done.
+ * and nothing is grouped. Otherwise only as much as needed folds into a group tile, finished journeys
+ * first, then the ones coming up, then the ones on the road, so the screen is always full: with three
+ * on the road and one coming up, the one on the road that leads (pinned, else the one that started
+ * first) keeps its own tile, the other two share a tile, and the one coming up has its own.
+ * Order: on the road, coming up, done; a group tile follows its kind's own tiles.
  */
 export function homeTiles<T extends DatedTrip>(trips: T[], slots = 3, today = new Date(), pins: string[] = []): HomeTile<T>[] {
   const order: TripStatus[] = ['ongoing', 'upcoming', 'completed'];
   const groups = Object.fromEntries(order.map(s => [s, statusTrips(trips, s, today, pins)])) as Record<TripStatus, T[]>;
-  const folded = new Set<TripStatus>();
-  const shown = () => order.reduce((n, s) => n + (folded.has(s) ? Math.min(1, groups[s].length) : groups[s].length), 0);
+  // How many of each kind fold into its group tile (0 = none; otherwise at least 2).
+  const folded: Record<TripStatus, number> = { ongoing: 0, upcoming: 0, completed: 0 };
+  let excess = trips.length - Math.max(1, slots);
   for (const s of ['completed', 'upcoming', 'ongoing'] as TripStatus[]) {
-    if (shown() <= Math.max(1, slots)) break;
-    if (groups[s].length > 1) folded.add(s);
+    if (excess <= 0) break;
+    const m = Math.min(excess, groups[s].length - 1);
+    if (m <= 0) continue;
+    folded[s] = m + 1;
+    excess -= m;
   }
-  return order.flatMap(s =>
-    !groups[s].length ? [] : folded.has(s) ? [{ trip: groups[s][0], status: s, count: groups[s].length }] : groups[s].map(t => ({ trip: t, status: s, count: 1 }))
-  );
+  return order.flatMap(s => {
+    const list = groups[s];
+    const own = list.length - folded[s];
+    const tiles: HomeTile<T>[] = list.slice(0, own).map(t => ({ trip: t, status: s, count: 1 }));
+    if (folded[s]) tiles.push({ trip: list[own], status: s, count: folded[s] });
+    return tiles;
+  });
 }

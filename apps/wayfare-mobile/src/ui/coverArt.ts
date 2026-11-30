@@ -1,23 +1,28 @@
 /** Photo covers for journeys without a photo of their own, picked by the type of journey. */
 const ART = {
-  mountains: require('../../assets/covers/mountains.jpg'), // a road winding into snow peaks
-  city: require('../../assets/covers/city.jpg'), // a lantern-lit old lane with a pagoda
-  beach: require('../../assets/covers/beach.jpg'), // a quiet bay at dusk
-  backwaters: require('../../assets/covers/backwaters.jpg'), // Kerala backwaters at sunrise
+  road: require('../../assets/covers/road.jpg'), // a car on a coastal road at sunset
+  trek: require('../../assets/covers/trek.jpg'), // a hiker on a mountain trail
+  mountains: require('../../assets/covers/mountains.jpg'), // snow peaks above misty forest
+  beach: require('../../assets/covers/beach.jpg'), // turquoise water and an island
+  heritage: require('../../assets/covers/heritage.jpg'), // a decorated elephant before Hawa Mahal
+  town: require('../../assets/covers/town.jpg'), // a flower-lined old-town lane with cafés
+  desert: require('../../assets/covers/desert.jpg'), // a jeep on an open desert road
+  london: require('../../assets/covers/london.jpg'), // Big Ben, a red bus on the bridge
+  cafe: require('../../assets/covers/cafe.jpg'), // a beach café under palms at sunset
 };
 
 const BY_TYPE: Record<string, keyof typeof ART> = {
-  trek: 'mountains',
-  road: 'mountains',
-  backpacking: 'mountains',
-  city: 'city',
-  international: 'city',
-  pilgrimage: 'city',
+  road: 'road',
+  trek: 'trek',
+  backpacking: 'desert',
+  wildlife: 'mountains',
   beach: 'beach',
-  wildlife: 'backwaters',
+  pilgrimage: 'heritage',
+  city: 'town',
+  international: 'london',
 };
 
-/** A journey's type → its cover; custom types (and none) get the backwaters. */
+/** A journey's type → its cover; custom types (and none) get the beach café at sunset. */
 export function coverArtFor(tripType: string | null | undefined): number {
-  return ART[BY_TYPE[tripType ?? ''] ?? 'backwaters'];
+  return ART[BY_TYPE[tripType ?? ''] ?? 'cafe'];
 }

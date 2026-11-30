@@ -112,4 +112,13 @@ test('home tiles: nothing is grouped while every journey fits', () => {
   assert.deepEqual(homeTiles([done1, done2, up1, up2, up3, now], 3, today).map(x => [x.trip.id, x.count]), [['n', 1], ['u1', 3], ['d2', 2]]);
   // A pinned journey leads its group's tile.
   assert.equal(homeTiles([done1, done2, up1, up2], 3, today, ['d1'])[2].trip.id, 'd1');
+  // Three on the road and one coming up: still three tiles. One on the road on its own, the other two
+  // share a tile, the one coming up has its own.
+  const now2 = t('n2', '2026-11-22', '2026-11-26'), now3 = t('n3', '2026-11-23', '2026-11-25');
+  assert.deepEqual(homeTiles([now3, up1, now, now2], 3, today).map(x => [x.trip.id, x.count]), [['n', 1], ['n2', 2], ['u1', 1]]);
+  // Pinning picks which one keeps its own tile.
+  assert.equal(homeTiles([now3, up1, now, now2], 3, today, ['n3'])[0].trip.id, 'n3');
+  // Five finished journeys: two on their own, the other three share the last tile.
+  const done = [1, 2, 3, 4, 5].map(i => t('c' + i, `2026-0${i}-01`, `2026-0${i}-03`));
+  assert.deepEqual(homeTiles(done, 3, today).map(x => [x.trip.id, x.count]), [['c5', 1], ['c4', 1], ['c3', 3]]);
 });
