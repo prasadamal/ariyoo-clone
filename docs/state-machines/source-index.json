@@ -1802,15 +1802,19 @@
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 51,
-          "text": "visibility: 'private',"
+          "line": 40,
+          "text": "const [newId] = useState(uuid);"
         },
         {
           "line": 53,
+          "text": "visibility: 'private',"
+        },
+        {
+          "line": 55,
           "text": "status: 'active',"
         },
         {
-          "line": 62,
+          "line": 64,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -3173,23 +3177,23 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 80,
+          "line": 82,
           "text": "const [v, setV] = useState<TripFormValues>(initial);"
         },
         {
-          "line": 81,
+          "line": 83,
           "text": "const [titleTouched, setTitleTouched] = useState(!!initial.title);"
         },
         {
-          "line": 82,
+          "line": 84,
           "text": "const [more, setMore] = useState(false);"
         },
         {
-          "line": 84,
+          "line": 86,
           "text": "const [customType, setCustomType] = useState<string | null>("
         },
         {
-          "line": 421,
+          "line": 426,
           "text": "const [busy, setBusy] = useState(false);"
         }
       ]
