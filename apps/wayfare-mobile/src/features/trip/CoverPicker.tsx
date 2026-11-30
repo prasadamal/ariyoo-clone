@@ -9,7 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { pickPhotos } from './photoPicker';
 
 /** Choose, change or remove a journey's cover photo. The photo stays on this phone. */
-export function CoverPicker({ value, onChange }: { value: string | null; onChange: (uri: string | null) => void }) {
+export function CoverPicker({ value, onChange, fallback }: { value: string | null; onChange: (uri: string | null) => void; fallback?: number }) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -38,6 +38,15 @@ export function CoverPicker({ value, onChange }: { value: string | null; onChang
       >
         {value ? (
           <Image source={{ uri: value }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+        ) : fallback ? (
+          // No photo of its own: the journey shows its default photo, so show that here too.
+          <>
+            <Image source={fallback} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />
+            <View style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Icon name="image-plus" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Default photo · tap to use your own</Text>
+            </View>
+          </>
         ) : (
           <View style={{ alignItems: 'center', gap: 4 }}>
             <Icon name="image-plus" size={30} color={colors.muted} />
