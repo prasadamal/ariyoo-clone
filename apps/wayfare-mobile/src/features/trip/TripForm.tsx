@@ -287,7 +287,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         maxLength={120}
       />
       <PlaceField value={v.destination} onChange={onDestination} label="Going to" />
-      <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri })} />
+      <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri })} fallback={coverArtFor(v.tripType, coverSeed)} />
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
       {/* The last chip is your own type of journey (Wedding, Work trip…). */}
       <ChipSelect

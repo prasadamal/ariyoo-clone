@@ -97,7 +97,7 @@ export default function SharedIntoWayfare() {
 
   return (
     <Screen>
-      <Text style={{ color: colors.muted, marginBottom: 14 }}>Pick the journey, then keep it as a moment or a note.</Text>
+      <Text style={{ color: colors.muted, marginBottom: 14 }}>{NOTES_ENABLED ? 'Pick the journey, then keep it as a moment or a note.' : 'Pick the journey to save it to.'}</Text>
 
       <Text style={{ fontWeight: '700', marginBottom: 8 }}>Journey</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>

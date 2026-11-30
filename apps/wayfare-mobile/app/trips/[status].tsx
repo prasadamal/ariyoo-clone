@@ -21,7 +21,9 @@ const TITLES: Record<TripStatus, string> = { ongoing: 'On going', upcoming: 'Com
 export default function TripsByStatus() {
   const { colors } = useAppTheme();
   const { user } = useAuth();
-  const params = useLocalSearchParams<{ status: string }>();
+  // skip: journeys of this kind that have their own tile on Journeys (the group tile lists the rest).
+  const params = useLocalSearchParams<{ status: string; skip?: string }>();
+  const skip = params.skip ?? '';
   const status: TripStatus = params.status === 'upcoming' || params.status === 'ongoing' ? params.status : 'completed';
   const [rows, setRows] = useState<TripRow[] | null>(null);
   const [pins, setPins] = useState<string[]>([]);
@@ -34,7 +36,8 @@ export default function TripsByStatus() {
       let alive = true;
       Promise.all([listTrips(), loadPins(owner)])
         .then(async ([all, pinned]) => {
-          const list = await prepareTripRows(statusTrips(journeysOnly(all), status, new Date(), pinned));
+          const hidden = new Set(skip.split(',').filter(Boolean));
+          const list = await prepareTripRows(statusTrips(journeysOnly(all), status, new Date(), pinned).filter(t => !hidden.has(t.id)));
           if (!alive) return;
           setPins(pinned);
           setRows(list);
@@ -43,7 +46,7 @@ export default function TripsByStatus() {
       return () => {
         alive = false;
       };
-    }, [status, owner, epoch])
+    }, [status, owner, epoch, skip])
   );
 
   const togglePin = async (t: TripRow) => {
