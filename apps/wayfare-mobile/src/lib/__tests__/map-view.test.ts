@@ -40,3 +40,23 @@ test('a route has a start pin, and a latest pin once it has two points', () => {
   assert.deepEqual(routeEnds([goa]).map(p => p.kind), ['start']);
   assert.deepEqual(routeEnds([goa, palolem, goa]).map(p => p.kind), ['start', 'end']);
 });
+
+test('a route across the 180° line stays one short line and the camera frames it there', () => {
+  const route = [
+    { latitude: -16.85, longitude: 179.98 },
+    { latitude: -16.84, longitude: 179.999 },
+    { latitude: -16.83, longitude: -179.99 },
+    { latitude: -16.82, longitude: -179.97 },
+  ];
+  const line = routeLine(route)!;
+  const lngs = line.geometry.coordinates.map(c => c[0]);
+  for (let i = 1; i < lngs.length; i++) assert.ok(Math.abs(lngs[i] - lngs[i - 1]) < 1, `step ${i} is short`);
+  const cam = cameraFor(route)!;
+  assert.ok('center' in cam, 'centre camera, not a world-wide box');
+  if ('center' in cam) {
+    assert.ok(Math.abs(Math.abs(cam.center[0]) - 180) < 0.05, 'centred on the 180° line');
+    assert.ok(cam.zoom >= 8, 'zoomed in on the route');
+  }
+  // Ordinary routes keep their box.
+  assert.ok('bounds' in cameraFor([{ latitude: 34.1, longitude: 77.5 }, { latitude: 34.3, longitude: 77.9 }])!);
+});
