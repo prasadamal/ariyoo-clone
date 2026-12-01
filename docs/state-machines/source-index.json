@@ -3759,15 +3759,15 @@
           "text": "await updateTrip(trip.id, { visibility: 'private' });"
         },
         {
-          "line": 75,
+          "line": 94,
           "text": "const wasLive = trip.visibility === 'link' && Boolean(trip.share_id);"
         },
         {
-          "line": 77,
+          "line": 96,
           "text": "await updateTrip(trip.id, { share_id: shareId, visibility: 'link' });"
         },
         {
-          "line": 81,
+          "line": 100,
           "text": "if (!wasLive) await updateTrip(trip.id, { share_id: trip.share_id, visibility: trip.visibility });"
         }
       ]
