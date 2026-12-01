@@ -2602,87 +2602,87 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 71,
+          "line": 54,
           "text": "const [expenses, setExpenses] = useState<LocalExpense[]>([]);"
         },
         {
-          "line": 72,
+          "line": 55,
           "text": "const [rates, setRates] = useState<RatesSnapshot | null>(null);"
         },
         {
-          "line": 73,
+          "line": 56,
           "text": "const [amount, setAmount] = useState('');"
         },
         {
-          "line": 76,
+          "line": 59,
           "text": "const [category, setCategory] = useState('other');"
         },
         {
-          "line": 77,
+          "line": 60,
           "text": "const [noteFocused, setNoteFocused] = useState(false);"
         },
         {
-          "line": 78,
+          "line": 61,
           "text": "const [showCategories, setShowCategories] = useState(true);"
         },
         {
-          "line": 79,
+          "line": 62,
           "text": "const [budgetOpen, setBudgetOpen] = useState(false);"
         },
         {
-          "line": 80,
+          "line": 63,
           "text": "const [budgetText, setBudgetText] = useState('');"
         },
         {
-          "line": 81,
+          "line": 64,
           "text": "const [formOpen, setFormOpen] = useState(false);"
         },
         {
-          "line": 82,
+          "line": 65,
           "text": "const [showSettle, setShowSettle] = useState(false);"
         },
         {
-          "line": 84,
+          "line": 67,
           "text": "const [upiIds, setUpiIds] = useState<Record<string, string>>({});"
         },
         {
-          "line": 85,
+          "line": 68,
           "text": "const [upiSheet, setUpiSheet] = useState<{ kind: 'pay' | 'request'; who: string; t: { from: string; to: string; amount: number } } | null>(null);"
         },
         {
-          "line": 86,
+          "line": 69,
           "text": "const [upiText, setUpiText] = useState('');"
         },
         {
-          "line": 87,
+          "line": 70,
           "text": "const [upiOpened, setUpiOpened] = useState(false);"
         },
         {
-          "line": 119,
+          "line": 102,
           "text": "const [showExpenses, setShowExpenses] = useState(true);"
         },
         {
-          "line": 120,
+          "line": 103,
           "text": "const [note, setNote] = useState('');"
         },
         {
-          "line": 121,
+          "line": 104,
           "text": "const [paidBy, setPaidBy] = useState(ME);"
         },
         {
-          "line": 122,
+          "line": 105,
           "text": "const [splitWith, setSplitWith] = useState<string[]>(people);"
         },
         {
-          "line": 132,
+          "line": 115,
           "text": "const spending = useMemo(() => expenses.filter(isSpending), [expenses]);"
         },
         {
-          "line": 183,
+          "line": 166,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 224,
+          "line": 207,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -2914,7 +2914,7 @@
           "text": "const [category, setCategory] = useState('food');"
         },
         {
-          "line": 140,
+          "line": 139,
           "text": "const tool = (icon: string, label: string, onPress: () => void, active = false, disabled = false) => ("
         }
       ]

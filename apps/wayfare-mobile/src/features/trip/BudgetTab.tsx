@@ -22,6 +22,7 @@ import { cleanUpiId, isValidUpiId, upiKey, upiPayLink, upiRequestMessage } from 
 import { getUpiIds, MY_UPI, setUpiId } from '../../lib/upiIds';
 import { useToast } from '../../context/ToastContext';
 import { CREW_ENABLED } from '../../lib/features';
+import { categoryIcon, categoryLabel, EXPENSE_CATEGORIES, noteAfterCategoryPick } from '../../lib/expenseCategories';
 
 /** How a person shows on a chip or row: "You" for yourself, otherwise just a first name. */
 const personLabel = (name: string) => (name === ME ? 'You' : firstName(name));
@@ -36,24 +37,6 @@ type Props = {
   /** The viewer's own names (first name, username), so their name in someone else's expense reads as You. */
   myNames?: string[];
 };
-
-export const EXPENSE_CATEGORIES = [
-  { value: 'food', label: 'Food', icon: 'silverware-fork-knife' },
-  { value: 'stay', label: 'Stay', icon: 'bed-outline' },
-  { value: 'transport', label: 'Transport', icon: 'bus' },
-  { value: 'gear', label: 'Gear', icon: 'bag-personal-outline' },
-  { value: 'permit', label: 'Permits', icon: 'card-account-details-outline' },
-  { value: 'activity', label: 'Activities', icon: 'ticket-outline' },
-  { value: 'other', label: 'Other', icon: 'dots-horizontal' },
-];
-
-function categoryLabel(c: string) {
-  return EXPENSE_CATEGORIES.find(x => x.value === c)?.label ?? c;
-}
-
-function categoryIcon(c: string) {
-  return EXPENSE_CATEGORIES.find(x => x.value === c)?.icon ?? 'cash';
-}
 
 export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {}, myNames = [] }: Props) {
   // Every expense counted from this viewer's side: "Me" is whoever wrote it.
@@ -234,7 +217,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
     ]);
 
   const remove = (e: LocalExpense) =>
-    Alert.alert('Delete expense?', `${e.category} · ${formatMoney(e.amount, e.currency)}`, [
+    Alert.alert('Delete expense?', `${e.note || categoryLabel(e.category)} · ${formatMoney(e.amount, e.currency)}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -342,7 +325,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
             {byCategory.map(([cat, v]) => (
               <View key={cat} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name={categoryIcon(cat)} size={16} color={colors.onSurfaceVariant} />
-                <Text style={{ width: 82, textTransform: 'capitalize' }}>{cat}</Text>
+                <Text style={{ width: 88 }} numberOfLines={1}>{categoryLabel(cat)}</Text>
                 <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.surfaceVariant, overflow: 'hidden' }}>
                   <View style={{ width: `${total.total ? Math.max(4, (v / total.total) * 100) : 0}%`, height: 8, backgroundColor: colors.primary }} />
                 </View>
@@ -442,7 +425,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
                         <Icon name={e.category === SETTLEMENT ? 'handshake-outline' : categoryIcon(e.category)} size={18} color={colors.onPrimaryContainer} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontWeight: '600', textTransform: 'capitalize' }} numberOfLines={1}>{e.note || e.category}</Text>
+                        <Text style={{ fontWeight: '600' }} numberOfLines={1}>{e.note || categoryLabel(e.category)}</Text>
                         <Text style={{ color: colors.muted, fontSize: 12 }}>
                           {CREW_ENABLED && (view(e).paidBy || companions.length) ? '' : e.note ? categoryLabel(e.category) : ''}
                           {!CREW_ENABLED ? '' : view(e).paidBy ? `Paid by ${firstName(view(e).paidBy!)}` : companions.length || e.author_id ? 'Paid by you' : ''}
@@ -540,8 +523,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
             value={category}
             onChange={c => {
               setCategory(c);
-              const label = EXPENSE_CATEGORIES.find(x => x.value === c)?.label ?? '';
-              if (!note.trim()) setNote(label);
+              setNote(n => noteAfterCategoryPick(n, c));
             }}
           />
         </View>

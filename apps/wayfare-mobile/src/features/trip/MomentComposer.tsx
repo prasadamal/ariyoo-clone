@@ -13,7 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { PlaceField } from '../../ui/PlaceField';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import type { Destination } from '../../content/destinations';
-import { EXPENSE_CATEGORIES } from './BudgetTab';
+import { categoryLabel, EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
 import type { PickedPhoto } from './photoPicker';
 
 export type MomentMoney = { amount: number; category: string };
@@ -135,7 +135,6 @@ export function MomentComposer(p: Props) {
     setCategory(p.money?.category ?? 'food');
     setMoneyOpen(true);
   };
-  const categoryLabel = (value: string) => EXPENSE_CATEGORIES.find(c => c.value === value)?.label ?? value;
 
   const tool = (icon: string, label: string, onPress: () => void, active = false, disabled = false) => (
     <IconButton
