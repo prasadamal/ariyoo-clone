@@ -16,6 +16,7 @@ import { Icon } from '../../ui/Icon';
 import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { TextInput } from '../../ui/TextInput';
+import { FromAriyoo } from '../../ui/FromAriyoo';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
@@ -318,6 +319,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <Button compact textColor={colors.muted} onPress={() => setUseEmail(v => !v)} labelStyle={{ fontSize: 13, textDecorationLine: 'underline' }} style={{ alignSelf: 'center' }}>
           {useEmail ? 'Hide email' : 'Use email instead'}
         </Button>
+        <FromAriyoo style={{ marginTop: 4 }} />
       </View>
     </Screen>
   );

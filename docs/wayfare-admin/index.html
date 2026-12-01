@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Wayfare Admin</title>
+  <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <meta name="robots" content="noindex, nofollow" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" />
@@ -93,6 +95,12 @@
     const app = document.getElementById('app');
     const KEY = 'wayfare_admin_session_v1';
     let session = null;
+    // The Wayfare logo next to the console name (white in the dark theme).
+    const brandMark = () => {
+      const wrap = el('div', { class: 'brand' });
+      wrap.innerHTML = '<picture><source srcset="../wayfare-mark-white.png" media="(prefers-color-scheme: dark)" /><img src="../wayfare-mark.png" width="36" height="20" alt="" style="vertical-align:-3px;margin-right:8px" /></picture>Wayfare Admin';
+      return wrap;
+    };
     try { session = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { session = null; }
     const save = s => { session = s; try { s ? sessionStorage.setItem(KEY, JSON.stringify(s)) : sessionStorage.removeItem(KEY); } catch (e) {} };
 
@@ -160,7 +168,9 @@
       const pass = el('input', { type: 'password', id: 'password', autocomplete: 'current-password', placeholder: 'Password' });
       const err = el('div', { class: 'err', role: 'alert', text: message || '' });
       const go = el('button', { class: 'primary', type: 'submit' }, 'Sign in');
-      const form = el('form', { class: 'login' }, el('h1', { text: 'Wayfare Admin' }), el('p', { class: 'muted', text: 'Sign in with your Wayfare account. Only accounts on the admin list can open the console.' }), email, pass, go, err);
+      const logo = el('div');
+      logo.innerHTML = '<picture><source srcset="../wayfare-mark-white.png" media="(prefers-color-scheme: dark)" /><img src="../wayfare-mark.png" width="56" height="31" alt="Wayfare" style="display:block" /></picture>';
+      const form = el('form', { class: 'login' }, logo, el('h1', { text: 'Wayfare Admin' }), el('p', { class: 'muted', text: 'Sign in with your Wayfare account. Only accounts on the admin list can open the console.' }), email, pass, go, err);
       form.addEventListener('submit', async e => {
         e.preventDefault(); go.disabled = true; err.textContent = '';
         try { save(await auth('token?grant_type=password', { email: email.value.trim(), password: pass.value })); await start(); }
@@ -188,7 +198,7 @@
     let main, nav;
 
     function shell() {
-      nav = el('nav', { 'aria-label': 'Sections' }, el('div', { class: 'brand', text: 'Wayfare Admin' }));
+      nav = el('nav', { 'aria-label': 'Sections' }, brandMark());
       main = el('main', { id: 'main' });
       app.replaceChildren(el('div', { class: 'shell' }, nav, main));
       drawNav();
@@ -202,7 +212,7 @@
         return b;
       });
       const who = el('div', { class: 'who' }, el('span', { class: 'muted', text: session.user ? session.user.email : '' }), btn('Sign out', () => { save(null); showLogin(); }));
-      nav.replaceChildren(el('div', { class: 'brand', text: 'Wayfare Admin' }), ...items, who);
+      nav.replaceChildren(brandMark(), ...items, who);
     }
     function go(key) { current = key; location.hash = key; drawNav(); render(); }
     window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if (k && k !== current && SECTIONS.some(s => s[0] === k)) go(k); });

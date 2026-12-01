@@ -3,6 +3,9 @@
 ## Name
 Wayfare
 
+## Seller / developer name
+Amal Prasad. Apple shows the legal name on the developer account; "Ariyoo" needs a registered company first. The description still says "Wayfare is from Ariyoo."
+
 ## Subtitle (30 chars)
 Travel journal & trip buddies
 
@@ -33,6 +36,8 @@ STAY SAFE
 
 PRIVATE BY DEFAULT
 Your journal stays yours. Nothing is shared unless you post it, send a link or switch on a community feature. Block and report are always one tap away.
+
+Wayfare is from Ariyoo.
 
 ## Keywords
 travel,journal,trek,hiking,travel buddy,backpacking,road trip,GPS,itinerary,split expenses

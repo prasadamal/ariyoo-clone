@@ -162,7 +162,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'expo-notifications',
         {
           icon: './assets/notification-icon.png',
-          color: '#c2410c',
+          color: '#6a01a3',
         },
       ],
       [

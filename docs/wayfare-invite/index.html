@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Join a journey on Wayfare</title>
+  <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <meta name="description" content="You've been invited to a travel journey on Wayfare." />
   <style>
     :root { --ink: #1c1917; --muted: #6b6b72; --bg: #ffffff; --card: #f3ecf8; --brand: #6a01a3; --accent: #fe9f41; }
@@ -21,11 +23,16 @@
 </head>
 <body>
   <main>
-    <div class="badge" aria-hidden="true">🧭</div>
+    <div class="badge"><picture class="wf-logo" style="display:grid;place-items:center"><source srcset="../wayfare-mark-white.png" media="(prefers-color-scheme: dark)" /><img src="../wayfare-mark.png" width="44" height="25" alt="Wayfare" /></picture></div>
     <h1>You're invited to a journey<span class="dot">.</span></h1>
     <p>Someone shared their trip with you on Wayfare, the private travel journal. Open it in the app to join.</p>
     <a class="button" id="open" href="#">Open in Wayfare</a>
     <p class="small">Don't have Wayfare yet? Ask the friend who sent this for the app, install it, then tap this link again. The invite works for 7 days.</p>
+    <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
+      <span aria-hidden="true">from</span>
+      <span aria-hidden="true" style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line,#e5e5ea)"><img src="../ariyoo-logo.png" width="16" height="16" alt="" /></span>
+      <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
+    </p>
   </main>
   <script>
     // The token only ever travels to the app on this phone; this page sends nothing anywhere.

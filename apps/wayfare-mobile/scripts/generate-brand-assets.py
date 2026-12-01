@@ -1,56 +1,59 @@
 #!/usr/bin/env python3
+"""Wayfare logo files, all derived from the current logo.
+
+Sources (hand-made, never redrawn here):
+  assets/logo-mark.png        the purple Wayfare mark with the orange dot (used inside the app)
+  assets/icon.png             the app icon (mark on white); assets/adaptive-icon.png and
+                              assets/notification-icon.png are its Android versions
+
+Derived (rewritten by this script):
+  store/play-icon-512.png     Google Play icon
+  ../../docs/wayfare-favicon.png, ../../docs/wayfare-touch-icon.png   favicons for the web pages
+  ../../docs/wayfare-mark.png          purple mark for light pages
+  ../../docs/wayfare-mark-white.png    white mark (orange dot kept) for purple headers
+
+The Play feature graphic is drawn by scripts/feature-graphic.mjs.
+Run: npm run assets:generate
+"""
 from pathlib import Path
-from PIL import Image, ImageDraw
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
-BG = (28, 25, 23)
-PRIMARY = (194, 65, 12)
-SAND = (250, 250, 249)
+STORE = ROOT / "store"
+DOCS = ROOT.parent.parent / "docs"
+ORANGE = (254, 159, 65)
 
 
-def draw_mark(size: int) -> Image.Image:
-    img = Image.new("RGBA", (size, size), BG + (255,))
-    draw = ImageDraw.Draw(img)
-    w = size * 0.12
-    draw.rounded_rectangle((size * 0.2, size * 0.55, size * 0.8, size * 0.55 + w), radius=int(w / 2), fill=PRIMARY + (255,))
-    draw.polygon(
-        [
-            (size * 0.35, size * 0.55),
-            (size * 0.5, size * 0.28),
-            (size * 0.65, size * 0.55),
-        ],
-        fill=SAND + (255,),
-    )
-    return img
-
-
-def draw_notification_mark(size: int) -> Image.Image:
-    """Android status-bar icon: white shapes on transparency (the system tints it)."""
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    white = (255, 255, 255, 255)
-    w = size * 0.14
-    draw.rounded_rectangle((size * 0.12, size * 0.66, size * 0.88, size * 0.66 + w), radius=int(w / 2), fill=white)
-    draw.polygon([(size * 0.28, size * 0.66), (size * 0.5, size * 0.18), (size * 0.72, size * 0.66)], fill=white)
-    return img
-
-
-def write_notification_icon() -> None:
-    draw_notification_mark(96).save(ASSETS / "notification-icon.png")
+def white_mark(mark: Image.Image) -> Image.Image:
+    """The mark in white for dark or purple backgrounds; the orange dot stays orange."""
+    out = Image.new("RGBA", mark.size, (0, 0, 0, 0))
+    src = mark.load()
+    dst = out.load()
+    for y in range(mark.height):
+        for x in range(mark.width):
+            r, g, b, a = src[x, y]
+            if a == 0:
+                continue
+            is_orange = r > 200 and 110 < g < 200 and b < 120
+            dst[x, y] = (ORANGE + (a,)) if is_orange else (255, 255, 255, a)
+    return out
 
 
 def main() -> None:
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    write_notification_icon()
-    icon = draw_mark(1024)
-    icon.save(ASSETS / "icon.png")
-    icon.save(ASSETS / "adaptive-icon.png")
-    splash = Image.new("RGBA", (1284, 2778), BG + (255,))
-    mark = draw_mark(400)
-    splash.paste(mark, ((1284 - 400) // 2, 900), mark)
-    splash.save(ASSETS / "splash.png")
-    print("Wrote", ASSETS)
+    icon = Image.open(ASSETS / "icon.png").convert("RGBA")
+    mark = Image.open(ASSETS / "logo-mark.png").convert("RGBA")
+
+    STORE.mkdir(exist_ok=True)
+    icon.resize((512, 512), Image.LANCZOS).save(STORE / "play-icon-512.png")
+
+    DOCS.mkdir(exist_ok=True)
+    icon.resize((64, 64), Image.LANCZOS).save(DOCS / "wayfare-favicon.png")
+    icon.resize((180, 180), Image.LANCZOS).convert("RGB").save(DOCS / "wayfare-touch-icon.png")
+    mark.save(DOCS / "wayfare-mark.png")
+    white_mark(mark).save(DOCS / "wayfare-mark-white.png")
+    print("Wrote", STORE / "play-icon-512.png", "and the web logo files in", DOCS)
 
 
 if __name__ == "__main__":

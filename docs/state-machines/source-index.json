@@ -1223,11 +1223,11 @@
           "text": "import { useRef, useState, type ReactNode } from 'react';"
         },
         {
-          "line": 239,
+          "line": 240,
           "text": "const [index, setIndex] = useState(0);"
         },
         {
-          "line": 241,
+          "line": 242,
           "text": "const [pageHeight, setPageHeight] = useState(0);"
         }
       ]
@@ -1568,51 +1568,51 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 51,
+          "line": 52,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 52,
+          "line": 53,
           "text": "const [myUpi, setMyUpi] = useState('');"
         },
         {
-          "line": 53,
+          "line": 54,
           "text": "const [packNudges, setPackNudges] = useState(true);"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [upiOpen, setUpiOpen] = useState(false);"
         },
         {
-          "line": 58,
+          "line": 59,
           "text": "const [upiDraft, setUpiDraft] = useState('');"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [telemetryOn, setTelemetryOn] = useState(true);"
         },
         {
-          "line": 83,
+          "line": 84,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 84,
+          "line": 85,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 85,
+          "line": 86,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 86,
+          "line": 87,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 129,
+          "line": 130,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 130,
+          "line": 131,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -2383,67 +2383,67 @@
           "text": "import { useEffect, useRef, useState, type ComponentRef } from 'react';"
         },
         {
-          "line": 39,
+          "line": 40,
           "text": "const [useEmail, setUseEmail] = useState(emailParam === '1');"
         },
         {
-          "line": 40,
+          "line": 41,
           "text": "const [mode, setMode] = useState<Mode>(initial);"
         },
         {
-          "line": 41,
+          "line": 42,
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
         },
         {
-          "line": 42,
+          "line": 43,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 45,
+          "line": 46,
           "text": "const [displayName, setDisplayName] = useState('');"
         },
         {
-          "line": 46,
+          "line": 47,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 47,
+          "line": 48,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [showPassword, setShowPassword] = useState(false);"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [username, setUsername] = useState('');"
         },
         {
-          "line": 50,
+          "line": 51,
           "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
         },
         {
-          "line": 51,
+          "line": 52,
           "text": "const [editingUsername, setEditingUsername] = useState(false);"
         },
         {
-          "line": 53,
+          "line": 54,
           "text": "const [adult, setAdult] = useState(false);"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 55,
+          "line": 56,
           "text": "const [confirmEmail, setConfirmEmail] = useState<string | null>(null);"
         },
         {
-          "line": 79,
+          "line": 80,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 275,
+          "line": 276,
           "text": "<Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />"
         }
       ]
@@ -4455,11 +4455,11 @@
       "path": "docs/wayfare-live/index.html",
       "evidence": [
         {
-          "line": 47,
+          "line": 57,
           "text": "const status = document.getElementById('status');"
         },
         {
-          "line": 108,
+          "line": 118,
           "text": "timer = setInterval(refresh, 30000);"
         }
       ]
