@@ -3,6 +3,12 @@ name: Sign in with email (EMAIL, PASS)
 ---
 # Starts on the sign-in screen (after a sign-out). Google comes first; the email form is behind
 # "Use email instead". Submits with the keyboard's Done key (there are two "Sign in" words on screen).
+# Right after an account is deleted its "Account deleted" notice is still open.
+- runFlow:
+    when:
+      visible: "Account deleted"
+    commands:
+      - tapOn: "OK"
 - extendedWaitUntil:
     visible: "Use email instead|Email"
     timeout: 60000

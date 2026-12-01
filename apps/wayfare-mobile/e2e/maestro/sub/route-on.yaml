@@ -11,7 +11,7 @@ name: Start route recording on the first journey
     visible: "Route"
     timeout: 30000
 - tapOn: "Route"
-- runFlow: sub/route-button.yaml
+- runFlow: route-button.yaml
 - runFlow:
     when:
       visible: "Start recording"
