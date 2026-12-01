@@ -30,6 +30,7 @@ name: Sign up account B from the sign-in screen (no app reset)
     direction: DOWN
     timeout: 10000
 - tapOn: "Email"
+- eraseText: 80
 - inputText: ${B_EMAIL}
 - hideKeyboard
 - scrollUntilVisible:
@@ -48,6 +49,8 @@ name: Sign up account B from the sign-in screen (no app reset)
     id: "username"
 - eraseText: 30
 - inputText: ${B_USER}
+# On this screen (opened after a sign-out, with a header) the keyboard covers the last part.
+- hideKeyboard
 - scrollUntilVisible:
     element: "I am 18 or older.*"
     direction: DOWN
@@ -57,4 +60,5 @@ name: Sign up account B from the sign-in screen (no app reset)
     element: "Sign up with email"
     direction: DOWN
     timeout: 10000
+- hideKeyboard
 - tapOn: "Sign up with email"

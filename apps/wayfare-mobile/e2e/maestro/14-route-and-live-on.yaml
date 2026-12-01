@@ -12,10 +12,7 @@ name: Start route recording on the first journey, then live location
     visible: "Route"
     timeout: 30000
 - tapOn: "Route"
-- scrollUntilVisible:
-    element: "Start recording|Stop recording"
-    direction: DOWN
-    timeout: 15000
+- runFlow: sub/route-button.yaml
 - runFlow:
     when:
       visible: "Start recording"

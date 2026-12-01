@@ -1,11 +1,9 @@
 appId: com.wayfare.app
 name: Stop live location online
 ---
+# No restart: that would stop the location service this check is about.
 - launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible: "You|Journal|Navigate up"
-    timeout: 60000
+    stopApp: false
 - openLink: "wayfare://safety"
 - scrollUntilVisible:
     element: "Stop sharing"

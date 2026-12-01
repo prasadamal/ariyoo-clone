@@ -15,11 +15,17 @@ name: Sign in with email (EMAIL, PASS)
           direction: DOWN
           timeout: 15000
       - tapOn: "Use email instead"
+# The form remembers its last mode: pick "Sign in" (the first of the two "Sign in" words is the
+# switch; the button comes after it, and in "New account" mode the button says something else).
+- tapOn:
+    text: "Sign in"
+    index: 0
 - scrollUntilVisible:
     element: "Email"
     direction: DOWN
     timeout: 10000
 - tapOn: "Email"
+- eraseText: 80
 - inputText: ${EMAIL}
 - hideKeyboard
 - scrollUntilVisible:
@@ -27,5 +33,6 @@ name: Sign in with email (EMAIL, PASS)
     direction: DOWN
     timeout: 10000
 - tapOn: "Password"
+- eraseText: 80
 - inputText: ${PASS}
 - pressKey: Enter

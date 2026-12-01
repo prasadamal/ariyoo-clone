@@ -1,20 +1,7 @@
 appId: com.wayfare.app
 name: Stop route recording only - live location keeps going
 ---
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible: "Device test trip"
-    timeout: 60000
-- tapOn: "Device test trip"
-- extendedWaitUntil:
-    visible: "Route"
-    timeout: 30000
-- tapOn: "Route"
-- scrollUntilVisible:
-    element: "Stop recording"
-    direction: DOWN
-    timeout: 15000
+- runFlow: sub/to-trip-route.yaml
 - tapOn: "Stop recording"
 - extendedWaitUntil:
     visible: "Start recording"

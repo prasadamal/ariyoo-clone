@@ -2,11 +2,9 @@ appId: com.wayfare.app
 name: Stop live location with no network - the failure shows and the link stays listed
 ---
 # device-checks.sh switches the network off before this flow and on after it.
+# No restart: that would stop the location service this check is about.
 - launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible: "You|Journal|Navigate up"
-    timeout: 60000
+    stopApp: false
 - openLink: "wayfare://safety"
 - scrollUntilVisible:
     element: "Stop sharing"

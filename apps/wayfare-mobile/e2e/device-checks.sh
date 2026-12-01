@@ -128,8 +128,15 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 ( lat=12.9716; i=0
   while :; do adb emu geo fix "77.$((5946 + i))" "$lat" > /dev/null 2>&1; i=$(( (i + 3) % 900 )); sleep 5; done ) &
 GPS_PID=$!
-locsvc() {  # is Wayfare's location service (route recording / live link) running on the phone?
-  adb shell dumpsys activity services $PKG 2>/dev/null | grep -qiE "ServiceRecord.*Location" && echo running || echo stopped
+svcnow() {
+  adb shell dumpsys activity services $PKG 2>/dev/null | tr -d '\r' > "$OUT/services-now.txt"
+  grep -qiE "ServiceRecord.*Location" "$OUT/services-now.txt" && echo running || echo stopped
+}
+locsvc() {  # wanted state -> the location service's state, given up to 20 s to get there
+  local s
+  for i in $(seq 1 10); do s=$(svcnow); [ "$s" = "$1" ] && break; sleep 2; done
+  cp "$OUT/services-now.txt" "$OUT/services-$(date +%s).txt" 2>/dev/null
+  echo "$s"
 }
 liveview() { python3 "$E2E/live_check.py" view "$1" 2>&1; }
 expect() {  # label, actual, wanted (regex)
@@ -137,10 +144,15 @@ expect() {  # label, actual, wanted (regex)
 }
 flow route-and-live-on 14-route-and-live-on.yaml
 LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
-expect "Location service running with route + live" "$(locsvc)" running
+expect "Location service running with route + live" "$(locsvc running)" running
 expect "Live link shows a position" "$(liveview "$LIVE_ID")" "active lat=set"
+# Check 5, "after restart": the app is closed from the recent-apps list (force-stopped) and opened
+# again. The journey still says it is recording, so the phone should be recording too.
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
+expect "Route + live resume after the app is closed and reopened" "$(locsvc running)" running
 flow route-off-live-stays 15-route-off-live-stays.yaml
-expect "Location service still running for live only" "$(locsvc)" running
+expect "Location service still running for live only" "$(locsvc running)" running
 expect "Live link still on after route stopped" "$(liveview "$LIVE_ID")" "active lat=set"
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 flow live-stop-offline-fails-visibly 16-live-stop-offline.yaml
@@ -154,7 +166,9 @@ expect "Live link not reported ended while offline" "$(liveview "$LIVE_ID")" "ac
 flow live-stop-online 17-live-stop-online.yaml
 expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
 sleep 3
-expect "Location service stopped with nothing active" "$(locsvc)" stopped
+expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
+# Start the next checks from the home screen (Android would otherwise reopen the Safety page).
+adb shell am force-stop $PKG
 
 # Robustness checks the big app stores run: the app killed in the background (Android does this
 # to free memory), no network at launch, very large text, dark mode, and a low-memory signal.
@@ -216,16 +230,16 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 # before anything is wiped, the live link must stop showing a position, and nothing restarts.
 flow route-and-live-on-again 14-route-and-live-on.yaml
 LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
-expect "Location service running before delete" "$(locsvc)" running
+expect "Location service running before delete" "$(locsvc running)" running
 flow delete-account 99-delete-account.yaml
 if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
 sleep 3
-expect "Location service stopped after delete" "$(locsvc)" stopped
+expect "Location service stopped after delete" "$(locsvc stopped)" stopped
 expect "Deleted account's live link shows no position" "$(liveview "$LIVE_ID2")" "gone|ended lat=null"
 # Reopen after the delete with GPS fixes still arriving: nothing may start recording again.
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 20
-expect "Location service still stopped after reopening" "$(locsvc)" stopped
+expect "Location service still stopped after reopening" "$(locsvc stopped)" stopped
 if texts | grep -qE "Use email instead|Continue with Google"; then say "- After delete, reopened on sign-in: PASS"; else say "- After delete, reopened on sign-in: FAIL · on screen: $(texts)"; fi
 kill "$GPS_PID" 2>/dev/null || true
 
