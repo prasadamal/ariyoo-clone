@@ -21,11 +21,6 @@ const LOGO = require('../../../assets/logo-mark.png');
 
 type Mode = 'signin' | 'signup';
 
-const PERKS: { icon: string; text: string }[] = [
-  { icon: 'wifi-off', text: 'Works offline, even with no signal' },
-  { icon: 'cloud-check-outline', text: 'Moments, photos and voice notes backed up' },
-  { icon: 'lock-outline', text: 'Private by default. No ads, no feed' },
-];
 
 /**
  * The one welcome screen for signing in and signing up (/login and /register both show it).
@@ -296,21 +291,14 @@ export function AuthScreen({ initial }: { initial: Mode }) {
       <View style={{ gap: 10 }}>
         <Image source={LOGO} style={{ width: 60, height: 36 }} tintColor={colors.primary} contentFit="contain" accessibilityLabel="Wayfare" />
         <Text style={{ fontSize: 32, lineHeight: 38, fontWeight: '900', letterSpacing: -0.8, marginTop: 6 }}>
-          {forJourney ? 'Journeys need an account' : 'Your travel companion'}
+          {forJourney ? 'Journeys need an account' : 'Keep your diary safe'}
         </Text>
         <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 22 }}>
-          {forJourney ? 'Make a free account so your journeys are backed up. Your diary comes with you.' : 'Write the moments, keep the route and the spends, all in one private journal.'}
+          {forJourney
+            ? 'Make a free account so your journeys are backed up. Your diary comes with you.'
+            : 'Sign in and your pages, photos and voice notes are kept, even if you lose your phone. Nobody else can read them.'}
         </Text>
-        <View style={{ gap: 10, marginTop: 14 }}>
-          {PERKS.map(p => (
-            <View key={p.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryContainer }}>
-                <Icon name={p.icon} size={18} color={colors.primary} />
-              </View>
-              <Text style={{ flex: 1, fontWeight: '600' }}>{p.text}</Text>
-            </View>
-          ))}
-        </View>
+        <Text style={{ color: colors.muted, fontSize: 14, marginTop: 4 }}>Works with no signal · No feed, no ads</Text>
       </View>
 
       {/* Bottom: the ways in, all the same width, evenly spaced. */}

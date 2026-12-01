@@ -41,6 +41,10 @@ follow your live location. Niche competitors: Polarsteps owns travel journaling 
 --------------------------------------------------
 Tabs (bottom bar, floating glass pill): Journeys · Journal · You.
 
+First screens (1 Dec): three pages of a paper diary in Kalam handwriting (made in India): a trek
+morning entry, a month of moods, a message home with the live link and the SOS stamp. Journal-first
+only (no social or splitting promises). The sign-in screen says "Keep your diary safe".
+
 Sign in (PR #48)
 - Google first ("Continue with Google", PKCE code flow). Email + password sit behind
   "Use email instead" (kept for Play reviewers, phone checks and people who won't use Google).
