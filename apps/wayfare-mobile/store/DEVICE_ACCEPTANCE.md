@@ -14,3 +14,26 @@ Record the build version, device/OS, account aliases, result and failure recover
 8. Check normal sign-in/sign-out, recovery from ownership errors, deep links and modal screens for navigation-before-root-mount errors. Verify screen-reader focus does not enter covered journal content.
 
 The local SQLite journal is shared by the installation rather than physically partitioned per account. Separate background JS runtimes and native callbacks require these explicit tests. Production release stays blocked until results are recorded.
+
+## Results
+
+Most of these checks are now automated in `e2e/device-checks.sh` (Maestro flows `10`–`18` in
+`e2e/maestro/`, server checks in `e2e/live_check.py`). They run on every APK built on
+`claude/wayfare-apk-build` and can be started by hand from **Actions → Wayfare device checks** on any
+branch. A second throwaway account is used for the account checks, and both are deleted in the run.
+
+**Run 1 Dec 2026**: APK `d4cc7d6` (version 2.0.0, build 4), Android 14 emulator (Pixel 6, API 34).
+Run: https://github.com/prasadamal/ariyoo-clone/actions/runs/46593977431
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Guest journal, cold start with no network | PASS: opens the diary, not sign-in |
+| 2 | A's journals on the phone, B signs in | PASS: "Journals from another account", A's journeys hidden from screen and screen reader; A → B → A works; B "Start fresh here" removes A's journeys; A signs in on the emptied phone and gets its journeys back from the backup |
+| 3 | Ownership dialog tapped repeatedly | PASS: double-tapped Sign out runs once, lands on sign-in |
+| 4 | Microphone / voice recording races | Not automated (the CI emulator has no audio). **Still manual.** |
+| 5 | Route and live location independently | PASS: both on, the location service runs; route off, live keeps it running; live off, it stops. **FAIL after restart:** with route + live on, closing the app fully (force stop) and opening it again leaves the journey showing "Recording" while no location service runs (waited 50 s). |
+| 6 | End a live link, online and offline | PASS: offline stop shows an error, the link stays listed and the server still shows it live (nothing claimed); online stop ends it and the public link returns no position |
+| 7 | Delete the account while live location runs | PASS: account deleted, its live link is gone on the server, the app reopens on sign-in. **FAIL:** the location foreground service (notification channel `wayfare-trip-tracking`) is still running 20 s after "Account deleted"; it is gone only after the app is closed. |
+| 8 | Sign-in/out, deep links, modal screens, screen-reader cover | Sign-in/out and deep links PASS (flows above); the covered journal is not visible to the accessibility tree. TalkBack focus order: **still manual.** |
+
+Production release stays blocked on the two FAILs (5 after restart, 7) and the manual parts of 4 and 8.
