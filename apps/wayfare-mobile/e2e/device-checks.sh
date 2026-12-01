@@ -143,7 +143,9 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 GPS_PID=$!
 svcnow() {
   adb shell dumpsys activity services $PKG 2>/dev/null | tr -d '\r' > "$OUT/services-now.txt"
-  grep -qiE "ServiceRecord.*Location" "$OUT/services-now.txt" && echo running || echo stopped
+  # Running = Wayfare's location service is a foreground service (the notification people see).
+  awk '/ServiceRecord/ { inloc = ($0 ~ /[Ll]ocation/) } inloc && /isForeground=true/ { found = 1 } END { exit !found }' \
+    "$OUT/services-now.txt" && echo running || echo stopped
 }
 locsvc() {  # wanted state -> the location service's state, given up to 20 s to get there
   local s
@@ -153,7 +155,10 @@ locsvc() {  # wanted state -> the location service's state, given up to 20 s to 
 }
 liveview() { python3 "$E2E/live_check.py" view "$1" 2>&1; }
 expect() {  # label, actual, wanted (regex)
-  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else say "- $1: FAIL (got: $2, wanted: $3)"; fi
+  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else
+    say "- $1: FAIL (got: $2, wanted: $3)"
+    case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
+  fi
 }
 flow route-and-live-on 14-route-and-live-on.yaml
 LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
@@ -236,7 +241,7 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 # ---- Release check 7: delete the account while route recording and live location run. ----
 # Then delete the run's account (its journeys, moments and photos go with it): recording must stop
 # before anything is wiped, the live link must stop showing a position, and nothing restarts.
-flow route-and-live-on-again 14-route-and-live-on.yaml
+flow live-on-before-delete 18-live-on-before-delete.yaml
 LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running
 waitnet

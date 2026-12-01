@@ -1,0 +1,21 @@
+appId: com.wayfare.app
+name: Start live location from Safety
+---
+- openLink: "wayfare://safety"
+- scrollUntilVisible:
+    element: "Share live for.*|Stop sharing"
+    direction: DOWN
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Share live for.*"
+    commands:
+      - tapOn: "Share live for.*"
+      # The link opens the phone's share sheet; close it without sending anything.
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - back
+- extendedWaitUntil:
+    visible: "Stop sharing"
+    timeout: 30000
+- takeScreenshot: 25-live-sharing

@@ -60,5 +60,5 @@ name: Sign up account B from the sign-in screen (no app reset)
     element: "Sign up with email"
     direction: DOWN
     timeout: 10000
-- hideKeyboard
+# (No hideKeyboard here: with the keyboard already closed, Android treats it as Back.)
 - tapOn: "Sign up with email"

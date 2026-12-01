@@ -1,0 +1,23 @@
+appId: com.wayfare.app
+name: Start route recording on the first journey
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Route"
+    timeout: 30000
+- tapOn: "Route"
+- runFlow: sub/route-button.yaml
+- runFlow:
+    when:
+      visible: "Start recording"
+    commands:
+      - tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000
+- takeScreenshot: 24-route-recording

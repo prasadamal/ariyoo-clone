@@ -2,41 +2,5 @@ appId: com.wayfare.app
 name: Start route recording on the first journey, then live location
 ---
 # Location permission is granted and the emulator's GPS is fed by device-checks.sh.
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible: "Device test trip"
-    timeout: 60000
-- tapOn: "Device test trip"
-- extendedWaitUntil:
-    visible: "Route"
-    timeout: 30000
-- tapOn: "Route"
-- runFlow: sub/route-button.yaml
-- runFlow:
-    when:
-      visible: "Start recording"
-    commands:
-      - tapOn: "Start recording"
-- extendedWaitUntil:
-    visible: "Stop recording"
-    timeout: 30000
-- takeScreenshot: 24-route-recording
-- openLink: "wayfare://safety"
-- scrollUntilVisible:
-    element: "Share live for.*|Stop sharing"
-    direction: DOWN
-    timeout: 20000
-- runFlow:
-    when:
-      visible: "Share live for.*"
-    commands:
-      - tapOn: "Share live for.*"
-      # The link opens the phone's share sheet; close it without sending anything.
-      - waitForAnimationToEnd:
-          timeout: 8000
-      - back
-- extendedWaitUntil:
-    visible: "Stop sharing"
-    timeout: 30000
-- takeScreenshot: 25-live-sharing
+- runFlow: sub/route-on.yaml
+- runFlow: sub/live-on.yaml
