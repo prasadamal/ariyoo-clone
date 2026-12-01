@@ -621,104 +621,120 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 123,
+          "line": 154,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 124,
+          "line": 155,
           "text": "const [failed, setFailed] = useState(false);"
         },
         {
-          "line": 125,
+          "line": 156,
           "text": "const [entries, setEntries] = useState<LocalEntry[]>([]);"
         },
         {
-          "line": 126,
+          "line": 157,
           "text": "const [today, setToday] = useState(dayOf(new Date()));"
         },
         {
-          "line": 127,
+          "line": 158,
           "text": "const [themeId, setThemeId] = useState<DiaryThemeId>('lavender');"
         },
         {
-          "line": 128,
+          "line": 159,
           "text": "const [formatOpen, setFormatOpen] = useState(false);"
         },
         {
-          "line": 130,
+          "line": 161,
           "text": "const [page, setPage] = useState(0);"
         },
         {
-          "line": 132,
+          "line": 163,
           "text": "const [hint, setHint] = useState(true);"
         },
         {
-          "line": 136,
+          "line": 167,
           "text": "const t = setTimeout(() => setHint(false), 3500);"
         },
         {
-          "line": 148,
+          "line": 179,
           "text": "const [editingName, setEditingName] = useState(false);"
         },
         {
-          "line": 149,
+          "line": 180,
           "text": "const [name, setName] = useState('');"
         },
         {
-          "line": 150,
+          "line": 181,
           "text": "const [pickerOpen, setPickerOpen] = useState(false);"
         },
         {
-          "line": 151,
+          "line": 182,
           "text": "const [mediaKey, setMediaKey] = useState(0);"
         },
         {
-          "line": 155,
+          "line": 184,
+          "text": "const [moods, setMoods] = useState<Record<string, string | null>>({});"
+        },
+        {
+          "line": 185,
+          "text": "const [moodOpen, setMoodOpen] = useState(false);"
+        },
+        {
+          "line": 189,
           "text": "const [todayKeys, setTodayKeys] = useState<string[]>(['new-0']);"
         },
         {
-          "line": 156,
+          "line": 190,
           "text": "const [drafts, setDrafts] = useState<Record<string, string>>({});"
         },
         {
-          "line": 164,
+          "line": 198,
           "text": "const [editorKey, setEditorKey] = useState(0);"
         },
         {
-          "line": 165,
+          "line": 199,
           "text": "const [forcedSelection, setForcedSelection] = useState<Selection | undefined>(undefined);"
         },
         {
-          "line": 214,
+          "line": 255,
           "text": "const next = { ...current, body: body || (hasPhotos ? '📷' : ''), sync_status: 'pending', updated_at: now };"
         },
         {
-          "line": 230,
+          "line": 271,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 263,
+          "line": 304,
           "text": "timers.current[key] = setTimeout(() => void saveRef.current(key, latestDrafts.current[key] ?? body), 3000);"
         },
         {
-          "line": 277,
+          "line": 320,
           "text": "timers.current[key] = setTimeout(() => save(key, t), SAVE_DELAY_MS);"
         },
         {
-          "line": 292,
+          "line": 344,
           "text": "const [moodEntries, setMoodEntries] = useState<LocalEntry[]>([]);"
         },
         {
-          "line": 297,
+          "line": 349,
           "text": "const active = sheets[page] ?? sheets[0];"
         },
         {
-          "line": 314,
-          "text": "const created: LocalEntry = { id: uuid(), trip_id: trip.id, recorded_at: now, body: drafts[activeKey] || '📷', mood: null, place_name: null, weather: null, latitude: null, longitude: null, altitude_m: null, sync_status: 'pending', updated_a"
+          "line": 371,
+          "text": "const created: LocalEntry = { id: uuid(), trip_id: trip.id, recorded_at: now, body: latestDrafts.current[key] || '📷', mood: moods[key] ?? null, place_name: null, weather: null, latitude: null, longitude: null, altitude_m: null, sync_status"
         },
         {
-          "line": 322,
+          "line": 381,
           "text": "await upsertEntryMedia({ id: mediaId, trip_id: trip.id, entry_id: entry.id, local_uri: stored.uri, storage_path: null, mime_type: stored.mimeType, sync_status: 'pending', updated_at: new Date().toISOString() });"
+        },
+        {
+          "line": 454,
+          "text": "const next = { ...current, mood: value, sync_status: 'pending', updated_at: now };"
+        },
+        {
+          "line": 459,
+          "text": "const created: LocalEntry = { id: uuid(), trip_id: trip.id, recorded_at: now, body: '', mood: value, place_name: null, weather: null, latitude: null, longitude: null, altitude_m: null, sync_status: 'pending', updated_at: now };"
         }
       ]
     },
@@ -2541,6 +2557,23 @@
         {
           "line": 27,
           "text": "const t = setTimeout(load, 250);"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/features/diary/DiaryPhoto.tsx",
+      "evidence": [
+        {
+          "line": 1,
+          "text": "import { useEffect, useState } from 'react';"
+        },
+        {
+          "line": 14,
+          "text": "const [uris, setUris] = useState<Record<string, string>>({});"
+        },
+        {
+          "line": 59,
+          "text": "const [open, setOpen] = useState(false);"
         }
       ]
     },

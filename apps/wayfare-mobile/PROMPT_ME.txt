@@ -81,7 +81,10 @@ Journey (trip) page
   "Report this page"; admins can turn a link off.
 
 Journal tab = "My diary": one page per day, saves as you type, swipe one day at a time (earlier
-days read-only), calendar jump, paper styles (Personal diary, Simple note, Lavender, Night).
+days read-only), calendar jump, paper styles (Personal diary, Simple note, Lavender, Night; the
+stacked-pages button). Photos sit in the writing on the line after the cursor and move a line up or
+down with the arrows on them. The smiley under the page sets the day's overall mood, shown in the
+mood calendar.
 
 You tab: photo, name, @username, home town, stats, "Your <year>" tile (Year in travel), places
 visited (countries + states from reverse geocoding), one row of levelled badges with "See all".
