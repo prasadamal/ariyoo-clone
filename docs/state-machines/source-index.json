@@ -4418,11 +4418,11 @@
       "path": "docs/wayfare-live/index.html",
       "evidence": [
         {
-          "line": 52,
+          "line": 57,
           "text": "const status = document.getElementById('status');"
         },
         {
-          "line": 113,
+          "line": 118,
           "text": "timer = setInterval(refresh, 30000);"
         }
       ]

@@ -4,7 +4,7 @@
 Wayfare
 
 ## Seller / developer name
-Ariyoo (comes from the Apple Developer account; enrol as an organisation to show "Ariyoo")
+Amal Prasad. Apple shows the legal name on the developer account; "Ariyoo" needs a registered company first. The description still says "Wayfare is from Ariyoo."
 
 ## Subtitle (30 chars)
 Travel journal & trip buddies

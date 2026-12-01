@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Join a journey on Wayfare</title>
+  <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <meta name="description" content="You've been invited to a travel journey on Wayfare." />
   <style>
     :root { --ink: #1c1917; --muted: #6b6b72; --bg: #ffffff; --card: #f3ecf8; --brand: #6a01a3; --accent: #fe9f41; }
@@ -21,7 +23,7 @@
 </head>
 <body>
   <main>
-    <div class="badge" aria-hidden="true">🧭</div>
+    <div class="badge"><picture class="wf-logo" style="display:grid;place-items:center"><source srcset="../wayfare-mark-white.png" media="(prefers-color-scheme: dark)" /><img src="../wayfare-mark.png" width="44" height="25" alt="Wayfare" /></picture></div>
     <h1>You're invited to a journey<span class="dot">.</span></h1>
     <p>Someone shared their trip with you on Wayfare, the private travel journal. Open it in the app to join.</p>
     <a class="button" id="open" href="#">Open in Wayfare</a>

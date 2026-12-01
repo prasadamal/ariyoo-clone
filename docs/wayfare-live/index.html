@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
   <title>Live location · Wayfare</title>
+  <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <style>
+    .wf-logo { display: block; margin-bottom: .5rem; }
+    .wf-logo img { display: block; }
     :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ok: #15803d; --warn: #b45309; }
     @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ok: #4ade80; --warn: #fbbf24; } }
     * { box-sizing: border-box; }
@@ -18,7 +22,7 @@
     .ended { color: var(--warn); font-weight: 650; }
     #map { height: 62vh; min-height: 320px; border-radius: 16px; border: 1px solid var(--line); }
     .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .8rem; }
-    .btn { display: inline-block; padding: .6rem 1rem; border-radius: 999px; background: #c2410c; color: #fff; text-decoration: none; font-weight: 650; }
+    .btn { display: inline-block; padding: .6rem 1rem; border-radius: 999px; background: #6a01a3; color: #fff; text-decoration: none; font-weight: 650; }
     .btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
     .muted { color: var(--muted); font-size: .85rem; }
     .error { color: #b91c1c; }
@@ -26,7 +30,8 @@
 </head>
 <body>
   <main>
-    <div class="muted">WAYFARE · LIVE LOCATION</div>
+    <picture class="wf-logo"><source srcset="../wayfare-mark-white.png" media="(prefers-color-scheme: dark)" /><img src="../wayfare-mark.png" width="56" height="31" alt="Wayfare" /></picture>
+    <div class="muted">LIVE LOCATION</div>
     <h1 id="name">Loading…</h1>
     <div id="label" class="muted"></div>
     <div id="status" class="status" role="status" aria-live="polite"></div>
@@ -79,7 +84,7 @@
             attribution: '&copy; OpenStreetMap contributors',
           }).addTo(map);
           marker = L.marker(pos).addTo(map);
-          circle = L.circle(pos, { radius: d.accuracy_m || 25, color: '#c2410c', weight: 1 }).addTo(map);
+          circle = L.circle(pos, { radius: d.accuracy_m || 25, color: '#6a01a3', weight: 1 }).addTo(map);
         } else {
           marker.setLatLng(pos);
           circle.setLatLng(pos).setRadius(d.accuracy_m || 25);

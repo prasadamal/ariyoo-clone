@@ -8,7 +8,7 @@ screenshots or video. Play rejects listings that promise features the app doesn'
 Wayfare: Travel Journal
 
 ## Developer name (shown under the title)
-Ariyoo (Play Console → Developer page; the same Ariyoo account publishes TwoTickets)
+Ariyoo (the public developer name in Play Console; Play still verifies the account holder, Amal Prasad. The same account publishes TwoTickets)
 
 (23 characters. "Wayfare: Offline Travel Journal" is 31 and too long.)
 
