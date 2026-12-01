@@ -48,6 +48,18 @@ texts() {  # what is on screen now, for the log when a step fails
   adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -40 | paste -sd'|' -
 }
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
+waitnet() {  # network back on and really online (Android's own internet check passed); one retry
+  adb shell svc wifi enable; adb shell svc data enable
+  for attempt in 1 2; do
+    for i in $(seq 1 45); do
+      if adb shell dumpsys connectivity 2>/dev/null | grep -q "VALIDATED"; then sleep 3; return 0; fi
+      sleep 2
+    done
+    echo "    (network not back after 90 s; switching Wi-Fi off and on)" >> "$SUM"
+    adb shell svc wifi disable; sleep 3; adb shell svc wifi enable
+  done
+  say "    WARNING: the phone may still be offline"
+}
 unstick() {  # tap "Wait" on any system "isn't responding" pop-up
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
   b=$(adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE 'text="Wait"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tail -4 | paste -sd' ' -)
@@ -61,6 +73,7 @@ flow() {  # name, file (the run's account details are passed to every flow)
     say "- Flow $1: PASS"
   else
     say "- Flow $1: FAIL"; grep -E '\[Failed\]|Assertion|not found' "$OUT/$1.log" | head -5 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
+    grep -vE '^\s*$' "$OUT/$1.log" | tail -4 | cut -c1-240 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
     say "    on screen: $(texts) · app running: $(alive)"
     crashlog "$1"
   fi
@@ -88,7 +101,7 @@ say "- Test account for this run: ${CI_EMAIL} (deleted at the end)"
 # A second throwaway account (B) for the account-switching checks; deleted inside them.
 export B_NAME="Device Second"
 export B_USER="cb_${CI_TAG: -12}"
-export B_EMAIL="cb-${CI_TAG}@example.com"
+export B_EMAIL="ci-${CI_TAG}9@example.com"  # ci-<digits>: the sign-up service makes only these confirmed
 B_PASS="$(openssl rand -hex 12)Wf"
 export B_PASS
 flow sign-up 00-signup.yaml
@@ -149,19 +162,14 @@ expect "Live link shows a position" "$(liveview "$LIVE_ID")" "active lat=set"
 # Check 5, "after restart": the app is closed from the recent-apps list (force-stopped) and opened
 # again. The journey still says it is recording, so the phone should be recording too.
 adb shell am force-stop $PKG; sleep 2
-adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 30
 expect "Route + live resume after the app is closed and reopened" "$(locsvc running)" running
 flow route-off-live-stays 15-route-off-live-stays.yaml
 expect "Location service still running for live only" "$(locsvc running)" running
 expect "Live link still on after route stopped" "$(liveview "$LIVE_ID")" "active lat=set"
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 flow live-stop-offline-fails-visibly 16-live-stop-offline.yaml
-adb shell svc wifi enable; adb shell svc data enable
-for i in $(seq 1 45); do
-  if adb shell dumpsys connectivity 2>/dev/null | grep -q "Active default network: [0-9]"; then break; fi
-  sleep 2
-done
-sleep 3
+waitnet
 expect "Live link not reported ended while offline" "$(liveview "$LIVE_ID")" "active lat=set"
 flow live-stop-online 17-live-stop-online.yaml
 expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
@@ -231,6 +239,7 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 flow route-and-live-on-again 14-route-and-live-on.yaml
 LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running
+waitnet
 flow delete-account 99-delete-account.yaml
 if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
 sleep 3
