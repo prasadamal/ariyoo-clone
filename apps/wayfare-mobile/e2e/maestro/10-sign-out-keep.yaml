@@ -1,0 +1,36 @@
+appId: com.wayfare.app
+name: Back up, then sign out and keep the journals on the phone
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "You|Journal|Navigate up"
+    timeout: 60000
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign out\\?"
+    timeout: 10000
+# Make sure the journeys are in the cloud first: later checks sign back in on a wiped phone and
+# expect them to come back from the backup.
+- runFlow:
+    when:
+      visible: "Back up now"
+    commands:
+      - tapOn: "Back up now"
+      - extendedWaitUntil:
+          visible: "Your journals are backed up to your account."
+          timeout: 90000
+- assertVisible: "Your journals are backed up to your account."
+- takeScreenshot: 20-sign-out-dialog
+- tapOn: "Sign out, keep journals here"
+- extendedWaitUntil:
+    visible: "Use email instead|Continue with Google"
+    timeout: 60000

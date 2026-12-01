@@ -1,0 +1,13 @@
+appId: com.wayfare.app
+name: Scroll the Route tab down to its record button
+---
+# The map and the elevation chart take drags, so swipe along the left edge of the screen.
+- repeat:
+    while:
+      notVisible: "Start recording|Stop recording"
+    times: 8
+    commands:
+      - swipe:
+          start: "3%, 85%"
+          end: "3%, 35%"
+          duration: 400

@@ -134,7 +134,7 @@
       "flow": "Route recording",
       "sources": "`src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx`",
       "transitions": "stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared",
-      "decision": "Persisted intent and actual OS task state differ. Follow-up: serialized start/stop/mode changes, start failure rollback and reboot/device tests.",
+      "decision": "Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen.",
       "inventory": "WAYFARE.md"
     },
     {
@@ -142,7 +142,7 @@
       "flow": "Shared location service",
       "sources": "`src/lib/locationTask.ts`",
       "transitions": "off / trip-only / live-only / trip-and-live",
-      "decision": "One OS service serves two purposes; stopping one must preserve the other. Keep current APIs; device-test transitions before refactor.",
+      "decision": "One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running.",
       "inventory": "WAYFARE.md"
     },
     {

@@ -1,0 +1,14 @@
+appId: com.wayfare.app
+name: Account A signs back in - its journeys are there, no conflict
+---
+- runFlow:
+    file: sub/sign-in.yaml
+    env:
+      EMAIL: ${CI_EMAIL}
+      PASS: ${CI_PASS}
+# On a wiped phone the journeys come back from the cloud backup, which can take a moment.
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 120000
+- assertNotVisible: "Journals from another account"
+- takeScreenshot: 22-a-signed-in

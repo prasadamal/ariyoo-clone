@@ -1,0 +1,21 @@
+appId: com.wayfare.app
+name: Account B signs in on A's phone - A's journals stay covered; double-tapped Sign out runs once
+---
+# Release check 2 and 3. A's journeys are still on the phone.
+- runFlow: sub/sign-up-b.yaml
+- extendedWaitUntil:
+    visible: "Journals from another account"
+    timeout: 90000
+- assertNotVisible: "Device test trip"
+- assertNotVisible: "Second test trip"
+- takeScreenshot: 21-owner-conflict
+# Two quick taps: only one sign-out may run, and the app must land on sign-in in one piece.
+- tapOn:
+    text: "Sign out"
+    repeat: 2
+    delay: 80
+- extendedWaitUntil:
+    visible: "Use email instead|Continue with Google|Email"
+    timeout: 60000
+- assertNotVisible: "Journals from another account"
+- assertNotVisible: "Device test trip"

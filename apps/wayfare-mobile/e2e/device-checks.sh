@@ -48,6 +48,18 @@ texts() {  # what is on screen now, for the log when a step fails
   adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -40 | paste -sd'|' -
 }
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
+waitnet() {  # network back on and really online (Android's own internet check passed); one retry
+  adb shell svc wifi enable; adb shell svc data enable
+  for attempt in 1 2; do
+    for i in $(seq 1 45); do
+      if adb shell dumpsys connectivity 2>/dev/null | grep -q "VALIDATED"; then sleep 3; return 0; fi
+      sleep 2
+    done
+    echo "    (network not back after 90 s; switching Wi-Fi off and on)" >> "$SUM"
+    adb shell svc wifi disable; sleep 3; adb shell svc wifi enable
+  done
+  say "    WARNING: the phone may still be offline"
+}
 unstick() {  # tap "Wait" on any system "isn't responding" pop-up
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
   b=$(adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE 'text="Wait"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tail -4 | paste -sd' ' -)
@@ -56,10 +68,12 @@ unstick() {  # tap "Wait" on any system "isn't responding" pop-up
 flow() {  # name, file (the run's account details are passed to every flow)
   unstick
   if maestro test -e CI_NAME="$CI_NAME" -e CI_USER="$CI_USER" -e CI_EMAIL="$CI_EMAIL" -e CI_PASS="$CI_PASS" \
+      -e B_NAME="$B_NAME" -e B_USER="$B_USER" -e B_EMAIL="$B_EMAIL" -e B_PASS="$B_PASS" \
       --format junit --output "$OUT/$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$2" > "$OUT/$1.log" 2>&1; then
     say "- Flow $1: PASS"
   else
     say "- Flow $1: FAIL"; grep -E '\[Failed\]|Assertion|not found' "$OUT/$1.log" | head -5 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
+    grep -vE '^\s*$' "$OUT/$1.log" | tail -4 | cut -c1-240 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
     say "    on screen: $(texts) · app running: $(alive)"
     crashlog "$1"
   fi
@@ -84,6 +98,12 @@ export CI_EMAIL="ci-${CI_TAG}@example.com"
 CI_PASS="$(openssl rand -hex 12)Wf"
 export CI_PASS
 say "- Test account for this run: ${CI_EMAIL} (deleted at the end)"
+# A second throwaway account (B) for the account-switching checks; deleted inside them.
+export B_NAME="Device Second"
+export B_USER="cb_${CI_TAG: -12}"
+export B_EMAIL="ci-${CI_TAG}9@example.com"  # ci-<digits>: the sign-up service makes only these confirmed
+B_PASS="$(openssl rand -hex 12)Wf"
+export B_PASS
 flow sign-up 00-signup.yaml
 flow plan 01-plan.yaml
 keyboard plan-sheet '^Add plan$'
@@ -98,6 +118,70 @@ after=$(listopen)
 if [ "$before" = closed ] && [ "$after" = closed ]; then say "- Light swipe keeps All trips closed: PASS"; else say "- Light swipe keeps All trips closed: FAIL (before: $before, after: $after)"; fi
 flow firm-swipe-opens-list 05-firm-swipe.yaml
 if [ "$(listopen)" = closed ]; then say "- Back closes All trips: PASS"; else say "- Back closes All trips: FAIL"; fi
+
+# ---- Release checks 2 and 3 (store/DEVICE_ACCEPTANCE.md): two accounts on one phone. ----
+# A backs up and signs out keeping its journeys; B signs in and must see them covered, with
+# "Sign out" double-tapped; A comes back (A -> B -> A); B then chooses "Start fresh" (A's journeys
+# leave the phone) and is deleted; A signs in on the emptied phone and gets its journeys back
+# from the cloud backup.
+flow sign-out-keep 10-sign-out-keep.yaml
+flow b-sees-a-covered 11-account-b-sees-cover.yaml
+flow a-back-no-conflict 12-sign-in-a.yaml
+flow sign-out-keep-again 10-sign-out-keep.yaml
+flow b-starts-fresh 13-account-b-starts-fresh.yaml
+flow delete-account-b 99-delete-account.yaml
+if grep -q "Flow delete-account-b: FAIL" "$SUM"; then say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."; fi
+flow a-restored-from-backup 12-sign-in-a.yaml
+
+# ---- Release checks 5 and 6: route recording and live location, independently. ----
+adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION > /dev/null 2>&1
+adb shell pm grant $PKG android.permission.ACCESS_COARSE_LOCATION > /dev/null 2>&1
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
+# Feed the emulator's GPS a slow walk so the route and live link get real fixes.
+( lat=12.9716; i=0
+  while :; do adb emu geo fix "77.$((5946 + i))" "$lat" > /dev/null 2>&1; i=$(( (i + 3) % 900 )); sleep 5; done ) &
+GPS_PID=$!
+svcnow() {
+  adb shell dumpsys activity services $PKG 2>/dev/null | tr -d '\r' > "$OUT/services-now.txt"
+  # Running = Wayfare's location service is a foreground service (the notification people see).
+  awk '/ServiceRecord/ { inloc = ($0 ~ /[Ll]ocation/) } inloc && /isForeground=true/ { found = 1 } END { exit !found }' \
+    "$OUT/services-now.txt" && echo running || echo stopped
+}
+locsvc() {  # wanted state -> the location service's state, given up to 20 s to get there
+  local s
+  for i in $(seq 1 10); do s=$(svcnow); [ "$s" = "$1" ] && break; sleep 2; done
+  cp "$OUT/services-now.txt" "$OUT/services-$(date +%s).txt" 2>/dev/null
+  echo "$s"
+}
+liveview() { python3 "$E2E/live_check.py" view "$1" 2>&1; }
+expect() {  # label, actual, wanted (regex)
+  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else
+    say "- $1: FAIL (got: $2, wanted: $3)"
+    case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
+  fi
+}
+flow route-and-live-on 14-route-and-live-on.yaml
+LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+expect "Location service running with route + live" "$(locsvc running)" running
+expect "Live link shows a position" "$(liveview "$LIVE_ID")" "active lat=set"
+# Check 5, "after restart": the app is closed from the recent-apps list (force-stopped) and opened
+# again. The journey still says it is recording, so the phone should be recording too.
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 30
+expect "Route + live resume after the app is closed and reopened" "$(locsvc running)" running
+flow route-off-live-stays 15-route-off-live-stays.yaml
+expect "Location service still running for live only" "$(locsvc running)" running
+expect "Live link still on after route stopped" "$(liveview "$LIVE_ID")" "active lat=set"
+adb shell svc wifi disable; adb shell svc data disable; sleep 3
+flow live-stop-offline-fails-visibly 16-live-stop-offline.yaml
+waitnet
+expect "Live link not reported ended while offline" "$(liveview "$LIVE_ID")" "active lat=set"
+flow live-stop-online 17-live-stop-online.yaml
+expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
+sleep 3
+expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
+# Start the next checks from the home screen (Android would otherwise reopen the Safety page).
+adb shell am force-stop $PKG
 
 # Robustness checks the big app stores run: the app killed in the background (Android does this
 # to free memory), no network at launch, very large text, dark mode, and a low-memory signal.
@@ -154,11 +238,39 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
 mem=$(adb shell dumpsys meminfo $PKG | tr -d '\r' | awk '/TOTAL PSS|TOTAL:/ {print $3; exit}')
 say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 
-# Clean up: delete the run's account (its journeys, moments and photos go with it), then check that
-# without an account, "Start a journey" leads to sign-up.
+# ---- Release check 7: delete the account while route recording and live location run. ----
+# Then delete the run's account (its journeys, moments and photos go with it): recording must stop
+# before anything is wiped, the live link must stop showing a position, and nothing restarts.
+flow live-on-before-delete 18-live-on-before-delete.yaml
+LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
+expect "Location service running before delete" "$(locsvc running)" running
+waitnet
 flow delete-account 99-delete-account.yaml
 if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
+sleep 3
+expect "Location service stopped after delete" "$(locsvc stopped)" stopped
+expect "Deleted account's live link shows no position" "$(liveview "$LIVE_ID2")" "gone|ended lat=null"
+# Reopen after the delete with GPS fixes still arriving: nothing may start recording again.
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 20
+expect "Location service still stopped after reopening" "$(locsvc stopped)" stopped
+if texts | grep -qE "Use email instead|Continue with Google"; then say "- After delete, reopened on sign-in: PASS"; else say "- After delete, reopened on sign-in: FAIL · on screen: $(texts)"; fi
+kill "$GPS_PID" 2>/dev/null || true
+
+# Without an account, "Start a journey" leads to sign-up.
 flow guest-journey-needs-account 06-guest-diary.yaml
+
+# ---- Release check 1: cold start with a guest journal and no network. ----
+adb shell am force-stop $PKG
+adb shell svc wifi disable; adb shell svc data disable; sleep 2
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12
+if [ "$(alive)" = yes ] && texts | grep -q "Journal" && ! texts | grep -qE "Use email instead|Continue with Google"; then
+  say "- Guest cold start with no network opens the diary: PASS"
+else
+  say "- Guest cold start with no network opens the diary: FAIL · on screen: $(texts)"
+fi
+adb exec-out screencap -p > "$OUT/screens/28-guest-offline-cold-start.png"
+adb shell svc wifi enable; adb shell svc data enable
 
 # A green job must mean every check passed: fail the run when any line says FAIL.
 fails=$(grep -c ": FAIL" "$SUM" || true)

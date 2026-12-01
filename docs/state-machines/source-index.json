@@ -428,31 +428,31 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 67,
+          "line": 68,
           "text": "const t = setTimeout(() => router.push('/shared' as never), 0);"
         },
         {
-          "line": 91,
+          "line": 92,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 92,
+          "line": 93,
           "text": "const [error, setError] = useState<string | null>(null);"
         },
         {
-          "line": 128,
+          "line": 129,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 129,
+          "line": 130,
           "text": "if (state === 'active') {"
         },
         {
-          "line": 149,
+          "line": 167,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -3635,11 +3635,11 @@
       "path": "apps/wayfare-mobile/src/lib/locationTask.ts",
       "evidence": [
         {
-          "line": 21,
+          "line": 22,
           "text": "TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {"
         },
         {
-          "line": 117,
+          "line": 118,
           "text": "const state = await createLiveShare({"
         }
       ]

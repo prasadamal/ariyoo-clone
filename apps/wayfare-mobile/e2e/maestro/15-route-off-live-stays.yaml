@@ -1,0 +1,14 @@
+appId: com.wayfare.app
+name: Stop route recording only - live location keeps going
+---
+- runFlow: sub/to-trip-route.yaml
+- tapOn: "Stop recording"
+- extendedWaitUntil:
+    visible: "Start recording"
+    timeout: 30000
+- openLink: "wayfare://safety"
+- scrollUntilVisible:
+    element: "Stop sharing"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Stop sharing"

@@ -1,0 +1,11 @@
+appId: com.wayfare.app
+name: Before deleting the account, live location on (route recording too where it can be reached)
+---
+# After the random-tap run the Route tab can be in any state, so the route part may be skipped;
+# live location (the same phone location service) must be on.
+- runFlow:
+    file: sub/route-on.yaml
+    optional: true
+- launchApp:
+    stopApp: false
+- runFlow: sub/live-on.yaml
