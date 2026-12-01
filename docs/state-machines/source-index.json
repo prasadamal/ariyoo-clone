@@ -1219,15 +1219,15 @@
       "path": "apps/wayfare-mobile/app/onboarding.tsx",
       "evidence": [
         {
-          "line": 4,
+          "line": 5,
           "text": "import { useRef, useState, type ReactNode } from 'react';"
         },
         {
-          "line": 143,
+          "line": 239,
           "text": "const [index, setIndex] = useState(0);"
         },
         {
-          "line": 145,
+          "line": 241,
           "text": "const [pageHeight, setPageHeight] = useState(0);"
         }
       ]
