@@ -17,3 +17,10 @@ test('too few points: nothing to draw', () => {
   assert.equal(sketchPath([{ latitude: 1, longitude: 1 }], 300, 180), null);
   assert.equal(sketchPath([], 300, 180), null);
 });
+
+test('a route across the 180° line is drawn as one shape', () => {
+  const route = Array.from({ length: 20 }, (_, i) => ({ latitude: -16.85 + i * 0.001, longitude: ((179.99 + i * 0.002 + 180) % 360) - 180 }));
+  const r = sketchPath(route, 300, 180, 16)!;
+  const xs = r.d.split(' ').map(seg => Number(seg.slice(1).split(',')[0]));
+  for (let i = 1; i < xs.length; i++) assert.ok(Math.abs(xs[i] - xs[i - 1]) < 50, `segment ${i} has no world-wide jump`);
+});
