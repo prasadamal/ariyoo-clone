@@ -309,7 +309,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
           New or returning, it's the same button. By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
         </Text>
         {forJourney ? null : (
-          <Button mode="outlined" onPress={continueAsGuest} icon="notebook-outline" style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>
+          <Button mode="outlined" onPress={continueAsGuest} icon="notebook-outline" textColor={colors.onSurface} style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>
             Just journal for now (no account)
           </Button>
         )}
