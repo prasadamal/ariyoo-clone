@@ -2,9 +2,13 @@
  * Turns a recorded route into an SVG path that fits a box, so the Route tab can draw the journey's
  * shape without a map service (no API key, works offline). Pure, so it's testable.
  */
+import { unwrapLongitudes } from './mapView';
+
 export type LatLngLike = { latitude: number; longitude: number };
 
-export function sketchPath(points: readonly LatLngLike[], width: number, height: number, pad = 16) {
+export function sketchPath(route: readonly LatLngLike[], width: number, height: number, pad = 16) {
+  // A route across the 180° line stays one shape instead of two ends a world apart.
+  const points = unwrapLongitudes(route);
   if (points.length < 2 || width <= pad * 2 || height <= pad * 2) return null;
   const midLat = points.reduce((s, p) => s + p.latitude, 0) / points.length;
   // Equirectangular: shrink longitude by cos(latitude) so shapes aren't stretched sideways.
