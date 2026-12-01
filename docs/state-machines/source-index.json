@@ -2154,6 +2154,23 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/components/UsageConsentSheet.tsx",
+      "evidence": [
+        {
+          "line": 1,
+          "text": "import { useEffect, useRef, useState } from 'react';"
+        },
+        {
+          "line": 14,
+          "text": "const [open, setOpen] = useState(false);"
+        },
+        {
+          "line": 20,
+          "text": "const t = setTimeout(() => {"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/context/AppLockContext.tsx",
       "evidence": [
         {
@@ -4603,8 +4620,12 @@
           "text": "// Wayfare sign-up check (Supabase Edge Function, Deno)."
         },
         {
-          "line": 27,
+          "line": 41,
           "text": "const json = (status: number, body: Record<string, unknown>) =>"
+        },
+        {
+          "line": 65,
+          "text": "const expires_at = new Date(Date.now() + CI_APPROVAL_MINUTES * 60_000).toISOString();"
         }
       ]
     },
@@ -5244,6 +5265,24 @@
         {
           "line": 22,
           "text": "if new_check is not null then stmt := stmt || format(' with check (%s)', new_check); end if;"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261202090000_app_ingest_limits.sql",
+      "evidence": [
+        {
+          "line": 18,
+          "text": "bucket text not null check (bucket in ('event', 'error', 'feedback')),"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261202091000_ci_signup_approvals.sql",
+      "evidence": [
+        {
+          "line": 6,
+          "text": "email text primary key check (email ~ '^ci-[0-9]{10,16}@example\\.com$'),"
         }
       ]
     }

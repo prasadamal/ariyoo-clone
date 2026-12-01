@@ -25,8 +25,8 @@ matching) are switched off in this release, so they are not declared.
 | Photos and videos → Videos | No | | | Adding video clips is switched off in this version; older clips stay on the phone and are never uploaded |
 | Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice notes |
 | App activity → Other user-generated content | Yes | Optional | App functionality | Journal text, plans, packing lists, expenses |
-| App activity → App interactions | Yes | Optional (can be switched off) | Analytics | Anonymous usage counts ("app opened", "moment added") |
-| App info and performance → Crash logs, Diagnostics | Yes | Optional (can be switched off) | Analytics | Crash reports with personal details removed |
+| App activity → App interactions | Yes | Optional (asked once; nothing sent until the user says yes; switch in Settings) | Analytics | Anonymous usage counts ("app opened", "moment added"), not linked to the account |
+| App info and performance → Crash logs, Diagnostics | Yes | Optional (same question and switch as usage counts) | Analytics | Crash reports with personal details removed |
 | Device or other IDs | Yes | Optional | App functionality, Analytics | Push token (if notifications are on); random install ID for usage counts |
 | Financial info | No | | | Expenses are notes the user types, not payment data; UPI payments happen in the user's own UPI app |
 | Contacts, Messages, Calendar, Web history, Health | No | | | "Add to calendar" hands the journey to the calendar app; Wayfare has no calendar access |

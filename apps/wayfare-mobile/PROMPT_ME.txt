@@ -95,6 +95,9 @@ mood calendar.
 You tab: photo, name, @username, home town, stats, "Your <year>" tile (Year in travel), places
 visited (countries + states from reverse geocoding), one row of levelled badges with "See all".
 
+Usage reports are asked once ("Help improve Wayfare?"); nothing is sent before a yes. Usage counts,
+crash reports and feedback are rate-limited in the database and old usage rows are deleted nightly.
+
 Other: Safety (SOS, call buttons, live location link for family, check-in timer, emergency
 contacts), Currency converter, Settings (theme, app lock with fingerprint/face/PIN as an opaque
 cover, notifications, backup, delete account), packing reminder nudges, announcements banner,
@@ -163,6 +166,9 @@ Flags live in src/lib/features.ts; each comes back with an EXPO_PUBLIC_WAYFARE_*
 
 7. FOUNDER ACTIONS STILL OPEN
 -----------------------------
+- Phone checks: set the same long random value as GitHub secret WAYFARE_CI_SIGNUP_SECRET and Supabase
+  Edge Function secret CI_SIGNUP_SECRET, apply migrations 20261202090000 and 20261202091000, and
+  redeploy the signup function (in that order). Without the secret the checks can't sign up.
 - Delete two leftover test accounts in Supabase → Authentication → Users (still there on 1 Dec):
   signup.probe.1122@wayfare-test.dev and probe1@wayfare-test.dev.
 - Google Play developer account ($25 once) for store release; Apple ($99/yr) later.

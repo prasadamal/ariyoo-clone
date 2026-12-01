@@ -104,6 +104,24 @@ export B_USER="cb_${CI_TAG: -12}"
 export B_EMAIL="ci-${CI_TAG}9@example.com"  # ci-<digits>: the sign-up service makes only these confirmed
 B_PASS="$(openssl rand -hex 12)Wf"
 export B_PASS
+# The sign-up service only makes these test addresses confirmed once this run approves them, with a
+# secret kept in GitHub (WAYFARE_CI_SIGNUP_SECRET) and Supabase (CI_SIGNUP_SECRET), never in the app.
+approve_test_accounts() {
+  local cfg="$E2E/../../../docs/wayfare-config.js" url key code
+  url=$(sed -n "s/^ *supabaseUrl: '\([^']*\)'.*/\1/p" "$cfg")
+  key=$(sed -n "s/^ *supabaseAnonKey: '\([^']*\)'.*/\1/p" "$cfg")
+  if [ -z "${CI_SIGNUP_SECRET:-}" ]; then
+    say "- WARNING: CI_SIGNUP_SECRET is not set, so the test accounts can't be approved and sign-up will fail."
+    return
+  fi
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/functions/v1/signup" \
+    -H "apikey: $key" -H "Authorization: Bearer $key" -H 'content-type: application/json' \
+    -H "x-wayfare-ci-secret: $CI_SIGNUP_SECRET" \
+    -d "{\"approve_ci\":[\"$CI_EMAIL\",\"$B_EMAIL\"]}" || echo 000)
+  if [ "$code" = 200 ]; then say "- Test accounts approved for this run"
+  else say "- WARNING: approving the test accounts failed (HTTP $code): check the two secrets match."; fi
+}
+approve_test_accounts
 flow sign-up 00-signup.yaml
 flow plan 01-plan.yaml
 keyboard plan-sheet '^Add plan$'

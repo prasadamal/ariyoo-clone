@@ -5,19 +5,20 @@ import { Platform } from 'react-native';
 import { APP_VERSION } from '../config';
 import { uuid } from './id';
 import { supabase } from './supabase';
-import { enqueue, scrubDetail, shouldCount, type QueuedEvent, type UsageEvent } from './telemetryRules';
+import { consentFromStored, enqueue, isRateLimited, scrubDetail, shouldCount, type QueuedEvent, type UsageConsent, type UsageEvent } from './telemetryRules';
 
 /**
  * Anonymous usage counts and crash reports, sent to Wayfare's own database (no third parties).
  * Never content: just event names like "moment_added", the app version and a random device id.
- * Off when the person turns "Share usage & crash reports" off in Settings.
+ * Nothing is sent until the person says yes when asked once ("Help improve Wayfare?"); they can
+ * change it any time with "Share usage & crash reports" in Settings.
  */
 const ENABLED_KEY = 'wayfare_telemetry_enabled_v1';
 const DEVICE_KEY = 'wayfare_device_id_v1';
 const QUEUE_KEY = 'wayfare_telemetry_queue_v1';
 const OPEN_DAY_KEY = 'wayfare_telemetry_open_day_v1';
 
-let enabledCache: boolean | null = null;
+let choiceCache: UsageConsent | undefined;
 let flushing = false;
 
 /**
@@ -26,13 +27,23 @@ let flushing = false;
  */
 const testDevice = Platform.OS === 'web' || Device.isDevice === false;
 
+/** The person's answer: 'on', 'off', or null when they haven't been asked yet (nothing is sent). */
+export async function telemetryChoice(): Promise<UsageConsent> {
+  if (choiceCache === undefined) choiceCache = consentFromStored(await AsyncStorage.getItem(ENABLED_KEY).catch(() => null));
+  return choiceCache;
+}
+
 export async function telemetryEnabled() {
-  if (enabledCache == null) enabledCache = (await AsyncStorage.getItem(ENABLED_KEY).catch(() => null)) !== 'off';
-  return enabledCache;
+  return (await telemetryChoice()) === 'on';
+}
+
+/** Ask "Help improve Wayfare?" once, on a real phone, until it's answered. */
+export async function needsUsageConsent() {
+  return !testDevice && (await telemetryChoice()) === null;
 }
 
 export async function setTelemetryEnabled(on: boolean) {
-  enabledCache = on;
+  choiceCache = on ? 'on' : 'off';
   await AsyncStorage.setItem(ENABLED_KEY, on ? 'on' : 'off');
   if (!on) await AsyncStorage.removeItem(QUEUE_KEY).catch(() => undefined);
 }
@@ -97,7 +108,8 @@ export async function flushTelemetry() {
     const device = await deviceId();
     const rows = queue.map(q => ({ device_id: device, kind: q.kind, name: q.name, detail: q.detail, app_version: APP_VERSION.slice(0, 20), platform: Platform.OS }));
     const { error } = await supabase.from('app_events').insert(rows);
-    if (!error) {
+    // Sent, or refused for sending too much (retrying would only be refused again): drop these.
+    if (!error || isRateLimited(error.message)) {
       // Only remove what was sent; anything queued meanwhile stays.
       const now = await AsyncStorage.getItem(QUEUE_KEY);
       const left: QueuedEvent[] = now ? JSON.parse(now) : [];
@@ -120,6 +132,7 @@ export async function sendFeedback(message: string, contact: string) {
     app_version: APP_VERSION.slice(0, 20),
     platform: Platform.OS,
   });
+  if (error && isRateLimited(error.message)) throw new Error('You’ve sent a lot of feedback in the last hour. Please try again later.');
   if (error) throw new Error('Could not send. Check your connection and try again.');
 }
 
