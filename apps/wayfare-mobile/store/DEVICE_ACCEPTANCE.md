@@ -22,8 +22,9 @@ Most of these checks are now automated in `e2e/device-checks.sh` (Maestro flows 
 `claude/wayfare-apk-build` and can be started by hand from **Actions → Wayfare device checks** on any
 branch. A second throwaway account is used for the account checks, and both are deleted in the run.
 
-**Run 1 Dec 2026**: APK `d4cc7d6` (version 2.0.0, build 4), Android 14 emulator (Pixel 6, API 34).
-Run: https://github.com/prasadamal/ariyoo-clone/actions/runs/46593977431
+**Run 1 Dec 2026**: APK `e3abfe3` (version 2.0.0, build 4, with the two location fixes below), Android 14
+emulator (Pixel 6, API 34). All 50 automated checks pass.
+Run: https://github.com/prasadamal/ariyoo-clone/actions/runs/46597572764
 
 | # | Check | Result |
 |---|---|---|
@@ -31,9 +32,16 @@ Run: https://github.com/prasadamal/ariyoo-clone/actions/runs/46593977431
 | 2 | A's journals on the phone, B signs in | PASS: "Journals from another account", A's journeys hidden from screen and screen reader; A → B → A works; B "Start fresh here" removes A's journeys; A signs in on the emptied phone and gets its journeys back from the backup |
 | 3 | Ownership dialog tapped repeatedly | PASS: double-tapped Sign out runs once, lands on sign-in |
 | 4 | Microphone / voice recording races | Not automated (the CI emulator has no audio). **Still manual.** |
-| 5 | Route and live location independently | PASS: both on, the location service runs; route off, live keeps it running; live off, it stops. **FAIL after restart:** with route + live on, closing the app fully (force stop) and opening it again leaves the journey showing "Recording" while no location service runs (waited 50 s). |
+| 5 | Route and live location independently | PASS: both on, the location service runs; closed (force stop) and reopened, it runs again; route off, live keeps it running; live off, it stops |
 | 6 | End a live link, online and offline | PASS: offline stop shows an error, the link stays listed and the server still shows it live (nothing claimed); online stop ends it and the public link returns no position |
-| 7 | Delete the account while live location runs | PASS: account deleted, its live link is gone on the server, the app reopens on sign-in. **FAIL:** the location foreground service (notification channel `wayfare-trip-tracking`) is still running 20 s after "Account deleted"; it is gone only after the app is closed. |
-| 8 | Sign-in/out, deep links, modal screens, screen-reader cover | Sign-in/out and deep links PASS (flows above); the covered journal is not visible to the accessibility tree. TalkBack focus order: **still manual.** |
+| 7 | Delete the account while live location runs | PASS: account deleted, location service stopped, its live link gone on the server, the app reopens on sign-in and nothing starts recording again |
+| 8 | Sign-in/out, deep links, modal screens, screen-reader cover | Sign-in/out and deep links PASS (flows above); the covered journal is hidden from the accessibility tree. TalkBack focus order: **still manual.** |
 
-Production release stays blocked on the two FAILs (5 after restart, 7) and the manual parts of 4 and 8.
+Fixed on the way (found by the first runs on APK `d4cc7d6`):
+- After the app was closed fully and reopened, a journey kept saying "Recording" while no location
+  service ran. Now the service starts again on open (`resumeLocationOnLaunch`).
+- After "Account deleted" the location notification kept running until the app was closed (live
+  off, then route off, restarted the service in between). Now both are cleared and the service
+  changes once (`stopAllLocation`).
+
+Production release is no longer blocked by checks 1–3 and 5–7. The manual parts of 4 and 8 remain.
