@@ -1,0 +1,60 @@
+appId: com.wayfare.app
+name: Sign up account B from the sign-in screen (no app reset)
+---
+- extendedWaitUntil:
+    visible: "Use email instead|New account"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Use email instead"
+    commands:
+      - scrollUntilVisible:
+          element: "Use email instead"
+          direction: DOWN
+          timeout: 15000
+      - tapOn: "Use email instead"
+- scrollUntilVisible:
+    element: "New account"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "New account"
+- scrollUntilVisible:
+    element: "Your name"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Your name"
+- inputText: ${B_NAME}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Email"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${B_EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Password.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Password.*"
+- inputText: ${B_PASS}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Your username:.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Your username:.*"
+- tapOn:
+    id: "username"
+- eraseText: 30
+- inputText: ${B_USER}
+- scrollUntilVisible:
+    element: "I am 18 or older.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "I am 18 or older.*"
+- scrollUntilVisible:
+    element: "Sign up with email"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Sign up with email"

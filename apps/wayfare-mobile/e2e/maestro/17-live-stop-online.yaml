@@ -1,0 +1,18 @@
+appId: com.wayfare.app
+name: Stop live location online
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "You|Journal|Navigate up"
+    timeout: 60000
+- openLink: "wayfare://safety"
+- scrollUntilVisible:
+    element: "Stop sharing"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Stop sharing"
+- extendedWaitUntil:
+    visible: "Share live for.*"
+    timeout: 45000
+- takeScreenshot: 27-live-stopped

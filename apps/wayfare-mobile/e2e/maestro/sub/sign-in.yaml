@@ -1,0 +1,31 @@
+appId: com.wayfare.app
+name: Sign in with email (EMAIL, PASS)
+---
+# Starts on the sign-in screen (after a sign-out). Google comes first; the email form is behind
+# "Use email instead". Submits with the keyboard's Done key (there are two "Sign in" words on screen).
+- extendedWaitUntil:
+    visible: "Use email instead|Email"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Use email instead"
+    commands:
+      - scrollUntilVisible:
+          element: "Use email instead"
+          direction: DOWN
+          timeout: 15000
+      - tapOn: "Use email instead"
+- scrollUntilVisible:
+    element: "Email"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Password"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Password"
+- inputText: ${PASS}
+- pressKey: Enter
