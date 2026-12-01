@@ -86,6 +86,11 @@ days read-only), calendar jump, paper styles (Personal diary, Simple note, Laven
 You tab: photo, name, @username, home town, stats, "Your <year>" tile (Year in travel), places
 visited (countries + states from reverse geocoding), one row of levelled badges with "See all".
 
+"from Ariyoo" company badge (1 Dec): bottom of the sign-in screen and of Settings
+(src/ui/FromAriyoo.tsx, assets/ariyoo-logo.png), the story / live / invite / share web pages
+(docs/ariyoo-logo.png), the privacy policy and terms ("from Ariyoo"; the legal Data Fiduciary
+is still Amal Prasad), and the store listings (developer name Ariyoo). Same badge as TwoTickets.
+
 Other: Safety (SOS, call buttons, live location link for family, check-in timer, emergency
 contacts), Currency converter, Settings (theme, app lock with fingerprint/face/PIN as an opaque
 cover, notifications, backup, delete account), packing reminder nudges, announcements banner,

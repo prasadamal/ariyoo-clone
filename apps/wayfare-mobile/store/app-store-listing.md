@@ -3,6 +3,9 @@
 ## Name
 Wayfare
 
+## Seller / developer name
+Ariyoo (comes from the Apple Developer account; enrol as an organisation to show "Ariyoo")
+
 ## Subtitle (30 chars)
 Travel journal & trip buddies
 
@@ -33,6 +36,8 @@ STAY SAFE
 
 PRIVATE BY DEFAULT
 Your journal stays yours. Nothing is shared unless you post it, send a link or switch on a community feature. Block and report are always one tap away.
+
+Wayfare is from Ariyoo.
 
 ## Keywords
 travel,journal,trek,hiking,travel buddy,backpacking,road trip,GPS,itinerary,split expenses

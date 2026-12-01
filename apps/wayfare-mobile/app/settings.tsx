@@ -30,6 +30,7 @@ import { getUpiIds, MY_UPI, setUpiId } from '../src/lib/upiIds';
 import { packingNudgesEnabled, setPackingNudgesEnabled } from '../src/lib/packingReminders';
 import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
+import { FromAriyoo } from '../src/ui/FromAriyoo';
 
 function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: string; title: string; body: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const { colors } = useAppTheme();
@@ -372,7 +373,8 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 24, textAlign: 'center' }}>Wayfare {APP_VERSION} · com.wayfare.app</Text>
+      <FromAriyoo style={{ marginTop: 24 }} />
+      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {APP_VERSION} · com.wayfare.app</Text>
 
       <Portal>
         <Dialog visible={deleteOpen} onDismiss={() => !deleting && setDeleteOpen(false)}>
