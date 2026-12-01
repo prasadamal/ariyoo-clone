@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
@@ -73,31 +73,41 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
     setSheet({ day: item.day_index, item });
   };
 
+  // A quick second tap on "Add plan" (before the sheet closes) must not add the plan twice.
+  const savingSheet = useRef(false);
   /** Saves the sheet: a new plan on its day, or the changes to the one being edited. */
   const saveSheet = async () => {
-    if (!sheet || !title.trim()) return;
+    if (!sheet || !title.trim() || savingSheet.current) return;
     const t = time ? normalizeTime(time) : null;
     if (time && !t) {
       Alert.alert('Time format', 'Use 24-hour time like 06:30 or 18:00.');
       return;
     }
+    savingSheet.current = true;
     const now = new Date().toISOString();
-    if (sheet.item) {
-      await upsertItineraryItem({ ...sheet.item, title: title.trim(), start_time: t, sync_status: 'pending', updated_at: now });
-    } else {
-      await upsertItineraryItem({
-        id: uuid(),
-        trip_id: trip.id,
-        day_index: sheet.day,
-        title: title.trim(),
-        notes: null,
-        start_time: t,
-        place_name: null,
-        done: 0,
-        sort_order: items.filter(i => i.day_index === sheet.day).length,
-        sync_status: 'pending',
-        updated_at: now,
-      });
+    try {
+      if (sheet.item) {
+        await upsertItineraryItem({ ...sheet.item, title: title.trim(), start_time: t, sync_status: 'pending', updated_at: now });
+      } else {
+        await upsertItineraryItem({
+          id: uuid(),
+          trip_id: trip.id,
+          day_index: sheet.day,
+          title: title.trim(),
+          notes: null,
+          start_time: t,
+          place_name: null,
+          done: 0,
+          sort_order: items.filter(i => i.day_index === sheet.day).length,
+          sync_status: 'pending',
+          updated_at: now,
+        });
+      }
+    } catch (e) {
+      Alert.alert('Plan not saved', e instanceof Error ? e.message : 'Try again.');
+      return;
+    } finally {
+      savingSheet.current = false;
     }
     setSheet(null);
     await load();
