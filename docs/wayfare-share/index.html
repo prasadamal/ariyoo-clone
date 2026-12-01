@@ -47,71 +47,14 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     (function () {
-      const el = window.wayfareEl;
       const shareId = new URLSearchParams(location.search).get('id');
       // Old read-only links open the story page, which shows exactly what a story promises.
       if (shareId) {
         location.replace('../wayfare-story/index.html?s=' + encodeURIComponent(shareId));
         return;
       }
-      const err = document.getElementById('err');
-      const fmtDate = d => (d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-      if (!shareId) {
-        document.getElementById('title').textContent = 'Wayfare journey';
-        err.textContent = 'This link is missing its journey id.';
-        return;
-      }
-      document.getElementById('open-app').href = 'wayfare://share/' + encodeURIComponent(shareId);
-      window
-        .wayfareRpc('get_shared_trip', { p_share_id: shareId })
-        .then(data => {
-          if (!data || !data.trip) {
-            document.getElementById('title').textContent = 'Journey not found';
-            err.textContent = 'This link may have been turned off by its owner.';
-            return;
-          }
-          const t = data.trip;
-          document.title = t.title + ' · Wayfare';
-          document.getElementById('title').textContent = t.title;
-          const dates = [fmtDate(t.starts_on), fmtDate(t.ends_on)].filter(Boolean).join(' – ');
-          document.getElementById('sub').textContent = [t.destination, dates, data.author ? 'by ' + data.author.display_name : null]
-            .filter(Boolean)
-            .join(' · ');
-          const pills = document.getElementById('pills');
-          if (data.stats) {
-            pills.append(el('span', { class: 'pill', text: data.stats.entry_count + ' moments' }));
-            if (data.stats.route_km > 0) pills.append(el('span', { class: 'pill', text: '✓ ' + data.stats.route_km + ' km GPS-verified' }));
-          }
-          const route = Array.isArray(data.route) ? data.route.map(p => [p[1], p[0]]) : [];
-          if (route.length > 1 && window.L) {
-            const mapEl = document.getElementById('map');
-            mapEl.style.display = 'block';
-            const map = L.map(mapEl, { scrollWheelZoom: false });
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              maxZoom: 17,
-              attribution: '&copy; OpenStreetMap contributors',
-            }).addTo(map);
-            const line = L.polyline(route, { color: '#c2410c', weight: 4 }).addTo(map);
-            map.fitBounds(line.getBounds(), { padding: [16, 16] });
-          }
-          const list = document.getElementById('entries');
-          (data.entries || []).forEach(e => {
-            list.append(
-              el(
-                'article',
-                { class: 'entry' },
-                el('time', { text: new Date(e.recorded_at).toLocaleString() }),
-                e.place_name ? el('div', { class: 'place', text: e.place_name }) : null,
-                e.body ? el('p', { text: e.body }) : null,
-                e.mood || e.weather ? el('div', { class: 'meta', text: [e.mood, e.weather].filter(Boolean).join(' · ') }) : null
-              )
-            );
-          });
-        })
-        .catch(e => {
-          document.getElementById('title').textContent = 'Wayfare journey';
-          err.textContent = e.message;
-        });
+      document.getElementById('title').textContent = 'Wayfare journey';
+      document.getElementById('err').textContent = 'This link is missing its journey id.';
     })();
   </script>
 </body>
