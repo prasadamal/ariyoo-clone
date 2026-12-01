@@ -1459,7 +1459,7 @@
       "evidence": [
         {
           "line": 4,
-          "text": "import { useCallback, useMemo, useState } from 'react';"
+          "text": "import { useCallback, useMemo, useRef, useState } from 'react';"
         },
         {
           "line": 61,
@@ -2678,11 +2678,11 @@
           "text": "const spending = useMemo(() => expenses.filter(isSpending), [expenses]);"
         },
         {
-          "line": 179,
+          "line": 183,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 214,
+          "line": 224,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -3039,7 +3039,7 @@
       "evidence": [
         {
           "line": 1,
-          "text": "import { useCallback, useEffect, useMemo, useState } from 'react';"
+          "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
           "line": 29,
@@ -3070,15 +3070,15 @@
           "text": "const [time, setTime] = useState('');"
         },
         {
-          "line": 86,
+          "line": 90,
           "text": "await upsertItineraryItem({ ...sheet.item, title: title.trim(), start_time: t, sync_status: 'pending', updated_at: now });"
         },
         {
-          "line": 98,
+          "line": 102,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 108,
+          "line": 118,
           "text": "await upsertItineraryItem({ ...item, done: item.done ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });"
         }
       ]
@@ -3716,7 +3716,7 @@
       "path": "apps/wayfare-mobile/src/lib/safety.ts",
       "evidence": [
         {
-          "line": 90,
+          "line": 93,
           "text": "const state: CheckIn = { dueAt: due.toISOString(), label, notificationIds: [first, second] };"
         }
       ]
