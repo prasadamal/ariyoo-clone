@@ -448,6 +448,8 @@ export default function TripDetailScreen() {
               onPress={async () => {
                 const next = await updateTrip(trip.id, { status: 'completed' });
                 if (next) setTrip(next);
+                // Same as "Mark complete" in the menu: a finished journey stops recording its route.
+                if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking().catch(() => undefined);
                 refreshPending();
                 router.push(`/trip/recap/${trip.id}?celebrate=1` as never);
               }}

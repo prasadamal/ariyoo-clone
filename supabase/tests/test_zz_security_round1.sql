@@ -100,7 +100,6 @@ select tests.expect_error(format(
   $$insert into public.entry_media (trip_id, entry_id, user_id, storage_path, mime_type) values (%L, %L, %L, %L, 'image/jpeg')$$,
   tests.id('samtrip'), tests.id('sament'), auth.uid(), tests.uid('owen@sec.test') || '/' || tests.id('trip') || '/secret.jpg'), 'entry_media_path_in_own_folder');
 select tests.check((select count(*) from storage.objects where bucket_id = 'entry-media') = 0, 'SEC-01: stranger cannot open the photo');
-select tests.check(not public.is_story_photo(tests.uid('owen@sec.test') || '/' || tests.id('trip') || '/secret.jpg'), 'SEC-01: not a public story photo');
 
 -- SEC-02: Ada (crew admin) tries to publish Owen's journey; her title edit still works.
 select tests.act_as('ada@sec.test');

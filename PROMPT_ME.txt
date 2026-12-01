@@ -2,7 +2,7 @@ ARIYOO (THE COMPANY) + THIS REPO — PROMPT ME
 =============================================
 Read this first. It explains the company, what lives in this repo, and the founder's other
 apps, so a new developer or AI agent doesn't need anything explained again.
-Last updated: 23 November 2026.
+Last updated: 1 December 2026.
 
 Per-app files with the full detail:
 - Wayfare (travel journal):           apps/wayfare-mobile/PROMPT_ME.txt
@@ -29,7 +29,7 @@ Products: Wayfare, ReelMates, Ariyoo (the app), Forward.
 - apps/wayfare-mobile — Wayfare (Expo). Backend: Supabase (ujtylwimukufmbungnju), supabase/.
 - apps/mobile — Ariyoo app (Expo). apps/web — Ariyoo Angular web client.
 - services/api — Ariyoo Node API (Render: ariyoo-api-cboa; database Neon).
-- supabase/ — Wayfare migrations, tests and edge functions (signup, push).
+- supabase/ — Wayfare migrations, tests and edge functions (signup, push, story-photos).
 - docs/ — Wayfare public viewer pages and state-machine index (run `node scripts/state-index.mjs`
   after changes; CI checks it).
 - Company website: branch claude/corporate-website, folder apps/corporate-web (the local
@@ -92,5 +92,5 @@ until one app has 500 weekly users. Play's rule: new personal accounts need 12 t
 - Pay Google Play ($25); later Apple ($99/yr).
 - Buy one domain (~$10-15/yr) for support emails and password-reset email (all apps).
 - ReelMates: merge PR #34; add cron secrets in GitHub.
-- Wayfare: delete 2 test accounts in Supabase Auth; decide on auto-backup.
+- Wayfare: delete 2 test accounts in Supabase Auth (auto-backup is decided: it stays automatic).
 - Test data cleanups in ReelMates (Supabase approval needed).

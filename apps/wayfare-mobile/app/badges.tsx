@@ -60,7 +60,7 @@ export default function BadgesScreen() {
         <View style={{ marginTop: 12 }}>
           <Meter progress={progress.progress} color={tierColor(progress.next)} height={8} />
           <Text style={{ color: colors.muted, marginTop: 6 }}>
-            {progress.hint} · now {formatKm(km)} and {formatAltitude(alt || null)} (needs {TIER_RULES[progress.next].km} km or {TIER_RULES[progress.next].altitudeM.toLocaleString('en-IN')} m)
+            {progress.hint} · now {formatKm(km)} and {formatAltitude(alt || 0)} (needs {TIER_RULES[progress.next].km} km or {TIER_RULES[progress.next].altitudeM.toLocaleString('en-IN')} m)
           </Text>
         </View>
       ) : null}

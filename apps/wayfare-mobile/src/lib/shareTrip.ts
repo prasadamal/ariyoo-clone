@@ -59,9 +59,28 @@ export type SharedTripPayload = {
 
 export async function fetchSharedTrip(shareId: string): Promise<SharedTripPayload | null> {
   if (!isSupabaseConfigured || !supabase) return null;
-  const { data, error } = await supabase.rpc('get_shared_trip', { p_share_id: shareId });
+  // Old read-only links share their id with the story link, so they open through the story
+  // reader (the older get_shared_trip reader was removed).
+  const { data, error } = await supabase.rpc('get_trip_story', { p_share_id: shareId });
   if (error || !data) return null;
-  return data as SharedTripPayload;
+  const story = data as {
+    trip: SharedTripPayload['trip'];
+    author?: string | null;
+    moments?: Array<{ recorded_at: string; body: string | null; mood: string | null; place_name: string | null }>;
+  };
+  const entries = (story.moments ?? []).map(m => ({
+    recorded_at: m.recorded_at,
+    body: m.body,
+    mood: m.mood,
+    place_name: m.place_name,
+  }));
+  return {
+    trip: story.trip,
+    author: story.author ? { display_name: story.author } : undefined,
+    stats: { route_km: 0, entry_count: entries.length },
+    route: [],
+    entries,
+  };
 }
 
 /**

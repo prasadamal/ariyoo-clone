@@ -25,6 +25,9 @@ export async function addContact(name: string, phone: string) {
   const cleaned = phone.replace(/[^\d+]/g, '');
   if (cleaned.replace(/\D/g, '').length < 6) throw new Error('Enter a valid phone number (with country code if abroad).');
   const list = await getContacts();
+  // The same number twice would text it twice in an SOS (and a double tap on Add did exactly that).
+  const digits = (p: string) => p.replace(/\D/g, '').slice(-10);
+  if (list.some(c => digits(c.phone) === digits(cleaned))) throw new Error('That number is already one of your contacts.');
   if (list.length >= 5) throw new Error('You can save up to 5 emergency contacts.');
   const next = [...list, { id: uuid(), name: name.trim() || cleaned, phone: cleaned }];
   await AsyncStorage.setItem(CONTACTS_KEY, JSON.stringify(next));
