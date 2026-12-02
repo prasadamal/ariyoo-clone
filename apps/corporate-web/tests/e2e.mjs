@@ -63,7 +63,7 @@ check('pause stops hero, strip and showcase', p1 === (await heroScreens()) && Ma
 check('pause button now offers Play', (await page.getByRole('button', { name: 'Play animations' }).count()) === 1);
 await page.getByRole('tab', { name: /Wayfare/ }).click();
 await page.keyboard.press('ArrowRight');
-check('arrow keys move through the app tabs', (await selectedTab()) === 'TwoTickets' && (await page.evaluate(() => document.activeElement?.id)) === 'tab-reelmates');
+check('arrow keys move through the app tabs', (await selectedTab()) === 'TwoTickets' && (await page.evaluate(() => document.activeElement?.id)) === 'tab-twotickets');
 check('only the selected app panel is visible', (await page.locator('[role=tabpanel]:visible').count()) === 1);
 await page.goto(`${SITE}/apps.html#wayfare`);
 await page.waitForTimeout(600);

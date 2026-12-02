@@ -49,12 +49,13 @@
         <div class="copy">
           <p class="eyebrow">Ariyoo · Kochi</p>
           <h1>Interesting apps, built with <span class="mark">AI.</span></h1>
-          <p class="lede">Ariyoo is a small app studio in Kochi, Kerala. We build with AI and test on real phones. Two apps are on the way: <strong>Wayfare</strong>, your travel companion, and <strong>TwoTickets</strong>: one date, two tickets.</p>
+          <p class="lede">Ariyoo is a small app studio in Kochi, Kerala. We build with AI and test on real phones. Three apps are on the way: <strong>Ariyoo</strong>, your best friend; <strong>Wayfare</strong>, your travel companion; and <strong>TwoTickets</strong>: one date, two tickets.</p>
           <div class="btn-row">
             <a href="apps.html" class="btn btn--primary">Meet the apps</a>
             <a href="mailto:support@ariyoo.app?subject=Early%20access" class="btn btn--ghost">Get early access</a>
           </div>
           <ul class="app-list" aria-label="Our apps">
+            <li><span class="dot dot--ariyoo"></span><strong>Ariyoo</strong> <span class="muted">Your best friend · Coming soon</span></li>
             <li><span class="dot dot--wayfare"></span><strong>Wayfare</strong> <span class="muted">Travel companion · December 2026</span></li>
             <li><span class="dot dot--twotickets"></span><strong>TwoTickets</strong> <span class="muted">Movie dating · Early 2027</span></li>
           </ul>
@@ -85,16 +86,30 @@
     <section class="section section--alt">
       <div class="wrap showcase">
         <p class="eyebrow">Our apps</p>
-        <h2>Two apps, coming soon.</h2>
+        <h2>Three apps, coming soon.</h2>
         <div class="tabs" role="tablist" aria-label="Our apps">
-          <button type="button" role="tab" id="tab-wayfare" aria-controls="panel-wayfare" aria-selected="true" tabindex="0" style="--tab-brand: #6a01a3">
+          <button type="button" role="tab" id="tab-ariyoo" aria-controls="panel-ariyoo" aria-selected="true" tabindex="0" style="--tab-brand: #0e7a5f">
+            <span class="tab-name">Ariyoo</span><span class="tab-cat">Your best friend</span><span class="progress" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="tab-wayfare" aria-controls="panel-wayfare" aria-selected="false" tabindex="-1" style="--tab-brand: #6a01a3">
             <span class="tab-name">Wayfare</span><span class="tab-cat">Travel companion</span><span class="progress" aria-hidden="true"></span>
           </button>
           <button type="button" role="tab" id="tab-twotickets" aria-controls="panel-twotickets" aria-selected="false" tabindex="-1" style="--tab-brand: #ff715b">
             <span class="tab-name">TwoTickets</span><span class="tab-cat">Movie dating</span><span class="progress" aria-hidden="true"></span>
           </button>
         </div>
-        <div class="panel" role="tabpanel" id="panel-wayfare" aria-labelledby="tab-wayfare" style="--tab-brand: #6a01a3">
+        <div class="panel" role="tabpanel" id="panel-ariyoo" aria-labelledby="tab-ariyoo" style="--tab-brand: #0e7a5f">
+          <div class="copy">
+            <p class="eyebrow">Your best friend · Coming soon</p>
+            <h3>Your best friend.</h3>
+            <p class="lede">Our flagship app. Ask a local and get a real answer: questions about a place, answered by someone who lives there, in a private conversation.</p>
+            <a href="apps.html#ariyoo" class="btn btn--primary">More about Ariyoo</a>
+          </div>
+          <div class="art">
+            <img src="assets/brand/logo-256.png" alt="The Ariyoo logo" width="200" height="200" decoding="async">
+          </div>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-wayfare" aria-labelledby="tab-wayfare" style="--tab-brand: #6a01a3" hidden>
           <div class="copy">
             <p class="eyebrow">Travel companion · Launching December 2026</p>
             <h3>A companion for every journey.</h3>
@@ -161,7 +176,6 @@
         <p class="eyebrow">Coming later</p>
         <h2>Also in the works.</h2>
         <div class="grid grid--3">
-          <article class="card"><h3><span class="dot dot--ariyoo"></span> Ariyoo</h3><p>Ask a local, get a real answer: questions about a place, answered by someone who lives there. We are building it next.</p></article>
           <article class="card"><h3>Partners</h3><p>Cinemas, tourism boards, homestays and travel companies: if our users would love what you do, let's talk.</p><a href="mailto:support@ariyoo.app?subject=Partnership">Start a conversation</a></article>
           <article class="card"><h3>Testers</h3><p>Wayfare's closed test starts before launch. Want to try it early on your Android phone?</p><a href="mailto:support@ariyoo.app?subject=Wayfare%20tester">Join the test</a></article>
         </div>
@@ -196,6 +210,7 @@
       </nav>
       <nav aria-label="Our apps and trust">
         <h2>Our apps</h2>
+          <a href="apps.html#ariyoo">Ariyoo</a>
           <a href="apps.html#wayfare">Wayfare</a>
           <a href="apps.html#twotickets">TwoTickets</a>
           <a href="trust.html">Trust &amp; Safety</a>
