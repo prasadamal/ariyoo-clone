@@ -1,17 +1,13 @@
 # Wayfare Privacy Policy & Terms
 
-The canonical, published versions are the HTML pages (keep this file as a pointer so the two
-cannot drift):
+The published pages are on the Ariyoo website. Edit them there, so there is only one copy:
 
-- Privacy policy: `docs/privacy/wayfare.html` → https://ariyoo-docs.onrender.com/privacy/wayfare.html
-- Terms of use (includes the zero-tolerance UGC clause Apple requires): `docs/privacy/wayfare-terms.html`
-  → https://ariyoo-docs.onrender.com/privacy/wayfare-terms.html
+| Page | Address | Source |
+| --- | --- | --- |
+| Privacy policy | https://ariyoo.app/wayfare/privacy/ | `apps/corporate-web/wayfare/privacy/index.html` |
+| Terms of use (with the zero-tolerance content clause) | https://ariyoo.app/wayfare/terms/ | `apps/corporate-web/wayfare/terms/index.html` |
+| Delete your account | https://ariyoo.app/wayfare/delete-account/ | `apps/corporate-web/wayfare/delete-account/index.html` |
 
-Summary of what changed in 2.0: public profiles, posts, chats, travel board, tips, trip matching
-(destination + dates), opt-in approximate "nearby" presence (≤24 h), expiring live-location links
-(≤72 h), push tokens, reports/blocks, in-app account deletion. Emergency contacts stay on the device.
+The old addresses under `ariyoo-docs.onrender.com/privacy/` forward to these, for builds that still link there.
 
-Contacts: amalprasadappu@gmail.com · amalprasadappu@gmail.com
-
-Have the updated policy and terms reviewed by counsel before publishing (governing law, age
-requirement and retention periods are business decisions).
+Contact and Grievance Officer: Amal Prasad, amalprasadappu@gmail.com.

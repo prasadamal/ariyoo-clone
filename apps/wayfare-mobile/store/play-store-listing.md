@@ -1,4 +1,4 @@
-# Google Play Store listing: Wayfare first release (en-IN / en-US)
+# Google Play Store listing: Wayfare 0.9, first release (en-IN / en-US)
 
 Only what this release does. The community features (trip matching, travel board, nearby,
 follows, chats) are switched off in this build, so they must not appear in the listing,
@@ -63,15 +63,18 @@ people they choose and through story links; users can share location).
 ## Contact email
 amalprasadappu@gmail.com (also the Grievance Officer contact in the privacy policy)
 
+## Website
+https://ariyoo.app/wayfare/
+
 ## Privacy policy URL
-https://ariyoo-docs.onrender.com/privacy/wayfare.html
+https://ariyoo.app/wayfare/privacy/
 
 ## Account deletion URL
-https://ariyoo-docs.onrender.com/privacy/wayfare-delete-account.html
+https://ariyoo.app/wayfare/delete-account/
 
 ## Data safety
 See `DATA_SAFETY_AND_PRIVACY.md`.
 
 ## Screenshots (phone, at least 2, 1080 × 1920 or larger)
-Journeys home · a journey's Journal with photos · Plan / Pack · Budget with Settle up · the story
-page in a browser · Safety. Use the demo account. Don't show other people's real names or numbers.
+Journeys home · a journey's Journal with photos · Plan / Pack · Budget · Route · Safety.
+Ready-made 1080 × 1920 shots are in `store/screenshots/`. Use the demo account. Don't show other people's real names or numbers.

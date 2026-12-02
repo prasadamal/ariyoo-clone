@@ -1,30 +1,73 @@
-// Unit tests for the site's pure JavaScript (animation timing). Run: node --test tests/unit.test.mjs
+// Checks every page's structure without a browser. Run: node --test tests/unit.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { heroStep, showcaseTick } from '../js/lib/rotation.js';
+import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 
-test('hero phones change one at a time: middle, right, left, and wrap around', () => {
-  let s = [0, 0, 0];
-  s = heroStep(s, 0); assert.deepEqual(s, [0, 1, 0]);
-  s = heroStep(s, 1); assert.deepEqual(s, [0, 1, 1]);
-  s = heroStep(s, 2); assert.deepEqual(s, [1, 1, 1]);
-  s = heroStep(s, 3); s = heroStep(s, 6); assert.deepEqual(s, [1, 0, 1]);
+const EMAIL = 'amalprasadappu@gmail.com';
+const read = p => readFileSync(join(root, p), 'utf8');
+const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
+const pages = htmlPages().filter(p => !MOVED.includes(p));
+
+test('the pages Google Play needs exist', () => {
+  for (const url of ['/', '/wayfare/', '/wayfare/privacy/', '/wayfare/terms/', '/wayfare/delete-account/', '/support/', '/legal/']) {
+    assert.ok(pages.some(p => urlOf(p) === url), `missing ${url}`);
+  }
 });
 
-test('a single hero phone changes screen every turn', () => {
-  let s = [0];
-  s = heroStep(s, 0); assert.deepEqual(s, [1]);
-  s = heroStep(s, 1); assert.deepEqual(s, [2]);
-  s = heroStep(s, 2); assert.deepEqual(s, [0]);
+test('every page has a title, description, canonical address, one h1, the header and the footer', () => {
+  for (const p of pages) {
+    const h = read(p);
+    assert.match(h, /<title>[^<]{5,}<\/title>/, p);
+    assert.match(h, /<meta name="description" content="[^"]{20,}">/, p);
+    assert.equal((h.match(/<h1[\s>]/g) || []).length, 1, `${p}: one h1`);
+    assert.match(h, /<header class="site-header">/, p);
+    assert.match(h, /<footer class="site-footer">/, p);
+    if (p !== '404.html') assert.ok(h.includes(`<link rel="canonical" href="https://ariyoo.app${urlOf(p)}">`), `${p}: canonical`);
+  }
 });
 
-test('showcase timer: counts only while running and not paused, then moves on and wraps', () => {
-  const opts = { step: 100, interval: 300, count: 3 };
-  let s = { current: 2, elapsed: 0, running: true };
-  s = showcaseTick(s, { ...opts, paused: true }); assert.equal(s.elapsed, 0);
-  s = showcaseTick(s, { ...opts, paused: false }); assert.equal(s.elapsed, 100);
-  s = showcaseTick(s, { ...opts, paused: false });
-  s = showcaseTick(s, { ...opts, paused: false }); assert.deepEqual(s, { current: 0, elapsed: 0, running: true });
-  const stopped = { current: 1, elapsed: 50, running: false };
-  assert.equal(showcaseTick(stopped, { ...opts, paused: false }), stopped);
+test('one contact address everywhere, and no old or placeholder ones', () => {
+  for (const p of htmlPages()) {
+    const h = read(p);
+    if (!MOVED.includes(p)) assert.ok(h.includes(EMAIL), `${p}: shows ${EMAIL}`);
+    assert.doesNotMatch(h, /support@ariyoo\.app|@test\.com|example\.com|ariyoo-docs\.onrender\.com/, p);
+  }
+});
+
+test('nothing is loaded from other sites, and no scripts at all', () => {
+  for (const p of htmlPages()) {
+    const h = read(p);
+    assert.doesNotMatch(h, /<script/i, p);
+    for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
+      assert.ok(ref.startsWith('https://ariyoo.app/'), `${p}: outside link in src/href ${ref}`);
+    }
+  }
+});
+
+test('the home page names all three apps with their timing; only Wayfare has its own page', () => {
+  const h = read('index.html');
+  assert.match(h, /Wayfare[\s\S]*Version 0\.9 · December 2026/);
+  assert.match(h, /TwoTickets[\s\S]*Early 2027/);
+  assert.match(h, /Ariyoo[\s\S]*2027 · Our flagship/);
+  assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p)));
+});
+
+test('the Wayfare policies say who runs Wayfare and how to reach the Grievance Officer', () => {
+  for (const p of ['wayfare/privacy/index.html', 'wayfare/terms/index.html', 'wayfare/delete-account/index.html']) {
+    const h = read(p);
+    assert.ok(h.includes('com.wayfare.app'), `${p}: app id`);
+    assert.ok(h.includes(EMAIL), `${p}: contact`);
+  }
+  assert.match(read('wayfare/privacy/index.html'), /Grievance Officer[\s\S]*Data Protection Board of India/);
+  assert.match(read('wayfare/delete-account/index.html'), /Delete account[\s\S]*What is deleted/);
+});
+
+test('old addresses forward to the new pages', () => {
+  for (const p of MOVED) assert.match(read(p), /<meta http-equiv="refresh" content="0; url=\/[a-z/-]*">/, p);
+});
+
+test('the site does not talk about how the apps are made (no AI wording)', () => {
+  for (const p of htmlPages()) assert.doesNotMatch(read(p).replace(/AI-made images/g, ''), /\bAI\b|artificial intelligence|vibe ?cod/i, p);
 });
