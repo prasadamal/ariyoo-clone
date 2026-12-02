@@ -1,4 +1,4 @@
-# App review notes — Wayfare first release (Android)
+# App review notes — Wayfare 0.9, first release (Android)
 
 Paste the "Notes for the reviewer" into Play Console → App content → App access. Put the demo
 account's email and password in the credential fields there (never in this repository).
@@ -14,6 +14,9 @@ account's email and password in the credential fields there (never in this repos
 Wayfare is a private travel journal. It works offline; an account backs the journal up. Sharing a
 journey with other people (crew) is switched off in this version.
 
+**Signing in:** on the welcome screen tap **Use email instead**, then sign in with the demo account
+in the credentials above. (Continue with Google also works, but starts an empty journal.)
+
 1. **Journal:** Journeys → open "Ladakh road trip" → Journal: write a moment, add a photo
    (system photo picker), record a voice note. Swipe the moments sideways to change day.
 2. **Plan / Pack / Budget:** the tabs beside Journal. All work offline.
@@ -23,7 +26,7 @@ journey with other people (crew) is switched off in this version.
 4. **Sharing:** the journey's ⋯ menu → Share story link (asks to confirm first; never includes
    money, routes or voice notes) and Stop sharing story.
 5. **Account deletion:** You tab → gear (Settings) → Delete account → type DELETE. Deletes the
-   account and its cloud data at once. Web: https://ariyoo-docs.onrender.com/privacy/wayfare-delete-account.html
+   account and its cloud data at once. Web: https://ariyoo.app/wayfare/delete-account/
 6. **Safety:** Journeys → shield icon: SOS opens the SMS app pre-filled for the user's own
    emergency contacts; nothing is sent automatically. Live-location links are user-started and
    end within 72 hours.
@@ -32,8 +35,8 @@ journey with other people (crew) is switched off in this version.
 8. **Reporting content:** every public story page has "Report this page", which emails the
    Grievance Officer with the link's id; admins can turn a story link off at once.
 
-Privacy policy: https://ariyoo-docs.onrender.com/privacy/wayfare.html
-Terms of use: https://ariyoo-docs.onrender.com/privacy/wayfare-terms.html
+Privacy policy: https://ariyoo.app/wayfare/privacy/
+Terms of use: https://ariyoo.app/wayfare/terms/
 
 ## Why each permission is requested
 
