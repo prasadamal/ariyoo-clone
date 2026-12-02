@@ -12,8 +12,8 @@
 .hero-phones .slot { position: absolute; margin: 0; top: 0; }
 .hero-phones .slot::before { content: ''; position: absolute; inset: 15% -12% auto; height: 70%; background: radial-gradient(closest-side, var(--glow), transparent); filter: blur(8px); z-index: -1; }
 .hero-phones .slot-0 { left: 0; top: 70px; transform: rotate(-7deg); --glow: rgba(14, 122, 95, 0.4); }
-.hero-phones .slot-1 { left: 50%; transform: translateX(-50%); z-index: 2; --glow: rgba(194, 65, 12, 0.4); }
-.hero-phones .slot-2 { right: 0; top: 70px; transform: rotate(7deg); --glow: rgba(212, 255, 63, 0.45); }
+.hero-phones .slot-1 { left: 50%; transform: translateX(-50%); z-index: 2; --glow: rgba(106, 1, 163, 0.35); }
+.hero-phones .slot-2 { right: 0; top: 70px; transform: rotate(7deg); --glow: rgba(255, 113, 91, 0.45); }
 .hero-phones .slot-0 .phone, .hero-phones .slot-2 .phone { width: 210px; }
 .hero-phones .slot-1 .phone { width: 250px; }
 .hero-phones figcaption { text-align: center; margin-top: 14px; }
@@ -34,3 +34,8 @@
 .cta-wrap { padding-top: 0; }
 .cta { background: var(--deep); color: var(--on-deep); border-radius: 28px; padding: clamp(32px, 5vw, 56px); display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; background-image: radial-gradient(600px 300px at 90% 0%, rgba(106, 0, 165, 0.45), transparent 70%); }
 .cta h2 { margin: 0; max-width: 20ch; }
+
+/* Two items: Wayfare's phone in front, the TwoTickets card behind it on the right. */
+.hero-phones .slot-1 { left: 38%; }
+.hero-phones .slot-2 .tt-card { width: 210px; }
+@media (max-width: 720px) { .hero-phones .slot-1 { left: 2%; transform: none; } .hero-phones .slot-2 { right: 2%; z-index: 3; } .hero-phones .slot-2 .tt-card { width: 150px; padding: 18px 14px; } .hero-phones .slot-2 .tt-card .tt-line { font-size: 1.3rem; } .hero-phones .slot-2 .tt-card .tt-mark { width: 60px; height: 60px; } }

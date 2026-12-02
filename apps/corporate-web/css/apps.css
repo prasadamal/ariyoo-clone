@@ -13,3 +13,5 @@
   .app-section.flip .copy { order: 0; }
   .app-section .art .phone:nth-child(1), .app-section .art .phone:nth-child(3) { display: none; }
 }
+
+.app-section .art--ticket .tt-card { transform: rotate(4deg); }
