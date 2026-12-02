@@ -39,7 +39,7 @@ node tests/e2e.mjs                   # full browser test (needs Playwright and t
 Upload the folder to any static host (Render static site, Netlify, GitHub Pages, S3). It never
 sleeps, makes no requests to other sites, and sets no cookies. Before going live:
 
-1. Replace `Ariyoo@test.com` with the real address (every page).
+1. Contact address is support@ariyoo.app (every page).
 2. Re-take the app screenshots without the demo account's name, and add founder photos and titles.
 3. Have the privacy policy and terms (linked from the Legal page) reviewed.
 
