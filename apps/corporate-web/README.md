@@ -1,47 +1,42 @@
-# Ariyoo corporate website
+# Ariyoo website (ariyoo.app)
 
-A showcase for the company and its apps: plain HTML, CSS and JavaScript. No framework, no build step
-and no backend: every file here is exactly what the browser gets. Contact, careers and press use email
-links with the subject filled in.
+Plain HTML and one stylesheet, in Wayfare's look: no framework, no build step, no JavaScript, no
+cookies and nothing loaded from other sites. Hosted on Render (static site `ariyoo-website`, deploys
+from `main`), with the domain on Cloudflare.
 
-## Files
+## Pages
+
+| Address | File | What it is |
+| --- | --- | --- |
+| `/` | `index.html` | Ariyoo: Wayfare (December 2026), TwoTickets (early 2027), Ariyoo (2027), about us |
+| `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
+| `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
+| `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
+| `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
+| `/support/` | `support/index.html` | Contact, questions, Grievance Officer |
+| `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms |
+| | `404.html` | Not found |
+
+`apps.html`, `company.html`, `careers.html`, `press.html`, `contact.html`, `trust.html` and `legal.html`
+only forward old links to the new pages. The old Wayfare policy pages on `ariyoo-docs.onrender.com`
+forward here too.
+
+The header and footer are repeated in each page. If you change a menu link or the email address
+(amalprasadappu@gmail.com), change it in every page (search and replace works well). When a policy
+changes, update its effective date and tell users in the app.
 
 | | |
-|---|---|
-| `index.html`, `apps.html`, `company.html`, `trust.html`, `careers.html`, `press.html`, `contact.html`, `legal.html`, `404.html` | One file per page |
-| `css/tokens.css` | Colours (purple and peach from the logo), type, spacing |
-| `css/base.css`, `css/layout.css`, `css/components.css` | Shared: elements and buttons; header, footer, page hero; phones, screen strip, showcase |
-| `css/home.css`, `apps.css`, `company.css`, `contact.css`, `press.css`, `trust.css` | One per page that needs its own styles |
-| `js/site.js` | Every page: mobile menu, current page, footer year |
-| `js/home.js`, `js/motion.js` | Home page: hero phones, app showcase, and the pause control for moving content |
-| `js/lib/rotation.js` | Animation timing, unit tested |
-| `assets/` | Logo and app screenshots |
+| --- | --- |
+| `css/site.css` | All styles: Wayfare's purple, lavender and stone colours, light and dark |
+| `assets/wayfare/` | Real app screenshots (from the demo account) |
+| `assets/brand/` | Ariyoo, Wayfare and TwoTickets marks |
+| `assets/og-image.png` | The picture shown when a link is shared |
 
-The header and footer are repeated in each page. If you change a menu link or the email address,
-change it in all nine pages (search and replace works well).
-
-## Preview
+## Preview and checks
 
 ```bash
-node tools/serve.mjs          # http://localhost:4000 (the home page uses JavaScript modules, which do not run from file://)
-```
-
-## Checks
-
-```bash
-node --test tests/unit.test.mjs      # animation timing
-node tools/check-links.mjs           # every local link, image, stylesheet and script exists
+node tools/serve.mjs                 # http://localhost:4000
+node --test tests/unit.test.mjs      # every page's structure, contact address, no outside requests
+node tools/check-links.mjs           # every local link and image exists
 node tests/e2e.mjs                   # full browser test (needs Playwright and the preview server)
 ```
-
-## Hosting
-
-Upload the folder to any static host (Render static site, Netlify, GitHub Pages, S3). It never
-sleeps, makes no requests to other sites, and sets no cookies. Before going live:
-
-1. Contact address is support@ariyoo.app (every page).
-2. Re-take the app screenshots without the demo account's name, and add founder photos and titles.
-3. Have the privacy policy and terms (linked from the Legal page) reviewed.
-
-Moving content (hero phones, screen strip, showcase) pauses with the on-page control and stays still for
-visitors who ask for reduced motion.

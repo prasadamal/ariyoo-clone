@@ -10,7 +10,7 @@ The free Render static site `ariyoo-docs` publishes the `docs/` folder from `mai
 | App | URL |
 | --- | --- |
 | Ariyoo | `https://ariyoo-docs.onrender.com/privacy/ariyoo.html` (terms: `ariyoo-terms.html`, deletion: `ariyoo-delete-account.html`) |
-| Wayfare | `https://ariyoo-docs.onrender.com/privacy/wayfare.html` |
+| Wayfare | `https://ariyoo.app/wayfare/privacy/` |
 
 Support and privacy email used in listings and policies: **amalprasadappu@gmail.com** (until a domain is bought)
 
@@ -48,7 +48,7 @@ Support and privacy email used in listings and policies: **amalprasadappu@gmail.
 - [x] Push-notification Edge Function: `supabase/functions/push`
 - [x] Reviewer demo data: `supabase/scripts/reviewer_demo_seed.sql` (two accounts, matched trip, chat)
 - [x] Web viewers for share links + live location: `docs/wayfare-share`, `docs/wayfare-live` (config in `docs/wayfare-config.js`)
-- [x] Privacy policy v2 + Terms of Use (`docs/privacy/wayfare.html`, `docs/privacy/wayfare-terms.html`)
+- [x] Privacy policy + Terms of Use on ariyoo.app (`apps/corporate-web/wayfare/privacy/`, `apps/corporate-web/wayfare/terms/`)
 - [x] CI: `.github/workflows/wayfare-tests.yml` (typecheck, unit tests, bundles, database + API tests)
 - [x] Release preflight: `npm run preflight` in `apps/wayfare-mobile` lists every value still missing for a store build
 
