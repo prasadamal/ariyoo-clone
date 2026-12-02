@@ -19,8 +19,20 @@
 .marquee figcaption { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-weight: 700; font-size: 0.9rem; color: var(--ink-soft); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); flex: none; }
 .dot--ariyoo { background: #0e7a5f; }
-.dot--wayfare { background: #c2410c; }
-.dot--reelmates { background: #d4ff3f; }
+.dot--wayfare { background: #6a01a3; }
+.dot--twotickets { background: #ff715b; }
+.app-list .dot--wayfare, .eyebrow .dot--wayfare { box-shadow: 0 0 0 2px #fff; }
+
+/* TwoTickets brand card (Midnight Cinema, Romantic Coral, Classic Cream, Dreamy Lilac). */
+.tt-card { width: 230px; aspect-ratio: 480 / 1039; box-sizing: border-box; border-radius: 34px; padding: 28px 22px; background: radial-gradient(120% 70% at 50% 0%, #2a2533, #17151d 70%); color: #f7ebdd; display: flex; flex-direction: column; justify-content: center; gap: 10px; box-shadow: 0 30px 60px rgba(23, 21, 29, 0.35); font-family: 'Space Grotesk', var(--font-sans, system-ui), sans-serif; }
+.tt-card .tt-mark { width: 92px; height: 92px; }
+.tt-card .tt-word { margin: 0; font-weight: 700; font-size: 1.35rem; letter-spacing: -0.04em; }
+.tt-card .tt-line { margin: 18px 0 0; font-weight: 700; font-size: 1.9rem; line-height: 1.05; letter-spacing: -0.03em; }
+.tt-card .tt-line span { color: #ff715b; }
+.tt-card .tt-strap { margin: 6px 0 0; color: #ac9bee; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }
+.tt-card .tt-when { margin: auto 0 0; align-self: flex-start; background: #ff715b; color: #17151d; font-weight: 700; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px; }
+.tt-card--big { width: 250px; }
+.status { margin-top: 20px; color: var(--ink-soft); }
 
 /* Tabbed app showcase. */
 .showcase .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 32px 0 40px; }

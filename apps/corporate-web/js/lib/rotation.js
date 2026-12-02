@@ -2,7 +2,8 @@
 
 /** Hero: phones change screen one at a time, middle first, then right, then left. */
 export function heroStep(shown, turn, screensPerPhone = 3) {
-  const phone = [1, 2, 0][turn % 3];
+  // One phone: it changes every turn. Three: middle, right, left.
+  const phone = shown.length === 1 ? 0 : [1, 2, 0][turn % 3];
   return shown.map((v, i) => (i === phone ? (v + 1) % screensPerPhone : v));
 }
 
