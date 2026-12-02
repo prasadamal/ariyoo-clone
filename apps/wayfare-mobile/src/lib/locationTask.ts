@@ -12,6 +12,7 @@ import {
   setTrackingMode,
   type TrackingMode,
 } from './locationState';
+import { resumeLocationOnLaunch, stopAllLocation } from './locationLifecycle';
 
 const withLocationLock = createJournalGate();
 
@@ -161,3 +162,19 @@ export const stopLocalLocationUpdates = () => withLocationLock(async () => {
     await Location.stopLocationUpdatesAsync(WAYFARE_LOCATION_TASK);
   }
 });
+
+/** Stops route recording and live location with one change to the phone's service (sign-out,
+ * account deletion, wiping the phone). Throws, with nothing stopped, if the live link can't be ended. */
+export const stopAllLocationUpdates = () => withLocationLock(() => stopAllLocation({
+  hasLive: async () => !!(await getLiveShareState()),
+  endLive: endLiveShare,
+  clearTrip: () => setActiveTripId(null),
+  refresh: refreshLocationUpdatesLocked,
+}));
+
+/** On app start: restart the phone's location service if route recording or a live link was on. */
+export const resumeLocationUpdates = () => withLocationLock(() => resumeLocationOnLaunch({
+  intent: async () => ({ tripId: await getActiveTripId(), live: !!(await getLiveShareState()) }),
+  refresh: refreshLocationUpdatesLocked,
+  clearTrip: () => setActiveTripId(null),
+}));

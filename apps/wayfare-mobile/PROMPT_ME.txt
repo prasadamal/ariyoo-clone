@@ -1,11 +1,12 @@
 WAYFARE — PROMPT ME
 ====================
 Read this first. It is the full story of Wayfare so a new developer or AI agent can continue
-without the founder having to explain anything again. Last updated: 23 November 2026.
+without the founder having to explain anything again. Last updated: 1 December 2026 (state of main after PR #55, plus the 1 Dec clean-up).
 
 Founder: Amal Prasad (non-technical; co-founders of the parent company Ariyoo: Akshay K Vijayan, Arif K).
 Repo: github.com/prasadamal/ariyoo-clone  ->  apps/wayfare-mobile  (shares the repo with Ariyoo).
-Working branch used by the AI agent: claude/product-analysis-strategy-a20mgt (merged to main via PRs #16-#19).
+Working branch used by the AI agent: claude/product-analysis-strategy-a20mgt (merged to main via PRs #16-#55).
+Status: pre-launch. Android first; the APK has passed the automated phone checks (PR #55).
 
 
 1. WHAT WAYFARE IS (THE IDEA)
@@ -40,81 +41,95 @@ follow your live location. Niche competitors: Polarsteps owns travel journaling 
 --------------------------------------------------
 Tabs (bottom bar, floating glass pill): Journeys · Journal · You.
 
+First screens (1 Dec): three welcome screens on warm paper, each showing the real thing small:
+(1) a journey tile on day 3 with a moment saved offline, (2) a diary page with a photo between the
+lines and the day's mood, (3) the Year in travel card with the mood calendar and places behind it.
+One handwritten note each (Kalam, made in India). No social or splitting promises. The sign-in
+screen says "Keep your diary safe".
+
+Sign in (PR #48)
+- Google first ("Continue with Google", PKCE code flow). Email + password sit behind
+  "Use email instead" (kept for Play reviewers, phone checks and people who won't use Google).
+- Email sign-up needs a confirmed email (PR #49): the signup edge function checks name/username,
+  then hands over to Supabase's normal sign-up. Only ci-<digits>@example.com test addresses
+  (phone checks) are created already confirmed, max 5 at a time.
+- Sign-up requires "I am 18 or older" (DPDP Act). Username kept exactly as typed (dots allowed).
+  Google sign-ups take their name from Google. Guest mode ("Just journal for now") keeps the diary.
+- Sign out opens a dialog that shows the backup running, with "Back up now".
+
 Journeys (home)
-- Greeting; cloud button to back up (status line appears only after tapping the cloud).
-- Pull-to-refresh reloads the list from the phone only (does NOT back up).
-- Quick links row: Year in travel, Badges, Currency, and a filter icon (All / Upcoming / Past)
-  at the right end of that row.
-- "Next up / On the road" card on top with the journey's cover photo; that journey is not
-  repeated in the list below.
-- Journey cards load 5 at a time while scrolling (spinner while loading).
-- Cover = chosen cover photo, otherwise the newest photo from the journey's moments,
-  otherwise one brand gradient for every journey.
-- Glass "+" button to start a journey (hidden on the empty screen, which has its own button).
+- The first screen is exactly one screen tall and does not scroll. Tiles fill it down to the
+  "All trips" button: each journey gets its own tile while they fit (3 slots, more on tall
+  phones); when they don't, journeys are grouped (finished first, then coming up, then on the
+  road). Pinned journeys lead. Each tile shows a count (days to go / Day n of m / n-day trip).
+- All trips is a pull-up panel (@gorhom/bottom-sheet): tap All trips or swipe up firmly.
+- Default covers: the founder's own travel photos by journey type (960x540 JPEG, ~1 MB total;
+  road and beach alternate between two photos). A chosen cover photo wins.
+- Open-ended journeys: "No end date yet"; the journey is on the road until "End journey".
 
 Journey (trip) page
-- Cover with title (max 2 lines), dates, "Shared by X · you're a member/admin" for shared trips,
-  round glass buttons (crew, ⋯ menu), moment/photo counts and a budget progress bar floating on
-  the cover (no blurred box; no "Shared link" pill).
-- Tabs: Journal, Plan, Budget, Pack, Route, Crew.
-- Journal: moment box (text, mood, photos, voice note, location+weather, ₹ money). Attachments
-  appear as chips above the text like a chat app; voice notes wait in the box until Save.
-  Timeline is oldest first; day labels "Day 1, Day 2" (centred pill), each moment shows its own
-  date and time. Moments load 5 at a time; a strip of Day chips jumps straight to a day.
-  Moment card: header (mood + date/time, or the author's @name in shared trips), photos in one
-  fixed 4:3 window as a stack with a 1/N counter, long text folds behind "See more",
-  @mentions highlighted, location/weather/₹ in grey. No per-moment "not synced" label.
-- Plan: per-day items with a time field that accepts only a real 24h time (digits; colon added).
-- Budget: "Spent so far" tile with Edit/Set budget, remaining amount, categories folded behind
-  an arrow; one "Add expense" button opens a pop-up (Amount, Note with category ideas shown
-  only while typing the note, Paid by, Split between). Currency = the journey's currency, chosen
-  once when the journey is created. People show as "You" and first names only; chips have no
-  tick, only colour. Expenses grouped by day with a daily total; "Settle up" folds away.
-- Pack: personal packing list, copy from a past trip.
-- Route: GPS route recording (foreground service on Android), GPX/GeoJSON export.
-- Crew: add people by @username as Member (view only) or Admin (add, edit, delete anything,
-  manage crew, edit trip details — like a WhatsApp group admin). Owner alone deletes the trip.
-  Anyone can leave; what they added stays. Packing lists and routes stay personal.
-  Typing "@" in the moment box suggests crew usernames.
-- ⋯ menu: Edit details, cover photo, Export PDF journal, Mark complete, Delete (owner) / Leave.
+- Cover with title, dates and tappable moment/photo counts; ⋯ menu (Edit details, cover photo,
+  Export PDF journal, Share recap, Story link, Mark complete / End journey, Delete).
+- Tabs in this order: Journal, Route, Budget, Pack, Plan.
+- Journal: moment box (text, mood, photos, voice note, place pin, weather, ₹ money). Moments show
+  as tiles (MomentTile: time, mood chip, ⋯ options; photos zoomable; long-press a photo to remove
+  that one). Pre-trip and After-trip days group moments outside the dates; swipe sideways by day.
+  Photo time comes from EXIF. Place pin: tap = where you are, long-press = type a place.
+- Route: GPS route recording (one route at a time), GPX/GeoJSON export, MapLibre maps (OpenFreeMap).
+- Budget: a simple spend tracker against the trip budget while crew is off (no Paid by / Split /
+  Settle up / UPI). With no budget, tapping the card opens "Expected budget". Categories and the
+  expense list are open by default. Amounts follow the phone's decimal separator.
+- Pack: one personal packing list (copy from a past trip). Notes are on hold (see section 4).
+- Plan: per-day items in a swipe-up sheet that stays above the keyboard.
+- Story link for family (no app needed): moments, photos, moods, typed place names only — never
+  money, routes, GPS, voice notes or the diary. Photos come as short-lived signed links from the
+  story-photos edge function. Old read-only share links open the story page. Story pages have
+  "Report this page"; admins can turn a link off.
 
-Journal tab = "My diary" (renamable; stored as the everyday-journal trip's title)
-- Today's page is one big writing space that saves as you type (photo optional, no money).
-- Swipe left for earlier days (read only, lock icon); no future pages; calendar icon jumps to
-  any date (nearest earlier written day if that day is empty); "today" button returns.
-- Paper styles: Personal diary (cream ruled paper, serif), Simple note, Lavender, Night.
+Journal tab = "My diary": one page per day, saves as you type, swipe one day at a time (earlier
+days read-only), calendar jump, paper styles (Personal diary, Simple note, Lavender, Night; the
+stacked-pages button). Photos sit in the writing on the line after the cursor and move a line up or
+down with the arrows on them. The smiley under the page sets the day's overall mood, shown in the
+mood calendar.
 
-You tab (simplified on 22-23 Nov)
-- Photo, name, @username, home town, settings gear, Edit profile.
-- One row of 3 stats (journeys, countries, km travelled); one "Your <year>" tile with money spent
-  on travel that opens Year in travel; Places you've been (countries with flags + states, up to
-  8 then "+N more"); one row of badges with "See all".
-- Countries/states come from reverse geocoding a moment's location on the phone
-  (entries.region and entries.country_code).
+You tab: photo, name, @username, home town, stats, "Your <year>" tile (Year in travel), places
+visited (countries + states from reverse geocoding), one row of levelled badges with "See all".
 
-Badges: 10 families with Bronze/Silver/Gold/Platinum levels on plain rules
-(e.g. Road Runner 1,000 / 10,000 / 50,000 / 100,000 km). Removed on purpose: Thin Air,
-Cloud Walker, Snow Chaser, Monsoon Soul, Early Bird, Night Owl, Voice, Finisher.
+"from Ariyoo" company badge (1 Dec): bottom of the sign-in screen and of Settings
+(src/ui/FromAriyoo.tsx, assets/ariyoo-logo.png), the story / live / invite / share web pages
+(docs/ariyoo-logo.png), the privacy policy and terms ("from Ariyoo"; the legal Data Fiduciary
+is still Amal Prasad: Ariyoo is a brand, not a registered company), and the store listings (Play developer
+name Ariyoo). Same badge as TwoTickets.
+Logo check (1 Dec): the in-app mark (assets/logo-mark.png) is now everywhere: app icon, Android icon,
+notification icon (accent purple), Play icon (store/play-icon-512.png), the Play banner
+(store/feature-graphic.png, scripts/feature-graphic.mjs), and every web page (logo + favicon, purple,
+white logo in dark mode). scripts/generate-brand-assets.py derives these from the current logo; it no
+longer redraws the old triangle mark. The unused old splash.png was removed.
 
-Other: Year in travel (wrapped), Safety (SOS, call, live location link, check-in timer,
-emergency contacts), Currency converter (offline rates once downloaded), Settings (theme,
-app lock, notifications, backup, delete account), sign-up with required username,
-names capitalised as typed, login, forgot password, guest mode ("Just journal for now").
+Other: Safety (SOS, call buttons, live location link for family, check-in timer, emergency
+contacts), Currency converter, Settings (theme, app lock with fingerprint/face/PIN as an opaque
+cover, notifications, backup, delete account), packing reminder nudges, announcements banner,
+Android share-into-Wayfare, app shortcuts and home-screen widgets, friendly "page doesn't exist"
+screen for broken links. Backup is automatic: a quiet check every ~30 s while the app is open,
+backing off (2, 4, 8 … 10 min) after failures.
+Admin console (docs/wayfare-admin, admins only): overview, users, reports, feedback, errors,
+announcements.
 
 
 4. SWITCHED OFF / ON HOLD (code kept, hidden)
 ---------------------------------------------
-- All social features: Discover feed, posts, likes, comments, follows, people search,
-  Connect (travel board, nearby travellers, trip matching, place chat rooms), Inbox/chat,
-  "Share to feed", "open to meet", the old social Crew chat, the destination "traveller tips"
-  page opened from the trip header. Flag: EXPO_PUBLIC_WAYFARE_SOCIAL=1 brings them back
-  (src/lib/features.ts, SocialRouteGuard in app/_layout.tsx).
-- "Share read-only link" was removed from the trip menu and banner on request.
-- Journey "Notes, permits, bookings" field removed from the journey form (old notes not shown).
-- Ideas not built yet: places bucket list, travel documents vault, life map, spending insights,
-  photo book export, acclimatisation log, Wayfare admin web page, Google/Apple sign-in,
-  backup ONLY when tapping the cloud (today the app still auto-backs up on open/background;
-  the founder was asked whether to turn auto-backup off — not answered yet).
+Flags live in src/lib/features.ts; each comes back with an EXPO_PUBLIC_WAYFARE_* build variable.
+- All social features (feed, posts, follows, people search, Connect, Inbox/chat):
+  EXPO_PUBLIC_WAYFARE_SOCIAL=1. Their server functions are switched off (security round 1).
+- Crew (shared journeys, Travelling with, Paid by / Split / Settle up / UPI, invite links):
+  EXPO_PUBLIC_WAYFARE_CREW=1 (PR #44). Saved companions and old expenses stay in the database.
+- Video clips in moments (old clips still play): EXPO_PUBLIC_WAYFARE_VIDEO=1.
+- Trip notes on the Pack tab (saved notes kept): EXPO_PUBLIC_WAYFARE_NOTES=1 (PR #51).
+- "Add photos from these dates" (gallery by date): GALLERY_BY_DATE_ENABLED = false in
+  src/lib/galleryPhotos.ts; the media-library permission is removed for Play policy.
+- Contacts picker removed (companions typed by name); contacts permissions blocked.
+- Ideas not built yet: places bucket list, documents vault, life map, spending insights,
+  photo book export, acclimatisation log, Apple sign-in.
 
 
 5. FOUNDER PREFERENCES (follow these)
@@ -133,37 +148,38 @@ names capitalised as typed, login, forgot password, guest mode ("Just journal fo
 6. TECHNICAL MAP
 ----------------
 - Expo SDK 57, React Native, expo-router (app/ folder), React Native Paper, TypeScript.
-- Offline store: expo-sqlite (src/lib/localDb.ts, SCHEMA_VERSION 5). Sync: src/lib/sync.ts
-  (push pending rows, pull own rows + rows of shared trips via my_trip_shares RPC).
+  Libraries: react-native-keyboard-controller, @gorhom/bottom-sheet (src/ui/Sheet.tsx), Lottie,
+  MapLibre. App version 2.0.0 (app.config.ts). Android: android:gwpAsanMode="never" via a config
+  plugin (fixes a rare Android 14 start-up crash, PR #55).
+- Offline store: expo-sqlite (src/lib/localDb.ts, SCHEMA_VERSION 5). Sync: src/lib/sync.ts.
 - Backend: Supabase project ref ujtylwimukufmbungnju (free tier; pauses after ~7 days idle,
-  a GitHub keep-alive workflow pings it). Migrations in /supabase/migrations
-  (latest: 20261122120000_entry_region_country, 20261122180000_shared_trips — both applied live).
-  RLS: trip_role() = owner/admin/member; tests in supabase/tests (run_local.sh, run_http.sh).
-- Edge functions: supabase/functions/signup (creates an already-confirmed account; the app then
-  signs in — used because Supabase's "Confirm email" switch was not available and the free
-  mailer rarely delivers), supabase/functions/push.
-- Glass: src/ui/Glass.tsx (iOS 26 real Liquid Glass via expo-glass-effect; BlurView elsewhere;
-  real blur on Android only inside GlassArea; solid when Reduce Transparency is on),
-  src/ui/GlassTabBar.tsx. Theme tokens: src/theme.ts.
-- Tests: npm run verify (typecheck + ~89 unit tests in src/lib/__tests__). Browser preview:
-  CI=1 EXPO_OFFLINE=1 npx expo start --web (needs EXPO_PUBLIC_SUPABASE_URL/ANON_KEY from eas.json).
-- Builds: Expo/EAS free Android builds were used up until 1 Dec, so APKs are built on GitHub
-  Actions: push to branch claude/wayfare-apk-build -> workflow .github/workflows/wayfare-apk-github.yml
-  -> artifact "wayfare-apk" (download from the run page; direct links expire in ~10 min).
-  Expo account: prasadaamals-team (project "wayfare"); eas.json left untouched for later store builds.
+  a GitHub keep-alive workflow pings it). Migrations in /supabase/migrations; every migration up to
+  20261129130000_fk_indexes / story_photos_via_function is applied live. The 1 Dec migration
+  20261201090000_drop_unused_public_readers removes get_shared_trip and is_story_photo.
+  RLS checks auth once per query. DB tests: supabase/tests/run_local.sh (all pass).
+- Edge functions: signup (confirmed-email sign-up, see section 3), push, story-photos.
+- Security advisor (1 Dec): remaining anon-callable functions are public on purpose —
+  get_trip_story, get_live_share, current_announcement, username_available. Leaked-password
+  protection is a Pro-plan setting, so it stays off on the free tier.
+- Glass: src/ui/Glass.tsx, src/ui/GlassTabBar.tsx. Theme tokens: src/theme.ts.
+- Tests: npm run verify (typecheck + 218 unit tests in src/lib/__tests__).
+- Builds: APKs are built on GitHub Actions: push to branch claude/wayfare-apk-build ->
+  workflow wayfare-apk-github.yml (lives on that branch) -> artifact "wayfare-apk".
+  Phone checks: wayfare-device-checks.yml runs the newest APK on a Pixel 6 / Android 14 emulator
+  with Maestro flows (apps/wayfare-mobile/e2e) plus a 4,000-tap monkey test.
+  Store builds: wayfare-eas-build.yml (manual EAS production build). Expo account:
+  prasadaamals-team (project "wayfare").
 - Repo rule: after changing files, run `node scripts/state-index.mjs` (CI checks it).
 
 
 7. FOUNDER ACTIONS STILL OPEN
 -----------------------------
-- Delete two leftover test accounts in Supabase → Authentication → Users:
+- Delete two leftover test accounts in Supabase → Authentication → Users (still there on 1 Dec):
   signup.probe.1122@wayfare-test.dev and probe1@wayfare-test.dev.
 - Google Play developer account ($25 once) for store release; Apple ($99/yr) later.
-- A domain (~$10-15/yr) for real support email and password-reset emails (Gmail SMTP is a free
-  alternative for sending).
-- Decide: auto-backup off (backup only on cloud tap)?
-- Not yet tested on a real phone: keyboard behaviour, voice recording, photo swipe, date picker,
-  glass blur on Android, place lookup.
+- A domain (~$10-15/yr) for real support email and password-reset emails.
+- Leaked-password protection needs the Supabase Pro plan (Authentication → Sign In / Providers →
+  Email → "Prevent use of leaked passwords"). Optional; Google sign-in is the main way in.
 
 
 8. MARKETING PLAN (from the 19 Nov plan)

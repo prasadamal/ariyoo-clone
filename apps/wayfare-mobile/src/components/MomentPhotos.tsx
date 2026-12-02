@@ -14,15 +14,17 @@ import { Glass } from '../ui/Glass';
  * (two cards peek out behind it) with a "1/3" counter, and you swipe sideways through them. Tap to view
  * full screen; long-press to remove. Renders nothing when there are no photos.
  */
-export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = true, inset = 12 }: { entryId: string; refreshKey?: number; onChanged?: () => void; canEdit?: boolean; /** Space at the sides (0: as wide as the moment). */ inset?: number }) {
+export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = true, inset = 12, exclude = [] }: { entryId: string; refreshKey?: number; onChanged?: () => void; canEdit?: boolean; /** Space at the sides (0: as wide as the moment). */ inset?: number; /** Photos shown elsewhere (a diary page shows its photos inside the writing). */ exclude?: string[] }) {
   const { colors } = useAppTheme();
   const [items, setItems] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [width, setWidth] = useState(0);
 
+  const skip = exclude.join(',');
   const load = useCallback(async () => {
-    const all = (await listEntryMedia(entryId)).filter(m => !isAudio(m.mime_type));
+    const hidden = new Set(skip ? skip.split(',') : []);
+    const all = (await listEntryMedia(entryId)).filter(m => !isAudio(m.mime_type) && !hidden.has(m.id));
     const resolved: { media: LocalEntryMedia; uri: string }[] = [];
     for (const media of all) {
       const uri = await resolveMediaUri(media);
@@ -30,7 +32,7 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
     }
     setItems(resolved);
     setPage(p => Math.min(p, Math.max(0, resolved.length - 1)));
-  }, [entryId]);
+  }, [entryId, skip]);
 
   useEffect(() => {
     load();

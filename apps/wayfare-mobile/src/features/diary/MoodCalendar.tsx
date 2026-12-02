@@ -4,16 +4,16 @@ import { IconButton, Text } from 'react-native-paper';
 import { useAppTheme } from '../../theme';
 import { monthGrid } from './moodCalendarRules';
 
-type Written = { recorded_at: string; mood?: string | null };
+type Written = { recorded_at: string; mood?: string | null; trip_id?: string | null };
 
 /**
  * The diary's month at a glance: each day's mood emoji (or a dot when something was written).
  * Tap a day to open it. Replaces the plain date picker.
  */
-export function MoodCalendar({ visible, onClose, entries, today, onPick }: { visible: boolean; onClose: () => void; entries: Written[]; today: string; onPick: (day: string) => void }) {
+export function MoodCalendar({ visible, onClose, entries, today, onPick, diaryTripId }: { visible: boolean; onClose: () => void; entries: Written[]; today: string; onPick: (day: string) => void; /** The diary: its page mood is the day's overall mood. */ diaryTripId?: string | null }) {
   const { colors } = useAppTheme();
   const [cursor, setCursor] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }));
-  const weeks = useMemo(() => monthGrid(cursor.y, cursor.m, entries, today), [cursor, entries, today]);
+  const weeks = useMemo(() => monthGrid(cursor.y, cursor.m, entries, today, diaryTripId), [cursor, entries, today, diaryTripId]);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const atLatest = cursor.y * 12 + cursor.m >= Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
   const move = (k: number) => setCursor(c => { const t = c.y * 12 + c.m + k; return { y: Math.floor(t / 12), m: ((t % 12) + 12) % 12 }; });

@@ -1,0 +1,19 @@
+appId: com.wayfare.app
+name: Account B chooses Start fresh - A's journeys leave the phone, B starts empty
+---
+- runFlow:
+    file: sub/sign-in.yaml
+    env:
+      EMAIL: ${B_EMAIL}
+      PASS: ${B_PASS}
+- extendedWaitUntil:
+    visible: "Journals from another account"
+    timeout: 90000
+- assertNotVisible: "Device test trip"
+- tapOn: "Start fresh here"
+- extendedWaitUntil:
+    visible: "Start a journey"
+    timeout: 60000
+- assertNotVisible: "Journals from another account"
+- assertNotVisible: "Device test trip"
+- takeScreenshot: 23-b-fresh

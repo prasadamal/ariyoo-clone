@@ -1,0 +1,26 @@
+appId: com.wayfare.app
+name: Open the first journey's Route tab without restarting the app
+---
+# Restarting the app (stopApp) would also stop its location service, which is what is being
+# checked, so bring it to the front and go from wherever it is (Safety, home) to the journey.
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      visible: "Live location"
+    commands:
+      - back
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Route"
+    commands:
+      - extendedWaitUntil:
+          visible: "Device test trip"
+          timeout: 30000
+      - tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Route"
+    timeout: 30000
+- tapOn: "Route"
+- runFlow: route-button.yaml

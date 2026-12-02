@@ -7,6 +7,9 @@ screenshots or video. Play rejects listings that promise features the app doesn'
 ## App name (30 characters max)
 Wayfare: Travel Journal
 
+## Developer name (shown under the title)
+Ariyoo (the public developer name in Play Console; Play still verifies the account holder, Amal Prasad. The same account publishes TwoTickets)
+
 (23 characters. "Wayfare: Offline Travel Journal" is 31 and too long.)
 
 ## Short description (80 characters max)
@@ -42,6 +45,8 @@ up so you can restore it on a new phone.
 
 Private by default. No ads, no selling data, no third-party tracking. App lock with your
 fingerprint, face or phone PIN. Delete your account and its data from the app at any time.
+
+Wayfare is from Ariyoo.
 
 For adults (18+).
 

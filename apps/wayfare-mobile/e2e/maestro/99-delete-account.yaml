@@ -34,6 +34,11 @@ name: Delete the run's account (Settings)
       - extendedWaitUntil:
           notVisible: "Account not deleted yet"
           timeout: 10000
+      # Give the connection a moment to settle, as a person would before trying again.
+      - extendedWaitUntil:
+          visible: "Account deleted"
+          timeout: 10000
+          optional: true
       - tapOn: "Delete forever"
 - extendedWaitUntil:
     visible: "Account deleted"

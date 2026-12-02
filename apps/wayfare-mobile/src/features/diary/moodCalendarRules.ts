@@ -1,7 +1,7 @@
 /** Mood calendar and writing streak for the diary. Pure, so it's testable. */
 import { dayOf } from './diaryPages';
 
-type Written = { recorded_at: string; mood?: string | null; body?: string | null };
+type Written = { recorded_at: string; mood?: string | null; body?: string | null; trip_id?: string | null };
 
 const addDays = (day: string, k: number) => {
   const d = new Date(`${day}T12:00:00`);
@@ -24,16 +24,19 @@ export function writingStreak(entries: Written[], today: string): number {
 export type CalendarDay = { day: string | null; date: number | null; emoji: string | null; written: boolean; future: boolean };
 
 /**
- * A month as weeks (Monday first) for the mood calendar: each day's first mood emoji, whether
- * anything was written, and whether it's still to come.
+ * A month as weeks (Monday first) for the mood calendar: each day's mood emoji, whether anything was
+ * written, and whether it's still to come. The mood you gave the day on its diary page (entries of
+ * `diaryTripId`) is the day's overall mood; without one, the day's first moment mood shows.
  */
-export function monthGrid(year: number, month: number, entries: Written[], today: string): CalendarDay[][] {
-  const byDay = new Map<string, { emoji: string | null }>();
+export function monthGrid(year: number, month: number, entries: Written[], today: string, diaryTripId?: string | null): CalendarDay[][] {
+  const byDay = new Map<string, { emoji: string | null; diary: boolean }>();
   for (const e of [...entries].sort((a, b) => a.recorded_at.localeCompare(b.recorded_at))) {
     const d = dayOf(e.recorded_at);
     const prev = byDay.get(d);
     const emoji = e.mood ? e.mood.split(' ')[0] : null;
-    byDay.set(d, { emoji: prev?.emoji ?? emoji });
+    const diary = Boolean(diaryTripId && e.trip_id === diaryTripId && emoji);
+    if (!prev || (diary && !prev.diary)) byDay.set(d, { emoji: emoji ?? prev?.emoji ?? null, diary });
+    else if (!prev.emoji && emoji) byDay.set(d, { emoji, diary });
   }
   const first = new Date(year, month, 1, 12);
   const lead = (first.getDay() + 6) % 7;

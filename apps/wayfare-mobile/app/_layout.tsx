@@ -20,7 +20,8 @@ import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { InboxProvider } from '../src/context/InboxContext';
 import { SyncProvider } from '../src/context/SyncContext';
 import { ThemeProvider, useWayfareTheme } from '../src/context/ThemeContext';
-import { ToastProvider } from '../src/context/ToastContext';
+import { ToastProvider, useToast } from '../src/context/ToastContext';
+import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
 
@@ -133,6 +134,23 @@ function UsageTracker() {
     });
     return () => sub.remove();
   }, []);
+  return null;
+}
+
+/** Route recording / live location that was on when the app was closed starts again on open. */
+function LocationResume() {
+  const { journalReady, ownerConflict } = useAuth();
+  const toast = useToast();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!journalReady || ownerConflict || done.current) return;
+    done.current = true;
+    void resumeLocationUpdates()
+      .then(result => {
+        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your location. Start it again from the journey.');
+      })
+      .catch(error => { void reportError(error, 'location-resume'); });
+  }, [journalReady, ownerConflict, toast]);
   return null;
 }
 
@@ -255,6 +273,7 @@ function ThemedRoot() {
                   <BottomSheetModalProvider>
                     <StatusBar style={isDark ? 'light' : 'dark'} />
                     <PushRegistrar />
+                    <LocationResume />
                     <UsageTracker />
                     <RootStack />
                     <OwnerConflictDialog />

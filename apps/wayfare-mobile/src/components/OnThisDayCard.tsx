@@ -35,8 +35,10 @@ export function OnThisDayCard({ refreshKey }: { refreshKey?: string | null }) {
 
   if (!memory) return null;
   const { group, trip } = memory;
-  const first = group.entries.find(e => e.body && e.body !== '📷' && e.body !== '🎙 Voice note') ?? group.entries[0];
-  const words = first.body && first.body !== '📷' ? stripRich(first.body).replace(/\s+/g, ' ').trim() : 'A photo moment';
+  // The first words written that day; else what the day holds (photos only, a voice note, or just a mood).
+  const wordsOf = (e: { body: string | null }) => (e.body && e.body !== '📷' && e.body !== '🎙 Voice note' ? stripRich(e.body).replace(/\s+/g, ' ').trim() : '');
+  const first = group.entries.find(e => wordsOf(e)) ?? group.entries[0];
+  const words = wordsOf(first) || (first.body === '🎙 Voice note' ? 'A voice note' : first.body ? 'A photo moment' : first.mood ? 'How you felt that day' : 'A moment');
   const everyday = trip ? isEverydayTrip(trip) : false;
   const open = () => (everyday || !trip ? router.push('/(tabs)/journal') : router.push(`/trip/${trip.id}`));
   return (

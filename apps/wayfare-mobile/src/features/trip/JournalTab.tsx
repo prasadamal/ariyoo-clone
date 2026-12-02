@@ -225,9 +225,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   };
 
   /** The money typed into the composer becomes an expense tied to this moment. */
-  const attachMoney = async (entryId: string) => {
+  const attachMoney = async (entryId: string, at: string) => {
     if (!money) return;
-    const when = new Date().toISOString();
     await upsertExpense({
       id: uuid(),
       trip_id: trip.id,
@@ -235,12 +234,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       amount: money.amount,
       currency: trip.currency || 'INR',
       note: null,
-      spent_on: toDayString(new Date(when)), // local day, not the UTC one
+      // The moment's day (it takes its earliest photo's time), in local time, not the UTC one.
+      spent_on: toDayString(new Date(at)),
       paid_by: null,
       split_with: '[]',
       entry_id: entryId,
       sync_status: 'pending',
-      updated_at: when,
+      updated_at: new Date().toISOString(),
     });
   };
 
@@ -289,7 +289,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       updated_at: now,
     };
     await upsertEntry(entry);
-    if (withMoney) await attachMoney(entry.id);
+    if (withMoney) await attachMoney(entry.id, now);
     return entry;
   };
 

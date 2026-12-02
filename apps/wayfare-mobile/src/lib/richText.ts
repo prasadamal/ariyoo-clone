@@ -45,9 +45,24 @@ export function parseRich(text: string): RichLine[] {
   });
 }
 
-/** The words without any formatting marks (for cards, exports and previews). */
+/**
+ * A diary photo sits on a line of its own inside the text, where it was added: "[[photo:<media id>]]".
+ * The diary shows the photo there; everywhere else (cards, search, exports) the line is left out.
+ */
+const PHOTO_LINE = /^\[\[photo:([A-Za-z0-9-]{1,64})\]\]$/;
+export const photoLine = (mediaId: string) => `[[photo:${mediaId}]]`;
+/** The media id when this line is a photo line, else null. */
+export function photoLineId(line: string): string | null {
+  return PHOTO_LINE.exec(line)?.[1] ?? null;
+}
+/** The text without its photo lines. */
+export function withoutPhotoLines(text: string): string {
+  return text.includes('[[photo:') ? text.split('\n').filter(l => !photoLineId(l)).join('\n') : text;
+}
+
+/** The words without any formatting marks or photo lines (for cards, exports and previews). */
 export function stripRich(text: string): string {
-  return parseRich(text)
+  return parseRich(withoutPhotoLines(text))
     .map(l => l.spans.filter(s => !s.marker).map(s => s.text).join(''))
     .join('\n');
 }

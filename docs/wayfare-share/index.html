@@ -4,15 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Wayfare journey</title>
+  <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <meta name="description" content="A travel journey shared from Wayfare." />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <style>
-    :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #c2410c; --teal: #0f766e; }
-    @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #fb923c; --teal: #2dd4bf; } }
+    :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #6a01a3; --teal: #0f766e; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #c77dff; --teal: #2dd4bf; } }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; color: var(--ink); background: var(--bg); line-height: 1.55; }
     main { max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-    .hero { background: linear-gradient(135deg, #ea580c, #7c2d12); color: #fff; border-radius: 20px; padding: 1.25rem; }
+    .hero { background: linear-gradient(135deg, #7a14b8, #3f0263); color: #fff; border-radius: 20px; padding: 1.25rem; }
     .hero small { opacity: .8; letter-spacing: .08em; font-weight: 700; }
     .hero h1 { margin: .25rem 0; font-size: 1.7rem; line-height: 1.2; }
     .pills { display: flex; flex-wrap: wrap; gap: .4rem; margin: .9rem 0; }
@@ -30,6 +32,7 @@
 <body>
   <main>
     <div class="hero">
+      <img src="../wayfare-mark-white.png" width="52" height="29" alt="Wayfare" style="display:block;margin-bottom:.5rem" />
       <small>A WAYFARE JOURNEY</small>
       <h1 id="title">Loading journey…</h1>
       <div id="sub"></div>
@@ -39,79 +42,27 @@
     <p class="error" id="err" role="alert"></p>
     <section id="entries" aria-label="Journal entries"></section>
     <footer>
-      Shared read-only from <strong>Wayfare</strong> — your journey, journaled.<br />
+      Shared read-only from <strong>Wayfare</strong>.<br />
       <a id="open-app" href="#">Open in the app</a>
     </footer>
+    <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
+      <span aria-hidden="true">from</span>
+      <span aria-hidden="true" style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line,#e5e5ea)"><img src="../ariyoo-logo.png" width="16" height="16" alt="" /></span>
+      <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
+    </p>
   </main>
   <script src="../wayfare-config.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     (function () {
-      const el = window.wayfareEl;
       const shareId = new URLSearchParams(location.search).get('id');
       // Old read-only links open the story page, which shows exactly what a story promises.
       if (shareId) {
         location.replace('../wayfare-story/index.html?s=' + encodeURIComponent(shareId));
         return;
       }
-      const err = document.getElementById('err');
-      const fmtDate = d => (d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-      if (!shareId) {
-        document.getElementById('title').textContent = 'Wayfare journey';
-        err.textContent = 'This link is missing its journey id.';
-        return;
-      }
-      document.getElementById('open-app').href = 'wayfare://share/' + encodeURIComponent(shareId);
-      window
-        .wayfareRpc('get_shared_trip', { p_share_id: shareId })
-        .then(data => {
-          if (!data || !data.trip) {
-            document.getElementById('title').textContent = 'Journey not found';
-            err.textContent = 'This link may have been turned off by its owner.';
-            return;
-          }
-          const t = data.trip;
-          document.title = t.title + ' · Wayfare';
-          document.getElementById('title').textContent = t.title;
-          const dates = [fmtDate(t.starts_on), fmtDate(t.ends_on)].filter(Boolean).join(' – ');
-          document.getElementById('sub').textContent = [t.destination, dates, data.author ? 'by ' + data.author.display_name : null]
-            .filter(Boolean)
-            .join(' · ');
-          const pills = document.getElementById('pills');
-          if (data.stats) {
-            pills.append(el('span', { class: 'pill', text: data.stats.entry_count + ' moments' }));
-            if (data.stats.route_km > 0) pills.append(el('span', { class: 'pill', text: '✓ ' + data.stats.route_km + ' km GPS-verified' }));
-          }
-          const route = Array.isArray(data.route) ? data.route.map(p => [p[1], p[0]]) : [];
-          if (route.length > 1 && window.L) {
-            const mapEl = document.getElementById('map');
-            mapEl.style.display = 'block';
-            const map = L.map(mapEl, { scrollWheelZoom: false });
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              maxZoom: 17,
-              attribution: '&copy; OpenStreetMap contributors',
-            }).addTo(map);
-            const line = L.polyline(route, { color: '#c2410c', weight: 4 }).addTo(map);
-            map.fitBounds(line.getBounds(), { padding: [16, 16] });
-          }
-          const list = document.getElementById('entries');
-          (data.entries || []).forEach(e => {
-            list.append(
-              el(
-                'article',
-                { class: 'entry' },
-                el('time', { text: new Date(e.recorded_at).toLocaleString() }),
-                e.place_name ? el('div', { class: 'place', text: e.place_name }) : null,
-                e.body ? el('p', { text: e.body }) : null,
-                e.mood || e.weather ? el('div', { class: 'meta', text: [e.mood, e.weather].filter(Boolean).join(' · ') }) : null
-              )
-            );
-          });
-        })
-        .catch(e => {
-          document.getElementById('title').textContent = 'Wayfare journey';
-          err.textContent = e.message;
-        });
+      document.getElementById('title').textContent = 'Wayfare journey';
+      document.getElementById('err').textContent = 'This link is missing its journey id.';
     })();
   </script>
 </body>

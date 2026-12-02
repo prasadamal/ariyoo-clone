@@ -1,7 +1,7 @@
 // Public config for the Wayfare web viewers (shared journeys + live location).
 // Use the same values as EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY.
 // The anon key is meant to be public: row-level security and the read-only RPCs
-// (get_shared_trip, get_live_share) decide what a link can see.
+// (get_trip_story, get_live_share) decide what a link can see.
 window.WAYFARE_CONFIG = {
   supabaseUrl: 'https://ujtylwimukufmbungnju.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w',

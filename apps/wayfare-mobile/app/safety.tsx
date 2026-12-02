@@ -1,7 +1,7 @@
 import * as Localization from 'expo-localization';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 import { Button, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
@@ -196,13 +196,18 @@ export default function SafetyScreen() {
     ]);
   };
 
+  const adding = useRef(false);
   const add = async () => {
+    if (adding.current) return;
+    adding.current = true;
     try {
       setContacts(await addContact(newName, newPhone));
       setNewName('');
       setNewPhone('');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not add contact');
+    } finally {
+      adding.current = false;
     }
   };
 
