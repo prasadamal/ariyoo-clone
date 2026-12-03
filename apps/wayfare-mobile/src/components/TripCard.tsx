@@ -5,7 +5,7 @@ import { getDestination } from '../content/destinations';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../lib/features';
 import { formatDateRange } from '../lib/format';
 import type { LocalTrip } from '../lib/localDb';
-import { tileCount, tripStatus, type TripStatus } from '../lib/tripList';
+import { chipKind, tileCount, tripStatus, type TripStatus } from '../lib/tripList';
 import { useAppTheme } from '../theme';
 import { coverArtFor } from '../ui/coverArt';
 import { Icon } from '../ui/Icon';
@@ -21,6 +21,7 @@ const TYPE_ICONS: Record<string, string> = {
   pilgrimage: 'meditation',
   wildlife: 'paw',
   international: 'airplane',
+  collection: 'bookmark-multiple-outline',
 };
 
 export function tripTypeIcon(type: string) {
@@ -28,14 +29,15 @@ export function tripTypeIcon(type: string) {
 }
 
 // One quiet style for every status: smoked glass, white text, and a small coloured dot.
-const STATUS: Record<TripStatus, { label: string; dot: string }> = {
+const STATUS: Record<TripStatus | 'collection', { label: string; dot: string }> = {
+  collection: { label: 'Collection', dot: '#fe9f41' },
   ongoing: { label: 'On Going', dot: '#4ade80' },
   upcoming: { label: 'Coming Soon', dot: '#d8b4fe' },
   completed: { label: 'Completed', dot: '#e5e7eb' },
 };
 
 /** The status chip in a tile's top-left corner; with a count when the tile stands for a group. */
-function StatusChip({ status, count }: { status: TripStatus; count?: number }) {
+function StatusChip({ status, count }: { status: TripStatus | 'collection'; count?: number }) {
   const s = STATUS[status];
   return (
     <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.30)', borderWidth: StyleSheet.hairlineWidth, borderColor: '#ffffff55' }}>
@@ -79,6 +81,8 @@ export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true
   const cover = coverUri === undefined ? trip.cover_uri : coverUri;
   const { colors } = useAppTheme();
   const status = tripStatus(trip);
+  // A group tile stands for several journeys, so it keeps their shared status.
+  const chip = (groupCount ?? 0) > 1 ? status : chipKind(trip, status);
   const dest = getDestination(trip.place_key);
   // Every tile: days to go, the day you're on, or how many days it was.
   const big = tileCount(trip);
@@ -95,12 +99,12 @@ export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true
       delayLongPress={350}
       style={({ pressed }) => ({ marginBottom: stacked ? 0 : 14, borderRadius: 22, overflow: 'hidden', opacity: pressed ? 0.92 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}
       accessibilityRole="button"
-      accessibilityLabel={`${trip.title}, ${STATUS[status].label}${pinned ? ', pinned' : ''}${stacked ? `, one of ${groupCount}` : ''}`}
+      accessibilityLabel={`${trip.title}, ${STATUS[chip].label}${pinned ? ', pinned' : ''}${stacked ? `, one of ${groupCount}` : ''}`}
       accessibilityHint={onLongPress ? (pinned ? 'Long-press to unpin' : 'Long-press to pin to the top') : undefined}
     >
       <TripCover uri={cover} imageKey={imageKey} art={coverArtFor(trip.trip_type, trip.id)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <StatusChip status={status} count={groupCount} />
+          <StatusChip status={chip} count={groupCount} />
           {pinned ? (
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.30)' }}>
               <Icon name="pin" size={14} color="#fff" />

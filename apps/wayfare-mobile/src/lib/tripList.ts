@@ -26,6 +26,16 @@ export function applyTripFilter<T extends TripLike>(trips: T[], filter: TripFilt
 }
 
 export type TripStatus = 'ongoing' | 'upcoming' | 'completed';
+
+/** A journey of the type Collection (picked in Type of journey; dates don't make one). */
+export function isCollectionJourney(t: { trip_type?: string | null }): boolean {
+  return t.trip_type === 'collection';
+}
+
+/** What a journey's tile chip says: Collection in place of On Going or Coming Soon; Completed stays. */
+export function chipKind(t: TripLike & { trip_type?: string | null }, status: TripStatus): TripStatus | 'collection' {
+  return isCollectionJourney(t) && status !== 'completed' ? 'collection' : status;
+}
 export type DatedTrip = TripLike & { updated_at?: string | null };
 
 /** On the road, coming up (dated or still a plan), or done. */
