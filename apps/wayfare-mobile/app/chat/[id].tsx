@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Share, View } from 'react-native';
 import { Button, Dialog, IconButton, Menu, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { uuid } from '../../src/lib/id';
@@ -41,6 +41,8 @@ import { Avatar } from '../../src/ui/Avatar';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Icon } from '../../src/ui/Icon';
 import { PhotoViewer } from '../../src/ui/PhotoGrid';
+import { userMessage } from '../../src/lib/userMessage';
+import { openLink } from '../../src/lib/openLink';
 
 function ChatImage({ message }: { message: ChatMessage }) {
   const [uri, setUri] = useState<string | null>(message.local_uri ?? null);
@@ -102,7 +104,7 @@ function Chat({ id }: { id: string }) {
         scheduleRead();
       }
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not open chat');
+      toast(userMessage(e, 'Could not open chat'));
       setConv(null);
     }
   }, [id, loadMembers, scheduleRead, toast]);
@@ -165,7 +167,7 @@ function Chat({ id }: { id: string }) {
       setMessages(prev => prev.map(x => (x.id === m.id ? saved : x)));
     } catch (e) {
       setMessages(prev => prev.map(x => (x.id === m.id ? { ...x, pending: false, failed: true } : x)));
-      toast(e instanceof Error ? e.message : 'Message not sent — tap it to retry');
+      toast(userMessage(e, 'Message not sent — tap it to retry'));
     }
   };
 
@@ -184,7 +186,7 @@ function Chat({ id }: { id: string }) {
       const m = optimistic({ kind: 'image', local_uri: photo.uri });
       deliver(m, () => sendImage(id, m.id, photo.uri, photo));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add photo');
+      toast(userMessage(e, 'Could not add photo'));
     }
   };
 
@@ -201,7 +203,7 @@ function Chat({ id }: { id: string }) {
             const m = optimistic({ kind: 'location', latitude: pos.coords.latitude, longitude: pos.coords.longitude });
             deliver(m, () => sendLocation(id, m.id, pos.coords.latitude, pos.coords.longitude));
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not get location');
+            toast(userMessage(e, 'Could not get location'));
           }
         },
       },
@@ -294,7 +296,7 @@ function Chat({ id }: { id: string }) {
               refreshInbox();
               load();
             } catch (e) {
-              toast(e instanceof Error ? e.message : 'Could not join');
+              toast(userMessage(e, 'Could not join'));
             }
           }}
         />
@@ -404,7 +406,7 @@ function Chat({ id }: { id: string }) {
                     ) : null}
                     {item.kind === 'image' ? <ChatImage message={item} /> : null}
                     {item.kind === 'location' && item.latitude != null && item.longitude != null ? (
-                      <Pressable onPress={() => Linking.openURL(mapsLink(item.latitude as number, item.longitude as number))} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="link">
+                      <Pressable onPress={() => openLink(mapsLink(item.latitude as number, item.longitude as number))} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="link">
                         <Icon name="map-marker" size={20} color={mine ? colors.onBubbleMine : colors.primary} />
                         <Text style={{ color: mine ? colors.onBubbleMine : colors.onBubbleTheirs, fontWeight: '700', textDecorationLine: 'underline' }}>Shared location — open map</Text>
                       </Pressable>
@@ -451,7 +453,7 @@ function Chat({ id }: { id: string }) {
                       <IconButton
                         icon="account-remove-outline"
                         onPress={async () => {
-                          await removeMember(id, item.user_id).catch(e => toast(e instanceof Error ? e.message : 'Could not remove'));
+                          await removeMember(id, item.user_id).catch(e => toast(userMessage(e, 'Could not remove')));
                           loadMembers();
                         }}
                         accessibilityLabel={`Remove ${displayName(item)}`}

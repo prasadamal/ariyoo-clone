@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
-import { Button, IconButton, Text } from 'react-native-paper';
+import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { getDestination } from '../src/content/destinations';
 import { ALTITUDE_GUIDE, EMERGENCY_NUMBERS, MEETUP_SAFETY, TREK_CHECKLIST, emergencyNumbersFor } from '../src/content/safety';
@@ -36,6 +36,7 @@ import { Notice } from '../src/ui/Notice';
 import { Pill } from '../src/ui/Pill';
 import { Screen } from '../src/ui/Screen';
 import { SectionHeader } from '../src/ui/SectionHeader';
+import { userMessage } from '../src/lib/userMessage';
 
 const LIVE_HOURS = [1, 4, 12, 24, 72];
 const CHECKIN_OPTIONS = [
@@ -61,6 +62,7 @@ export default function SafetyScreen() {
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
+  const [phoneMissing, setPhoneMissing] = useState(false);
   const [name, setName] = useState('');
   const [live, setLive] = useState<LiveShareState | null>(null);
   const [liveHours, setLiveHours] = useState(4);
@@ -128,7 +130,11 @@ export default function SafetyScreen() {
       });
       await sendSms(contacts.map(x => x.phone), message);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not prepare SOS');
+      // SOS must never fail quietly: say why, and offer the emergency number.
+      Alert.alert('SOS message not opened', userMessage(e, 'Could not prepare the SOS message.'), [
+        { text: `Call ${numbers.general}`, onPress: () => callNumber(numbers.general) },
+        { text: 'OK', style: 'cancel' },
+      ]);
     } finally {
       setBusy(null);
     }
@@ -155,7 +161,7 @@ export default function SafetyScreen() {
         await Share.share({ message: `Follow my live location on Wayfare for the next ${liveHours} hours:\n${web}` });
       }
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not update live location');
+      toast(userMessage(e, 'Could not update live location'));
     } finally {
       setBusy(null);
     }
@@ -166,7 +172,7 @@ export default function SafetyScreen() {
       setCheckInState(await startCheckIn(minutes, tripTitle));
       toast('Check-in reminder set');
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not set reminder');
+      toast(userMessage(e, 'Could not set reminder'));
     }
   };
 
@@ -199,13 +205,17 @@ export default function SafetyScreen() {
   const adding = useRef(false);
   const add = async () => {
     if (adding.current) return;
+    if (!newPhone.trim()) {
+      setPhoneMissing(true);
+      return;
+    }
     adding.current = true;
     try {
       setContacts(await addContact(newName, newPhone));
       setNewName('');
       setNewPhone('');
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add contact');
+      toast(userMessage(e, 'Could not add contact'));
     } finally {
       adding.current = false;
     }
@@ -337,9 +347,10 @@ export default function SafetyScreen() {
         <View style={{ gap: 8, marginTop: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput mode="outlined" dense label="Name" value={newName} onChangeText={setNewName} style={{ flex: 1 }} />
-            <TextInput mode="outlined" dense label="Phone" value={newPhone} onChangeText={setNewPhone} keyboardType="phone-pad" style={{ flex: 1.2 }} />
+            <TextInput mode="outlined" dense label="Phone" value={newPhone} onChangeText={t => { setNewPhone(t); if (t.trim()) setPhoneMissing(false); }} keyboardType="phone-pad" style={{ flex: 1.2 }} error={phoneMissing} />
           </View>
-          <Button mode="outlined" icon="account-plus-outline" onPress={add} disabled={!newPhone.trim()}>
+          {phoneMissing ? <HelperText type="error" visible style={{ marginTop: -6 }}>Add their phone number to save this contact.</HelperText> : null}
+          <Button mode="outlined" icon="account-plus-outline" onPress={add}>
             Add contact
           </Button>
         </View>

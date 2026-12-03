@@ -5,7 +5,7 @@ import { AuthScreen } from '../src/features/auth/AuthScreen';
 import { useAppTheme } from '../src/theme';
 import { Screen } from '../src/ui/Screen';
 
-/** Sign-in: the welcome screen (Google first; email behind "Use email instead", /login?email=1). */
+/** Sign-in: the welcome screen (Google only; the email form at /login?email=1 is for the automated checks). */
 export default function LoginScreen() {
   const { offlineMode } = useAuth();
   const { colors } = useAppTheme();

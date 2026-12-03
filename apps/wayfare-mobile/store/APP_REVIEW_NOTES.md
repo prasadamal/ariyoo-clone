@@ -1,23 +1,29 @@
 # App review notes — Wayfare 0.9, first release (Android)
 
-Paste the "Notes for the reviewer" into Play Console → App content → App access. Put the demo
-account's email and password in the credential fields there (never in this repository).
+Paste the "Notes for the reviewer" into Play Console → App content → App access, and choose
+"All or some functionality is restricted". Wayfare signs in with Google only, so there is no
+username and password to give: the reviewer uses any Google account. Leave the credential fields
+empty and say so in the instructions (below).
 
-## Demo account
+## Accounts
 
-| Account | Email | Purpose |
-| --- | --- | --- |
-| Reviewer | `demo.traveller@example.com` | Fifteen journeys with moments, photos, voice notes, plans, packing, expenses and routes |
+- **Reviewers and testers:** their own Google account (closed testers already need one to install
+  from Google Play). A new account starts with an empty journal.
+- **Automated phone checks only:** email accounts, through a link the app never shows
+  (`wayfare://login?email=1`). The demo account `demo.traveller@example.com` (fifteen journeys with
+  photos, voice notes, plans, expenses and routes) stays for screenshots and our own checks.
 
 ## Notes for the reviewer
 
 Wayfare is a private travel journal. It works offline; an account backs the journal up. Sharing a
 journey with other people (crew) is switched off in this version.
 
-**Signing in:** on the welcome screen tap **Use email instead**, then sign in with the demo account
-in the credentials above. (Continue with Google also works, but starts an empty journal.)
+**Signing in:** tap **Continue with Google** and pick any Google account; no invitation is
+needed and a new journal starts empty. Or tap **Just journal for now** to use the diary with no
+account (journeys need an account so they are backed up).
 
-1. **Journal:** Journeys → open "Ladakh road trip" → Journal: write a moment, add a photo
+1. **Journal:** Journeys → + → name a journey (for example "Test trip") → Create. In its Journal:
+   write a moment, add a photo
    (system photo picker), record a voice note. Swipe the moments sideways to change day.
 2. **Plan / Pack / Budget:** the tabs beside Journal. All work offline.
 3. **Route recording (foreground service, location):** Route tab → Start recording → allow

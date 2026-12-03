@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { REPORT_REASONS, report } from '../social/moderation';
 import type { ReportReason, ReportTarget } from '../social/types';
 import { useAppTheme } from '../theme';
+import { userMessage } from '../lib/userMessage';
 
 type Props = {
   visible: boolean;
@@ -31,7 +32,7 @@ export function ReportDialog({ visible, onDismiss, targetType, targetId, onBlock
       setDetails('');
       onDismiss();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not send report');
+      toast(userMessage(e, 'Could not send report'));
     } finally {
       setBusy(false);
     }

@@ -8,6 +8,7 @@ import { getTrip, setTripCover, updateTrip } from '../../../src/lib/localDb';
 import { matchDestination, placeKeyFor } from '../../../src/lib/places';
 import { pushTripNow } from '../../../src/lib/sync';
 import { Screen } from '../../../src/ui/Screen';
+import { userMessage } from '../../../src/lib/userMessage';
 
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -62,7 +63,7 @@ export default function EditTripScreen() {
       if (user) await pushTripNow(user.id, tripId).catch(() => undefined);
       router.back();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save');
+      toast(userMessage(e, 'Could not save'));
     } finally {
       setBusy(false);
     }

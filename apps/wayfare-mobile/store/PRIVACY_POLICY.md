@@ -10,4 +10,4 @@ The published pages are on the Ariyoo website. Edit them there, so there is only
 
 The old addresses under `ariyoo-docs.onrender.com/privacy/` forward to these, for builds that still link there.
 
-Contact and Grievance Officer: Amal Prasad, amalprasadappu@gmail.com.
+Contact and Grievance Officer: Amal Prasad, support@ariyoo.app.
