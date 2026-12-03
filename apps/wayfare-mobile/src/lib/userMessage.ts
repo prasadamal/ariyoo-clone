@@ -14,7 +14,7 @@ const KNOWN: { test: RegExp; text: string }[] = [
   },
   { test: /ActivityNotFoundException|no activity found to handle|could not open url/i, text: 'No app on this phone can open this.' },
   {
-    test: /network request failed|failed to fetch|fetch failed|networkerror|network error|internet connection appears to be offline|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|aborterror|request timeout/i,
+    test: /network request failed|failed to fetch|fetch failed|networkerror|network error|internet connection appears to be offline|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|aborterror|aborted a request|fetcherror|request timeout/i,
     text: "Couldn't reach Wayfare. Check your internet connection and try again.",
   },
   { test: /too many requests|rate limit|429/i, text: 'Too many tries in a short time. Wait a minute, then try again.' },
