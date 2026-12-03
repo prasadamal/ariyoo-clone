@@ -100,10 +100,9 @@ mood calendar.
 You tab: photo, name, @username, home town, stats, "Your <year>" tile (Year in travel), places
 visited (countries + states from reverse geocoding), one row of levelled badges with "See all".
 
-<<<<<<< HEAD
 Usage reports are asked once ("Help improve Wayfare?"); nothing is sent before a yes. Usage counts,
 crash reports and feedback are rate-limited in the database and old usage rows are deleted nightly.
-=======
+
 "from Ariyoo" company badge (1 Dec): bottom of the sign-in screen and of Settings
 (src/ui/FromAriyoo.tsx, assets/ariyoo-logo.png), the story / live / invite / share web pages
 (docs/ariyoo-logo.png), the privacy policy and terms ("from Ariyoo"; the legal Data Fiduciary
@@ -114,7 +113,6 @@ notification icon (accent purple), Play icon (store/play-icon-512.png), the Play
 (store/feature-graphic.png, scripts/feature-graphic.mjs), and every web page (logo + favicon, purple,
 white logo in dark mode). scripts/generate-brand-assets.py derives these from the current logo; it no
 longer redraws the old triangle mark. The unused old splash.png was removed.
->>>>>>> origin/main
 
 Other: Safety (SOS, call buttons, live location link for family, check-in timer, emergency
 contacts), Currency converter, Settings (theme, app lock with fingerprint/face/PIN as an opaque
