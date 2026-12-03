@@ -7,6 +7,18 @@ import { supabase } from './supabase';
 const withLiveShareLock = createJournalGate();
 const PUSH_EVERY_MS = 60_000;
 
+/**
+ * Every live-link request gives up after 20 s. On a weak signal a request can hang with no answer;
+ * without a limit a background update held the lock and "Stop sharing" spun forever behind it.
+ */
+const REQUEST_LIMIT_MS = 20_000;
+function timeLimit() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_LIMIT_MS);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+const OFFLINE = "Couldn't reach Wayfare. Check your internet connection and try again.";
+
 export function buildLiveShareUrls(id: string) {
   return {
     web: `${getLiveShareBaseUrl()}?id=${encodeURIComponent(id)}`,
@@ -28,6 +40,7 @@ async function createLiveShareLocked(params: {
   if (!userId) throw new Error('Sign in to share your live location');
   const hours = Math.min(Math.max(params.hours, 0.5), 72);
   const expiresAt = new Date(Date.now() + hours * 3600_000).toISOString();
+  const limit = timeLimit();
   const { data, error } = await supabase
     .from('live_shares')
     .insert({
@@ -39,8 +52,11 @@ async function createLiveShareLocked(params: {
       expires_at: expiresAt,
     })
     .select('id, expires_at')
-    .single();
-  if (error) throw new Error(error.message);
+    .abortSignal(limit.signal)
+    .single()
+    .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
+  limit.done();
+  if (error || !data) throw new Error(limit.signal.aborted ? OFFLINE : error?.message ?? OFFLINE);
   const state: LiveShareState = {
     id: data.id,
     label: params.label,
@@ -56,10 +72,13 @@ async function pushLiveLocationLocked(loc: { latitude: number; longitude: number
   const state = await getLiveShareState();
   if (!state || !supabase) return;
   if (state.lastPushAt && Date.now() - new Date(state.lastPushAt).getTime() < PUSH_EVERY_MS) return;
+  const limit = timeLimit();
   const { data, error } = await supabase
     .from('live_shares')
     .update({ latitude: loc.latitude, longitude: loc.longitude, accuracy_m: loc.accuracy })
-    .eq('id', state.id).select('id').maybeSingle();
+    .eq('id', state.id).select('id').abortSignal(limit.signal).maybeSingle()
+    .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
+  limit.done();
   if (!error && data) await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
 }
 
@@ -70,8 +89,11 @@ async function endLiveShareLocked() {
     write: setLiveShareState,
     expire: async id => {
       if (!supabase) throw new Error('Reconnect to Wayfare to end this live link.');
+      const limit = timeLimit();
       const { data, error } = await supabase.from('live_shares')
-        .update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').maybeSingle();
+        .update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle()
+        .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
+      limit.done();
       if (error || !data) throw new Error('Could not confirm that sharing ended. Reconnect with the account that created this link and retry.');
     },
   });

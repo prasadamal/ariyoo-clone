@@ -12,6 +12,7 @@ test('no browser on the phone: a plain explanation, never the native error', () 
 test('network failures say to check the connection', () => {
   assert.match(userMessage(new TypeError('Network request failed'), 'x'), /internet connection/);
   assert.match(userMessage(new Error('Failed to fetch'), 'x'), /internet connection/);
+  assert.match(userMessage(new Error('FetchError: The user aborted a request.'), 'x'), /internet connection/);
 });
 
 test('other technical messages give way to the fallback', () => {
