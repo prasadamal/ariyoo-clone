@@ -22,6 +22,7 @@ import { computeTripStats, type TripStats } from '../../../src/lib/tripStats';
 import { useAppTheme } from '../../../src/theme';
 import { Confetti } from '../../../src/ui/Confetti';
 import { coverArtFor } from '../../../src/ui/coverArt';
+import { userMessage } from '../../../src/lib/userMessage';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
@@ -85,7 +86,7 @@ export default function TripRecapScreen() {
         if (note) toast(note);
         setTrip((await getTrip(trip.id)) ?? trip);
       } catch (e) {
-        Alert.alert('Link not shared', e instanceof Error ? e.message : 'Could not share the link');
+        Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
       } finally {
         setLinking(false);
       }

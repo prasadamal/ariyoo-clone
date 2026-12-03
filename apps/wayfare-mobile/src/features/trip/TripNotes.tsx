@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { canEditTrip } from '../../lib/crewRules';
 import { updateTrip, type LocalTrip } from '../../lib/localDb';
@@ -7,6 +7,7 @@ import { linkParts } from '../../lib/shareInRules';
 import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
+import { openLink } from '../../lib/openLink';
 
 const MAX_NOTES = 20000;
 
@@ -53,7 +54,7 @@ export function TripNotes({ trip, onChanged }: { trip: LocalTrip; onChanged: () 
         <Text selectable style={{ lineHeight: 21 }}>
           {linkParts(notes).map((part, i) =>
             part.url ? (
-              <Text key={i} style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => void Linking.openURL(part.url!)}>
+              <Text key={i} style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => openLink(part.url!)}>
                 {part.text}
               </Text>
             ) : (

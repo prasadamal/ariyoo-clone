@@ -61,7 +61,7 @@ Complete the IARC questionnaire as in `DATA_SAFETY_AND_PRIVACY.md` (users share 
 people they choose and through story links; users can share location).
 
 ## Contact email
-amalprasadappu@gmail.com (also the Grievance Officer contact in the privacy policy)
+support@ariyoo.app (also the Grievance Officer contact in the privacy policy)
 
 ## Website
 https://ariyoo.app/wayfare/

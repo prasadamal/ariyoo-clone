@@ -10,6 +10,7 @@ import type { PlaceRoom } from '../../social/types';
 import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
 import { SectionHeader } from '../../ui/SectionHeader';
+import { userMessage } from '../../lib/userMessage';
 
 export function RoomsSection() {
   const { colors } = useAppTheme();
@@ -34,7 +35,7 @@ export function RoomsSection() {
       refresh();
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not join room');
+      toast(userMessage(e, 'Could not join room'));
     }
   };
 

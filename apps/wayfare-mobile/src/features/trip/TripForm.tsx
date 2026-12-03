@@ -23,6 +23,7 @@ import { coverArtFor } from '../../ui/coverArt';
 import { Icon } from '../../ui/Icon';
 import { PlaceField } from '../../ui/PlaceField';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../lib/features';
+import { userMessage } from '../../lib/userMessage';
 
 export type TripFormValues = {
   title: string;
@@ -109,12 +110,31 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
   const datesInvalid = !!(v.startsOn && v.endsOn && v.endsOn < v.startsOn);
   const budgetIssue = amountProblem(v.budget);
   const budgetInvalid = Boolean(budgetIssue);
-  const canSubmit = v.title.trim().length > 0 && !datesInvalid && !budgetInvalid && !busy;
+  const titleMissing = v.title.trim().length === 0;
+  // The button always answers a tap: if something is missing it says what, in red, instead of
+  // sitting greyed out with no reason (a tester couldn't tell why "Create journey" did nothing).
+  const problem = titleMissing ? 'Give your journey a name first (for example "Goa with friends").' : datesInvalid ? 'The end date is before the start date.' : budgetIssue ? `Budget: ${budgetIssue}` : null;
+  const [tried, setTried] = useState(false);
+  const showTitleError = tried && titleMissing;
+  const submit = () => {
+    if (problem) {
+      setTried(true);
+      return;
+    }
+    onSubmit(v);
+  };
 
   const submitButton = (
-    <Button mode="contained" onPress={() => onSubmit(v)} loading={busy} disabled={!canSubmit} style={{ marginTop: 8 }}>
-      {submitLabel}
-    </Button>
+    <>
+      {tried && problem ? (
+        <HelperText type="error" visible style={{ marginBottom: -4 }}>
+          {problem}
+        </HelperText>
+      ) : null}
+      <Button mode="contained" onPress={submit} loading={busy} disabled={busy} style={{ marginTop: 8 }}>
+        {submitLabel}
+      </Button>
+    </>
   );
 
   if (layout === 'cover') {
@@ -133,6 +153,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
           onClose={onClose}
         />
         <View style={{ padding: 16, gap: 12 }}>
+          {showTitleError ? <HelperText type="error" visible style={{ marginTop: -8 }}>Add a name for your journey above.</HelperText> : null}
           <PlaceField value={v.destination} onChange={onDestination} label="Going to" />
           <DateRangeField split startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} />
           {datesInvalid ? <HelperText type="error">The end date is before the start date.</HelperText> : null}
@@ -285,7 +306,9 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
           set({ title: t });
         }}
         maxLength={120}
+        error={showTitleError}
       />
+      {showTitleError ? <HelperText type="error" visible style={{ marginTop: -10 }}>Add a name for your journey.</HelperText> : null}
       <PlaceField value={v.destination} onChange={onDestination} label="Going to" />
       <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri })} fallback={coverArtFor(v.tripType, coverSeed)} />
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
@@ -431,7 +454,7 @@ function CoverHero({
       const [photo] = await pickPhotos(false);
       if (photo) onCover(await persistCoverPhoto(photo.uri, photo));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add the cover photo');
+      toast(userMessage(e, 'Could not add the cover photo'));
     } finally {
       setBusy(false);
     }

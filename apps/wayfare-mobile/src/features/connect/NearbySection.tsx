@@ -16,6 +16,7 @@ import { Hero } from '../../ui/Hero';
 import { Notice } from '../../ui/Notice';
 import { Pill } from '../../ui/Pill';
 import { SectionHeader } from '../../ui/SectionHeader';
+import { userMessage } from '../../lib/userMessage';
 
 const DURATIONS = [1, 4, 12, 24];
 const RADII = [5, 25, 100];
@@ -61,7 +62,7 @@ export function NearbySection() {
       setPeople(await nearbyTravellers(c.latitude, c.longitude, radius));
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load nearby travellers');
+      setError(userMessage(e, 'Could not load nearby travellers'));
     }
   }, [coords, radius]);
 
@@ -79,7 +80,7 @@ export function NearbySection() {
       toast(`Visible to nearby travellers for ${hours}h`);
       await refresh();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not update visibility');
+      toast(userMessage(e, 'Could not update visibility'));
     } finally {
       setBusy(false);
     }
@@ -101,7 +102,7 @@ export function NearbySection() {
       const conv = await startDirect(id);
       router.push(`/chat/${conv}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not start chat');
+      toast(userMessage(e, 'Could not start chat'));
     }
   };
 

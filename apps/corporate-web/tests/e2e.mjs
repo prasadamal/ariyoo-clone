@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 const SITE = process.env.SITE_URL || 'http://localhost:4000';
-const EMAIL = 'amalprasadappu@gmail.com';
+const EMAIL = 'support@ariyoo.app';
 const shots = process.argv[2];
 const PAGES = ['/', '/wayfare/', '/wayfare/privacy/', '/wayfare/terms/', '/wayfare/delete-account/', '/support/', '/legal/'];
 const results = [];

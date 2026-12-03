@@ -16,6 +16,7 @@ import type { TripMatch } from '../../social/types';
 import { useAppTheme } from '../../theme';
 import { EmptyState } from '../../ui/EmptyState';
 import { Notice } from '../../ui/Notice';
+import { userMessage } from '../../lib/userMessage';
 
 type Row = { trip: LocalTrip; matches: TripMatch[] | null; error: string | null };
 
@@ -37,7 +38,7 @@ export function MatchesSection() {
         if (user && trip.sync_status === 'pending') await pushTripNow(user.id, trip.id);
         out.push({ trip, matches: await findTripMatches(trip.id), error: null });
       } catch (e) {
-        out.push({ trip, matches: null, error: e instanceof Error ? e.message : 'Could not load matches' });
+        out.push({ trip, matches: null, error: userMessage(e, 'Could not load matches') });
       }
     }
     setRows(out);
@@ -59,7 +60,7 @@ export function MatchesSection() {
     try {
       router.push(`/chat/${await startDirect(id)}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not start chat');
+      toast(userMessage(e, 'Could not start chat'));
     }
   };
 

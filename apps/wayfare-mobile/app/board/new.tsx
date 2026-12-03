@@ -17,6 +17,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Notice } from '../../src/ui/Notice';
 import { PlaceField } from '../../src/ui/PlaceField';
 import { Screen } from '../../src/ui/Screen';
+import { userMessage } from '../../src/lib/userMessage';
 
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
@@ -71,7 +72,7 @@ export default function NewBoardPostScreen() {
       });
       router.replace(`/board/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not post');
+      toast(userMessage(e, 'Could not post'));
     } finally {
       setBusy(false);
     }

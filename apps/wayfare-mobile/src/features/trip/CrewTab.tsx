@@ -20,6 +20,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { Notice } from '../../ui/Notice';
 import { Pill } from '../../ui/Pill';
 import { SectionHeader } from '../../ui/SectionHeader';
+import { userMessage } from '../../lib/userMessage';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
 
@@ -46,7 +47,7 @@ export function CrewTab({ trip, onChanged }: Props) {
       setMatches(await findTripMatches(trip.id));
       setMatchError(null);
     } catch (e) {
-      setMatchError(e instanceof Error ? e.message : 'Could not load matches');
+      setMatchError(userMessage(e, 'Could not load matches'));
     }
   }, [canConnect, trip.open_to_meet, trip.id, trip.sync_status, user]);
 
@@ -63,7 +64,7 @@ export function CrewTab({ trip, onChanged }: Props) {
       if (user) await pushTripNow(user.id, trip.id);
       onChanged();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Saved offline — will update when online');
+      toast(userMessage(e, 'Saved offline — will update when online'));
       onChanged();
     } finally {
       setBusy(false);
@@ -81,7 +82,7 @@ export function CrewTab({ trip, onChanged }: Props) {
       await refresh();
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not create crew chat');
+      toast(userMessage(e, 'Could not create crew chat'));
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ export function CrewTab({ trip, onChanged }: Props) {
       const id = await startDirect(userId);
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not start chat');
+      toast(userMessage(e, 'Could not start chat'));
     }
   };
 
@@ -109,7 +110,7 @@ export function CrewTab({ trip, onChanged }: Props) {
       const id = await joinPlaceRoom(trip.place_key, place);
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not join room');
+      toast(userMessage(e, 'Could not join room'));
     }
   };
 

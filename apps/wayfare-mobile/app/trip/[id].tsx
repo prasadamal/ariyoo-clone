@@ -47,6 +47,7 @@ import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { BudgetBar } from '../../src/ui/BudgetBar';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { splitSpend } from '../../src/lib/currencyMath';
+import { userMessage } from '../../src/lib/userMessage';
 
 type Tab = 'journal' | 'plan' | 'pack' | 'budget' | 'route' | 'crew';
 
@@ -185,7 +186,7 @@ export default function TripDetailScreen() {
       await load();
       toast('Cover photo set. It stays on this phone (your moments and their photos are backed up).');
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not change the cover photo');
+      toast(userMessage(e, 'Could not change the cover photo'));
     }
   };
 
@@ -226,7 +227,7 @@ export default function TripDetailScreen() {
             if (user) await leaveTrip(trip.id, user.id);
             router.replace('/(tabs)');
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not leave the journey');
+            toast(userMessage(e, 'Could not leave the journey'));
           }
         },
       },
@@ -236,7 +237,7 @@ export default function TripDetailScreen() {
     try {
       await exportTripJournalPdf(trip);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'PDF export failed');
+      toast(userMessage(e, 'PDF export failed'));
     }
   };
 
@@ -329,7 +330,7 @@ export default function TripDetailScreen() {
                       })
                       .catch(e => {
                         load();
-                        Alert.alert('Story not shared', e instanceof Error ? e.message : 'Could not share the story');
+                        Alert.alert('Story not shared', userMessage(e, 'Could not share the story'));
                       });
                   if (trip.visibility === 'link') return void go();
                   Alert.alert(
@@ -373,7 +374,7 @@ export default function TripDetailScreen() {
               onPress={() => {
                 setMenu(false);
                 toast('Making your photo book…');
-                exportPhotoBook(trip).catch(e => toast(e instanceof Error ? e.message : 'Could not make the photo book'));
+                exportPhotoBook(trip).catch(e => toast(userMessage(e, 'Could not make the photo book')));
               }}
             />
             {canEdit ? (

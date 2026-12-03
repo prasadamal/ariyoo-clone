@@ -36,7 +36,7 @@ export const SITE_BASE = 'https://ariyoo.app';
 export const PRIVACY_URL = `${SITE_BASE}/wayfare/privacy/`;
 export const TERMS_URL = `${SITE_BASE}/wayfare/terms/`;
 export const DELETE_ACCOUNT_URL = `${SITE_BASE}/wayfare/delete-account/`;
-export const SUPPORT_EMAIL = 'amalprasadappu@gmail.com';
+export const SUPPORT_EMAIL = 'support@ariyoo.app';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.9.0';
 

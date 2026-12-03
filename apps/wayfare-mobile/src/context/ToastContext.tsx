@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { Snackbar } from 'react-native-paper';
+import { userMessage } from '../lib/userMessage';
 
 type Toast = { message: string; action?: { label: string; onPress: () => void } };
 type Ctx = { toast: (message: string, action?: Toast['action']) => void };
@@ -42,7 +43,7 @@ export function useSafeAction() {
         if (success) toast(success);
         return out;
       } catch (e) {
-        toast(e instanceof Error ? e.message : 'Something went wrong');
+        toast(userMessage(e, 'Something went wrong'));
         return undefined;
       }
     },

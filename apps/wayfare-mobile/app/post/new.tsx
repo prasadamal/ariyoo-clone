@@ -23,6 +23,7 @@ import { useAppTheme } from '../../src/theme';
 import { Notice } from '../../src/ui/Notice';
 import { PlaceField } from '../../src/ui/PlaceField';
 import { Screen } from '../../src/ui/Screen';
+import { userMessage } from '../../src/lib/userMessage';
 
 export default function NewPostScreen() {
   const params = useLocalSearchParams<{ entryId?: string; tripId?: string; kind?: string; placeKey?: string }>();
@@ -95,7 +96,7 @@ export default function NewPostScreen() {
       const picked = await pickPhotos(true);
       setPhotos(prev => [...prev, ...picked].slice(0, 10));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add photos');
+      toast(userMessage(e, 'Could not add photos'));
     }
   };
 
@@ -127,7 +128,7 @@ export default function NewPostScreen() {
       toast('Shared ✨');
       router.replace(`/post/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not post');
+      toast(userMessage(e, 'Could not post'));
     } finally {
       setBusy(false);
     }
