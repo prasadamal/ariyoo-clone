@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from 'react-native-paper';
 import { useToast } from '../context/ToastContext';
 import { follow, unfollow } from '../social/profiles';
+import { userMessage } from '../lib/userMessage';
 
 type Props = { userId: string; following: boolean; onChange?: (following: boolean) => void; compact?: boolean };
 
@@ -20,7 +21,7 @@ export function FollowButton({ userId, following, onChange, compact = true }: Pr
       onChange?.(next);
     } catch (e) {
       setState(!next);
-      toast(e instanceof Error ? e.message : 'Could not update follow');
+      toast(userMessage(e, 'Could not update follow'));
     } finally {
       setBusy(false);
     }

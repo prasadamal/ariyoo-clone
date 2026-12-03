@@ -7,6 +7,7 @@ import { useToast } from '../src/context/ToastContext';
 import { sendFeedback } from '../src/lib/telemetry';
 import { useAppTheme } from '../src/theme';
 import { Screen } from '../src/ui/Screen';
+import { userMessage } from '../src/lib/userMessage';
 
 /** Tell us what's broken or what you'd love. Goes straight to the Wayfare team (not public). */
 export default function FeedbackScreen() {
@@ -31,7 +32,7 @@ export default function FeedbackScreen() {
       router.back();
     } catch (e) {
       // The text stays so nothing is lost.
-      setError(e instanceof Error ? e.message : 'Could not send. Try again.');
+      setError(userMessage(e, 'Could not send. Try again.'));
     } finally {
       busy.current = false;
       setSending(false);

@@ -10,6 +10,7 @@ import { setTripCover, upsertTrip } from '../../src/lib/localDb';
 import { placeKeyFor } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
 import { Screen } from '../../src/ui/Screen';
+import { userMessage } from '../../src/lib/userMessage';
 
 export default function NewTripScreen() {
   const params = useLocalSearchParams<{ placeKey?: string; title?: string; tripType?: string; startsOn?: string; endsOn?: string }>();
@@ -73,7 +74,7 @@ export default function NewTripScreen() {
       void track('trip_created');
       router.replace(`/trip/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not create journey');
+      toast(userMessage(e, 'Could not create journey'));
     } finally {
       setBusy(false);
     }

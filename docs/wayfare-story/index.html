@@ -59,7 +59,7 @@
     </div>
     <p class="report">
       Something here shouldn’t be public, or is about you without your consent?
-      <a id="report" href="mailto:amalprasadappu@gmail.com?subject=Report%20a%20Wayfare%20story">Report this page</a>.
+      <a id="report" href="mailto:support@ariyoo.app?subject=Report%20a%20Wayfare%20story">Report this page</a>.
       Intimate images or impersonation are taken down within 2 hours.
     </p>
     <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
@@ -85,7 +85,7 @@
       if (share) {
         const subject = 'Report a Wayfare story: ' + share.slice(0, 64);
         const body = 'Link: ' + location.href + '\n\nWhat is wrong (for example: my photo or private details, harassment, illegal content):\n';
-        $('report').href = 'mailto:amalprasadappu@gmail.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        $('report').href = 'mailto:support@ariyoo.app?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       }
       if (share.length < 8) return fail('The link looks incomplete. Ask for it again.');
 

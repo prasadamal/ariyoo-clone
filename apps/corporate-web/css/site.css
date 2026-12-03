@@ -146,6 +146,13 @@ strong { font-weight: 700; }
 .about-text p { color: var(--ink-soft); }
 .link { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; text-decoration: none; }
 
+/* Team */
+.team { list-style: none; padding: 0; margin: 36px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.person { text-align: center; }
+.person img { width: 100%; max-width: 220px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; margin: 0 auto 16px; border: 6px solid var(--wash-strong); background: var(--chip); }
+.person h3 { font-size: 1.2rem; margin: 0 0 2px; }
+.person p { color: var(--muted); font-weight: 600; margin: 0; }
+
 /* Wayfare page */
 .wf-hero { background: linear-gradient(150deg, var(--hero-a) 0%, var(--hero-b) 100%); color: #fff; padding: clamp(40px, 8vw, 88px) 0; overflow: hidden; }
 .wf-hero h1 { color: #fff; max-width: 13ch; }
@@ -221,6 +228,9 @@ strong { font-weight: 700; }
   .app-wayfare { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
+  .team { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .team .person:first-child { grid-column: 1 / -1; }
+  .person img { max-width: 160px; }
   .link-cards { grid-template-columns: 1fr; }
   .site-header nav a { padding: 8px 11px; }
   .brand span { font-size: 1.1rem; }

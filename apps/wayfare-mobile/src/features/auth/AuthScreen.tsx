@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, SegmentedButtons, Text } from 'react-native-paper';
 import { PRIVACY_URL, TERMS_URL } from '../../config';
 import { useAuth } from '../../context/AuthContext';
@@ -17,6 +17,8 @@ import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { TextInput } from '../../ui/TextInput';
 import { FromAriyoo } from '../../ui/FromAriyoo';
+import { userMessage } from '../../lib/userMessage';
+import { openLink } from '../../lib/openLink';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
@@ -26,9 +28,9 @@ type Mode = 'signin' | 'signup';
 /**
  * The one welcome screen for signing in and signing up (/login and /register both show it).
  * "Continue with Google" is the same button for new and returning travellers: Google creates the free
- * account the first time and signs you in after that. Email and password sit behind "Use email
- * instead" (Play reviewers, the automated phone checks, people who won't use Google), with a switch
- * between signing in and making a new account.
+ * account the first time and signs you in after that. That is the only way in that people see.
+ * Email and password stay for the automated phone checks only: they open /login?email=1
+ * (wayfare://login?email=1); nothing in the app links there.
  */
 export function AuthScreen({ initial }: { initial: Mode }) {
   const { signIn, signUp, continueAsGuest } = useAuth();
@@ -37,7 +39,8 @@ export function AuthScreen({ initial }: { initial: Mode }) {
   // reason=journey: opened by "Start a journey" while journaling without an account.
   const { reason, email: emailParam } = useLocalSearchParams<{ reason?: string; email?: string }>();
   const forJourney = reason === 'journey';
-  const [useEmail, setUseEmail] = useState(emailParam === '1');
+  // Only the automated phone checks open the email form (see above).
+  const useEmail = emailParam === '1';
   const [mode, setMode] = useState<Mode>(initial);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState('');
@@ -94,7 +97,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
     try {
       await signInWithGoogle();
     } catch (e: unknown) {
-      setError((e as Error).message || 'Google sign-in did not finish. Try again.');
+      setError(userMessage(e, 'Google sign-in did not finish. Try again.'));
     } finally {
       setGoogleBusy(false);
     }
@@ -106,7 +109,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
     try {
       await signIn(email.trim(), password);
     } catch (e: unknown) {
-      const msg = (e as Error).message || 'Sign in failed';
+      const msg = userMessage(e, 'Sign in failed');
       setError(/email not confirmed/i.test(msg) ? 'Confirm your email first. Check your inbox for the link.' : msg);
     } finally {
       setLoading(false);
@@ -120,7 +123,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
       const result = await signUp(email.trim(), password, displayName.trim(), username);
       if (result.needsConfirmation) setConfirmEmail(email.trim());
     } catch (e: unknown) {
-      setError((e as Error).message || 'Could not create the account');
+      setError(userMessage(e, 'Could not create the account'));
     } finally {
       setLoading(false);
     }
@@ -141,7 +144,6 @@ export function AuthScreen({ initial }: { initial: Mode }) {
           onPress={() => {
             setConfirmEmail(null);
             setMode('signin');
-            setUseEmail(true);
           }}
         >
           Back to sign in
@@ -157,7 +159,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
   const signUpValid = displayName.trim().length >= 2 && emailOk && password.length >= 8 && usernameState === 'ok' && adult;
   const showUsernameField = editingUsername || usernameState === 'taken' || usernameState === 'invalid';
   const link = (label: string, url: string) => (
-    <Text style={{ color: colors.primary, fontWeight: '600' }} onPress={() => Linking.openURL(url)}>
+    <Text style={{ color: colors.primary, fontWeight: '600' }} onPress={() => openLink(url)}>
       {label}
     </Text>
   );
@@ -316,9 +318,6 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         )}
         {error ? <Notice tone="error" text={error} /> : null}
         {useEmail ? emailForm : null}
-        <Button compact textColor={colors.muted} onPress={() => setUseEmail(v => !v)} labelStyle={{ fontSize: 13, textDecorationLine: 'underline' }} style={{ alignSelf: 'center' }}>
-          {useEmail ? 'Hide email' : 'Use email instead'}
-        </Button>
         <FromAriyoo style={{ marginTop: 4 }} />
       </View>
     </Screen>

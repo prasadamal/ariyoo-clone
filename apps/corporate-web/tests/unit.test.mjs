@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 
-const EMAIL = 'amalprasadappu@gmail.com';
+const EMAIL = 'support@ariyoo.app';
 const read = p => readFileSync(join(root, p), 'utf8');
 const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
 const pages = htmlPages().filter(p => !MOVED.includes(p));
@@ -32,7 +32,7 @@ test('one contact address everywhere, and no old or placeholder ones', () => {
   for (const p of htmlPages()) {
     const h = read(p);
     if (!MOVED.includes(p)) assert.ok(h.includes(EMAIL), `${p}: shows ${EMAIL}`);
-    assert.doesNotMatch(h, /support@ariyoo\.app|@test\.com|example\.com|ariyoo-docs\.onrender\.com/, p);
+    assert.doesNotMatch(h, /amalprasadappu|@gmail\.com|@test\.com|example\.com|ariyoo-docs\.onrender\.com/, p);
   }
 });
 

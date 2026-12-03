@@ -7,6 +7,7 @@ import { persistCoverPhoto } from '../../lib/media';
 import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
 import { pickPhotos } from './photoPicker';
+import { userMessage } from '../../lib/userMessage';
 
 /** Choose, change or remove a journey's cover photo. The photo stays on this phone. */
 export function CoverPicker({ value, onChange, fallback }: { value: string | null; onChange: (uri: string | null) => void; fallback?: number }) {
@@ -21,7 +22,7 @@ export function CoverPicker({ value, onChange, fallback }: { value: string | nul
       const [photo] = await pickPhotos(false);
       if (photo) onChange(await persistCoverPhoto(photo.uri, photo));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add the cover photo');
+      toast(userMessage(e, 'Could not add the cover photo'));
     } finally {
       setBusy(false);
     }

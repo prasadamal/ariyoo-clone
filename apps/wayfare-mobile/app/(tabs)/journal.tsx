@@ -38,6 +38,7 @@ import { capitalizeWords } from '../../src/lib/names';
 import { parseRich, RICH_COLORS, stripRich, toggleLine, toggleWrap, type RichColor, type RichLine, type Selection } from '../../src/lib/richText';
 import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
+import { userMessage } from '../../src/lib/userMessage';
 
 const THEME_KEY = 'wayfare_diary_theme_v1';
 const SAVE_DELAY_MS = 700;
@@ -393,7 +394,7 @@ export default function DiaryScreen() {
         }
       }
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add the photo');
+      toast(userMessage(e, 'Could not add the photo'));
     }
   };
 

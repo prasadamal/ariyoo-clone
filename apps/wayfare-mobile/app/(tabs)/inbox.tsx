@@ -23,6 +23,7 @@ import { Avatar } from '../../src/ui/Avatar';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Icon } from '../../src/ui/Icon';
 import { SectionHeader } from '../../src/ui/SectionHeader';
+import { userMessage } from '../../src/lib/userMessage';
 
 type InboxView = 'chats' | 'activity';
 
@@ -42,7 +43,7 @@ function PushPrompt() {
         compact
         mode="contained"
         onPress={async () => {
-          const r = await enablePush().catch(e => ({ ok: false, message: e instanceof Error ? e.message : 'Could not enable' }));
+          const r = await enablePush().catch(e => ({ ok: false, message: userMessage(e, 'Could not enable') }));
           toast(r.message);
           setShow(false);
         }}
@@ -77,7 +78,7 @@ function Chats() {
       await refresh();
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Invalid code');
+      toast(userMessage(e, 'Invalid code'));
     }
   };
 

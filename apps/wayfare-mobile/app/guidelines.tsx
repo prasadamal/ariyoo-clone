@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { TERMS_URL } from '../src/config';
 import { GUIDELINES, GUIDELINES_AGREEMENT } from '../src/content/guidelines';
@@ -10,6 +10,8 @@ import { updateMyProfile } from '../src/social/profiles';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Screen } from '../src/ui/Screen';
+import { userMessage } from '../src/lib/userMessage';
+import { openLink } from '../src/lib/openLink';
 
 export default function GuidelinesScreen() {
   const { colors } = useAppTheme();
@@ -26,7 +28,7 @@ export default function GuidelinesScreen() {
       toast('Welcome to the Wayfare community 🎒');
       router.back();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save');
+      toast(userMessage(e, 'Could not save'));
     } finally {
       setBusy(false);
     }
@@ -48,7 +50,7 @@ export default function GuidelinesScreen() {
       ))}
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 16, lineHeight: 18 }}>
         {GUIDELINES_AGREEMENT}{' '}
-        <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(TERMS_URL)}>
+        <Text style={{ color: colors.primary }} onPress={() => openLink(TERMS_URL)}>
           Read the Terms of Use.
         </Text>
       </Text>

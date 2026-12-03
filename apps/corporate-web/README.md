@@ -22,7 +22,7 @@ only forward old links to the new pages. The old Wayfare policy pages on `ariyoo
 forward here too.
 
 The header and footer are repeated in each page. If you change a menu link or the email address
-(amalprasadappu@gmail.com), change it in every page (search and replace works well). When a policy
+(support@ariyoo.app), change it in every page (search and replace works well). When a policy
 changes, update its effective date and tell users in the app.
 
 | | |

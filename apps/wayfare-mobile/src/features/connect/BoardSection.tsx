@@ -10,6 +10,7 @@ import { useAppTheme } from '../../theme';
 import { EmptyState } from '../../ui/EmptyState';
 import { Notice } from '../../ui/Notice';
 import { Pill } from '../../ui/Pill';
+import { userMessage } from '../../lib/userMessage';
 
 export function BoardSection({ initialPlaceKey }: { initialPlaceKey?: string | null }) {
   const { colors } = useAppTheme();
@@ -33,7 +34,7 @@ export function BoardSection({ initialPlaceKey }: { initialPlaceKey?: string | n
         setDone(page.length < 20);
         setError(null);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not load the board');
+        setError(userMessage(e, 'Could not load the board'));
       } finally {
         setLoading(false);
       }

@@ -1,7 +1,7 @@
 # Wayfare 0.9 — Google Play submission (closed test first)
 
 Package **`com.wayfare.app`** · version **0.9.0** · developer name **Ariyoo** · contact
-**amalprasadappu@gmail.com** · website **https://ariyoo.app/wayfare/**
+**support@ariyoo.app** · website **https://ariyoo.app/wayfare/**
 
 A personal Play developer account must run a **closed test with at least 12 testers for 14 days in a
 row** before it can apply for production. So: closed test now, production after the 14 days.
@@ -42,8 +42,8 @@ tick the declarations.
 
 ### 4. App content (Policy → App content)
 - Privacy policy → https://ariyoo.app/wayfare/privacy/
-- App access → "All or some functionality is restricted": demo account email, password, and the notes
-  from `APP_REVIEW_NOTES.md`
+- App access → "All or some functionality is restricted": no username or password (sign-in is with
+  Google, any account works); paste the notes from `APP_REVIEW_NOTES.md`
 - Ads → **No**
 - Content rating → questionnaire as in `DATA_SAFETY_AND_PRIVACY.md`
 - Target audience → **18 and over** only
@@ -57,7 +57,7 @@ tick the declarations.
 
 ### 5. Store listing (Grow → Store presence → Main store listing)
 Paste from `play-store-listing.md`; upload the icon, feature graphic and the 8 screenshots.
-Category **Travel & Local**; email amalprasadappu@gmail.com; website https://ariyoo.app/wayfare/.
+Category **Travel & Local**; email support@ariyoo.app; website https://ariyoo.app/wayfare/.
 
 ### 6. Closed test (Test and release → Testing → Closed testing)
 1. Create a track (for example "Friends"), choose **India** (and any other countries your testers are in).
@@ -77,7 +77,7 @@ Dashboard → **Apply for production** → answer the questions about the test �
       platform → Audience). In "Testing", only listed test users can sign in with Google.
 - [ ] Email sign-up sends its confirmation email (Supabase → Authentication → Emails → SMTP:
       Supabase's built-in sender only reaches your own team's addresses)
-- [ ] Demo account signs in on a phone with "Use email instead"
+- [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test
 - [ ] The foreground-service video is on YouTube as **Unlisted**
 
 ## Later

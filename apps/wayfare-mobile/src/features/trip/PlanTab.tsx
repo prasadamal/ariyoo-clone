@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { Button, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, HelperText, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
 import { getDestination } from '../../content/destinations';
 import { dayCount, formatDay, parseDay, toDayString } from '../../lib/format';
@@ -13,6 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { Meter } from '../../ui/Meter';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { sortPlan, QUICK_TIMES } from './planRules';
+import { userMessage } from '../../lib/userMessage';
 
 /** readOnly: a crew member (not an admin) sees the plan but can't change it. */
 type Props = { trip: LocalTrip; onChanged: () => void; readOnly?: boolean };
@@ -33,6 +34,8 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   // One sheet adds or edits a plan: which day, the plan being edited (null: a new one), the words, the time.
   const [sheet, setSheet] = useState<{ day: number; item: LocalItineraryItem | null } | null>(null);
   const [title, setTitle] = useState('');
+  // Tapped Add with nothing written: say so in red (the button never sits greyed out without a reason).
+  const [missingTitle, setMissingTitle] = useState(false);
   const [time, setTime] = useState('');
   const load = useCallback(async () => setItems(await listItinerary(trip.id)), [trip.id]);
   useEffect(() => {
@@ -65,11 +68,13 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   const openAdd = (day: number) => {
     setTitle('');
     setTime('');
+    setMissingTitle(false);
     setSheet({ day, item: null });
   };
   const openEdit = (item: LocalItineraryItem) => {
     setTitle(item.title);
     setTime(item.start_time ?? '');
+    setMissingTitle(false);
     setSheet({ day: item.day_index, item });
   };
 
@@ -77,7 +82,11 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   const savingSheet = useRef(false);
   /** Saves the sheet: a new plan on its day, or the changes to the one being edited. */
   const saveSheet = async () => {
-    if (!sheet || !title.trim() || savingSheet.current) return;
+    if (sheet && !title.trim()) {
+      setMissingTitle(true);
+      return;
+    }
+    if (!sheet || savingSheet.current) return;
     const t = time ? normalizeTime(time) : null;
     if (time && !t) {
       Alert.alert('Time format', 'Use 24-hour time like 06:30 or 18:00.');
@@ -104,7 +113,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
         });
       }
     } catch (e) {
-      Alert.alert('Plan not saved', e instanceof Error ? e.message : 'Try again.');
+      Alert.alert('Plan not saved', userMessage(e, 'Try again.'));
       return;
     } finally {
       savingSheet.current = false;
@@ -272,7 +281,8 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
 
       {/* Add or change a plan: what, when (or a quick time), and remove when editing. */}
       <Sheet visible={sheet !== null} onDismiss={() => setSheet(null)} title={sheet?.item ? 'Edit plan' : `Add to day ${(sheet?.day ?? 0) + 1}`}>
-        <SheetTextInput mode="outlined" label="What" placeholder="Sunrise at Tiger Hill" value={title} onChangeText={setTitle} maxLength={200} autoFocus={!sheet?.item} />
+        <SheetTextInput mode="outlined" label="What" placeholder="Sunrise at Tiger Hill" value={title} onChangeText={t => { setTitle(t); if (t.trim()) setMissingTitle(false); }} maxLength={200} autoFocus={!sheet?.item} error={missingTitle} />
+        {missingTitle ? <HelperText type="error" visible>Write what you're planning, for example "Sunrise at Tiger Hill".</HelperText> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
           <SheetTextInput mode="outlined" label="Time" placeholder="06:30" value={time} onChangeText={t => setTime(typeTime(t))} maxLength={5} keyboardType="number-pad" style={{ width: 96 }} />
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -296,7 +306,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
             </Button>
           ) : null}
           <View style={{ flex: 1 }} />
-          <Button mode="contained" disabled={!title.trim()} onPress={saveSheet} contentStyle={{ paddingHorizontal: 14, height: 44 }}>
+          <Button mode="contained" onPress={saveSheet} contentStyle={{ paddingHorizontal: 14, height: 44 }}>
             {sheet?.item ? 'Save' : 'Add plan'}
           </Button>
         </View>

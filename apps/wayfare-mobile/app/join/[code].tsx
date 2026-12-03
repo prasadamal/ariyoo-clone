@@ -6,6 +6,7 @@ import { useInbox } from '../../src/context/InboxContext';
 import { joinByCode } from '../../src/social/chat';
 import { useAppTheme } from '../../src/theme';
 import { EmptyState } from '../../src/ui/EmptyState';
+import { userMessage } from '../../src/lib/userMessage';
 
 function Joiner({ code }: { code: string }) {
   const { refresh } = useInbox();
@@ -17,7 +18,7 @@ function Joiner({ code }: { code: string }) {
         await refresh();
         router.replace(`/chat/${id}`);
       })
-      .catch(e => setError(e instanceof Error ? e.message : 'That invite code is not valid'));
+      .catch(e => setError(userMessage(e, 'That invite code is not valid')));
   }, [code, refresh]);
   if (error) {
     return <EmptyState icon="key-remove" title="Could not join" body={error} action="Go to inbox" onAction={() => router.replace('/(tabs)/inbox')} />;

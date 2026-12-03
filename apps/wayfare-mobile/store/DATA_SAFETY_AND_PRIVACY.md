@@ -73,7 +73,7 @@ For every row: **collected, not shared; processed ephemerally: No; data is encry
   is measured, and nothing is personalised. Answer that the app has no health features; if the
   form asks about health or medical *information* content, tick the closest
   "medical reference / education" option rather than leaving it out.
-- App access: give reviewers a demo account (see `APP_REVIEW_NOTES.md`).
+- App access: reviewers sign in with any Google account (see `APP_REVIEW_NOTES.md`).
 
 ## Export compliance
 

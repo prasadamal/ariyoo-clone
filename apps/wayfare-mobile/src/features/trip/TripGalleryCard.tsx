@@ -10,6 +10,7 @@ import type { LocalTrip } from '../../lib/localDb';
 import { daysLabel, photosByDay, type GalleryPhoto } from '../../lib/tripGallery';
 import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
+import { userMessage } from '../../lib/userMessage';
 
 const PREVIEW = 7;
 
@@ -59,7 +60,7 @@ export function TripGalleryCard({ trip, onAdded }: { trip: LocalTrip; onAdded: (
       setPhotos(prev => (prev ?? []).filter(p => !chosen.has(p.id)));
       onAdded();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add the photos');
+      toast(userMessage(e, 'Could not add the photos'));
     } finally {
       busy.current = false;
       setAdding(false);

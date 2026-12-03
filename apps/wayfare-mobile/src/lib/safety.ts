@@ -3,6 +3,7 @@ import * as SMS from 'expo-sms';
 import { Linking, Platform } from 'react-native';
 import { uuid } from './id';
 import { cancelLocal, scheduleLocal } from './notifications';
+import { linkProblem, openLink } from './openLink';
 
 const CONTACTS_KEY = 'wayfare_emergency_contacts_v1';
 const CHECKIN_KEY = 'wayfare_checkin_v1';
@@ -55,12 +56,19 @@ export async function sendSms(phones: string[], message: string) {
     return result;
   }
   const sep = Platform.OS === 'ios' ? '&' : '?';
-  await Linking.openURL(`sms:${phones.join(',')}${sep}body=${encodeURIComponent(message)}`);
+  const url = `sms:${phones.join(',')}${sep}body=${encodeURIComponent(message)}`;
+  try {
+    await Linking.openURL(url);
+  } catch {
+    // No messaging app: say so plainly (the SOS screen offers a call instead).
+    throw new Error(linkProblem(url));
+  }
   return 'unknown';
 }
 
+/** Dials a number; on a phone that can't call, says so instead of doing nothing. */
 export async function callNumber(number: string) {
-  await Linking.openURL(`tel:${number}`);
+  await openLink(`tel:${number}`);
 }
 
 export async function getCheckIn(): Promise<CheckIn | null> {
