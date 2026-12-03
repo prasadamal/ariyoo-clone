@@ -147,7 +147,7 @@ function DiaryReadEntry({ entry, theme, padLeft, photoWidth, time }: { entry: Lo
  * The calendar jumps to any date; the palette switches to the next paper (lavender by default).
  */
 export default function DiaryScreen() {
-  const { colors } = useAppTheme();
+  const { colors, dark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const toast = useToast();
@@ -156,7 +156,8 @@ export default function DiaryScreen() {
   const [failed, setFailed] = useState(false);
   const [entries, setEntries] = useState<LocalEntry[]>([]);
   const [today, setToday] = useState(dayOf(new Date()));
-  const [themeId, setThemeId] = useState<DiaryThemeId>('lavender');
+  // The paper you picked; until you pick one, Lavender (Night when the phone is in dark mode).
+  const [themeId, setThemeId] = useState<DiaryThemeId>(dark ? 'night' : 'lavender');
   const [formatOpen, setFormatOpen] = useState(false);
   // Which day is open: 0 is today, then earlier written days.
   const [page, setPage] = useState(0);

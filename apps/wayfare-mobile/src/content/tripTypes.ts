@@ -11,6 +11,25 @@ export const TRIP_TYPES: { value: string; label: string; icon: string }[] = [
   { value: 'collection', label: 'Collection', icon: 'bookmark-multiple-outline' },
 ];
 
+/**
+ * The type of journey a destination suggests, from its main character (the first of its kinds):
+ * Goa → Beach, Spiti → Road trip, Kedarkantha → Trek. Outside India, anything but a trek, a beach or
+ * wildlife is Abroad. Null when the place doesn't say clearly (a hill town): the type stays as it is.
+ */
+export function typeForDestination(d: { countryCode?: string | null; kinds: readonly string[] }): string | null {
+  const kinds = d.kinds;
+  const first = kinds[0];
+  let t: string | null = null;
+  if (kinds.includes('trek') && (first === 'trek' || first === 'mountain')) t = 'trek';
+  else if (first === 'beach' || first === 'island') t = 'beach';
+  else if (first === 'wildlife') t = 'wildlife';
+  else if (first === 'spiritual') t = 'pilgrimage';
+  else if (first === 'city' || first === 'heritage') t = 'city';
+  else if (first === 'road' || first === 'desert' || (first === 'mountain' && kinds.includes('road'))) t = 'road';
+  if (d.countryCode && d.countryCode !== 'IN' && t !== 'trek' && t !== 'beach' && t !== 'wildlife') return 'international';
+  return t;
+}
+
 const BASE: Record<string, string[]> = {
   trek: [
     'Broken-in trekking shoes',

@@ -27,7 +27,7 @@ import { SectionHeader } from '../src/ui/SectionHeader';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../src/lib/features';
 import { cleanUpiId, isValidUpiId } from '../src/lib/upi';
 import { getUpiIds, MY_UPI, setUpiId } from '../src/lib/upiIds';
-import { packingNudgesEnabled, setPackingNudgesEnabled } from '../src/lib/packingReminders';
+import { packingNudgesActive, setPackingNudgesEnabled } from '../src/lib/packingReminders';
 import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
@@ -53,9 +53,11 @@ export default function SettingsScreen() {
   const toast = useToast();
   const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });
   const [myUpi, setMyUpi] = useState('');
-  const [packNudges, setPackNudges] = useState(true);
+  // On only when reminders will really arrive (switched on and notifications allowed); turning it
+  // on asks for the permission.
+  const [packNudges, setPackNudges] = useState(false);
   useEffect(() => {
-    packingNudgesEnabled().then(setPackNudges).catch(() => undefined);
+    packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
   const [upiOpen, setUpiOpen] = useState(false);
   const [upiDraft, setUpiDraft] = useState('');

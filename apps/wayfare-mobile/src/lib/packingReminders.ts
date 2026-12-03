@@ -22,6 +22,19 @@ export async function packingNudgesEnabled() {
   return (await AsyncStorage.getItem(KEY).catch(() => null)) !== 'off';
 }
 
+/**
+ * Whether packing reminders will actually arrive: switched on and allowed by the phone. Without the
+ * notification permission nothing is scheduled (see plan), so Settings mustn't show them as on.
+ */
+export async function packingNudgesActive(): Promise<boolean> {
+  if (Platform.OS === 'web' || !(await packingNudgesEnabled())) return false;
+  try {
+    return (await Notifications.getPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
 export async function setPackingNudgesEnabled(on: boolean, trips: LocalTrip[] = []) {
   if (on) {
     configureNotifications();

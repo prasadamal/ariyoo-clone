@@ -12,7 +12,7 @@ import { UsageConsentSheet } from '../../src/components/UsageConsentSheet';
 const socialTab = SOCIAL_ENABLED ? {} : { href: null };
 
 export default function TabsLayout() {
-  const { colors } = useAppTheme();
+  const { colors, dark } = useAppTheme();
   const { unreadMessages, unreadNotifications } = useInbox();
   const inboxBadge = unreadMessages + unreadNotifications;
   return (
@@ -36,7 +36,8 @@ export default function TabsLayout() {
         options={{
           title: 'Journeys',
           headerTitle: () => (
-            <Image source={require('../../assets/logo-mark.png')} style={{ width: 64, height: 36 }} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Wayfare" />
+            // The deep-purple mark nearly vanished on the dark theme's black: there it takes the light purple.
+            <Image source={require('../../assets/logo-mark.png')} style={{ width: 64, height: 36, ...(dark ? { tintColor: colors.primary } : null) }} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Wayfare" />
           ),
           tabBarIcon: ({ color, size }) => <Icon name="book-open-page-variant" color={color} size={size} />,
         }}

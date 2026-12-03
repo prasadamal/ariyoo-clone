@@ -218,7 +218,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
     ]);
 
   const remove = (e: LocalExpense) =>
-    Alert.alert('Delete expense?', `${e.note || categoryLabel(e.category)} · ${formatMoney(e.amount, e.currency)}`, [
+    Alert.alert('Delete expense?', `${e.note || categoryLabel(e.category)} · ${formatMoney(e.amount, e.currency, { exact: true })}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -428,12 +428,13 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontWeight: '600' }} numberOfLines={1}>{e.note || categoryLabel(e.category)}</Text>
                         <Text style={{ color: colors.muted, fontSize: 12 }}>
-                          {CREW_ENABLED && (view(e).paidBy || companions.length) ? '' : e.note ? categoryLabel(e.category) : ''}
+                          {/* The category under a note, unless the note is just the category's name. */}
+                          {CREW_ENABLED && (view(e).paidBy || companions.length) ? '' : e.note && e.note.trim() !== categoryLabel(e.category) ? categoryLabel(e.category) : ''}
                           {!CREW_ENABLED ? '' : view(e).paidBy ? `Paid by ${firstName(view(e).paidBy!)}` : companions.length || e.author_id ? 'Paid by you' : ''}
                           {CREW_ENABLED && split.length > 1 ? ` · split ${split.length} ways` : ''}
                         </Text>
                       </View>
-                      <Text style={{ fontWeight: '800' }}>{formatMoney(e.amount, e.currency)}</Text>
+                      <Text style={{ fontWeight: '800' }}>{formatMoney(e.amount, e.currency, { exact: true })}</Text>
                     </Pressable>
                   );
                 })}
@@ -539,7 +540,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
           <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10 }}>Add companions to this journey (Edit) to split costs.</Text>
         ) : null}
         <Button mode="contained" icon="check" onPress={add} disabled={parseAmount(amount) === null || (companions.length > 0 && !splitWith.length)} style={{ marginTop: 16 }} contentStyle={{ height: 48 }}>
-          Add {amount ? formatMoney(Number(amount) || 0, currency) : 'expense'}
+          Add {amount ? formatMoney(Number(amount) || 0, currency, { exact: true }) : 'expense'}
         </Button>
       </Sheet>
       <Sheet visible={budgetOpen} onDismiss={() => setBudgetOpen(false)} title="Expected budget" subtitle="Leave it empty to remove the budget.">

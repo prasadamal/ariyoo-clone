@@ -28,16 +28,20 @@ export function tripTypeIcon(type: string) {
   return TYPE_ICONS[type] ?? 'map-outline';
 }
 
-// One quiet style for every status: smoked glass, white text, and a small coloured dot.
-const STATUS: Record<TripStatus | 'collection', { label: string; dot: string }> = {
+// One quiet style for every status: smoked glass, white text, and a small coloured dot. The words
+// match the journey page's own header (ON THE ROAD, PLANNING…).
+type ChipKind = TripStatus | 'collection' | 'planning';
+const STATUS: Record<ChipKind, { label: string; dot: string }> = {
   collection: { label: 'Collection', dot: '#fe9f41' },
-  ongoing: { label: 'On Going', dot: '#4ade80' },
-  upcoming: { label: 'Coming Soon', dot: '#d8b4fe' },
+  ongoing: { label: 'On the road', dot: '#4ade80' },
+  upcoming: { label: 'Coming up', dot: '#d8b4fe' },
+  // Coming up, but with no dates yet.
+  planning: { label: 'Planning', dot: '#d8b4fe' },
   completed: { label: 'Completed', dot: '#e5e7eb' },
 };
 
 /** The status chip in a tile's top-left corner; with a count when the tile stands for a group. */
-function StatusChip({ status, count }: { status: TripStatus | 'collection'; count?: number }) {
+function StatusChip({ status, count }: { status: ChipKind; count?: number }) {
   const s = STATUS[status];
   return (
     <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.30)', borderWidth: StyleSheet.hairlineWidth, borderColor: '#ffffff55' }}>
@@ -82,7 +86,8 @@ export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true
   const { colors } = useAppTheme();
   const status = tripStatus(trip);
   // A group tile stands for several journeys, so it keeps their shared status.
-  const chip = (groupCount ?? 0) > 1 ? status : chipKind(trip, status);
+  const kind = (groupCount ?? 0) > 1 ? status : chipKind(trip, status);
+  const chip: ChipKind = kind === 'upcoming' && !trip.starts_on && (groupCount ?? 0) <= 1 ? 'planning' : kind;
   const dest = getDestination(trip.place_key);
   // Every tile: days to go, the day you're on, or how many days it was.
   const big = tileCount(trip);
