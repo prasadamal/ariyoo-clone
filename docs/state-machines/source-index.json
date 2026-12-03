@@ -2132,23 +2132,27 @@
       "path": "apps/wayfare-mobile/src/components/TripCard.tsx",
       "evidence": [
         {
-          "line": 30,
+          "line": 31,
           "text": "// One quiet style for every status: smoked glass, white text, and a small coloured dot."
         },
         {
-          "line": 38,
-          "text": "function StatusChip({ status, count }: { status: TripStatus; count?: number }) {"
+          "line": 40,
+          "text": "function StatusChip({ status, count }: { status: TripStatus | 'collection'; count?: number }) {"
         },
         {
-          "line": 81,
+          "line": 83,
           "text": "const status = tripStatus(trip);"
         },
         {
-          "line": 103,
-          "text": "<StatusChip status={status} count={groupCount} />"
+          "line": 85,
+          "text": "const chip = (groupCount ?? 0) > 1 ? status : chipKind(trip, status);"
         },
         {
-          "line": 118,
+          "line": 107,
+          "text": "<StatusChip status={chip} count={groupCount} />"
+        },
+        {
+          "line": 122,
           "text": "{showUpload && trip.sync_status === 'pending' ? <Icon name=\"cloud-upload-outline\" size={16} color=\"#ffffffaa\" /> : null}"
         }
       ]
@@ -3987,51 +3991,55 @@
           "text": "return t.status === 'completed' || phase === 'past';"
         },
         {
-          "line": 33,
+          "line": 36,
+          "text": "export function chipKind(t: TripLike & { trip_type?: string | null }, status: TripStatus): TripStatus | 'collection' {"
+        },
+        {
+          "line": 43,
           "text": "if (t.status === 'completed') return 'completed';"
         },
         {
-          "line": 34,
+          "line": 44,
           "text": "const phase = tripPhase(t.starts_on, t.ends_on, today);"
         },
         {
-          "line": 35,
+          "line": 45,
           "text": "if (phase === 'ongoing') return 'ongoing';"
         },
         {
-          "line": 36,
+          "line": 46,
           "text": "if (phase === 'past') return 'completed';"
         },
         {
-          "line": 91,
+          "line": 101,
           "text": "export function statusTrips<T extends DatedTrip>(trips: T[], status: TripStatus, today = new Date(), pins: string[] = []): T[] {"
         },
         {
-          "line": 93,
+          "line": 103,
           "text": "if (status === 'completed') return pinnedFirst(list.sort((a, b) => (b.ends_on ?? b.starts_on ?? '').localeCompare(a.ends_on ?? a.starts_on ?? '')), pins);"
         },
         {
-          "line": 109,
+          "line": 119,
           "text": "const status = tripStatus(t, today);"
         },
         {
-          "line": 112,
+          "line": 122,
           "text": "if (status === 'upcoming') {"
         },
         {
-          "line": 117,
+          "line": 127,
           "text": "if (status === 'ongoing') {"
         },
         {
-          "line": 127,
+          "line": 137,
           "text": "export type HomeTile<T> = { trip: T; status: TripStatus; count: number };"
         },
         {
-          "line": 153,
+          "line": 163,
           "text": "const tiles: HomeTile<T>[] = list.slice(0, own).map(t => ({ trip: t, status: s, count: 1 }));"
         },
         {
-          "line": 154,
+          "line": 164,
           "text": "if (folded[s]) tiles.push({ trip: list[own], status: s, count: folded[s] });"
         }
       ]
