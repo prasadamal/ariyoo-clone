@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { Button, IconButton, SegmentedButtons, Text } from 'react-native-paper';
+import { Button, Icon, SegmentedButtons, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import type { Destination } from '../../src/content/destinations';
@@ -152,8 +152,9 @@ export default function NewPostScreen() {
           {photos.map((p, i) => (
             <Pressable key={p.uri + i} onPress={() => setPhotos(photos.filter((_, j) => j !== i))} accessibilityLabel={`Remove photo ${i + 1}`}>
               <Image source={{ uri: p.uri }} style={{ width: 86, height: 86, borderRadius: 12 }} contentFit="cover" />
-              <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#000a', borderRadius: 10 }}>
-                <IconButton icon="close" size={12} iconColor="#fff" style={{ margin: 0 }} />
+              {/* A picture of an x, not a second button: the whole photo is the "Remove photo" button. */}
+              <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#000a', borderRadius: 10, padding: 4 }}>
+                <Icon source="close" size={12} color="#fff" />
               </View>
             </Pressable>
           ))}
@@ -164,7 +165,7 @@ export default function NewPostScreen() {
               accessibilityRole="button"
               accessibilityLabel="Add photos"
             >
-              <IconButton icon="camera-plus-outline" />
+              <Icon source="camera-plus-outline" size={24} color={colors.onSurfaceVariant} />
             </Pressable>
           ) : null}
         </View>
