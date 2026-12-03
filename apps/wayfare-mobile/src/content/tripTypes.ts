@@ -7,6 +7,8 @@ export const TRIP_TYPES: { value: string; label: string; icon: string }[] = [
   { value: 'pilgrimage', label: 'Pilgrimage', icon: 'meditation' },
   { value: 'wildlife', label: 'Wildlife', icon: 'paw' },
   { value: 'international', label: 'Abroad', icon: 'airplane' },
+  // Places you keep going to (food spots, theatres, cafés): its tile says Collection, not On Going or Coming Soon.
+  { value: 'collection', label: 'Collection', icon: 'bookmark-multiple-outline' },
 ];
 
 const BASE: Record<string, string[]> = {

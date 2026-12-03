@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyTripFilter, featuredTrips, homeTiles, pickNextUp, recentFirst, statusCounts, statusTrips, tileCount, tripStatus } from '../tripList';
+import { applyTripFilter, chipKind, featuredTrips, homeTiles, pickNextUp, recentFirst, statusCounts, statusTrips, tileCount, tripStatus } from '../tripList';
 
 const today = new Date('2026-11-22T10:00:00');
 const trip = (id: string, starts_on: string | null, ends_on: string | null = starts_on, status = 'active') => ({ id, starts_on, ends_on, status });
@@ -121,4 +121,19 @@ test('home tiles: nothing is grouped while every journey fits', () => {
   // Five finished journeys: two on their own, the other three share the last tile.
   const done = [1, 2, 3, 4, 5].map(i => t('c' + i, `2026-0${i}-01`, `2026-0${i}-03`));
   assert.deepEqual(homeTiles(done, 3, today).map(x => [x.trip.id, x.count]), [['c5', 1], ['c4', 1], ['c3', 3]]);
+});
+
+test('a Collection journey says Collection in place of On Going or Coming Soon; Completed stays; dates change nothing else', () => {
+  const col = (starts_on: string | null, status = 'active') => ({ ...trip('c', starts_on, starts_on ? '2026-11-25' : null), status, trip_type: 'collection' });
+  // No dates: still grouped as coming up, but its chip says Collection.
+  assert.equal(tripStatus(col(null), today), 'upcoming');
+  assert.equal(chipKind(col(null), tripStatus(col(null), today)), 'collection');
+  // On the road by its dates: still grouped as ongoing, chip says Collection.
+  assert.equal(tripStatus(col('2026-11-20'), today), 'ongoing');
+  assert.equal(chipKind(col('2026-11-20'), 'ongoing'), 'collection');
+  // Marked complete: Completed.
+  assert.equal(chipKind(col(null, 'completed'), 'completed'), 'completed');
+  // No dates alone never makes a collection.
+  const plain = { ...trip('p', null), trip_type: 'city' };
+  assert.equal(chipKind(plain, tripStatus(plain, today)), 'upcoming');
 });
