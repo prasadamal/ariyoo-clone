@@ -1,7 +1,10 @@
-# App Store Connect listing — Wayfare 2.0 (en-US)
+# App Store Connect listing — Wayfare 0.9 (en-US)
 
 ## Name
 Wayfare
+
+## Seller / developer name
+Amal Prasad. Apple shows the legal name on the developer account; "Ariyoo" needs a registered company first. The description still says "Wayfare is from Ariyoo."
 
 ## Subtitle (30 chars)
 Travel journal & trip buddies
@@ -34,20 +37,25 @@ STAY SAFE
 PRIVATE BY DEFAULT
 Your journal stays yours. Nothing is shared unless you post it, send a link or switch on a community feature. Block and report are always one tap away.
 
+Wayfare is from Ariyoo.
+
 ## Keywords
-travel,journal,trek,hiking,travel buddy,backpacking,road trip,GPS,itinerary,split expenses
+travel,journal,trek,hiking,diary,backpacking,road trip,GPS,itinerary,packing
 
 ## Category
-Primary: Travel · Secondary: Social Networking
+Primary: Travel · Secondary: Lifestyle
 
 ## Support URL
-https://github.com/prasadamal/ariyoo-clone
+https://ariyoo.app/support/
+
+## Marketing URL
+https://ariyoo.app/wayfare/
 
 ## Privacy policy URL
-https://ariyoo-docs.onrender.com/privacy/wayfare.html
+https://ariyoo.app/wayfare/privacy/
 
 ## License agreement
-Custom EULA → paste https://ariyoo-docs.onrender.com/privacy/wayfare-terms.html (contains the zero-tolerance UGC clause).
+Custom EULA → paste https://ariyoo.app/wayfare/terms/ (contains the zero-tolerance UGC clause).
 
 ## Age rating
 Expected 17+ (user-generated content, users can chat and meet) — see `DATA_SAFETY_AND_PRIVACY.md`.

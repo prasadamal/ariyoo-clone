@@ -17,6 +17,7 @@ import { useAppTheme } from '../../src/theme';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Screen } from '../../src/ui/Screen';
 import { SectionHeader } from '../../src/ui/SectionHeader';
+import { userMessage } from '../../src/lib/userMessage';
 
 function ProfileBody({ idParam }: { idParam: string }) {
   const { colors } = useAppTheme();
@@ -31,7 +32,7 @@ function ProfileBody({ idParam }: { idParam: string }) {
     try {
       setProfile(await getProfile(isUsername ? { username: idParam.slice(1) } : { id: idParam }));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not load profile');
+      toast(userMessage(e, 'Could not load profile'));
       setProfile(null);
     }
   }, [idParam, isUsername, toast]);
@@ -50,7 +51,7 @@ function ProfileBody({ idParam }: { idParam: string }) {
       const id = await startDirect(profile.id);
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not start a chat');
+      toast(userMessage(e, 'Could not start a chat'));
     }
   };
 
@@ -66,7 +67,7 @@ function ProfileBody({ idParam }: { idParam: string }) {
             toast(`${name} is blocked`);
             router.back();
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not block');
+            toast(userMessage(e, 'Could not block'));
           }
         },
       },

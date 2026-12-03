@@ -44,7 +44,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     name: 'Wayfare',
     slug: 'wayfare',
     owner: 'prasadaamals-team',
-    version: '2.0.0',
+    // Shown on Google Play as the version name. The build number (versionCode) is counted by EAS.
+    version: '0.9.0',
     // 'web' is for the local browser preview only (npm run web); the app itself ships to ios and android.
     platforms: ['ios', 'android', 'web'],
     orientation: 'portrait',
@@ -162,7 +163,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'expo-notifications',
         {
           icon: './assets/notification-icon.png',
-          color: '#c2410c',
+          color: '#6a01a3',
         },
       ],
       [
@@ -229,7 +230,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
             {
               name: 'WayfareActions',
               label: 'Wayfare quick actions',
-              description: 'Add moment, Moments, Notes and Record for the journey you are on',
+              description: process.env.EXPO_PUBLIC_WAYFARE_NOTES === '1' ? 'Add moment, Moments, Notes and Record for the journey you are on' : 'Add moment, Moments, Pack and Record for the journey you are on',
               minWidth: '250dp',
               minHeight: '110dp',
               targetCellWidth: 4,

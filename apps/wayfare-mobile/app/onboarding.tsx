@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { completeOnboarding } from '../src/lib/onboarding';
 import { Icon } from '../src/ui/Icon';
+import { FromAriyoo } from '../src/ui/FromAriyoo';
 
 /**
  * The welcome: three screens, each showing the real thing small, the way it looks in the app.
@@ -314,6 +315,7 @@ export default function OnboardingScreen() {
         >
           {last ? 'Get started' : 'Next'}
         </Button>
+        <FromAriyoo ink={INK} muted={BODY} style={{ marginTop: -4 }} />
       </View>
     </View>
   );

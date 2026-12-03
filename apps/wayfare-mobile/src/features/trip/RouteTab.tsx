@@ -18,6 +18,7 @@ import { ElevationChart } from '../../ui/ElevationChart';
 import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Icon } from '../../ui/Icon';
 import { mapAvailable, TripMap } from '../../ui/TripMap';
+import { userMessage } from '../../lib/userMessage';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
 
@@ -109,7 +110,7 @@ export function RouteTab({ trip, onChanged }: Props) {
       await load();
       onChanged();
     } catch (e) {
-      Alert.alert('Location', e instanceof Error ? e.message : 'Could not start recording');
+      Alert.alert('Location', userMessage(e, 'Could not start recording'));
     } finally {
       setBusy(false);
     }
@@ -130,7 +131,7 @@ export function RouteTab({ trip, onChanged }: Props) {
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/gpx+xml', dialogTitle: `${trip.title} route` });
       else await Share.share({ message: body.slice(0, 50_000), title: `${trip.title} route` });
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not export the route');
+      toast(userMessage(e, 'Could not export the route'));
     }
   };
 

@@ -35,6 +35,7 @@ import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
+import { userMessage } from '../../lib/userMessage';
 
 /** `everyday` is the private journal for ordinary days: no "Day n" counter, a daily prompt. */
 const DAYS_PER_PAGE = 30;
@@ -103,7 +104,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setTypedPlace(here);
       toast(here.verified ? `Added ${here.name ?? 'this place'} · verified` : `Added ${here.name ?? 'this place'} (the reading couldn\u2019t be verified)`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Couldn\u2019t find where you are');
+      toast(userMessage(e, 'Couldn\u2019t find where you are'));
     } finally {
       setPlaceBusy(false);
     }
@@ -330,7 +331,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       await load();
       onChanged();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save entry');
+      toast(userMessage(e, 'Could not save entry'));
     } finally {
       saveLock.current = false;
       setSavedPhotos(null);
@@ -376,7 +377,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         setPhotos(prev => [...prev, ...picked].slice(0, MAX_PHOTOS_PER_MOMENT));
       }
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add photos');
+      toast(userMessage(e, 'Could not add photos'));
     } finally {
       setAddingPhotos(false);
     }
@@ -390,7 +391,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setMediaKey(k => k + 1);
       onChanged();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add photos');
+      toast(userMessage(e, 'Could not add photos'));
     }
   };
 
@@ -429,7 +430,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       autoStop.current = null;
       await cancelVoiceRecording(recorder).catch(() => undefined);
       setRecording(false);
-      toast(e instanceof Error ? e.message : 'Could not record');
+      toast(userMessage(e, 'Could not record'));
     } finally {
       voiceLock.current = false;
       setVoiceBusy(false);

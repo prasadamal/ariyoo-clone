@@ -31,9 +31,12 @@ export function inviteLinkUrl(token: string) {
   return `${PAGES_BASE}/wayfare-invite/index.html?t=${encodeURIComponent(token)}`;
 }
 
-export const PRIVACY_URL = `${PAGES_BASE}/privacy/wayfare.html`;
-export const TERMS_URL = `${PAGES_BASE}/privacy/wayfare-terms.html`;
-export const SUPPORT_EMAIL = 'amalprasadappu@gmail.com';
+/** Wayfare's policies live on the Ariyoo website. */
+export const SITE_BASE = 'https://ariyoo.app';
+export const PRIVACY_URL = `${SITE_BASE}/wayfare/privacy/`;
+export const TERMS_URL = `${SITE_BASE}/wayfare/terms/`;
+export const DELETE_ACCOUNT_URL = `${SITE_BASE}/wayfare/delete-account/`;
+export const SUPPORT_EMAIL = 'support@ariyoo.app';
 
-export const APP_VERSION = Constants.expoConfig?.version ?? '2.0.0';
+export const APP_VERSION = Constants.expoConfig?.version ?? '0.9.0';
 

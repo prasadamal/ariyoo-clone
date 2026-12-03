@@ -18,6 +18,7 @@ import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { MediaThumb } from '../src/ui/MediaThumb';
 import { Screen } from '../src/ui/Screen';
+import { userMessage } from '../src/lib/userMessage';
 
 const STATUS_WORD = { ongoing: 'On the road', upcoming: 'Coming up', completed: 'Done' } as const;
 
@@ -88,7 +89,7 @@ export default function SharedIntoWayfare() {
         done(true);
       }
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save it. Try again.');
+      toast(userMessage(e, 'Could not save it. Try again.'));
     } finally {
       busy.current = false;
       setSaving(false);

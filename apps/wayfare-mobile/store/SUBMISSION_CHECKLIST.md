@@ -1,86 +1,87 @@
-# Wayfare — Play Store & App Store checklist
+# Wayfare 0.9 — Google Play submission (closed test first)
 
-Package / bundle: **`com.wayfare.app`** · App path: **`apps/wayfare-mobile`**
+Package **`com.wayfare.app`** · version **0.9.0** · developer name **Ariyoo** · contact
+**support@ariyoo.app** · website **https://ariyoo.app/wayfare/**
 
-Full dual-app guide: **[`docs/STORE_PUBLISHING_CHECKLIST.md`](../../../docs/STORE_PUBLISHING_CHECKLIST.md)** · **Your next steps:** [`docs/STORE_START_HERE.md`](../../../docs/STORE_START_HERE.md).
+A personal Play developer account must run a **closed test with at least 12 testers for 14 days in a
+row** before it can apply for production. So: closed test now, production after the 14 days.
 
-### Repo-ready
+## Ready in this repository
 
-- [x] `eas.json`, listings, Play assets, privacy HTML, data safety + review notes
-- [x] Supabase migrations + `supabase/README.md`
+| What | Where |
+| --- | --- |
+| Store listing text (name, short and full description, category) | `play-store-listing.md` |
+| 8 phone screenshots, 1080 × 1920 | `screenshots/` |
+| App icon 512 × 512 and feature graphic 1024 × 500 | `play-icon-512.png`, `feature-graphic.png` |
+| Privacy policy URL | https://ariyoo.app/wayfare/privacy/ |
+| Account deletion URL | https://ariyoo.app/wayfare/delete-account/ |
+| Data safety answers | `DATA_SAFETY_AND_PRIVACY.md` |
+| Reviewer notes and demo account | `APP_REVIEW_NOTES.md` (password: give it in Play Console only) |
+| Foreground-service (location) video | `fgs-location-video.mp4` in the `device-results` download of every APK build |
 
-## 1. Expo / EAS
+## Steps
 
+### 1. Check the package name is free (2 minutes)
+Open `https://play.google.com/store/apps/details?id=com.wayfare.app`. "We're sorry, the requested URL was
+not found" means it is free. If an app is there, stop and tell us: the name must change before the
+first upload, because it can never change afterwards.
+
+### 2. Build the release file (AAB)
 ```bash
 cd apps/wayfare-mobile
 npm ci
-npm i -g eas-cli
-eas login
-eas init
+npx eas-cli login            # the Expo account that owns the project (owner: prasadaamals-team)
+npx eas-cli build --platform android --profile production
 ```
+EAS creates the upload key the first time (answer **Yes** to "Generate a new Android Keystore").
+Download the `.aab` when the build finishes.
 
-- [ ] Paste the project id `eas init` prints into `easProjectId` in `app.config.ts` and commit
-- [ ] EAS environment variables (`production`, and `preview` for test builds), plain text or sensitive:
-  - `EXPO_PUBLIC_SUPABASE_URL`
-  - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-- [ ] Push: accept the iOS push key during the first build; Android `google-services.json` + FCM V1 key
-- Details for all three: [`EAS_SECRETS.md`](EAS_SECRETS.md)
+### 3. Create the app in Play Console
+Create app → name **Wayfare: Travel Journal** · language English (India) · **App** · **Free** ·
+tick the declarations.
 
-```bash
-npm run verify            # typecheck + unit tests
-eas env:pull --environment production   # writes .env.local with the production values
-npm run preflight         # stops if the build would ship without its backend or web viewers
-npm run build:android
-npm run build:ios
-npm run submit:android   # after service account configured
-npm run submit:ios
-```
+### 4. App content (Policy → App content)
+- Privacy policy → https://ariyoo.app/wayfare/privacy/
+- App access → "All or some functionality is restricted": no username or password (sign-in is with
+  Google, any account works); paste the notes from `APP_REVIEW_NOTES.md`
+- Ads → **No**
+- Content rating → questionnaire as in `DATA_SAFETY_AND_PRIVACY.md`
+- Target audience → **18 and over** only
+- Data safety → copy `DATA_SAFETY_AND_PRIVACY.md`; deletion URL https://ariyoo.app/wayfare/delete-account/
+- Financial features → "My app doesn't provide any financial features"
+- Health → no health features
+- Government app → No · News app → No
+- Foreground service permissions → **Location**: tick "user-initiated location sharing / tracking",
+  paste the description from `DATA_SAFETY_AND_PRIVACY.md`, and the unlisted YouTube link of
+  `fgs-location-video.mp4`
 
-## 2. Supabase (production)
+### 5. Store listing (Grow → Store presence → Main store listing)
+Paste from `play-store-listing.md`; upload the icon, feature graphic and the 8 screenshots.
+Category **Travel & Local**; email support@ariyoo.app; website https://ariyoo.app/wayfare/.
 
-- [ ] Apply **all** migrations in `supabase/migrations` in order (see `supabase/README.md`)
-- [ ] Buckets: `entry-media` + `chat-media` private, `avatars` + `post-media` public
-- [ ] Realtime publication includes `messages` and `notifications`
-- [ ] Deploy the `push` Edge Function + two Database Webhooks (notifications, messages)
-- [ ] Fill `docs/wayfare-config.js` (URL + anon key) so share and live links work on the web
-- [ ] Reviewer + buddy demo accounts and `supabase/scripts/reviewer_demo_seed.sql`
-- [ ] Someone owns the daily moderation review (`supabase/MODERATION.md`)
-- [ ] Email auth tested on a physical device (confirmation link opens the app)
+### 6. Closed test (Test and release → Testing → Closed testing)
+1. Create a track (for example "Friends"), choose **India** (and any other countries your testers are in).
+2. Testers → create an email list with at least 12 Gmail addresses (yours can be one of them).
+3. Create a release → upload the `.aab` → release notes "Wayfare 0.9, first test" → **Send for review**.
+4. Review usually takes a few days for a new app. When it is approved, copy the **opt-in link**
+   and send it to the testers. Each tester opens it, taps **Become a tester**, then installs from Play.
+5. Keep at least 12 testers opted in for 14 days in a row; ask them to open the app on several days.
 
-## 3. Google Play
+### 7. After the 14 days
+Dashboard → **Apply for production** → answer the questions about the test → production release.
 
-- [ ] App created with package `com.wayfare.app`
-- [ ] Listing: `store/play-store-listing.md`
-- [ ] Privacy policy HTTPS URL (draft: `store/PRIVACY_POLICY.md`)
-- [ ] Data safety + foreground-service (location) declaration: `store/DATA_SAFETY_AND_PRIVACY.md`
-  (no background-location or photo-permission declarations: those permissions are not requested)
-- [ ] Target API: Expo SDK 57 builds target Android 16 / API 36, which Play requires for new apps
-  and updates since 31 Aug 2026; iOS builds use Xcode 26 on EAS (required since 28 Apr 2026)
-- [ ] Content rating questionnaire (users interact / share location)
-- [ ] AAB from EAS production → Internal → Production
-- [ ] `store/google-play-service-account.json` for `eas submit` (gitignored; copy from Ariyoo `.example` pattern)
+## Before you press "Send for review"
 
-## 4. Apple App Store (no Mac for compile)
+- [ ] Package name checked (step 1)
+- [ ] Google sign-in consent screen is **In production** (Google Cloud console → Google Auth
+      platform → Audience). In "Testing", only listed test users can sign in with Google.
+- [ ] Email sign-up sends its confirmation email (Supabase → Authentication → Emails → SMTP:
+      Supabase's built-in sender only reaches your own team's addresses)
+- [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test
+- [ ] The foreground-service video is on YouTube as **Unlisted**
 
-- [ ] Developer Program + App ID `com.wayfare.app`
-- [ ] App Store Connect app record
-- [ ] `eas.json` submit.ios: `appleId`, `ascAppId`, `appleTeamId`
-- [ ] Listing: `store/app-store-listing.md`
-- [ ] App Privacy labels per `store/DATA_SAFETY_AND_PRIVACY.md`
-- [ ] Custom EULA = Terms of Use URL; age rating questionnaire (expect 17+)
-- [ ] TestFlight → App Review with demo credentials
+## Later
 
-## 5. Device QA
-
-- [ ] Offline trip + journal + budget + packing
-- [ ] Sign in + Sync now (all entity types)
-- [ ] Photo attach + sync
-- [ ] GPS record + GeoJSON export
-
-## Costs
-
-| Item | Cost |
-| --- | --- |
-| Google Play | $25 once |
-| Apple Developer | $99/year |
-| Supabase / EAS | Free tier for MVP |
+- Push notifications from the server need Firebase (`google-services.json`, see `EAS_SECRETS.md`).
+  Wayfare 0.9 only uses reminders set on the phone, which work without it.
+- iPhone: `app-store-listing.md`, after Android is live.

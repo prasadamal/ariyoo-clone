@@ -26,6 +26,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
 import { SectionHeader } from '../../src/ui/SectionHeader';
+import { userMessage } from '../../src/lib/userMessage';
 
 function Fact({ icon, label, value }: { icon: string; label: string; value: string }) {
   const { colors } = useAppTheme();
@@ -73,7 +74,7 @@ export default function PlaceScreen() {
       refreshInbox();
       router.push(`/chat/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not join room');
+      toast(userMessage(e, 'Could not join room'));
     }
   };
 

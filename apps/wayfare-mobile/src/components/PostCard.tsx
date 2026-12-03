@@ -17,6 +17,7 @@ import { Pill } from '../ui/Pill';
 import { RouteSparkline } from '../ui/RouteSparkline';
 import { TierBadge } from '../ui/TierBadge';
 import { ReportDialog } from './ReportDialog';
+import { userMessage } from '../lib/userMessage';
 
 type Props = {
   post: FeedPost;
@@ -44,7 +45,7 @@ export function PostCard({ post, onChanged, onDeleted, onBlocked, showCommentsLi
       await setLiked(post.id, liked);
     } catch (e) {
       onChanged?.(post);
-      toast(e instanceof Error ? e.message : 'Could not update like');
+      toast(userMessage(e, 'Could not update like'));
     }
   };
 
@@ -60,7 +61,7 @@ export function PostCard({ post, onChanged, onDeleted, onBlocked, showCommentsLi
             onDeleted?.(post.id);
             toast('Post deleted');
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not delete');
+            toast(userMessage(e, 'Could not delete'));
           }
         },
       },
@@ -78,7 +79,7 @@ export function PostCard({ post, onChanged, onDeleted, onBlocked, showCommentsLi
             onBlocked?.(post.user_id);
             toast(`${name} is blocked`);
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not block');
+            toast(userMessage(e, 'Could not block'));
           }
         },
       },

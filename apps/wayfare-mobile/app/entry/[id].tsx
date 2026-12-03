@@ -8,6 +8,7 @@ import { useToast } from '../../src/context/ToastContext';
 import { deleteEntry, getEntry, upsertEntry, type LocalEntry } from '../../src/lib/localDb';
 import { useAppTheme } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
+import { userMessage } from '../../src/lib/userMessage';
 
 export default function EditEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,7 +47,7 @@ export default function EditEntryScreen() {
       });
       router.back();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save');
+      toast(userMessage(e, 'Could not save'));
     } finally {
       setBusy(false);
     }

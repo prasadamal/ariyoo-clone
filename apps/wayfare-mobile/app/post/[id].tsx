@@ -13,6 +13,7 @@ import type { FeedPost, PostComment } from '../../src/social/types';
 import { useAppTheme } from '../../src/theme';
 import { Avatar } from '../../src/ui/Avatar';
 import { EmptyState } from '../../src/ui/EmptyState';
+import { userMessage } from '../../src/lib/userMessage';
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +34,7 @@ export default function PostScreen() {
       setComments(c);
     } catch (e) {
       setPost(null);
-      toast(e instanceof Error ? e.message : 'Could not load post');
+      toast(userMessage(e, 'Could not load post'));
     }
   }, [postId, toast]);
 
@@ -49,7 +50,7 @@ export default function PostScreen() {
       setDraft('');
       await load();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not comment');
+      toast(userMessage(e, 'Could not comment'));
     } finally {
       setSending(false);
     }
@@ -69,7 +70,7 @@ export default function PostScreen() {
                   await deleteComment(c.id);
                   await load();
                 } catch (e) {
-                  toast(e instanceof Error ? e.message : 'Could not delete');
+                  toast(userMessage(e, 'Could not delete'));
                 }
               },
             },

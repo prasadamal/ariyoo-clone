@@ -1,0 +1,42 @@
+# Ariyoo website (ariyoo.app)
+
+Plain HTML and one stylesheet, in Wayfare's look: no framework, no build step, no JavaScript, no
+cookies and nothing loaded from other sites. Hosted on Render (static site `ariyoo-website`, deploys
+from `main`), with the domain on Cloudflare.
+
+## Pages
+
+| Address | File | What it is |
+| --- | --- | --- |
+| `/` | `index.html` | Ariyoo: Wayfare (December 2026), TwoTickets (early 2027), Ariyoo (2027), about us |
+| `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
+| `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
+| `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
+| `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
+| `/support/` | `support/index.html` | Contact, questions, Grievance Officer |
+| `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms |
+| | `404.html` | Not found |
+
+`apps.html`, `company.html`, `careers.html`, `press.html`, `contact.html`, `trust.html` and `legal.html`
+only forward old links to the new pages. The old Wayfare policy pages on `ariyoo-docs.onrender.com`
+forward here too.
+
+The header and footer are repeated in each page. If you change a menu link or the email address
+(support@ariyoo.app), change it in every page (search and replace works well). When a policy
+changes, update its effective date and tell users in the app.
+
+| | |
+| --- | --- |
+| `css/site.css` | All styles: Wayfare's purple, lavender and stone colours, light and dark |
+| `assets/wayfare/` | Real app screenshots (from the demo account) |
+| `assets/brand/` | Ariyoo, Wayfare and TwoTickets marks |
+| `assets/og-image.png` | The picture shown when a link is shared |
+
+## Preview and checks
+
+```bash
+node tools/serve.mjs                 # http://localhost:4000
+node --test tests/unit.test.mjs      # every page's structure, contact address, no outside requests
+node tools/check-links.mjs           # every local link and image exists
+node tests/e2e.mjs                   # full browser test (needs Playwright and the preview server)
+```

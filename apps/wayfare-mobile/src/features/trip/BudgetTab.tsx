@@ -23,6 +23,7 @@ import { getUpiIds, MY_UPI, setUpiId } from '../../lib/upiIds';
 import { useToast } from '../../context/ToastContext';
 import { CREW_ENABLED } from '../../lib/features';
 import { categoryIcon, categoryLabel, EXPENSE_CATEGORIES, noteAfterCategoryPick } from '../../lib/expenseCategories';
+import { userMessage } from '../../lib/userMessage';
 
 /** How a person shows on a chip or row: "You" for yourself, otherwise just a first name. */
 const personLabel = (name: string) => (name === ME ? 'You' : firstName(name));
@@ -172,7 +173,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       setFormOpen(false);
       void track('expense_added');
     } catch (e) {
-      upiToast(e instanceof Error ? e.message : 'Could not save the expense. Try again.');
+      upiToast(userMessage(e, 'Could not save the expense. Try again.'));
       return;
     } finally {
       adding.current = false;

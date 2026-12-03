@@ -1,6 +1,6 @@
 # Google Play Data safety — Wayfare first release (Android)
 
-Answers mirror the privacy policy (`docs/privacy/wayfare.html`, effective 24 November 2026).
+Answers mirror the privacy policy (https://ariyoo.app/wayfare/privacy/, source `apps/corporate-web/wayfare/privacy/index.html`).
 Re-check them whenever a feature changes. Community features (feed, chat, nearby, trip
 matching) are switched off in this release, so they are not declared.
 
@@ -10,7 +10,7 @@ matching) are switched off in this release, so they are not declared.
 - **Is all user data encrypted in transit?** Yes (HTTPS only).
 - **Do you provide a way for users to request that their data be deleted?** Yes: in the app
   (You → Settings → Delete account) and on the web.
-- **Delete account URL:** `https://ariyoo-docs.onrender.com/privacy/wayfare-delete-account.html`
+- **Delete account URL:** `https://ariyoo.app/wayfare/delete-account/`
 - **Is data shared with third parties?** No. Supabase, Expo, Open-Meteo and OpenFreeMap process
   data on our behalf (service providers), which Play does not count as sharing.
 
@@ -46,8 +46,9 @@ For every row: **collected, not shared; processed ephemerally: No; data is encry
   Description: "When the user taps Start recording on a journey's Route tab, or starts a
   live-location link, Wayfare keeps recording location with the screen off. A notification is
   shown the whole time and the user can stop it from the app at any time."
-  Video (30–60 s, unlisted YouTube link): open a journey → Route → Start recording → lock the
-  phone and show the notification → unlock → Stop recording.
+  Video (unlisted YouTube link): open a journey → Route → Start recording → home screen with the
+  notification showing → screen off and on → back in the app → Stop recording. The device checks
+  record exactly this on every APK build: `fgs-location-video.mp4` in the `device-results` download.
 
 ## Content rating (IARC questionnaire)
 
@@ -72,7 +73,7 @@ For every row: **collected, not shared; processed ephemerally: No; data is encry
   is measured, and nothing is personalised. Answer that the app has no health features; if the
   form asks about health or medical *information* content, tick the closest
   "medical reference / education" option rather than leaving it out.
-- App access: give reviewers a demo account (see `APP_REVIEW_NOTES.md`).
+- App access: reviewers sign in with any Google account (see `APP_REVIEW_NOTES.md`).
 
 ## Export compliance
 

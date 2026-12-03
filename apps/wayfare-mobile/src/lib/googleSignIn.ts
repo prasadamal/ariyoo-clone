@@ -12,16 +12,20 @@ export function googleRedirectUrl() {
   return Platform.OS === 'web' ? `${globalThis.location?.origin ?? ''}/auth-callback` : Linking.createURL('auth-callback');
 }
 
-/** Whether "Continue with Google" is switched on for this Wayfare server. */
+/**
+ * Whether "Continue with Google" is switched on for this Wayfare server. Offline (or the server not
+ * answering) is not "switched off": that throws, so the person is told to check their connection.
+ */
 export async function googleSignInAvailable(): Promise<boolean> {
   if (!supabaseUrl) return false;
+  let body: { external?: { google?: boolean } } | null;
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } });
-    const body = await res.json();
-    return body?.external?.google === true;
+    body = await res.json();
   } catch {
-    return false;
+    throw new Error('Network request failed');
   }
+  return body?.external?.google === true;
 }
 
 /** Turns what Google/Supabase put on the return link into a signed-in session. */
@@ -49,7 +53,7 @@ export async function finishGoogleSignIn(url: string): Promise<'signed-in' | 'no
  */
 export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
   if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
-  if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't switched on yet. Use your email for now.");
+  if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't available right now. Please try again later, or tap Just journal for now.");
   const redirectTo = googleRedirectUrl();
   if (Platform.OS === 'web') {
     const { error } = await oauthClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });

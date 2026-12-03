@@ -12,6 +12,7 @@ import { useAppTheme } from '../../theme';
 import { ChipSelect } from '../../ui/ChipSelect';
 import { Icon } from '../../ui/Icon';
 import { SectionHeader } from '../../ui/SectionHeader';
+import { userMessage } from '../../lib/userMessage';
 
 export function TipsSection({ placeKey, placeName }: { placeKey: string; placeName: string }) {
   const { colors } = useAppTheme();
@@ -38,7 +39,7 @@ export function TipsSection({ placeKey, placeName }: { placeKey: string; placeNa
     try {
       await setTipVote(t.id, next);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not vote');
+      toast(userMessage(e, 'Could not vote'));
       load();
     }
   };
@@ -52,7 +53,7 @@ export function TipsSection({ placeKey, placeName }: { placeKey: string; placeNa
       toast('Thanks for helping fellow travellers 🙏');
       load();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add tip');
+      toast(userMessage(e, 'Could not add tip'));
     } finally {
       setBusy(false);
     }

@@ -31,6 +31,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
 import { SectionHeader } from '../../src/ui/SectionHeader';
+import { userMessage } from '../../src/lib/userMessage';
 
 function BoardDetail({ id }: { id: string }) {
   const { colors } = useAppTheme();
@@ -50,7 +51,7 @@ function BoardDetail({ id }: { id: string }) {
       setPost(p);
       if (p && p.user_id === user?.id) setRequests(await requestsForPost(p.id));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not load');
+      toast(userMessage(e, 'Could not load'));
       setPost(null);
     }
   }, [id, user?.id, toast]);
@@ -77,7 +78,7 @@ function BoardDetail({ id }: { id: string }) {
       if (success) toast(success);
       await load();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Something went wrong');
+      toast(userMessage(e, 'Something went wrong'));
     } finally {
       setBusy(false);
     }

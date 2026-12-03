@@ -6,6 +6,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { useAppTheme } from '../src/theme';
 import { Notice } from '../src/ui/Notice';
 import { Screen } from '../src/ui/Screen';
+import { userMessage } from '../src/lib/userMessage';
 
 export default function ForgotPasswordScreen() {
   const { sendPasswordReset } = useAuth();
@@ -20,7 +21,7 @@ export default function ForgotPasswordScreen() {
       await sendPasswordReset(email.trim());
       setState('sent');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send reset email');
+      setError(userMessage(e, 'Could not send reset email'));
       setState('error');
     }
   };

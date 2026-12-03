@@ -3,7 +3,7 @@ import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type Dia
 import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
@@ -30,6 +30,9 @@ import { getUpiIds, MY_UPI, setUpiId } from '../src/lib/upiIds';
 import { packingNudgesEnabled, setPackingNudgesEnabled } from '../src/lib/packingReminders';
 import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
+import { FromAriyoo } from '../src/ui/FromAriyoo';
+import { userMessage } from '../src/lib/userMessage';
+import { openLink } from '../src/lib/openLink';
 
 function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: string; title: string; body: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const { colors } = useAppTheme();
@@ -72,7 +75,7 @@ export default function SettingsScreen() {
       if (next.on) toast(`Reminder set for ${hourLabel(next.hour)} every day`);
     } catch (e) {
       setReminder(before);
-      toast(e instanceof Error ? e.message : 'Could not set the reminder');
+      toast(userMessage(e, 'Could not set the reminder'));
     }
   };
   const { user, profile, offlineMode, guest, signOut, refreshProfile } = useAuth();
@@ -94,13 +97,13 @@ export default function SettingsScreen() {
       await updateMyProfile(patch);
       await refreshProfile();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save');
+      toast(userMessage(e, 'Could not save'));
     }
   };
 
   const togglePush = async (on: boolean) => {
     if (on) {
-      const r = await enablePush().catch(e => ({ ok: false, message: e instanceof Error ? e.message : 'Could not enable' }));
+      const r = await enablePush().catch(e => ({ ok: false, message: userMessage(e, 'Could not enable') }));
       toast(r.message);
       setPush(r.ok ? 'on' : 'off');
     } else {
@@ -119,7 +122,7 @@ export default function SettingsScreen() {
 
   const signOutKeep = async () => {
     try { await forgetPushToken(); await signOut(); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not sign out. Retry.'); }
+    catch (e) { toast(userMessage(e, 'Could not sign out. Retry.')); }
   };
 
   // Removing journals is only offered once a backup is verified; otherwise "keep" is the safe choice
@@ -132,7 +135,7 @@ export default function SettingsScreen() {
   const signOutAndWipe = async () => {
     setSignOutBusy(true);
     try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not sign out and clear this device. Retry.'); }
+    catch (e) { toast(userMessage(e, 'Could not sign out and clear this device. Retry.')); }
     finally { setSignOutBusy(false); }
   };
   const signOutDialog = (
@@ -177,7 +180,7 @@ export default function SettingsScreen() {
       Alert.alert('Account deleted', 'Your Wayfare account, its cloud journals, photos and voice notes have been permanently deleted.');
       // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } catch (e) {
-      Alert.alert('Account not deleted yet', e instanceof Error ? e.message : 'Could not delete the account. Check your connection and try again.');
+      Alert.alert('Account not deleted yet', userMessage(e, 'Could not delete the account. Check your connection and try again.'));
     } finally {
       setDeleting(false);
     }
@@ -195,7 +198,7 @@ export default function SettingsScreen() {
             await wipeDevice();
             toast('Removed from this phone');
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not remove this device’s journals. Retry.');
+            toast(userMessage(e, 'Could not remove this device’s journals. Retry.'));
           }
         },
       },
@@ -305,7 +308,7 @@ export default function SettingsScreen() {
             await setPackingNudgesEnabled(on, journeysOnly(await listTrips()));
             setPackNudges(on);
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not change packing reminders');
+            toast(userMessage(e, 'Could not change packing reminders'));
           }
         }}
       />
@@ -349,13 +352,13 @@ export default function SettingsScreen() {
       </Button>
 
       <SectionHeader title="About" />
-      <Button icon="file-document-outline" style={{ alignSelf: 'flex-start' }} onPress={() => Linking.openURL(PRIVACY_URL)}>
+      <Button icon="file-document-outline" style={{ alignSelf: 'flex-start' }} onPress={() => openLink(PRIVACY_URL)}>
         Privacy policy
       </Button>
-      <Button icon="scale-balance" style={{ alignSelf: 'flex-start' }} onPress={() => Linking.openURL(TERMS_URL)}>
+      <Button icon="scale-balance" style={{ alignSelf: 'flex-start' }} onPress={() => openLink(TERMS_URL)}>
         Terms of use
       </Button>
-      <Button icon="email-outline" style={{ alignSelf: 'flex-start' }} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Wayfare%20support`)}>
+      <Button icon="email-outline" style={{ alignSelf: 'flex-start' }} onPress={() => openLink(`mailto:${SUPPORT_EMAIL}?subject=Wayfare%20support`)}>
         Contact support
       </Button>
 
@@ -372,7 +375,8 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 24, textAlign: 'center' }}>Wayfare {APP_VERSION} · com.wayfare.app</Text>
+      <FromAriyoo style={{ marginTop: 24 }} />
+      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {APP_VERSION} · com.wayfare.app</Text>
 
       <Portal>
         <Dialog visible={deleteOpen} onDismiss={() => !deleting && setDeleteOpen(false)}>

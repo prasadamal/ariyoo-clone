@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { feedPage } from './feed';
 import type { FeedMode, FeedPost } from './types';
+import { userMessage } from '../lib/userMessage';
 
 const PAGE = 20;
 
@@ -38,7 +39,7 @@ export function useFeed(mode: FeedMode, opts: { placeKey?: string | null; userId
         setError(null);
       } catch (e) {
         if (gen !== generation.current) return;
-        setError(e instanceof Error ? e.message : 'Could not load the feed');
+        setError(userMessage(e, 'Could not load the feed'));
       } finally {
         if (gen !== generation.current) return;
         inflight.current = false;

@@ -2,17 +2,13 @@ appId: com.wayfare.app
 name: Sign up account B from the sign-in screen (no app reset)
 ---
 - extendedWaitUntil:
-    visible: "Use email instead|New account"
+    visible: "Continue with Google|New account"
     timeout: 60000
-- runFlow:
-    when:
-      visible: "Use email instead"
-    commands:
-      - scrollUntilVisible:
-          element: "Use email instead"
-          direction: DOWN
-          timeout: 15000
-      - tapOn: "Use email instead"
+# The email form opens only from this link (the screen itself shows Google only).
+- openLink: "wayfare://login?email=1"
+- extendedWaitUntil:
+    visible: "New account"
+    timeout: 30000
 - scrollUntilVisible:
     element: "New account"
     direction: DOWN
@@ -45,6 +41,13 @@ name: Sign up account B from the sign-in screen (no app reset)
     direction: DOWN
     timeout: 10000
 - tapOn: "Your username:.*"
+# The box can sit under the keyboard (the form opens below a header): scroll to it first. (No
+# hideKeyboard: if the keyboard is already closed, Android treats that as Back.)
+- scrollUntilVisible:
+    element:
+      id: "username"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: "username"
 - eraseText: 30

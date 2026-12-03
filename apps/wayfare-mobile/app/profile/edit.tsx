@@ -20,6 +20,7 @@ import { Screen } from '../../src/ui/Screen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../../src/ui/Icon';
 import { SOCIAL_ENABLED } from '../../src/lib/features';
+import { userMessage } from '../../src/lib/userMessage';
 
 export default function EditProfileScreen() {
   const { colors } = useAppTheme();
@@ -114,7 +115,7 @@ export default function EditProfileScreen() {
       toast('Profile updated');
       router.back();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not save profile');
+      toast(userMessage(e, 'Could not save profile'));
     } finally {
       setBusy(false);
     }

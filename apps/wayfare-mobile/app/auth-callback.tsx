@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { finishGoogleSignIn } from '../src/lib/googleSignIn';
 import { useAppTheme } from '../src/theme';
+import { userMessage } from '../src/lib/userMessage';
 
 /** Coming back from Google (web, or when Android opens the return link as a new screen). */
 export default function AuthCallback() {
@@ -18,7 +19,7 @@ export default function AuthCallback() {
     // rebuilt for the new account crashed Android before).
     finishGoogleSignIn(here)
       .then(r => r === 'none' && router.replace('/login'))
-      .catch(e => setError(e instanceof Error ? e.message : 'Google sign-in did not finish. Try again.'));
+      .catch(e => setError(userMessage(e, 'Google sign-in did not finish. Try again.')));
   }, [url]);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: colors.background }}>

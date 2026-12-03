@@ -6,6 +6,7 @@ import { syncAll, type SyncResult } from '../lib/sync';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
 import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
+import { userMessage } from '../lib/userMessage';
 
 type Ctx = {
   phase: SyncState['phase'];
@@ -53,7 +54,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         }
         return result;
       } catch (e) {
-        dispatch({ type: 'failed', scope, request, error: e instanceof Error ? e.message : 'Sync failed' });
+        dispatch({ type: 'failed', scope, request, error: userMessage(e, 'Sync failed') });
         return null;
       } finally {
         if (inFlight.current?.request === request) inFlight.current = null;

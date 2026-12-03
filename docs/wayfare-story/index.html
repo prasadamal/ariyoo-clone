@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Wayfare journey</title>
+  <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <meta name="description" content="A travel journey shared from Wayfare." />
   <meta name="robots" content="noindex" />
   <!-- Only this site, Supabase and Google Fonts: no other scripts, images or connections. -->
@@ -43,6 +45,7 @@
 </head>
 <body>
   <header class="hero" id="hero">
+    <img class="wf-logo" src="../wayfare-mark-white.png" width="56" height="31" alt="Wayfare" style="display:block;margin-bottom:.6rem" />
     <span class="eyebrow" id="eyebrow">A Wayfare journey</span>
     <h1 id="title">Opening the journey…</h1>
     <div class="sub" id="sub"></div>
@@ -56,8 +59,13 @@
     </div>
     <p class="report">
       Something here shouldn’t be public, or is about you without your consent?
-      <a id="report" href="mailto:amalprasadappu@gmail.com?subject=Report%20a%20Wayfare%20story">Report this page</a>.
+      <a id="report" href="mailto:support@ariyoo.app?subject=Report%20a%20Wayfare%20story">Report this page</a>.
       Intimate images or impersonation are taken down within 2 hours.
+    </p>
+    <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
+      <span aria-hidden="true">from</span>
+      <span aria-hidden="true" style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line,#e5e5ea)"><img src="../ariyoo-logo.png" width="16" height="16" alt="" /></span>
+      <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
     </p>
   </main>
   <script src="../wayfare-config.js"></script>
@@ -77,7 +85,7 @@
       if (share) {
         const subject = 'Report a Wayfare story: ' + share.slice(0, 64);
         const body = 'Link: ' + location.href + '\n\nWhat is wrong (for example: my photo or private details, harassment, illegal content):\n';
-        $('report').href = 'mailto:amalprasadappu@gmail.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        $('report').href = 'mailto:support@ariyoo.app?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       }
       if (share.length < 8) return fail('The link looks incomplete. Ask for it again.');
 

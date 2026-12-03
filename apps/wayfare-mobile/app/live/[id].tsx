@@ -1,6 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { timeAgo, timeAgoPhrase } from '../../src/lib/format';
 import { fetchLiveShare, type LiveShareView } from '../../src/lib/liveShare';
@@ -10,6 +9,7 @@ import { EmptyState } from '../../src/ui/EmptyState';
 import { Notice } from '../../src/ui/Notice';
 import { Screen } from '../../src/ui/Screen';
 import { mapAvailable, TripMap } from '../../src/ui/TripMap';
+import { openLink } from '../../src/lib/openLink';
 
 export default function LiveViewerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,7 +47,7 @@ export default function LiveViewerScreen() {
         <Text style={{ color: colors.muted, marginTop: 12 }}>Waiting for the first position…</Text>
       )}
       {hasFix ? (
-        <Button mode="contained" icon="map-search-outline" style={{ marginTop: 12 }} onPress={() => Linking.openURL(mapsLink(data.latitude as number, data.longitude as number))}>
+        <Button mode="contained" icon="map-search-outline" style={{ marginTop: 12 }} onPress={() => openLink(mapsLink(data.latitude as number, data.longitude as number))}>
           Open in Maps
         </Button>
       ) : null}

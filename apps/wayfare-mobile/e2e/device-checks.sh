@@ -198,6 +198,28 @@ flow live-stop-online 17-live-stop-online.yaml
 expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
 sleep 3
 expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
+
+# ---- Play Console video (Foreground service: location). Records the screen while a journey's
+# route is started, the phone goes to the home screen with the notification showing, the screen
+# turns off and on, and the route is stopped in the app. Saved as fgs-location-video.mp4. ----
+adb shell rm -f /sdcard/fgs.mp4 > /dev/null 2>&1
+adb shell screenrecord --bit-rate 6000000 --time-limit 170 /sdcard/fgs.mp4 > /dev/null 2>&1 &
+sleep 2
+flow fgs-video-start 20-fgs-video-start.yaml
+sleep 4
+adb shell input keyevent KEYCODE_HOME; sleep 3
+adb shell cmd statusbar expand-notifications; sleep 7
+adb shell cmd statusbar collapse; sleep 2
+adb shell input keyevent KEYCODE_SLEEP; sleep 5
+adb shell input keyevent KEYCODE_WAKEUP; sleep 3
+adb shell cmd statusbar expand-notifications; sleep 5
+adb shell cmd statusbar collapse; sleep 2
+expect "Route keeps recording with the app in the background and the screen off" "$(locsvc running)" running
+flow fgs-video-stop 21-fgs-video-stop.yaml
+sleep 3
+expect "Recording stopped from the app" "$(locsvc stopped)" stopped
+adb shell pkill -INT screenrecord > /dev/null 2>&1; sleep 4
+if adb pull /sdcard/fgs.mp4 "$OUT/fgs-location-video.mp4" > /dev/null 2>&1; then say "- Play Console location video saved: fgs-location-video.mp4"; else say "- Play Console location video: not recorded (screen recording unavailable)"; fi
 # Start the next checks from the home screen (Android would otherwise reopen the Safety page).
 adb shell am force-stop $PKG
 
