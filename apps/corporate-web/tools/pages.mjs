@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
-const SKIP = new Set(['node_modules', 'tests', 'tools', 'assets', 'css']);
+// gangs/ is a self-contained game bundle (own scripts and CDN loads), not a site page.
+const SKIP = new Set(['node_modules', 'tests', 'tools', 'assets', 'css', 'gangs']);
 export function htmlPages(dir = '') {
   return readdirSync(join(root, dir)).flatMap(name => {
     const rel = dir ? `${dir}/${name}` : name;
