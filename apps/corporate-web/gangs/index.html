@@ -5166,7 +5166,7 @@ function civLook(){const f=Math.random()<.45,r=Math.random;
    VEHICLES
    ===================================================================== */
 const HEAVY=new Set(['bus','lorry','goods','tanker','tipper','container','tempo']),TRUCKS=new Set(['lorry','goods','tanker','tipper','container','tempo']);
-const CARK={tanker:{len:66,wid:24,max:110,accel:62,turn:1.5,hp:280},tipper:{len:54,wid:24,max:112,accel:72,turn:1.7,hp:260},container:{len:80,wid:24,max:105,accel:55,turn:1.3,hp:300},van:{len:40,wid:20,max:140,accel:120,turn:2.6,hp:110},tempo:{len:50,wid:22,max:130,accel:100,turn:2.3,hp:140},lorry:{len:62,wid:24,max:118,accel:70,turn:1.6,hp:260},car:{len:46,wid:22,max:165,accel:150,turn:2.7,hp:100},amby:{len:50,wid:24,max:135,accel:105,turn:2.3,hp:120},
+const CARK={tanker:{len:88,wid:30,max:110,accel:46,turn:1.15,hp:320},tipper:{len:70,wid:28,max:112,accel:54,turn:1.3,hp:280},container:{len:106,wid:32,max:105,accel:40,turn:1.0,hp:360},van:{len:40,wid:20,max:140,accel:120,turn:2.6,hp:110},tempo:{len:58,wid:25,max:130,accel:88,turn:2.0,hp:160},lorry:{len:80,wid:29,max:118,accel:54,turn:1.3,hp:300},car:{len:46,wid:22,max:165,accel:150,turn:2.7,hp:100},amby:{len:50,wid:24,max:135,accel:105,turn:2.3,hp:120},
   auto:{len:32,wid:20,max:112,accel:130,turn:3.2,hp:60},bus:{len:88,wid:28,max:118,accel:80,turn:1.7,hp:260},
   police:{len:48,wid:23,max:188,accel:190,turn:2.9,hp:160},suv:{len:52,wid:25,max:160,accel:140,turn:2.5,hp:170},
   bike:{len:32,wid:13,max:150,accel:190,turn:3.6,hp:35},goods:{len:50,wid:22,max:120,accel:100,turn:2.2,hp:180},minibus:{len:56,wid:24,max:130,accel:105,turn:2.2,hp:170},ambulance:{len:50,wid:24,max:170,accel:150,turn:2.5,hp:160},hatch:{len:40,wid:21,max:155,accel:155,turn:2.9,hp:90},jeep:{len:44,wid:23,max:145,accel:130,turn:2.6,hp:150}};
@@ -5213,7 +5213,7 @@ function hornPlay(w){const c=w&&w.player&&w.player.car;hornStart(hornIdx(c));hor
 function drivePlayerLike(c){return c.driver==='player'||c.driver==='taxi';}
 const DMODES=[{n:'ECO',kmh:48,lock:.82,wob:0,acc:1,tag:'stable'},{n:'CITY',kmh:69,lock:1,wob:0,acc:1.15,tag:'balanced'},{n:'SPORT',kmh:120,lock:1.25,wob:.3,acc:1.8,tag:'fast · loose'}];
 function dmIdx(){const v=progress&&progress.dmode;return v>=0&&v<=2?v:1;}
-function modeK(c,rain){const M=DMODES[dmIdx()],wet=rain>.25,key=c.kind+':'+dmIdx()+(wet?'w':'');if(c._Km===key)return c._K2;const B=CARK[c.kind];c._Km=key;c._K2=Object.assign({},B,{max:wet?B.max*1.9:Math.min(M.kmh/.55,B.max*1.9),accel:Math.max(B.accel,105)*(wet?Math.max(M.acc,1.4):M.acc)});return c._K2;}
+function modeK(c,rain){const M=DMODES[dmIdx()],wet=rain>.25,key=c.kind+':'+dmIdx()+(wet?'w':'');if(c._Km===key)return c._K2;const B=CARK[c.kind];c._Km=key;c._K2=Object.assign({},B,{max:wet?B.max*1.9:Math.min(M.kmh/.55,B.max*1.9),accel:(HEAVY.has(c.kind)?B.accel*1.7:Math.max(B.accel,105))*(wet?Math.max(M.acc,1.4):M.acc)});return c._K2;}
 function driveCar(w,c,thr,st,dt){
   const K=drivePlayerLike(c)?modeK(c,w.rain||0):c.boost?(c._K&&c._Kb===c.boost?c._K:(c._Kb=c.boost,c._K=Object.assign({},CARK[c.kind],{max:CARK[c.kind].max*c.boost,accel:CARK[c.kind].accel*(1+(c.boost-1)*.6)}))):CARK[c.kind];if(c.wreck){thr=0;st=0;}
   if(c.steerA===undefined){c.steerA=0;c.gear=1;c.rpm=.2;c.flat=0;}
@@ -5236,7 +5236,7 @@ function driveCar(w,c,thr,st,dt){
   if(carHitsMap(w,c,nx,ny,c.angle)){
     if(!carHitsMap(w,c,nx,c.y,c.angle)){c.x=nx;c.speed*=Math.pow(.25,dt);}
     else if(!carHitsMap(w,c,c.x,ny,c.angle)){c.y=ny;c.speed*=Math.pow(.25,dt);}
-    else{const imp=Math.abs(c.speed);if(imp>120){damageCar(w,c,imp*.07);sparks(w,c.x+ca*c.len/2,c.y+sa*c.len/2,6);if(c===w.player.car)sfx('crash',.6);w.shake=Math.max(w.shake,imp/60);}c.speed*=-.3;}
+    else{const imp=Math.abs(c.speed);if(c.driver==='player'&&imp>50)reckFine(w,Math.min(700,imp*1.3),'smashed into property','wall');if(imp>120){damageCar(w,c,imp*.07);sparks(w,c.x+ca*c.len/2,c.y+sa*c.len/2,6);if(c===w.player.car)sfx('crash',.6);w.shake=Math.max(w.shake,imp/60);}c.speed*=-.3;}
   }else{c.x=nx;c.y=ny;}
   c.da=c.angle;
 }
@@ -5616,7 +5616,7 @@ function carCollisions(w,dt){
         if(wa){a.x-=nx*o*wa/ws;a.y-=ny*o*wa/ws;}if(wb){b.x+=nx*o*wb/ws;b.y+=ny*o*wb/ws;}
         if((a===P.car&&b.convoy)||(b===P.car&&a.convoy)){const t=a===P.car?b:a,pc=P.car,vx=Math.cos(pc.angle)*pc.speed-Math.cos(t.angle)*t.speed,vy=Math.sin(pc.angle)*pc.speed-Math.sin(t.angle)*t.speed,sgn=t===b?1:-1,imp=Math.max(0,(vx*nx+vy*ny)*sgn);convoyRam(w,t,imp+Math.abs(pc.speed-t.speed)*.25);}
         if(rel>90&&(a.hitCd||0)<=0){damageCar(w,a,rel*.06);damageCar(w,b,rel*.06);sparks(w,(ca.x+cb.x)/2,(ca.y+cb.y)/2,5);a.hitCd=.4;
-          if(a===P.car||b===P.car){sfx('crash',.7);if(rel>100)dlgPlay('react');w.shake=Math.max(w.shake,rel/70);const o2=a===P.car?b:a;if(o2.kind==='police'&&w.wanted<3&&o2.driver)addWanted(w,0);}}
+          if(a===P.car||b===P.car){sfx('crash',.7);if(rel>40)reckFine(w,Math.min(900,rel*1.6),'hit a vehicle','veh');if(rel>100)dlgPlay('react');w.shake=Math.max(w.shake,rel/70);const o2=a===P.car?b:a;if(o2.kind==='police'&&w.wanted<3&&o2.driver)addWanted(w,0);}}
         if(aDyn)a.speed*=.92;if(bDyn)b.speed*=.92;}}}
     if(a.hitCd>0)a.hitCd-=dt;}
   // cars vs actors
@@ -5624,7 +5624,7 @@ function carCollisions(w,dt){
     for(const a of w.actors){if(a.hidden)continue;if(Math.abs(a.x-c.x)>70||Math.abs(a.y-c.y)>70)continue;
       for(const cc of carCircles(c)){const dx=a.x-cc.x,dy=a.y-cc.y,d=Math.hypot(dx,dy),o=cc.r+a.r-d;if(o>0&&d>0){
         if(spd>75&&c.driver&&!a.down&&a!==P&&a.team!=='ally'&&a.team!=='vip'&&!a.surrender){
-          a.down=true;a.hp=0;a.downT=0;a.moving=false;sparks(w,a.x,a.y,4);if(c===P.car){w.shake=Math.max(w.shake,2);if(a.team==='civ'){quip(w,a,pick(Math.random()<.5?MAL_CIV:QUIPS_CIV));witnessCrime(w,a);habBump('roadkill');habQuip(w,'roadkill');if(w.mission.civHurt)w.mission.civHurt(w,a);}w.mission.onDown&&w.mission.onDown(w,a);}c.speed*=.85;}
+          a.down=true;a.hp=0;a.downT=0;a.moving=false;sparks(w,a.x,a.y,4);if(c===P.car){w.shake=Math.max(w.shake,2);reckFine(w,a.team==='civ'?500:200,'hit a person','ped');if(a.team==='civ'){quip(w,a,pick(Math.random()<.5?MAL_CIV:QUIPS_CIV));witnessCrime(w,a);habBump('roadkill');habQuip(w,'roadkill');if(w.mission.civHurt)w.mission.civHurt(w,a);}w.mission.onDown&&w.mission.onDown(w,a);}c.speed*=.85;}
         else if(a===P&&spd>25&&c.driver&&(P.carHitCd||0)<=0){P.carHitCd=.6;const dm=clamp(spd*.2,5,45)*(c.kind==='bike'?.6:c.kind==='bus'?1.4:1),an=Math.atan2(a.y-c.y,a.x-c.x);hitActor(w,P,dm);moveActor(w,P,Math.cos(an)*14,Math.sin(an)*14);(w.floaters=w.floaters||[]).push({x:P.x,y:P.y-20,t:.7,s:'OUCH',c:'#ff6a5a'});if(!P.say)P.say={text:pick(['My knee!','Watch the road, machane!','Insurance? Never heard of it.','Honk louder next time!']),t:1.8};}
         else if(a.team==='ally'&&spd>25&&c.driver&&w.t-(a.carHitT||-9)>.6){a.carHitT=w.t;hitActor(w,a,clamp(spd*.2,5,40));if(!a.say)a.say={text:pick(['Aiyo!','Hey! I am on your side!','Ten stars for aim, zero for manners.']),t:1.6};}
         if(!a.down){a.x+=dx/d*o;a.y+=dy/d*o;if(circleHits(w,a.x,a.y,a.r)){a.x-=dx/d*o;a.y-=dy/d*o;}}}}}}
@@ -7187,7 +7187,9 @@ function gunModel(key,L,u,fm){const g=new THREE.Group(),pis=key==='pistol'||key=
 
 /* NFS-style guide: a glowing arrow ribbon along the planned route */
 let ROUTE_TEX=null;
-function dvRoute(w){const P=w.player;let path=w.waypoint?navRoute(w):null;
+function dvBay(w){const j=w.ojob,st=j&&j.kind==='multi'&&j.steps[j.i];const on=!!(st&&st.act==='park');if(!DV.bay||DV.bay.parent!==DV.dyn){DV.bay=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}));DV.bay.rotation.x=-Math.PI/2;DV.bay.renderOrder=3;DV.dyn.add(DV.bay);}
+  DV.bay.visible=on;if(!on)return;DV.bay.position.set(st.pos[0]*T,1.8,st.pos[1]*T);DV.bay.scale.set(st.bay[0],st.bay[1],1);DV.bay.rotation.z=-(st.ang||0);DV.bay.material.color.set(st.ok?0x3cff78:0xffffff);}
+function dvRoute(w){const P=w.player;try{dvBay(w);}catch(e){}let path=w.waypoint?navRoute(w):null;
   if(!DV.route||DV.route.parent!==DV.dyn){if(!ROUTE_TEX){const c=document.createElement('canvas');c.width=64;c.height=64;const g=c.getContext('2d');g.fillStyle='rgba(40,170,255,.35)';g.fillRect(0,0,64,64);g.fillStyle='rgba(220,245,255,.95)';g.beginPath();g.moveTo(14,10);g.lineTo(44,32);g.lineTo(14,54);g.lineTo(24,32);g.closePath();g.fill();ROUTE_TEX=new THREE.CanvasTexture(c);ROUTE_TEX.wrapS=ROUTE_TEX.wrapT=THREE.RepeatWrapping;}
     DV.route=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({map:ROUTE_TEX,transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide}));DV.route.frustumCulled=false;DV.route.renderOrder=2;DV.dyn.add(DV.route);DV.routeKey=null;}
   if(!path||path.length<2){DV.route.visible=false;return;}DV.route.visible=true;ROUTE_TEX.offset.x=-(w.t*1.6)%1;
@@ -9424,6 +9426,8 @@ function ojobStart(w,j){const P=w.player;w.ojob=j;w.navCache=null;if(j.kind!=='c
     toast(w,P.car?'Pick up the passenger at '+j.tn:'Get a car, then pick up the passenger at '+j.tn);}}
 /* ---- open-world jobs: a chain of steps (pick up / drop / stick posters), a timer, sometimes an ambush ---- */
 const MULTI_JOBS=[
+ {id:'parkcar',title:'Valet parking',sub:'Park the owner\'s SUV in the marked bay at Vyttila hub. Straight and slow, no bumps',pay:1800,vehicle:'suv',car:true,careful:true,time:400,steps:[{at:'Vyttila hub',act:'park',ang:0,bay:[78,42],label:'PARK IN THE BAY'}]},
+ {id:'parktruck',tier:1,title:'Godown bay parking',sub:'Reverse the container truck into the bay at Edappally godown. Big truck, tight bay',pay:4600,vehicle:'container',car:true,careful:true,time:600,steps:[{at:'Edappally godown',act:'park',ang:0,bay:[150,60],label:'PARK THE TRUCK'}]},
  {id:'vip',tier:2,title:'VIP driver',sub:'Drive a VIP from the hospital to Vyttila hub. No scratches',pay:2500,time:170,car:true,careful:true,steps:[{at:'the hospital',act:'pick',label:'PICK UP THE VIP'},{at:'Vyttila hub',act:'drop',label:'DROP THE VIP'}]},
  {id:'bodyguard',tier:2,title:'Bodyguard for an actor',sub:'Walk beside the star from Market lane to Kadavanthra. Fans and goons everywhere',pay:1800,time:150,steps:[{at:'Market lane',act:'pick',label:'JOIN THE STAR'},{at:'Kadavanthra',act:'drop',label:'SEE HIM TO THE SHOOT',ambush:4}]},
  {id:'flood',title:'Flood rescue',sub:'Pick up 3 stranded families and take them to the relief camp at the police station',pay:3000,time:230,car:true,steps:[{at:'Marine Drive',act:'pick',label:'FAMILY 1'},{at:'Market lane',act:'pick',label:'FAMILY 2'},{at:'the tea stall',act:'pick',label:'FAMILY 3'},{at:'the police station',act:'drop',label:'RELIEF CAMP'}]},
@@ -9446,9 +9450,10 @@ const MULTI_JOBS=[
 ];
 function multiPlace(w,name){const p=JOB_PLACES.find(q=>q[0]===name);if(!p)return [w.player.x/T+2,w.player.y/T];const s=freeSpot(w,p[1],p[2]);const r=roadNear(w,s[0],s[1]);return Math.hypot(r[0]-s[0],r[1]-s[1])<16?r:s;}
 function multiStart(w,t){const j={kind:'multi',id:t.id,title:t.title,pay:t.pay,car:!!t.car,careful:!!t.careful,i:0,end:w.t+t.time,steps:t.steps.map(s=>Object.assign({},s,{pos:multiPlace(w,s.at)})),hp0:null};
-  if(j.car){const P=w.player;const rn=roadNear(w,P.x/T,P.y/T)||[P.x/T+2,P.y/T];const c=makeCar(t.id==='recovery'?'car':t.id==='ambulance'?'ambulance':'suv',rn[0]*T,rn[1]*T,0,pick(['#f2f2f2','#1d2b4a','#2d4a2a']));c.paid=true;w.cars.push(c);j.car=c;j.hp0=c.hp;}
+  if(j.car){const P=w.player;const rn=roadNear(w,P.x/T,P.y/T)||[P.x/T+2,P.y/T];const c=makeCar(t.vehicle||(t.id==='recovery'?'car':t.id==='ambulance'?'ambulance':'suv'),rn[0]*T,rn[1]*T,0,pick(['#f2f2f2','#1d2b4a','#2d4a2a']));c.paid=true;w.cars.push(c);j.car=c;j.hp0=c.hp;}
   w.ojob=j;w.navCache=null;w.ojob.txt=t.title;multiPlaceStep(w,j);toast(w,t.title+': '+t.sub);}
 function multiPlaceStep(w,j){const s=j.steps[j.i];if(!s)return;if(s.ambush&&!s.spawned){s.spawned=1;for(let k=0;k<s.ambush;k++){const a=Math.random()*6.283,x=s.pos[0]+Math.cos(a)*9,y=s.pos[1]+Math.sin(a)*9;addActor(w,{team:'enemy',ai:'goon',name:'Goon',look:k%2?LK.goon2:LK.goon,x:x*T,y:y*T,angle:0,hp:110,maxhp:110,gun:true,dmg:7,spread:.17,rate:1.3,sight:9*T,active:true,state:'combat',r:9});}toast(w,'Goons are waiting for the star! Keep him alive');sfx('alert');}w.waypoint={x:s.pos[0],y:s.pos[1],name:s.label};w.navCache=null;j.tx=s.pos[0];j.ty=s.pos[1];
+  if(s.act==='park'){j.it=null;return;}
   j.it=null;const it={x:s.pos[0]*T,y:s.pos[1]*T,r:s.act==='stick'?44:96,car:!j.car?false:s.act!=='stick',ojobI:true,label:s.label,on:()=>w.ojob===j&&j.steps[j.i]===s&&(!j.car||s.act==='stick'||(!!w.player.car&&w.player.car===j.car&&Math.abs(w.player.car.speed)<45)||(!!w.player.car&&Math.abs(w.player.car.speed)<45)),fn:()=>multiAdvance(w,j)};
   if(j.car&&s.act!=='stick')it.car=true;w.interacts.push(it);j.it=it;
 }
@@ -9461,7 +9466,12 @@ function multiAdvance(w,j){const s=j.steps[j.i];if(!s)return;
   multiPlaceStep(w,j);toast(w,'Next: '+j.steps[j.i].label);}
 function multiTick(w,j){
   if(j.careful&&j.car&&j.car.hp!=null&&j.hp0&&j.car.hp<j.hp0*.5){ojobFail(w,'the VIP is shaken, car too damaged');return;}
-  if(j.car&&j.car.wreck){ojobFail(w,'the car was wrecked');return;}}
+  if(j.car&&j.car.wreck){ojobFail(w,'the car was wrecked');return;}
+  const st=j.steps[j.i];if(st&&st.act==='park'&&!st.parking){const c=w.player.car;if(c&&c===j.car){const bx=st.pos[0]*T,by=st.pos[1]*T,ca=Math.cos(st.ang||0),sa=Math.sin(st.ang||0),dx=c.x-bx,dy=c.y-by,lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca,da=Math.abs(angDiff(c.angle,st.ang||0)),al=Math.min(da,Math.abs(Math.PI-da));
+    const inBay=Math.abs(lx)<st.bay[0]/2-c.len/2+14&&Math.abs(ly)<st.bay[1]/2-c.wid/2+8;st.ok=inBay&&al<.32;st.near=Math.hypot(dx,dy)<c.len;
+    if(st.ok&&Math.abs(c.speed)<7){st.parking=true;actionAnim(w,'PARKING IT','2'*1,'🅿️',()=>{const sp=j.steps[j.i];if(sp===st)multiAdvance(w,j);});}}}}
+function drawBay(w){const j=w.ojob;if(!j||j.kind!=='multi')return;const st=j.steps[j.i];if(!st||st.act!=='park'||G.state!=='play'||w.view3d)return;const ca=Math.cos(st.ang||0),sa=Math.sin(st.ang||0),hx=st.bay[0]/2,hy=st.bay[1]/2,bx=st.pos[0]*T,by=st.pos[1]*T;
+  const pts=[[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]].map(([x,y])=>w2s(w,bx+x*ca-y*sa,by+x*sa+y*ca));if(pts.some(q=>!q))return;ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.fillStyle=st.ok?'rgba(60,220,100,.35)':'rgba(255,255,255,.18)';ctx.fill();ctx.strokeStyle=st.ok?'#4cff7a':'#fff';ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.stroke();ctx.restore();}
 function ojobTick(w){const j=w.ojob;if(!j)return;
   if(j.kind==='multi'){multiTick(w,j);return;}
   if(j.kind==='courier'){}
@@ -9469,7 +9479,7 @@ function ojobTick(w){const j=w.ojob;if(!j)return;
 function roadNear(w,x,y){if(w.map.rg){const N=w.map.rg.nodes;let bi=-1,bd=900;for(let i=0;i<N.length;i++){const d=(N[i][0]-x)**2+(N[i][1]-y)**2;if(d<bd){bd=d;bi=i;}}return bi>=0?[N[bi][0],N[bi][1]]:null;}for(let r=1;r<14;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const tx=Math.floor(x)+dx,ty=Math.floor(y)+dy;if(w.map.get(tx,ty)===TL.ROAD&&w.map.get(tx+1,ty)===TL.ROAD&&w.map.get(tx,ty+1)===TL.ROAD)return [tx+.5,ty+.5];}return null;}
 const TRUCK_CARGO=['rice sacks','cement bags','bananas','timber','fish boxes','coir rolls','tea chests','spices'];
 function truckTake(w,d,own){if(w.ojob){toast(w,'Finish your current job first');return;}const P=w.player;let c=own;
-  if(!c){const rn=roadNear(w,P.x/T,P.y/T);const yd=rn?{x:rn[0],y:rn[1]}:(w.yard||{x:22.5,y:66.5});c=makeCar('lorry',yd.x*T,yd.y*T,Math.PI/2,'#e2721f');c.paid=true;w.cars.push(c);}
+  if(!c){const rn=roadNear(w,P.x/T,P.y/T);const yd=rn?{x:rn[0],y:rn[1]}:(w.yard||{x:22.5,y:66.5});c=makeCar((d.pay||0)<3200?'tempo':(d.pay||0)<8500?'lorry':'container',yd.x*T,yd.y*T,Math.PI/2,pick(['#e2721f','#1f6fb2','#2d7a3a']));c.paid=true;w.cars.push(c);toast(w,((d.pay||0)<3200?'Small job, small truck':(d.pay||0)<8500?'Medium job, lorry':'Big job, big container truck')+'. Mind the corners');}
   const same=!d.world||d.world===w.worldKey,dp=same?(d.key?(w.dropKeys||{})[d.key]:[d.x,d.y]):null,p=dp?freeSpot(w,dp[0],dp[1]):[0,0];const pk=d.pick?(()=>{const s=freeSpot(w,d.pick.x,d.pick.y);return {n:d.pick.n,x:s[0],y:s[1]};})():pickPlace(w,6);{const sn=q=>{const r=roadNear(w,q[0],q[1]);return r&&Math.hypot(r[0]-q[0],r[1]-q[1])<16?r:q;};if(dp){const q=sn(p);p[0]=q[0];p[1]=q[1];}const q2=sn([pk.x,pk.y]);pk.x=q2[0];pk.y=q2[1];}const cargo=d.cargo||pick(TRUCK_CARGO);
   w.lorryJob={name:d.n,pay:d.pay,lorry:c,dx:p[0],dy:p[1],stage:'load',pn:pk.n,px:pk.x,py:pk.y,cargo,loadT:0,end:w.t+Math.min(3600,Math.max(120,70+(d.dist?d.dist/4.2:(Math.hypot(pk.x-P.x/T,pk.y-P.y/T)+Math.hypot((dp?p[0]:pk.x)-pk.x,(dp?p[1]:pk.y)-pk.y))/(w.worldKey==='nh'?3.6:3)))),dest:{world:d.world||w.worldKey,key:d.key,x:d.x,y:d.y}};w.waypoint={x:pk.x,y:pk.y,name:'Load '+cargo+' · '+pk.n};w.navCache=null;
   w.interacts.push({x:pk.x*T,y:pk.y*T,r:96,car:true,lorryDrop:true,label:'LOAD '+cargo.toUpperCase(),on:()=>!!w.lorryJob&&w.lorryJob.stage==='load'&&!w.lorryJob.loading&&Math.hypot(w.lorryJob.lorry.x-pk.x*T,w.lorryJob.lorry.y-pk.y*T)<170,fn:()=>{w.lorryJob.loading=true;w.lorryJob.loadT=0;w.lorryJob.loadS=w.t;actionAnim(w,'LOADING '+String(cargo).toUpperCase(),3,'📦',null,{free:1});toast(w,'Loading '+cargo+'… stay stopped');sfx('pick');}});
@@ -9488,7 +9498,7 @@ function truckDeliver(w){const j=w.lorryJob;if(!j)return;if(!w._dgo){if(!w.act)a
   {w.jobsDone=(w.jobsDone||0)+1;w.hauled=true;const pay=Math.round(j.pay*(1+.12*wealthTier(bestCash()).i)/10)*10;addCash(w,pay);toast(w,'Delivered to '+j.name+'. Rs '+pay+' paid');}sfx('cash',.6);
   const i=w.cars.indexOf(c);if(i>=0)w.cars.splice(i,1);
   w.interacts=w.interacts.filter(it=>!it.lorryDrop);w.lorryJob=null;w.waypoint=null;}
-function truckTick(w){document.body.classList.toggle('openw',!!w.openWorld);try{actTick(w);}catch(e){}try{debtTick(w);}catch(e){}try{ojobTick(w);}catch(e){}try{autoNH(w);}catch(e){}try{fuelTick(w);}catch(e){}try{teamTick(w);}catch(e){}try{manaTick(w);}catch(e){}try{stationTick(w);}catch(e){}try{turfTick(w);}catch(e){}try{tierWatch(w);}catch(e){}try{kochiEvents(w);}catch(e){}try{nhTick(w);}catch(e){}try{autoJobTick(w);}catch(e){}
+function truckTick(w){document.body.classList.toggle('openw',!!w.openWorld);try{actTick(w);}catch(e){}try{debtTick(w);}catch(e){}try{offRoadTick(w,Math.min(.1,Math.max(0,w.t-(w.orT==null?w.t:w.orT))));w.orT=w.t;}catch(e){}try{ojobTick(w);}catch(e){}try{autoNH(w);}catch(e){}try{fuelTick(w);}catch(e){}try{teamTick(w);}catch(e){}try{manaTick(w);}catch(e){}try{stationTick(w);}catch(e){}try{turfTick(w);}catch(e){}try{tierWatch(w);}catch(e){}try{kochiEvents(w);}catch(e){}try{nhTick(w);}catch(e){}try{autoJobTick(w);}catch(e){}
   {const pc=w.player.car;if(pc!==w.lastCarT){w.lastCarT=pc;if(pc&&TRUCKS.has(pc.kind)&&!w.lorryJob&&!w.ojob&&w.openWorld&&G.state==='play')setTimeout(()=>{if(W_===w&&w.player.car===pc&&!w.lorryJob&&G.state==='play')lorryBoard(w,pc);},350);}}
   const j=w.lorryJob;if(!j)return;const c=j.lorry;
 
@@ -9957,6 +9967,14 @@ function debtTick(w){if(!w.openWorld||G.state!=='play')return;const c=progress.c
   if(w.t<w.debtT||mine.length>=2)return;w.debtT=w.t+50;const an=Math.random()*6.28;let n=0;
   for(let k=0;k<3;k++){const x=P.x/T+Math.cos(an+k*.4)*13,y=P.y/T+Math.sin(an+k*.4)*13;if(x<2||y<2||x>w.map.w-2||y>w.map.h-2)continue;const g=spawnFoe(w,{x,y,name:'Loan shark',hp:130,dmg:6,tag:'debt',sight:16});if(g){g.stageTag='debt';n++;}}
   if(n)toast(w,'Loan sharks! Pay back or fight them off');}
+/* reckless driving costs money */
+function reckFine(w,amt,why,key){if(!w||!w.openWorld)return;const k='rk_'+(key||why);if((w[k]||-9)>w.t-1.4)return;w[k]=w.t;const c=w.player.car,mul=c&&['lorry','container','tanker','tipper'].includes(c.kind)?1.5:1;amt=Math.max(10,Math.round(amt*mul/10)*10);addCash(w,-amt);w.recklessTotal=(w.recklessTotal||0)+amt;
+  (w.floaters=w.floaters||[]).push({x:w.player.x,y:w.player.y-30,t:1.2,s:'-₹'+amt,c:'#ff5a4a'});toast(w,'Reckless: -₹'+amt+' ('+why+')');sfx('alert',.35);}
+const ROADLESS=new Set([TL.GRASS,TL.DIRT,TL.SAND,TL.BUSH,TL.FIELD,TL.LAWN,TL.FOREST,TL.STREAM]);
+function offRoadTick(w,dt){const c=w.player.car;if(!c||c.driver!=='player'||Math.abs(c.speed)<45||w.act){w.offT=0;return;}let off=false;const m=w.map;
+  if(m.nhD){const D=m.nhD,pi=nhIdx(w,c.x/T,c.y/T),q=D[pi],lat=Math.abs((c.x/T-q[0])*(-q[3])+(c.y/T-q[1])*q[2]);const t=m.get(Math.floor(c.x/T),Math.floor(c.y/T));off=lat>6.4&&(t===TL.GRASS||t===TL.DIRT||t===TL.FIELD||t===TL.BUSH||t===TL.LAWN);}
+  else off=ROADLESS.has(m.get(Math.floor(c.x/T),Math.floor(c.y/T)));
+  if(off){w.offT=(w.offT||0)+dt;if(w.offT>1.5){w.offT=0;reckFine(w,60,'driving off the road','off');}}else w.offT=0;}
 function restShop(w,go){if(!go){viaAct(w,'TEA AND A REST','☕',()=>restShop(w,true));return;}const P=w.player,c=P.car;P.hp=P.maxhp;if(c){c.hp=Math.min(c.maxhp,c.hp+(c.maxhp-c.hp)*.0);}
   if((progress.cash||0)>=20){addCash(w,-20);}
   progress.owSave={world:w.worldKey==='nh'?'nh':'kochi',x:Math.round(P.x/T*10)/10,y:Math.round(P.y/T*10)/10,a:Math.round((c?c.angle:(P.angle||0))*100)/100,car:c?{kind:c.kind,color:c.color,hp:c.hp,fuel:c.fuel,speed:0}:null,clock:w.clock,name:w.worldKey==='nh'?'highway rest stop':'Kochi rest stop',t:Date.now()};saveProgress();
@@ -10489,7 +10507,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(input.whee
     if(G.state==='cine')updateCine(dt);
     if(AU.beds&&(G.state==='menu'||G.state==='pause'||G.state==='shop'||G.state==='arcade'||G.state==='fail'||G.state==='done'))audioQuiet();else if(AU.beds&&G.state!=='play')AU.beds.eng.eg.gain.setTargetAtTime(0,AU.ctx.currentTime,.1);
     if(W_&&G.state==='play'){try{truckTick(W_);}catch(e){}}
-    if(W_&&G.state!=='menu'){render(W_,dt);drawHUD(W_);drawDuel(W_);drawStory(W_);drawStory2(W_);try{drawNav(W_);}catch(e){}try{drawJobMarks(W_);}catch(e){}try{drawStationOverlay(W_);}catch(e){}try{drawTunnel2D(W_);}catch(e){}try{drawWeatherFX(W_);}catch(e){}try{drawManaFX(W_);}catch(e){}try{drawTeamFX(W_);}catch(e){}try{drawAct(W_);}catch(e){}try{mpTick(W_,dt);drawMP(W_);}catch(e){}try{drawStickHint(W_);}catch(e){}try{drawSwimHUD(W_);}catch(e){}}else drawMenuBG(now/1000);
+    if(W_&&G.state!=='menu'){render(W_,dt);drawHUD(W_);drawDuel(W_);drawStory(W_);drawStory2(W_);try{drawNav(W_);}catch(e){}try{drawJobMarks(W_);}catch(e){}try{drawStationOverlay(W_);}catch(e){}try{drawTunnel2D(W_);}catch(e){}try{drawWeatherFX(W_);}catch(e){}try{drawManaFX(W_);}catch(e){}try{drawTeamFX(W_);}catch(e){}try{drawAct(W_);drawBay(W_);}catch(e){}try{mpTick(W_,dt);drawMP(W_);}catch(e){}try{drawStickHint(W_);}catch(e){}try{drawSwimHUD(W_);}catch(e){}}else drawMenuBG(now/1000);
   }catch(err){console.error(err);G.errors=(G.errors||0)+1;G.lastError=String(err&&err.stack||err);}
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
@@ -10497,7 +10515,7 @@ requestAnimationFrame(loop);
 function addGuns(){Object.assign(GUNS,{uzi:{name:'Uzi',real:'Spray and pray. Fast, wild, short range',dmg:11,rate:.06,spread:.26,range:5.5*T,burst:8,gap:.9,life:.3,snd:'smg'},ak:{name:'AK Rifle',real:'Heavy bursts, good at range',dmg:26,rate:.12,spread:.14,range:10*T,burst:5,gap:1,life:.5,snd:'smg'},dbl:{name:'Double Barrel',real:'Two shells, one very bad day',dmg:30,rate:1.5,spread:.36,range:4.2*T,pellets:9,life:.2,snd:'boom'},m416:{name:'M416',real:'Rajan\'s rifle. Steady, accurate bursts',dmg:20,rate:.1,spread:.055,range:11*T,burst:6,gap:.7,life:.45,snd:'smg'},sniper:{name:'Sniper',real:'One shot, one problem solved',dmg:140,rate:2.4,spread:.004,range:18*T,life:1,snd:'crack'}});
   Object.assign(AMMO,{uzi:150,ak:120,dbl:10,sniper:10,m416:180});const base=GUN_PRICE.rifle||3000;Object.assign(GUN_PRICE,{m416:Math.round(base*1.3),uzi:Math.round(base*.7),dbl:Math.round(base*.75),ak:Math.round(base*1.2),sniper:Math.round(base*1.6)});for(const k of ['uzi','dbl','ak','m416','sniper'])if(!GUN_ORDER.includes(k))GUN_ORDER.push(k);}
 try{addGuns();}catch(e){console.error(e);}
-window.__pandavas={boardHeli,actionAnim,hornStart,hornStop,HORNS,onKill,gunModel,w2s,shoot,restShop,owContinue,spawnPolice,dmSet:v=>{progress.dmode=v;},dmIdx,DMODES,driveCar,peekTick,dailyBonus,teamSwitch,teamHack,teamRegroup,skillFor,restSkip,abyAttempt,manaEnter,manaFeast,camSwipe,STORY,nhWeather,nhWorldExtras,hwStatus:()=>({kad:Object.keys(KAD).filter(k=>k.startsWith('hw_')).length,lib:Object.keys(KA.lib).filter(k=>k.startsWith('hw_')).length}),pre:()=>({nh:!!NH_PRE,kochi:!!KOCHI_PRE}),GUN_ORDER,fuelUp,repairCar,fuelTick,nhBus,addPumps,multiStart,MULTI_JOBS,wealthTier,stTicket,stEntryGate,stExitGate,stBoard,stCanBoard,stExitCity,metroEnter,STN_CH,vmapBuild,jobTargets,contourLoops,worldGo,buildNH,lorryOffers,truckBoard,truckTake,truckDeliver,truckTick,routeTo,navRoute,openMap,closeMap,KA,KAD,kaInit,FKD,renderShop,busScene,metroScene,boatScene,jankarScene,moveActor,circleHits,setupTransit,transitGo,transitAsk,OUTFITS,applyOutfit,GUNS,RB,personKind,rbFor,makeCar,buildCar3D,SK,skInit,buildSkinned,dv:()=>DV,cinematic,jackyScene,bilalScene,partyScene,G,SLOW,TH,thLive,thPlay,cinematic,complete,toMenu,toggleSnd,showScreen,LK,progress,buildPerson3D,setTouch,UI,AU,DL,dlgPlay,sfx,speak,hab:HAB,rb:spawnRoadblock,start:startMission,story:startStory,mu:()=>MU,world:()=>W_,step:(n,dt=1/60)=>{for(let i=0;i<n;i++){if(G.state==='play'&&W_)update(W_,dt);}if(W_){render(W_,dt);drawHUD(W_);}},advance:()=>{if(G.state==='cine')endCine();else advanceDialog();},cine:()=>CN.a,keys,input,TL,T};
+window.__pandavas={MULTI_JOBS,multiStart,boardHeli,actionAnim,hornStart,hornStop,HORNS,onKill,gunModel,w2s,shoot,restShop,owContinue,spawnPolice,dmSet:v=>{progress.dmode=v;},dmIdx,DMODES,driveCar,peekTick,dailyBonus,teamSwitch,teamHack,teamRegroup,skillFor,restSkip,abyAttempt,manaEnter,manaFeast,camSwipe,STORY,nhWeather,nhWorldExtras,hwStatus:()=>({kad:Object.keys(KAD).filter(k=>k.startsWith('hw_')).length,lib:Object.keys(KA.lib).filter(k=>k.startsWith('hw_')).length}),pre:()=>({nh:!!NH_PRE,kochi:!!KOCHI_PRE}),GUN_ORDER,fuelUp,repairCar,fuelTick,nhBus,addPumps,multiStart,MULTI_JOBS,wealthTier,stTicket,stEntryGate,stExitGate,stBoard,stCanBoard,stExitCity,metroEnter,STN_CH,vmapBuild,jobTargets,contourLoops,worldGo,buildNH,lorryOffers,truckBoard,truckTake,truckDeliver,truckTick,routeTo,navRoute,openMap,closeMap,KA,KAD,kaInit,FKD,renderShop,busScene,metroScene,boatScene,jankarScene,moveActor,circleHits,setupTransit,transitGo,transitAsk,OUTFITS,applyOutfit,GUNS,RB,personKind,rbFor,makeCar,buildCar3D,SK,skInit,buildSkinned,dv:()=>DV,cinematic,jackyScene,bilalScene,partyScene,G,SLOW,TH,thLive,thPlay,cinematic,complete,toMenu,toggleSnd,showScreen,LK,progress,buildPerson3D,setTouch,UI,AU,DL,dlgPlay,sfx,speak,hab:HAB,rb:spawnRoadblock,start:startMission,story:startStory,mu:()=>MU,world:()=>W_,step:(n,dt=1/60)=>{for(let i=0;i<n;i++){if(G.state==='play'&&W_)update(W_,dt);}if(W_){render(W_,dt);drawHUD(W_);}},advance:()=>{if(G.state==='cine')endCine();else advanceDialog();},cine:()=>CN.a,keys,input,TL,T};
 })();
 </script>
 
