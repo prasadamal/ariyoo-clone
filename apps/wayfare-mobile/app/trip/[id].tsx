@@ -29,6 +29,7 @@ import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
 import { daysUntil, formatDateRange, formatKm, toDayString, tripPhase } from '../../src/lib/format';
+import { isCollectionJourney } from '../../src/lib/tripList';
 import { deleteTrip, getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
 import { persistCoverPhoto } from '../../src/lib/media';
 import { pickPhotos } from '../../src/features/trip/photoPicker';
@@ -260,6 +261,8 @@ export default function TripDetailScreen() {
               <Text style={{ color: '#ffffffcc', fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>
                 {trip.status === 'completed'
                   ? 'COMPLETED'
+                  : isCollectionJourney(trip) && phase !== 'past'
+                    ? 'COLLECTION'
                   : phase === 'upcoming' && until != null
                     ? `IN ${until} DAY${until === 1 ? '' : 'S'}`
                     : phase === 'ongoing'
@@ -366,7 +369,7 @@ export default function TripDetailScreen() {
                 }}
               />
             ) : null}
-            <Menu.Item leadingIcon="image-outline" title="Share Recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
+            <Menu.Item leadingIcon="image-outline" title="Share recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
             <Menu.Item leadingIcon="file-pdf-box" title="Export PDF journal" onPress={() => { setMenu(false); exportPdf(); }} />
             <Menu.Item
               leadingIcon="book-open-page-variant-outline"

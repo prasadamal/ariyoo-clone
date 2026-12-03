@@ -47,6 +47,11 @@ lines and the day's mood, (3) the Year in travel card with the mood calendar and
 One handwritten note each (Kalam, made in India). No social or splitting promises. The sign-in
 screen says "Keep your diary safe".
 
+Tile words (3 Dec): On the road · Coming up · Planning (no dates) · Collection · Completed, the same
+words as each journey's own header. Picking a destination sets the type of journey (Goa → Beach,
+Spiti → Road trip) until you pick one yourself. Single expenses show their paise (₹1,250.50);
+totals stay rounded.
+
 Sign in (PR #48)
 - Google first ("Continue with Google", PKCE code flow). Email + password sit behind
   "Use email instead" (kept for Play reviewers, phone checks and people who won't use Google).

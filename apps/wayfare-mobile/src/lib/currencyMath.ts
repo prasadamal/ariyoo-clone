@@ -28,7 +28,11 @@ export function convert(amount: number, from: string, to: string, rates: Rates):
 
 const ZERO_DECIMAL = new Set(['JPY', 'VND', 'IDR', 'KRW']);
 
-export function formatMoney(amount: number, currency: string, opts: { compact?: boolean } = {}) {
+/**
+ * Money for display. Totals round amounts of 1,000 and more to whole units (₹1,235); `exact` keeps
+ * the paise for one expense the person typed (₹1,234.50), so what they confirm is what they wrote.
+ */
+export function formatMoney(amount: number, currency: string, opts: { compact?: boolean; exact?: boolean } = {}) {
   const code = currency.toUpperCase();
   const sym = currencySymbol(code);
   const abs = Math.abs(amount);
@@ -38,7 +42,8 @@ export function formatMoney(amount: number, currency: string, opts: { compact?: 
     if (code === 'INR') body = abs < 10000000 ? `${trim(abs / 100000)}L` : `${trim(abs / 10000000)}Cr`;
     else body = abs < 1e6 ? `${trim(abs / 1000)}k` : abs < 1e9 ? `${trim(abs / 1e6)}M` : `${trim(abs / 1e9)}B`;
   } else {
-    const decimals = ZERO_DECIMAL.has(code) || abs >= 1000 || Number.isInteger(abs) ? 0 : 2;
+    const whole = Math.abs(abs - Math.round(abs)) < 0.005;
+    const decimals = ZERO_DECIMAL.has(code) || whole || (abs >= 1000 && !opts.exact) ? 0 : 2;
     body = abs.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   }
   return `${amount < 0 ? '-' : ''}${sym}${body}`;

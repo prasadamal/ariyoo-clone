@@ -15,6 +15,11 @@ test('symbols and money formatting', () => {
   assert.equal(currencySymbol('inr'), '₹');
   assert.equal(currencySymbol('ABC'), 'ABC ');
   assert.equal(formatMoney(1234.5, 'INR'), '₹1,235');
+  // One expense as typed keeps its paise; whole amounts stay clean either way.
+  assert.equal(formatMoney(1234.5, 'INR', { exact: true }), '₹1,234.50');
+  assert.equal(formatMoney(1250, 'INR', { exact: true }), '₹1,250');
+  assert.equal(formatMoney(99.999, 'INR', { exact: true }), '₹100');
+  assert.equal(formatMoney(1500.5, 'JPY', { exact: true }), '¥1,501');
   assert.equal(formatMoney(12.5, 'USD'), '$12.50');
   assert.equal(formatMoney(-40, 'EUR'), '-€40');
   assert.equal(formatMoney(250000, 'INR', { compact: true }), '₹2.5L');

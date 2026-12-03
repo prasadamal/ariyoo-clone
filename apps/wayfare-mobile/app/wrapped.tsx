@@ -40,6 +40,16 @@ export default function WrappedScreen() {
     setSummary(null);
     loadStatsInput().then(({ input, media }) => setSummary(buildWrapped(year, input, media)));
   }, [year]);
+  // Last year's tab only when last year has journeys or writing to show.
+  const [lastYearHasStory, setLastYearHasStory] = useState(false);
+  useEffect(() => {
+    loadStatsInput()
+      .then(({ input, media }) => {
+        const last = buildWrapped(thisYear - 1, input, media).stats;
+        setLastYearHasStory(last.trips > 0 || last.entries > 0);
+      })
+      .catch(() => undefined);
+  }, [thisYear]);
 
   // The year's character: one short value each (no long sentences, no money).
   const tiles = useMemo(() => {
@@ -80,7 +90,7 @@ export default function WrappedScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
           <IconButton icon="close" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Close" />
           <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-            {[thisYear - 1, thisYear].map(y => (
+            {(lastYearHasStory ? [thisYear - 1, thisYear] : [thisYear]).map(y => (
               <Pill key={y} label={String(y)} selected={y === year} onPress={() => setYear(y)} color="#fff" background="#ffffff22" />
             ))}
           </View>
