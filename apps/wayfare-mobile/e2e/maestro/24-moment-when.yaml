@@ -10,7 +10,6 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
     visible: "When did it happen?"
     timeout: 10000
 # A minute past midnight today: always in the past.
-# The time box itself (its label is "Time, 24-hour").
 - tapOn: "Time, 24-hour"
 - eraseText: 6
 - inputText: "0001"
@@ -35,7 +34,6 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
     visible: "Edit moment"
     timeout: 10000
 - tapOn: "When: .*"
-# The time box itself (its label is "Time, 24-hour").
 - tapOn: "Time, 24-hour"
 - eraseText: 6
 - inputText: "0002"

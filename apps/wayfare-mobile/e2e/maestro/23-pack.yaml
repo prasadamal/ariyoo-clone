@@ -19,7 +19,7 @@ name: Pack - tick, add with Enter, remove, unpack all
 - extendedWaitUntil:
     visible: "Sunglasses"
     timeout: 10000
-# Enter already closed the keyboard (hiding it again would press Back and leave the journey).
+# No hideKeyboard: once Enter has closed the keyboard it acts as Back and leaves the journey.
 - takeScreenshot: 23-pack
 - longPressOn: "Sunglasses"
 - tapOn: "Remove"

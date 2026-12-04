@@ -1,6 +1,5 @@
 import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { exportPhotoBook } from '../../src/lib/photoBook';
 import { Image as ExpoImage } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
@@ -236,9 +235,10 @@ export default function TripDetailScreen() {
 
   const exportPdf = async () => {
     try {
+      toast('Making your journal PDF…');
       await exportTripJournalPdf(trip);
     } catch (e) {
-      toast(userMessage(e, 'PDF export failed'));
+      toast(userMessage(e, 'Could not make the journal PDF'));
     }
   };
 
@@ -370,16 +370,7 @@ export default function TripDetailScreen() {
               />
             ) : null}
             <Menu.Item leadingIcon="image-outline" title="Share recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
-            <Menu.Item leadingIcon="file-pdf-box" title="Export PDF journal" onPress={() => { setMenu(false); exportPdf(); }} />
-            <Menu.Item
-              leadingIcon="book-open-page-variant-outline"
-              title="Photo book (PDF to print)"
-              onPress={() => {
-                setMenu(false);
-                toast('Making your photo book…');
-                exportPhotoBook(trip).catch(e => toast(userMessage(e, 'Could not make the photo book')));
-              }}
-            />
+            <Menu.Item leadingIcon="file-pdf-box" title="Journal as PDF (with photos)" onPress={() => { setMenu(false); exportPdf(); }} />
             {canEdit ? (
               <Menu.Item
                 leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}
