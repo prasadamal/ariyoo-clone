@@ -65,11 +65,23 @@ unstick() {  # tap "Wait" on any system "isn't responding" pop-up
   b=$(adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE 'text="Wait"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tail -4 | paste -sd' ' -)
   if [ -n "$b" ]; then set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "    (dismissed a system 'isn't responding' pop-up)" >> "$SUM"; sleep 2; fi
 }
+run_flow() {  # name, file
+  maestro test -e CI_NAME="$CI_NAME" -e CI_USER="$CI_USER" -e CI_EMAIL="$CI_EMAIL" -e CI_PASS="$CI_PASS" \
+    -e B_NAME="$B_NAME" -e B_USER="$B_USER" -e B_EMAIL="$B_EMAIL" -e B_PASS="$B_PASS" \
+    --format junit --output "$OUT/$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$2" > "$OUT/$1.log" 2>&1
+}
 flow() {  # name, file (the run's account details are passed to every flow)
   unstick
-  if maestro test -e CI_NAME="$CI_NAME" -e CI_USER="$CI_USER" -e CI_EMAIL="$CI_EMAIL" -e CI_PASS="$CI_PASS" \
-      -e B_NAME="$B_NAME" -e B_USER="$B_USER" -e B_EMAIL="$B_EMAIL" -e B_PASS="$B_PASS" \
-      --format junit --output "$OUT/$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$2" > "$OUT/$1.log" 2>&1; then
+  run_flow "$1" "$2"; ok=$?
+  # Failed in under a second: Maestro never got the app going (its first step, launching, failed
+  # with no reason given). Try once more, and say so: a real failure takes longer than that.
+  if [ $ok -ne 0 ] && grep -qE '\[Failed\].*\([0-9]+ms\)' "$OUT/$1.log"; then
+    cp "$OUT/$1.log" "$OUT/$1-first-try.log"
+    say "- Flow $1: didn't start ($(grep -oE '\([0-9]+ms\)' "$OUT/$1.log" | head -1)); trying once more"
+    sleep 5; unstick
+    run_flow "$1" "$2"; ok=$?
+  fi
+  if [ $ok -eq 0 ]; then
     say "- Flow $1: PASS"
   else
     say "- Flow $1: FAIL"; grep -E '\[Failed\]|Assertion|not found' "$OUT/$1.log" | head -5 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
