@@ -331,7 +331,19 @@ export default function SafetyScreen() {
       )}
 
       <SectionHeader title="Emergency contacts" subtitle="Stored only on this phone" />
-      <TextInput mode="outlined" dense label="Your name in SOS messages" value={name} onChangeText={setName} onBlur={() => setSosName(name)} style={{ marginBottom: 8 }} />
+      {/* Saved as it is typed: leaving the screen straight after typing (no blur) used to lose it. */}
+      <TextInput
+        mode="outlined"
+        dense
+        label="Your name in SOS messages"
+        value={name}
+        onChangeText={t => {
+          setName(t);
+          setSosName(t).catch(() => undefined);
+        }}
+        maxLength={60}
+        style={{ marginBottom: 8 }}
+      />
       {contacts.map(c => (
         <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
           <Icon name="account-heart-outline" size={20} color={colors.primary} />
@@ -341,14 +353,24 @@ export default function SafetyScreen() {
             {c.name !== c.phone ? <Text style={{ color: colors.muted }}>{c.phone}</Text> : null}
           </View>
           <IconButton icon="phone-outline" onPress={() => callNumber(c.phone)} accessibilityLabel={`Call ${c.name}`} />
-          <IconButton icon="delete-outline" onPress={async () => setContacts(await removeContact(c.id))} accessibilityLabel={`Remove ${c.name}`} />
+          <IconButton
+            icon="delete-outline"
+            // An emergency contact is too important to lose to a stray tap: ask first.
+            onPress={() =>
+              Alert.alert('Remove this contact?', `${c.name} won\u2019t get your SOS messages any more.`, [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Remove', style: 'destructive', onPress: async () => setContacts(await removeContact(c.id)) },
+              ])
+            }
+            accessibilityLabel={`Remove ${c.name}`}
+          />
         </View>
       ))}
       {contacts.length < 5 ? (
         <View style={{ gap: 8, marginTop: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput mode="outlined" dense label="Name" value={newName} onChangeText={setNewName} style={{ flex: 1 }} />
-            <TextInput mode="outlined" dense label="Phone" value={newPhone} onChangeText={t => { setNewPhone(t); if (t.trim()) setPhoneMissing(false); }} keyboardType="phone-pad" style={{ flex: 1.2 }} error={phoneMissing} />
+            <TextInput mode="outlined" dense label="Name" value={newName} onChangeText={setNewName} maxLength={60} style={{ flex: 1 }} />
+            <TextInput mode="outlined" dense label="Phone" value={newPhone} onChangeText={t => { setNewPhone(t); if (t.trim()) setPhoneMissing(false); }} keyboardType="phone-pad" maxLength={20} style={{ flex: 1.2 }} error={phoneMissing} />
           </View>
           {phoneMissing ? <HelperText type="error" visible style={{ marginTop: -6 }}>Add their phone number to save this contact.</HelperText> : null}
           <Button mode="outlined" icon="account-plus-outline" onPress={add}>
