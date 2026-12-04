@@ -1,0 +1,22 @@
+appId: com.wayfare.app
+name: Settings - open it, switch to dark and back
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "You"
+    timeout: 60000
+- tapOn: "You"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 10000
+- tapOn: "Dark"
+- takeScreenshot: 26-settings-dark
+- tapOn: "Light"
+- tapOn: "Auto"
+- scrollUntilVisible:
+    element: "Wayfare .* · com.wayfare.app"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 26-settings-bottom

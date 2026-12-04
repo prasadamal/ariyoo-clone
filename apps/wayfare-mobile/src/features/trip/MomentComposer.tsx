@@ -15,6 +15,9 @@ import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import type { Destination } from '../../content/destinations';
 import { categoryLabel, EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
 import type { PickedPhoto } from './photoPicker';
+import { WhenPicker } from '../../ui/WhenPicker';
+import { toDayString } from '../../lib/format';
+import { clockOf, momentAt, whenLabel, whenProblem } from '../../lib/whenRules';
 
 export type MomentMoney = { amount: number; category: string };
 
@@ -57,6 +60,12 @@ type Props = {
   /** The moment's time, taken from its earliest photo (tap × to use now instead). */
   photoTime?: string | null;
   onClearPhotoTime?: () => void;
+  /** A day and time you set for the moment (written up later): it beats the photo's time and now. */
+  when?: string | null;
+  onWhen?: (iso: string | null) => void;
+  /** The journey's dates: the days offered when setting the time. */
+  startsOn?: string | null;
+  endsOn?: string | null;
   saving: boolean;
   canSave: boolean;
   onSave: () => void;
@@ -118,9 +127,28 @@ export function MomentComposer(p: Props) {
   const [amountText, setAmountText] = useState('');
   const [category, setCategory] = useState('food');
   const amount = parseAmount(amountText);
+  // "When did it happen?": a day of the journey and a time, for moments written up afterwards.
+  const [whenOpen, setWhenOpen] = useState(false);
+  const [whenDay, setWhenDay] = useState('');
+  const [whenTime, setWhenTime] = useState('');
+  const [whenError, setWhenError] = useState<string | null>(null);
+  const openWhen = () => {
+    const base = p.when ?? p.photoTime ?? new Date().toISOString();
+    setWhenDay(toDayString(new Date(base)));
+    setWhenTime(clockOf(base));
+    setWhenError(null);
+    setWhenOpen(true);
+  };
+  const applyWhen = () => {
+    const iso = momentAt(whenDay, whenTime);
+    const problem = whenProblem(iso);
+    if (problem) return setWhenError(problem);
+    p.onWhen?.(iso);
+    setWhenOpen(false);
+  };
   const voiceCount = p.voiceCount ?? 0;
   // The place isn't a chip: the pin below turns purple once one is added (tap it to change or clear).
-  const hasTray = p.photos.length > 0 || Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(p.addingPhotos) || Boolean(p.photoTime) || Boolean(p.place);
+  const hasTray = p.photos.length > 0 || Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(p.addingPhotos) || Boolean(p.photoTime) || Boolean(p.when) || Boolean(p.place);
   const openPlaceSheet = () => {
     setPlaceText(p.place?.name ?? '');
     setPlaceOpen(true);
@@ -195,7 +223,10 @@ export function MomentComposer(p: Props) {
               <ActivityIndicator color={colors.primary} />
             </View>
           ) : null}
-          {p.photoTime ? (
+          {p.when ? (
+            <TrayPill icon="calendar-clock" label={whenLabel(p.when)} onPress={openWhen} onRemove={() => p.onWhen?.(null)} removeLabel="Use the time now instead" />
+          ) : null}
+          {p.photoTime && !p.when ? (
             <TrayPill
               icon="clock-outline"
               label={`${photoTimeLabel(p.photoTime)} · photo time`}
@@ -320,6 +351,7 @@ export function MomentComposer(p: Props) {
           />
         ) : null}
         {tool('currency-inr', p.money ? 'Change money spent' : 'Add money spent', openMoney, false, p.recording)}
+        {p.onWhen ? tool('calendar-clock', p.when ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(p.when), p.recording) : null}
         <View style={{ flex: 1 }} />
         <IconButton
           icon="send"
@@ -369,6 +401,37 @@ export function MomentComposer(p: Props) {
             }}
           >
             Add place
+          </Button>
+        </View>
+      </Sheet>
+      <Sheet visible={whenOpen} onDismiss={() => setWhenOpen(false)} title="When did it happen?" subtitle="Writing it up later? Put it on the day it happened.">
+        <WhenPicker
+          startsOn={p.startsOn}
+          endsOn={p.endsOn}
+          day={whenDay}
+          onDay={d => {
+            setWhenDay(d);
+            setWhenError(null);
+          }}
+          time={whenTime}
+          onTime={t => {
+            setWhenTime(t);
+            setWhenError(null);
+          }}
+          timeError={whenError}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 }}>
+          <Button
+            onPress={() => {
+              p.onWhen?.(null);
+              setWhenOpen(false);
+            }}
+          >
+            Use now
+          </Button>
+          <View style={{ flex: 1 }} />
+          <Button mode="contained" onPress={applyWhen} contentStyle={{ paddingHorizontal: 12, height: 44 }}>
+            Set time
           </Button>
         </View>
       </Sheet>

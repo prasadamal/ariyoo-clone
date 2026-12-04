@@ -1,0 +1,40 @@
+appId: com.wayfare.app
+name: Plan - add a plan, then move it to another day
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "Plan"
+- tapOn:
+    text: "Add a plan.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Add plan"
+    timeout: 10000
+- inputText: "Museum visit"
+- tapOn: "Evening"
+- hideKeyboard
+- tapOn: "Add plan"
+- extendedWaitUntil:
+    visible: "Museum visit"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Add a day"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Add a day"
+- tapOn: "Museum visit"
+- extendedWaitUntil:
+    visible: "Edit plan"
+    timeout: 10000
+- tapOn:
+    text: "Day 2"
+    below:
+      text: "Day"
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Edit plan"
+    timeout: 10000
+- assertVisible:
+    text: "Museum visit"
+    below:
+      text: "Day 2"
+- takeScreenshot: 25-plan-moved

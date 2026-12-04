@@ -1,0 +1,54 @@
+appId: com.wayfare.app
+name: Moments - set when it happened, change it later, and keep unsaved edits
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "What happened.*"
+- inputText: "Backdated test moment"
+- hideKeyboard
+- tapOn: "Set when it happened"
+- extendedWaitUntil:
+    visible: "When did it happen?"
+    timeout: 10000
+# A minute past midnight today: always in the past.
+- tapOn: "24-hour"
+- eraseText: 6
+- inputText: "0001"
+- hideKeyboard
+- tapOn: "Set time"
+- extendedWaitUntil:
+    notVisible: "When did it happen?"
+    timeout: 10000
+- takeScreenshot: 24-moment-when
+- tapOn: "Save moment"
+- extendedWaitUntil:
+    visible: "12:01.*"
+    timeout: 20000
+# Change it afterwards from the moment's menu.
+- tapOn:
+    text: "Moment options"
+    index: 0
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit moment"
+    timeout: 10000
+- tapOn: "When: .*"
+- tapOn: "24-hour"
+- eraseText: 6
+- inputText: "0002"
+- hideKeyboard
+- tapOn: "Set time"
+- extendedWaitUntil:
+    visible: "When: .*12:02.*"
+    timeout: 10000
+# Leaving with unsaved changes asks first; "Keep editing" keeps them.
+- back
+- extendedWaitUntil:
+    visible: "Discard changes?"
+    timeout: 10000
+- tapOn: "Keep editing"
+- assertVisible: "Edit moment"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "12:02.*"
+    timeout: 20000
+- assertNotVisible: "Edit moment"
