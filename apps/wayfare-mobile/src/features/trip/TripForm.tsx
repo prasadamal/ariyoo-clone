@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, HelperText, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
 import type { Destination } from '../../content/destinations';
-import { TRIP_TYPES } from '../../content/tripTypes';
+import { TRIP_TYPES, typeForDestination } from '../../content/tripTypes';
 import { useCanConnect } from '../../context/AuthContext';
 import { POPULAR_CURRENCIES } from '../../lib/currencyMath';
 import { matchDestination } from '../../lib/places';
@@ -82,6 +82,8 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
   const canConnect = useCanConnect();
   const [v, setV] = useState<TripFormValues>(initial);
   const [titleTouched, setTitleTouched] = useState(!!initial.title);
+  // Picked a type yourself (or editing a journey): the destination no longer changes it.
+  const [typeTouched, setTypeTouched] = useState(!!initial.title);
   const [more, setMore] = useState(false);
   // A type that isn't one of the built-in ones is your own ("Custom"): its name, or null.
   const [customType, setCustomType] = useState<string | null>(
@@ -92,6 +94,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
   useEffect(() => {
     setV(initial);
     setTitleTouched(!!initial.title);
+    setTypeTouched(!!initial.title);
     setCustomType(initial.tripType && !TRIP_TYPES.some(t => t.value === initial.tripType) ? (initial.tripType === 'custom' ? '' : initial.tripType) : null);
   }, [initial.title, initial.destination]);
 
@@ -103,7 +106,14 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
     const d = patch.destinationMatch;
     if (d && !titleTouched) patch.title = d.name;
     if (d && v.currency === 'INR' && d.currency !== 'INR') patch.currency = d.currency;
-    if (d && d.kinds.includes('trek') && v.tripType !== 'trek' && !titleTouched) patch.tripType = 'trek';
+    // The destination suggests the type (Goa → Beach), until you pick one yourself.
+    const suggested = d ? typeForDestination(d) : null;
+    if (suggested && !typeTouched && customType == null && v.tripType !== suggested) patch.tripType = suggested;
+    set(patch);
+  };
+  /** A type you chose yourself: kept, whatever destination you pick after. */
+  const pickType = (patch: Partial<TripFormValues>) => {
+    setTypeTouched(true);
     set(patch);
   };
 
@@ -172,10 +182,10 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
             onChange={t => {
               if (t === CUSTOM) {
                 setCustomType(customType ?? '');
-                set({ tripType: (customType ?? '').trim() || 'custom' });
+                pickType({ tripType: (customType ?? '').trim() || 'custom' });
               } else {
                 setCustomType(null);
-                set({ tripType: t });
+                pickType({ tripType: t });
               }
             }}
           />
@@ -188,7 +198,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
               onChangeText={t => {
                 const clean = capitalizeWords(t).slice(0, 24);
                 setCustomType(clean);
-                set({ tripType: clean.trim() || 'custom' });
+                pickType({ tripType: clean.trim() || 'custom' });
               }}
               maxLength={24}
               autoFocus={!customType}
@@ -326,10 +336,10 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         onChange={t => {
           if (t === CUSTOM) {
             setCustomType(customType ?? '');
-            set({ tripType: (customType ?? '').trim() || 'custom' });
+            pickType({ tripType: (customType ?? '').trim() || 'custom' });
           } else {
             setCustomType(null);
-            set({ tripType: t });
+            pickType({ tripType: t });
           }
         }}
       />
@@ -342,7 +352,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
           onChangeText={t => {
             const clean = capitalizeWords(t).slice(0, 24);
             setCustomType(clean);
-            set({ tripType: clean.trim() || 'custom' });
+            pickType({ tripType: clean.trim() || 'custom' });
           }}
           maxLength={24}
           autoFocus={!customType}
@@ -524,7 +534,12 @@ function CoverHero({
         </Text>
         <RNTextInput
           value={title}
-          onChangeText={onTitle}
+          // A long name wraps onto the next line (it used to scroll out of sight); Return closes the
+          // keyboard and a pasted line break becomes a space, so the name stays one line of text.
+          onChangeText={t => onTitle(t.replace(/\s*\n+\s*/g, ' '))}
+          multiline
+          scrollEnabled={false}
+          submitBehavior="blurAndSubmit"
           placeholder="Name your journey"
           placeholderTextColor="#ffffffa6"
           maxLength={120}
@@ -532,7 +547,8 @@ function CoverHero({
           testID="journey-title"
           style={{
             color: '#fff',
-            fontSize: 28,
+            fontSize: title.length > 32 ? 22 : 28,
+            lineHeight: title.length > 32 ? 28 : 34,
             fontWeight: '900',
             paddingVertical: 4,
             textShadowColor: 'rgba(0,0,0,0.35)',

@@ -12,7 +12,7 @@ import { useToast } from '../../src/context/ToastContext';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { useAppTheme } from '../../src/theme';
 
-const TITLES: Record<TripStatus, string> = { ongoing: 'On going', upcoming: 'Coming soon', completed: 'Completed' };
+const TITLES: Record<TripStatus, string> = { ongoing: 'On the road', upcoming: 'Coming up', completed: 'Completed' };
 
 /**
  * Every journey in one group (opened from its tile on Journeys): pinned ones first, then on the road

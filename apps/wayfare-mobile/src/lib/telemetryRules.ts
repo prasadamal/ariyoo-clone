@@ -33,3 +33,18 @@ export function enqueue(queue: QueuedEvent[], e: QueuedEvent): QueuedEvent[] {
 export function shouldCount(name: string, lastOpenDay: string | null, today: string): boolean {
   return name !== 'app_open' || lastOpenDay !== today;
 }
+
+export type UsageConsent = 'on' | 'off' | null;
+
+/**
+ * The person's answer to "Help improve Wayfare?", as stored on this phone. Nothing is sent until they
+ * say yes: no answer yet (null) counts as off, and they are asked once.
+ */
+export function consentFromStored(raw: string | null | undefined): UsageConsent {
+  return raw === 'on' ? 'on' : raw === 'off' ? 'off' : null;
+}
+
+/** The server refused because an install or the whole app sent too much (see the ingest limits). */
+export function isRateLimited(message: string | null | undefined): boolean {
+  return /rate limit/i.test(message ?? '');
+}

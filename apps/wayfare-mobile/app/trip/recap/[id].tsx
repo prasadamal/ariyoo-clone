@@ -143,7 +143,7 @@ export default function TripRecapScreen() {
         </View>
       </View>
       <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing} style={{ marginTop: 20, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
-        Share Recap
+        Share recap
       </Button>
       {canLink ? (
         <Button mode="outlined" icon="link-variant" onPress={shareLink} loading={linking} disabled={linking} style={{ marginTop: 10, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>

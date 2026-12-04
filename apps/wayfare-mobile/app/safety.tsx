@@ -337,7 +337,8 @@ export default function SafetyScreen() {
           <Icon name="account-heart-outline" size={20} color={colors.primary} />
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={{ fontWeight: '700' }}>{c.name}</Text>
-            <Text style={{ color: colors.muted }}>{c.phone}</Text>
+            {/* Saved without a name, the number is the name: shown once. */}
+            {c.name !== c.phone ? <Text style={{ color: colors.muted }}>{c.phone}</Text> : null}
           </View>
           <IconButton icon="phone-outline" onPress={() => callNumber(c.phone)} accessibilityLabel={`Call ${c.name}`} />
           <IconButton icon="delete-outline" onPress={async () => setContacts(await removeContact(c.id))} accessibilityLabel={`Remove ${c.name}`} />

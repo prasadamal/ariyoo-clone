@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { enqueue, MAX_QUEUE, scrubDetail, shouldCount, type QueuedEvent } from '../telemetryRules';
+import { consentFromStored, enqueue, isRateLimited, MAX_QUEUE, scrubDetail, shouldCount, type QueuedEvent } from '../telemetryRules';
 
 test('error text leaves no personal details', () => {
   const s = scrubDetail('Failed for amal@example.com at file:///data/user/0/x/photo.jpg id 9876543210 https://x.co/a?token=abc eyJhbGc.eyJzdWIi.sig')!;
@@ -21,4 +21,19 @@ test('app_open counts once a day', () => {
   assert.equal(shouldCount('app_open', '2026-11-24', '2026-11-24'), false);
   assert.equal(shouldCount('app_open', '2026-11-23', '2026-11-24'), true);
   assert.equal(shouldCount('moment_added', '2026-11-24', '2026-11-24'), true);
+});
+
+test('usage reports wait for a yes: no answer counts as off', () => {
+  assert.equal(consentFromStored('on'), 'on');
+  assert.equal(consentFromStored('off'), 'off');
+  assert.equal(consentFromStored(null), null);
+  assert.equal(consentFromStored(undefined), null);
+  assert.equal(consentFromStored('yes'), null);
+});
+
+test('a refusal for sending too much is recognised', () => {
+  assert.equal(isRateLimited('rate limit: too many event rows from this install, try again later'), true);
+  assert.equal(isRateLimited('Rate limit: the daily feedback limit is reached'), true);
+  assert.equal(isRateLimited('permission denied for table app_events'), false);
+  assert.equal(isRateLimited(null), false);
 });

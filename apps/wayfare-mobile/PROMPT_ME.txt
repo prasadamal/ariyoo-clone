@@ -47,6 +47,11 @@ lines and the day's mood, (3) the Year in travel card with the mood calendar and
 One handwritten note each (Kalam, made in India). No social or splitting promises. The sign-in
 screen says "Keep your diary safe".
 
+Tile words (3 Dec): On the road · Coming up · Planning (no dates) · Collection · Completed, the same
+words as each journey's own header. Picking a destination sets the type of journey (Goa → Beach,
+Spiti → Road trip) until you pick one yourself. Single expenses show their paise (₹1,250.50);
+totals stay rounded.
+
 Sign in (PR #48)
 - Google first ("Continue with Google", PKCE code flow). Email + password sit behind
   "Use email instead" (kept for Play reviewers, phone checks and people who won't use Google).
@@ -94,6 +99,9 @@ mood calendar.
 
 You tab: photo, name, @username, home town, stats, "Your <year>" tile (Year in travel), places
 visited (countries + states from reverse geocoding), one row of levelled badges with "See all".
+
+Usage reports are asked once ("Help improve Wayfare?"); nothing is sent before a yes. Usage counts,
+crash reports and feedback are rate-limited in the database and old usage rows are deleted nightly.
 
 "from Ariyoo" company badge (1 Dec): bottom of the sign-in screen and of Settings
 (src/ui/FromAriyoo.tsx, assets/ariyoo-logo.png), the story / live / invite / share web pages
@@ -174,6 +182,9 @@ Flags live in src/lib/features.ts; each comes back with an EXPO_PUBLIC_WAYFARE_*
 
 7. FOUNDER ACTIONS STILL OPEN
 -----------------------------
+- Phone checks: set the same long random value as GitHub secret WAYFARE_CI_SIGNUP_SECRET and Supabase
+  Edge Function secret CI_SIGNUP_SECRET, apply migrations 20261202090000 and 20261202091000, and
+  redeploy the signup function (in that order). Without the secret the checks can't sign up.
 - Delete two leftover test accounts in Supabase → Authentication → Users (still there on 1 Dec):
   signup.probe.1122@wayfare-test.dev and probe1@wayfare-test.dev.
 - Google Play developer account ($25 once) for store release; Apple ($99/yr) later.
