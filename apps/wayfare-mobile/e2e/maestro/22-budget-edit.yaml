@@ -1,0 +1,56 @@
+appId: com.wayfare.app
+name: Budget - wrong amounts refused, then add, change and delete an expense
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "Budget"
+- tapOn:
+    text: "Add expense"
+    index: 0
+- extendedWaitUntil:
+    visible: "Amount.*"
+    timeout: 10000
+# Wrong amounts say what's wrong, in words.
+- inputText: "0"
+- extendedWaitUntil:
+    visible: "Enter more than 0."
+    timeout: 5000
+- eraseText: 6
+- inputText: "12.345"
+- extendedWaitUntil:
+    visible: "Use at most 2 decimals."
+    timeout: 5000
+- eraseText: 10
+- inputText: "450"
+- tapOn: "What for (optional)"
+- inputText: "Taxi to the fort"
+- hideKeyboard
+- tapOn: "Transport"
+- takeScreenshot: 22-expense-add
+- tapOn: "Add ₹450"
+- extendedWaitUntil:
+    visible: "Taxi to the fort"
+    timeout: 10000
+# Tap the expense: the same panel, filled in, to change it.
+- tapOn: "Taxi to the fort"
+- extendedWaitUntil:
+    visible: "Edit expense"
+    timeout: 10000
+- tapOn: "Amount.*"
+- eraseText: 10
+- inputText: "520"
+- hideKeyboard
+- tapOn: "Save ₹520"
+- extendedWaitUntil:
+    notVisible: "Edit expense"
+    timeout: 10000
+- assertVisible: ".*₹520.*"
+- takeScreenshot: 22-expense-changed
+- tapOn: "Taxi to the fort"
+- extendedWaitUntil:
+    visible: "Delete expense"
+    timeout: 10000
+- tapOn: "Delete expense"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible: "Taxi to the fort"
+    timeout: 10000

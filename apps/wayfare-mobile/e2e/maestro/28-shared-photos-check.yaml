@@ -1,0 +1,8 @@
+appId: com.wayfare.app
+name: The shared photos are in the journey
+---
+- runFlow: sub/open-test-trip.yaml
+- extendedWaitUntil:
+    visible: ".*[0-9]+ photos.*"
+    timeout: 20000
+- takeScreenshot: 28-shared-photos

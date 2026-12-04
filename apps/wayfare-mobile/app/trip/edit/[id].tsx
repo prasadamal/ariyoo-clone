@@ -9,18 +9,23 @@ import { matchDestination, placeKeyFor } from '../../../src/lib/places';
 import { pushTripNow } from '../../../src/lib/sync';
 import { Screen } from '../../../src/ui/Screen';
 import { userMessage } from '../../../src/lib/userMessage';
+import { Text } from 'react-native-paper';
+import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
 
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tripId = String(id);
   const { user } = useAuth();
   const toast = useToast();
-  const [initial, setInitial] = useState<TripFormValues | null>(null);
+  // undefined while loading; null when the journey isn't on this phone (deleted, or left).
+  const [initial, setInitial] = useState<TripFormValues | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const leave = useDiscardGuard(dirty && !busy);
 
   useEffect(() => {
     getTrip(tripId).then(t => {
-      if (!t) return;
+      if (!t) return setInitial(null);
       setInitial(
         emptyTripForm({
           title: t.title,
@@ -61,7 +66,7 @@ export default function EditTripScreen() {
       });
       await setTripCover(tripId, v.coverUri);
       if (user) await pushTripNow(user.id, tripId).catch(() => undefined);
-      router.back();
+      leave(() => router.back());
     } catch (e) {
       toast(userMessage(e, 'Could not save'));
     } finally {
@@ -69,10 +74,11 @@ export default function EditTripScreen() {
     }
   };
 
-  if (!initial) return <ActivityIndicator style={{ marginTop: 40 }} />;
+  if (initial === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
+  if (!initial) return <Text style={{ padding: 16 }}>This journey is no longer on this device.</Text>;
   return (
     <Screen>
-      <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} coverSeed={id} />
+      <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} coverSeed={id} onDirty={setDirty} />
     </Screen>
   );
 }
