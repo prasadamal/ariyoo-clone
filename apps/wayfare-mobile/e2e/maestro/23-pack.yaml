@@ -7,9 +7,11 @@ name: Pack - tick, add with Enter, remove, unpack all
     visible: "Phone charger"
     timeout: 10000
 - tapOn: "Phone charger"
-- extendedWaitUntil:
-    visible: "PACKED · 1"
-    timeout: 10000
+# Packed things fold away under the list, below the screen's edge.
+- scrollUntilVisible:
+    element: "PACKED · 1"
+    direction: DOWN
+    timeout: 15000
 # The keyboard's Enter adds the item (no need to find the Add button).
 - tapOn: "Add to .*"
 - inputText: "Sunglasses"
@@ -24,6 +26,10 @@ name: Pack - tick, add with Enter, remove, unpack all
 - extendedWaitUntil:
     notVisible: "Sunglasses"
     timeout: 10000
+- scrollUntilVisible:
+    element: "Checklist options"
+    direction: UP
+    timeout: 15000
 - tapOn: "Checklist options"
 - tapOn: "Unpack all.*"
 - extendedWaitUntil:

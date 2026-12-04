@@ -5,6 +5,9 @@
  */
 export function safeSystemPath(path: string): string {
   if (!path || path.length > 2048) return '/';
+  // A file handed over by another app (some share a photo as the link itself): the share screen
+  // picks it up, and behind it the app opens at home rather than on "not found".
+  if (/^(content|file):/i.test(path)) return '/';
   try {
     // Every part must decode; expo-router decodes them and would throw on a broken one.
     const [pathname, query = ''] = path.split('?');

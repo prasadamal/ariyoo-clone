@@ -415,7 +415,7 @@ export default function TripDetailScreen() {
               <Text style={{ color: '#fff', fontWeight: '600', fontSize: 13 }}>{`${stats.entryCount} ${stats.entryCount === 1 ? 'moment' : 'moments'}`}</Text>
             </Pressable>
             {stats.photoCount ? (
-              <Pressable onPress={() => openJournal(true)} accessibilityRole="button" accessibilityLabel={`${stats.photoCount} photos`} accessibilityHint="Opens all photos as a grid" hitSlop={6}>
+              <Pressable onPress={() => openJournal(true)} accessibilityRole="button" accessibilityLabel={`${stats.photoCount} ${stats.photoCount === 1 ? 'photo' : 'photos'}`} accessibilityHint="Opens all photos as a grid" hitSlop={6}>
                 <Pill icon="camera-outline" label={`${stats.photoCount}`} color="#fff" background="#ffffff26" />
               </Pressable>
             ) : null}
