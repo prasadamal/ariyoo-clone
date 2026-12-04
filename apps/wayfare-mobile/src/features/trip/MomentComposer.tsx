@@ -105,6 +105,12 @@ function photoTimeLabel(iso: string) {
   return `${day}, ${time}`;
 }
 
+/** The money button and pill show the journey's own currency (₹ for INR, $ for USD...), not always ₹. */
+export function moneyIcon(symbol: string): string {
+  const s = symbol.trim();
+  return s === '₹' ? 'currency-inr' : s.endsWith('$') ? 'currency-usd' : s === '€' ? 'currency-eur' : s === '£' ? 'currency-gbp' : s === '¥' ? 'currency-jpy' : 'cash';
+}
+
 /** The longest moment text (about two pages): plenty for a day, and quick to sync. */
 export const MAX_MOMENT_TEXT = 5000;
 
@@ -245,7 +251,7 @@ export function MomentComposer(p: Props) {
           ) : null}
           {p.money ? (
             <TrayPill
-              icon="currency-inr"
+              icon={moneyIcon(p.currencySymbol)}
               label={`${formatMoney(p.money.amount, p.currencySymbol)} · ${categoryLabel(p.money.category)}`}
               onPress={openMoney}
               onRemove={() => p.onMoney(null)}
@@ -350,7 +356,7 @@ export function MomentComposer(p: Props) {
             style={{ margin: 0 }}
           />
         ) : null}
-        {tool('currency-inr', p.money ? 'Change money spent' : 'Add money spent', openMoney, false, p.recording)}
+        {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, false, p.recording)}
         {p.onWhen ? tool('calendar-clock', p.when ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(p.when), p.recording) : null}
         <View style={{ flex: 1 }} />
         <IconButton
