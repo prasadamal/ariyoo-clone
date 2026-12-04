@@ -19,6 +19,9 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
     notVisible: "When did it happen?"
     timeout: 10000
 - takeScreenshot: 24-moment-when
+# The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn: "Save moment"
 # The saved moment is below the composer.
 - scrollUntilVisible:
