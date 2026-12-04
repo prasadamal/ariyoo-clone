@@ -45,3 +45,29 @@ Fixed on the way (found by the first runs on APK `d4cc7d6`):
   changes once (`stopAllLocation`).
 
 Production release is no longer blocked by checks 1–3 and 5–7. The manual parts of 4 and 8 remain.
+
+### Everyday features and shared photos (4 Dec 2026)
+
+APK `d6630e9` (version 2.0.0, build 4): `main` after the Wayfare merge plus test-script fixes only, no
+app code changes. Android 14 emulator (Pixel 6, API 34). **All 61 automated checks pass, 0 failed.**
+Run: https://github.com/prasadamal/ariyoo-clone/actions/runs/47434413282
+
+| Area | Result |
+|---|---|
+| Sign-up, plan, expense, second journey, Home swipes | PASS; the keyboard covers neither sheet's button |
+| Accounts 1–3 and 5–7 above | PASS, as on 1 Dec |
+| Budget: 0 and 12.345 refused with a message; add, tap to change, delete | PASS |
+| Packing, a moment's time (when it happened), moving a plan to another day, settings | PASS |
+| Photos shared in from other apps: camera JPEG, PNG screenshot, WebP, GIF, HEIC, AVIF, panorama | PASS, all 7 saved as moments; the camera photo lands on the day it was taken |
+| Killed in the background, launch with no network, dark mode + 130% text + low memory | PASS |
+| Fixes without a store review (expo-updates) | PASS: on, no failed launch |
+| 4,000 random taps (monkey) | 0 crashes, 0 freezes, 0 JS errors; 271 MB memory after |
+
+Test fixes on the way (the app behaved in each case): a tap sent while a closing panel's shade
+was still fading (it takes taps for about 0.7 s after the panel's title has gone); keys dropped by the
+emulator's typing ("12.35" for "12.345", "Musum visit"); a tap or relaunch the emulator lost. The flows
+now wait for the screen to settle, retype a bad amount until its message shows, match typed names
+loosely, retry a tap once if nothing changed, and re-run a flow once (saying so) if it fails in
+under a second.
+
+Still manual: voice notes (4), TalkBack focus order (8), and everything on iOS.

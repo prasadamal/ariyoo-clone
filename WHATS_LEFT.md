@@ -10,21 +10,22 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
 ## Where we stand
 
 ### Checks
-- **Unit tests:** 278, all pass, in three time zones (UTC, Los Angeles, India). Type-check is clean.
+- **Unit tests:** 279, all pass, in three time zones (UTC, Los Angeles, India). Type-check is clean.
 - **Web preview:** about 35 screens opened with no errors. Form checks confirmed: journey name
   required; budget can't be 0, have more than 2 decimals or be too big; UPI; feedback.
-- **Android emulator (Pixel 6, Android 14), latest run** on build `d24fe1b`:
-  https://github.com/prasadamal/ariyoo-clone/actions/runs/47348285374
+- **Android emulator (Pixel 6, Android 14): all 61 checks pass on the merged app** (`d6630e9`, which is
+  `main`): https://github.com/prasadamal/ariyoo-clone/actions/runs/47434413282
   - Passed: sign-up; plan; expenses; keyboard not covering buttons; two accounts on one phone;
     restore from backup; route + live location (on, off, closed and reopened, offline, screen off);
     budget add/edit/delete with validation; moving plan items between days; settings (dark, light,
     auto); **photos shared in from other apps in all 7 formats** (camera JPEG, PNG screenshot, WebP,
     GIF, HEIC, AVIF, panorama), the camera photo landing on the day it was taken; killed in the
     background; no network; dark mode + 130% text; 4,000 random taps with 0 crashes and 0 freezes;
-    account delete; guest diary offline.
-  - Failed (2): **Packing** and **Moment time**. Both were mistakes in the test scripts, not app
-    bugs (one pressed Back by accident; one typed the time into the wrong box). Both scripts are
-    fixed, and a new run is going: https://github.com/prasadamal/ariyoo-clone/actions/runs/47398846327
+    account delete; guest diary offline; packing; a moment's time; fixes without a
+    store review.
+  - Getting there took a few test-script fixes, none in the app: taps sent while a closing panel was
+    still fading, and keys or taps the emulator dropped. Details in
+    `apps/wayfare-mobile/store/DEVICE_ACCEPTANCE.md`.
 
 ### Fixed or added in this deep check
 - Moments: set **when it happened** (day + 24-hour time, or Morning/Noon/Evening) when writing it up
@@ -60,10 +61,8 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
    about it every run. Add it, or tell me to drop the warning.
 
 ### For me (or next session)
-4. **Confirm the phone checks are green on `main`** after the merge (the first run of the merged
-   app): https://github.com/prasadamal/ariyoo-clone/actions/runs/47399598998
-5. **Record the results** in `apps/wayfare-mobile/store/DEVICE_ACCEPTANCE.md` (new section: everyday
-   features and photo formats).
+4. ~~Confirm the phone checks are green on `main` after the merge.~~ Done: all 61 pass.
+5. ~~Record the results in `apps/wayfare-mobile/store/DEVICE_ACCEPTANCE.md`.~~ Done.
 
 ### Still manual (can't be automated on the CI emulator)
 6. **Voice notes:** microphone permission, quick start/stop, saving (the emulator has no audio).
