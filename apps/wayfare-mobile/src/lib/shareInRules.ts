@@ -76,3 +76,28 @@ export function linkParts(text: string): { text: string; url?: string }[] {
   if (last < text.length) parts.push({ text: text.slice(last) });
   return parts;
 }
+
+/**
+ * The journey a photo taken on `day` ("2026-08-14") belongs to: one whose dates include that day
+ * (an open-ended one runs to today). The shortest such journey wins (a weekend inside a long
+ * trip); none when no journey's dates include it. The everyday journal is never picked this way.
+ */
+export function journeyForDay<T extends TripLike>(trips: T[], day: string | null, today: string): T | null {
+  if (!day) return null;
+  const span = (t: T) => {
+    const end = t.ends_on ?? (today > (t.starts_on ?? '') ? today : (t.starts_on as string));
+    return { start: t.starts_on as string, end };
+  };
+  const hits = trips
+    .filter(t => t.trip_type !== 'everyday' && t.starts_on)
+    .filter(t => {
+      const { start, end } = span(t);
+      return start <= day && day <= end;
+    })
+    .sort((a, b) => {
+      const sa = span(a);
+      const sb = span(b);
+      return Date.parse(sa.end) - Date.parse(sa.start) - (Date.parse(sb.end) - Date.parse(sb.start));
+    });
+  return hits[0] ?? null;
+}

@@ -1,7 +1,7 @@
 import { NOTES_ENABLED } from '../src/lib/features';
 import { useShareIntentContext } from 'expo-share-intent';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { Button, SegmentedButtons, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
@@ -12,7 +12,10 @@ import { ensureEverydayTrip } from '../src/lib/everyday';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
-import { heldClips, sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
+import { heldClips, journeyForDay, sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
+import { sharedPhotosTakenAt } from '../src/lib/sharedPhotoTime';
+import { toDayString } from '../src/lib/format';
+import { whenLabel } from '../src/lib/whenRules';
 import { tripStatus } from '../src/lib/tripList';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
@@ -40,6 +43,25 @@ export default function SharedIntoWayfare() {
   const busy = useRef(false);
   const media = sharedMedia(shareIntent);
   const clipsLeftOut = heldClips(shareIntent);
+  // When the photos were taken (the camera writes it into them): the moment goes on that day, and
+  // the journey whose dates hold that day is picked for you (until you pick one yourself).
+  const [takenAt, setTakenAt] = useState<string | null>(null);
+  const pickedByHand = useRef(false);
+  const mediaKey = media.map(f => f.path).join('|');
+  useEffect(() => {
+    let live = true;
+    setTakenAt(null);
+    if (media.length) void sharedPhotosTakenAt(media).then(t => live && setTakenAt(t));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mediaKey]);
+  useEffect(() => {
+    if (!takenAt || pickedByHand.current || !trips.length) return;
+    const match = journeyForDay(trips, toDayString(new Date(takenAt)), toDayString(new Date()));
+    if (match) setTripId(match.id);
+  }, [takenAt, trips]);
 
   useFocusEffect(
     useCallback(() => {
@@ -84,7 +106,7 @@ export default function SharedIntoWayfare() {
         done(false);
         router.replace({ pathname: '/trip/[id]', params: { id: trip.id, tab: 'pack' } });
       } else {
-        const { skipped } = await saveSharedMoment(trip.id, text, shareIntent);
+        const { skipped } = await saveSharedMoment(trip.id, text, shareIntent, takenAt);
         toast(skipped ? `Saved to ${trip.title}. ${skipped} clip${skipped === 1 ? ' was' : 's were'} too long or too big.` : `Saved to ${trip.title}`);
         done(true);
       }
@@ -108,7 +130,10 @@ export default function SharedIntoWayfare() {
           return (
             <Pressable
               key={t.id}
-              onPress={() => setTripId(t.id)}
+              onPress={() => {
+                pickedByHand.current = true;
+                setTripId(t.id);
+              }}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, maxWidth: 220, borderWidth: on ? 2 : 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryContainer : colors.surface }}
@@ -144,6 +169,12 @@ export default function SharedIntoWayfare() {
             <MediaThumb key={f.path + i} uri={f.path} style={{ width: 84, height: 84, borderRadius: 12, backgroundColor: colors.surfaceVariant }} small />
           ))}
         </ScrollView>
+      ) : null}
+      {takenAt && mode === 'moment' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
+          <Icon name="calendar-clock" size={16} color={colors.muted} />
+          <Text style={{ color: colors.muted, flex: 1 }}>{`Taken ${whenLabel(takenAt)}. It goes on that day.`}</Text>
+        </View>
       ) : null}
       {media.length && mode === 'note' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
