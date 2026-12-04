@@ -17,6 +17,7 @@ import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { TextInput } from '../../ui/TextInput';
 import { FromAriyoo } from '../../ui/FromAriyoo';
+import { AuthHero } from './AuthHero';
 import { userMessage } from '../../lib/userMessage';
 import { openLink } from '../../lib/openLink';
 
@@ -304,8 +305,11 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <Text style={{ color: colors.muted, fontSize: 14, marginTop: 4 }}>Works with no signal · No feed, no ads</Text>
       </View>
 
+      {/* Middle: a glimpse of what goes in Wayfare, filling the free space (gone on short screens). */}
+      {useEmail ? null : <AuthHero />}
+
       {/* Bottom: the ways in, all the same width, evenly spaced. */}
-      <View style={{ gap: 12, marginTop: 32 }}>
+      <View style={{ gap: 12, marginTop: useEmail ? 32 : 8 }}>
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
         <GoogleButton onPress={google} busy={googleBusy} />
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>

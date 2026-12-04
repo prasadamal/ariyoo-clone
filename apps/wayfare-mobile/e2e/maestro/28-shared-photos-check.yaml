@@ -6,3 +6,8 @@ name: The shared photos are in the journey
     visible: ".*[0-9]+ photos.*"
     timeout: 20000
 - takeScreenshot: 28-shared-photos
+# The camera photo (taken 14 Aug) went on the day it was taken, not today.
+- scrollUntilVisible:
+    element: ".*14 Aug.*"
+    direction: DOWN
+    timeout: 20000

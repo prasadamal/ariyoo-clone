@@ -15,7 +15,6 @@ import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
 import { heldClips, journeyForDay, sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
 import { sharedPhotosTakenAt } from '../src/lib/sharedPhotoTime';
 import { toDayString } from '../src/lib/format';
-import { whenLabel } from '../src/lib/whenRules';
 import { tripStatus } from '../src/lib/tripList';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
@@ -169,12 +168,6 @@ export default function SharedIntoWayfare() {
             <MediaThumb key={f.path + i} uri={f.path} style={{ width: 84, height: 84, borderRadius: 12, backgroundColor: colors.surfaceVariant }} small />
           ))}
         </ScrollView>
-      ) : null}
-      {takenAt && mode === 'moment' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
-          <Icon name="calendar-clock" size={16} color={colors.muted} />
-          <Text style={{ color: colors.muted, flex: 1 }}>{`Taken ${whenLabel(takenAt)}. It goes on that day.`}</Text>
-        </View>
       ) : null}
       {media.length && mode === 'note' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>

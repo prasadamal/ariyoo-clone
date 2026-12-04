@@ -115,7 +115,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const [addingPhotos, setAddingPhotos] = useState(false);
   // While saving, how many of the moment's photos are stored so far.
   const [savedPhotos, setSavedPhotos] = useState<number | null>(null);
-  // The moment takes its earliest photo's time unless you tap × on it.
+  // The moment quietly takes its earliest photo's time (no pill); "Set when it happened" overrides it.
   const [usePhotoTime, setUsePhotoTime] = useState(true);
   const photoTime = usePhotoTime ? earliestTakenAt(photos.map(p => p.takenAt)) : null;
   // A day and time set by hand (a moment written up after it happened): beats the photo's time.
@@ -594,7 +594,6 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         addingPhotos={addingPhotos}
         savedPhotos={savedPhotos}
         photoTime={photoTime}
-        onClearPhotoTime={() => setUsePhotoTime(false)}
         when={chosenWhen}
         onWhen={everyday ? undefined : setChosenWhen}
         startsOn={everyday ? null : trip.starts_on}

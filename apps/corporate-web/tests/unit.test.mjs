@@ -8,7 +8,10 @@ import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 const EMAIL = 'support@ariyoo.app';
 const read = p => readFileSync(join(root, p), 'utf8');
 const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
-const pages = htmlPages().filter(p => !MOVED.includes(p));
+// Pages the app opens for other people (a shared journey, live location, an invite): small web apps
+// with their own look, so they have their own rules below.
+const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html'];
+const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
 
 test('the pages Google Play needs exist', () => {
   for (const url of ['/', '/wayfare/', '/wayfare/privacy/', '/wayfare/terms/', '/wayfare/delete-account/', '/support/', '/legal/']) {
@@ -31,13 +34,13 @@ test('every page has a title, description, canonical address, one h1, the header
 test('one contact address everywhere, and no old or placeholder ones', () => {
   for (const p of htmlPages()) {
     const h = read(p);
-    if (!MOVED.includes(p)) assert.ok(h.includes(EMAIL), `${p}: shows ${EMAIL}`);
+    if (!MOVED.includes(p) && !VIEWERS.includes(p)) assert.ok(h.includes(EMAIL), `${p}: shows ${EMAIL}`);
     assert.doesNotMatch(h, /amalprasadappu|@gmail\.com|@test\.com|example\.com|ariyoo-docs\.onrender\.com/, p);
   }
 });
 
 test('nothing is loaded from other sites, and no scripts at all', () => {
-  for (const p of htmlPages()) {
+  for (const p of pages) {
     const h = read(p);
     assert.doesNotMatch(h, /<script/i, p);
     for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
@@ -70,4 +73,14 @@ test('old addresses forward to the new pages', () => {
 
 test('the site does not talk about how the apps are made (no AI wording)', () => {
   for (const p of htmlPages()) assert.doesNotMatch(read(p).replace(/AI-made images/g, ''), /\bAI\b|artificial intelligence|vibe ?cod/i, p);
+});
+
+test('the pages the app shares load everything from ariyoo.app', () => {
+  for (const p of VIEWERS) {
+    const h = read(p);
+    assert.match(h, /<title>[^<]{5,}<\/title>/, p);
+    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith('/wayfare/web/'), `${p}: script ${src}`);
+    for (const [, href] of h.matchAll(/<link[^>]*\shref="([^"]+)"/g)) assert.ok(href.startsWith('/'), `${p}: loads ${href}`);
+    for (const [, src] of h.matchAll(/\ssrc="(https?:[^"]+)"/g)) assert.fail(`${p}: loads ${src}`);
+  }
 });
