@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
-import { ActivityIndicator, Alert, Animated, PanResponder, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, ScrollView, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
@@ -329,6 +329,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setTypedPlace(null);
       setUsePhotoTime(true);
       setChosenWhen(null);
+      // The keyboard steps aside so the moment just saved can be seen.
+      Keyboard.dismiss();
       // A new moment is the latest, so it sits at the end: show everything down to it.
       if (!everyday) setLimit(total + 1);
       await load();

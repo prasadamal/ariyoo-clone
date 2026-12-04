@@ -20,8 +20,10 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
     timeout: 10000
 - takeScreenshot: 24-moment-when
 - tapOn: "Save moment"
-- extendedWaitUntil:
-    visible: "12:01.*"
+# The saved moment is below the composer.
+- scrollUntilVisible:
+    element: "12:01.*"
+    direction: DOWN
     timeout: 20000
 # Change it afterwards from the moment's menu.
 - tapOn:
@@ -49,6 +51,9 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
 - assertVisible: "Edit moment"
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "12:02.*"
+    notVisible: "Edit moment"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "12:02.*"
+    direction: DOWN
     timeout: 20000
-- assertNotVisible: "Edit moment"

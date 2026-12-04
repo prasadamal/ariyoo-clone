@@ -45,7 +45,7 @@ crashlog cold-start
 
 texts() {  # what is on screen now, for the log when a step fails
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
-  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -40 | paste -sd'|' -
+  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
 }
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 waitnet() {  # network back on and really online (Android's own internet check passed); one retry
@@ -243,8 +243,12 @@ share_photo() {  # file in e2e/fixtures/photos, its type
   done
   if [ -z "$id" ]; then say "- Shared $1: FAIL (it never reached the phone's gallery)"; return 1; fi
   adb shell am force-stop $PKG; sleep 1
-  adb shell am start -a android.intent.action.SEND -t "$2" --eu android.intent.extra.STREAM "content://media/external/images/media/$id" \
-    --grant-read-uri-permission -n $PKG/.MainActivity > /dev/null 2>&1
+  # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
+  # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
+  local uri="content://media/external/images/media/$id"
+  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
+    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-$1-start.txt" 2>&1
+  grep -iE "error|exception" "$OUT/share-$1-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
   unstick
   if maestro test -e PHOTO="${1%%.*}" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
     say "- Shared $1 saved as a moment: PASS"; return 0
