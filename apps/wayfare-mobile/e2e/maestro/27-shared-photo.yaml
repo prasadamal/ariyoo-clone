@@ -6,14 +6,7 @@ name: A photo shared in from another app is saved as a moment
     visible: "Save moment"
     timeout: 60000
 - tapOn: "Device test trip"
-# The camera photo says when it was taken (14 Aug, 7:12 am): the moment goes on that day.
-- runFlow:
-    when:
-      true: ${PHOTO == 'camera-portrait'}
-    commands:
-      - extendedWaitUntil:
-          visible: "Taken .*14 Aug.*"
-          timeout: 10000
+# The camera photo's date (14 Aug) isn't shown here; 28-shared-photos-check finds its moment on that day.
 - takeScreenshot: 27-shared-${PHOTO}
 - tapOn: "Save moment"
 # Saved: Wayfare steps aside, back to the app it was shared from.
