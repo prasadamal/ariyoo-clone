@@ -11,6 +11,7 @@ import { placeKeyFor } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
 import { Screen } from '../../src/ui/Screen';
 import { userMessage } from '../../src/lib/userMessage';
+import { useDiscardGuard } from '../../src/ui/useDiscardGuard';
 
 export default function NewTripScreen() {
   const params = useLocalSearchParams<{ placeKey?: string; title?: string; tripType?: string; startsOn?: string; endsOn?: string }>();
@@ -18,6 +19,9 @@ export default function NewTripScreen() {
   const canStart = useCanStartJourney();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  // Something typed or picked: closing asks "Discard changes?" first.
+  const [dirty, setDirty] = useState(false);
+  const leave = useDiscardGuard(dirty && !busy);
   // Journaling without an account: journeys need one, so sign-up comes first (from any link here).
   useEffect(() => {
     // Wait until sign-in has been checked: a signed-in person opening this link isn't a guest.
@@ -72,7 +76,7 @@ export default function NewTripScreen() {
         await pushTripNow(user.id, id).catch(() => toast('Saved offline — matching starts once you are online.'));
       }
       void track('trip_created');
-      router.replace(`/trip/${id}`);
+      leave(() => router.replace(`/trip/${id}`));
     } catch (e) {
       toast(userMessage(e, 'Could not create journey'));
     } finally {
@@ -90,6 +94,7 @@ export default function NewTripScreen() {
         coverSeed={newId}
         busy={busy}
         onSubmit={create}
+        onDirty={setDirty}
         onClose={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
       />
     </Screen>

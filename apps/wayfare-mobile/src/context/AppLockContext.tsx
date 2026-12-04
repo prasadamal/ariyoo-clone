@@ -30,9 +30,14 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  /** Turning the lock on requires a successful check first. */
+  /** Turning the lock on or off requires a successful check first (someone handed the unlocked phone can't switch it off). */
   const setEnabled = useCallback(async (v: boolean) => {
     if (!v) {
+      // The phone's own lock was removed: nothing to check against, so it can be turned off.
+      if (await phoneCanVerify()) {
+        const check = await LocalAuthentication.authenticateAsync({ promptMessage: 'Turn off Wayfare lock', disableDeviceFallback: false });
+        if (!check.success) return false;
+      }
       await setBiometricLockEnabled(false);
       setEnabledState(false);
       setUnlocked(true);

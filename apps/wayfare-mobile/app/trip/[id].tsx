@@ -196,7 +196,7 @@ export default function TripDetailScreen() {
     const today = toDayString(new Date());
     const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: today < trip.starts_on ? trip.starts_on : today } : {};
     await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
-    if (done && (await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
+    if (done && (await getActiveTrackingTripId().catch(() => null)) === trip.id) await stopTripTracking().catch(() => undefined);
     await load();
     if (done && social) {
       toast('Journey complete! 🎉', { label: 'Share it', onPress: () => router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }) });
@@ -415,7 +415,7 @@ export default function TripDetailScreen() {
               <Text style={{ color: '#fff', fontWeight: '600', fontSize: 13 }}>{`${stats.entryCount} ${stats.entryCount === 1 ? 'moment' : 'moments'}`}</Text>
             </Pressable>
             {stats.photoCount ? (
-              <Pressable onPress={() => openJournal(true)} accessibilityRole="button" accessibilityLabel={`${stats.photoCount} photos`} accessibilityHint="Opens all photos as a grid" hitSlop={6}>
+              <Pressable onPress={() => openJournal(true)} accessibilityRole="button" accessibilityLabel={`${stats.photoCount} ${stats.photoCount === 1 ? 'photo' : 'photos'}`} accessibilityHint="Opens all photos as a grid" hitSlop={6}>
                 <Pill icon="camera-outline" label={`${stats.photoCount}`} color="#fff" background="#ffffff26" />
               </Pressable>
             ) : null}

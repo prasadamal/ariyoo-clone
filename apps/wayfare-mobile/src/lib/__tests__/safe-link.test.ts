@@ -14,3 +14,9 @@ test('a broken or absurd link goes home instead of an error screen', () => {
   assert.equal(safeSystemPath('/trip/' + 'x'.repeat(3000)), '/');
   assert.equal(safeSystemPath(''), '/');
 });
+
+test('a photo or file handed over as the link opens home (the share screen takes it from there)', () => {
+  assert.equal(safeSystemPath('content://media/external/images/media/42'), '/');
+  assert.equal(safeSystemPath('file:///sdcard/Pictures/a.jpg'), '/');
+  assert.equal(safeSystemPath('wayfare://trip/abc'), 'wayfare://trip/abc');
+});

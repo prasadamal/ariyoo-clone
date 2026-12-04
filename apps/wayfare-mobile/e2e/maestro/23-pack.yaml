@@ -1,0 +1,37 @@
+appId: com.wayfare.app
+name: Pack - tick, add with Enter, remove, unpack all
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "Pack"
+- extendedWaitUntil:
+    visible: "Phone charger"
+    timeout: 10000
+- tapOn: "Phone charger"
+# Packed things fold away under the list, below the screen's edge.
+- scrollUntilVisible:
+    element: "PACKED · 1"
+    direction: DOWN
+    timeout: 15000
+# The keyboard's Enter adds the item (no need to find the Add button).
+- tapOn: "Add to .*"
+- inputText: "Sunglasses"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Sunglasses"
+    timeout: 10000
+- hideKeyboard
+- takeScreenshot: 23-pack
+- longPressOn: "Sunglasses"
+- tapOn: "Remove"
+- extendedWaitUntil:
+    notVisible: "Sunglasses"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Checklist options"
+    direction: UP
+    timeout: 15000
+- tapOn: "Checklist options"
+- tapOn: "Unpack all.*"
+- extendedWaitUntil:
+    notVisible: "PACKED · 1"
+    timeout: 10000

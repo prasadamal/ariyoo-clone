@@ -45,7 +45,7 @@ crashlog cold-start
 
 texts() {  # what is on screen now, for the log when a step fails
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
-  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -40 | paste -sd'|' -
+  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
 }
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 waitnet() {  # network back on and really online (Android's own internet check passed); one retry
@@ -221,6 +221,53 @@ expect "Recording stopped from the app" "$(locsvc stopped)" stopped
 adb shell pkill -INT screenrecord > /dev/null 2>&1; sleep 4
 if adb pull /sdcard/fgs.mp4 "$OUT/fgs-location-video.mp4" > /dev/null 2>&1; then say "- Play Console location video saved: fgs-location-video.mp4"; else say "- Play Console location video: not recorded (screen recording unavailable)"; fi
 # Start the next checks from the home screen (Android would otherwise reopen the Safety page).
+adb shell am force-stop $PKG
+
+# ---- Everyday features (store/DEVICE_ACCEPTANCE.md): budget, packing, moments, plan, settings. ----
+flow budget-edit 22-budget-edit.yaml
+flow pack 23-pack.yaml
+flow moment-when 24-moment-when.yaml
+flow plan-move 25-plan-move.yaml
+flow settings 26-settings.yaml
+
+# ---- Photos of every kind shared in from another app (Gallery, Files, WhatsApp...): a camera JPEG
+# held upright (EXIF-rotated), a screenshot PNG, WebP, an animated GIF, an iPhone HEIC, AVIF and a
+# 12000 px panorama. Each goes into the phone's gallery, is shared to Wayfare and saved as a moment.
+share_photo() {  # file in e2e/fixtures/photos, its type
+  local name="wf-$1" id
+  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$name" > /dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$name" > /dev/null 2>&1
+  for i in $(seq 1 15); do
+    id=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$name" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)
+    [ -n "$id" ] && break; sleep 1
+  done
+  if [ -z "$id" ]; then say "- Shared $1: FAIL (it never reached the phone's gallery)"; return 1; fi
+  adb shell am force-stop $PKG; sleep 1
+  # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
+  # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
+  local uri="content://media/external/images/media/$id"
+  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
+    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-$1-start.txt" 2>&1
+  grep -iE "error|exception" "$OUT/share-$1-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
+  unstick
+  if maestro test -e PHOTO="${1%%.*}" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
+    say "- Shared $1 saved as a moment: PASS"; return 0
+  fi
+  say "- Shared $1 saved as a moment: FAIL"
+  grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
+  say "    on screen: $(texts) · app running: $(alive)"
+  crashlog "share-$1"
+  return 1
+}
+shared=0
+for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp image/webp" "animated.gif image/gif" \
+         "iphone.heic image/heic" "photo.avif image/avif" "panorama.jpg image/jpeg"; do
+  set -- $p
+  share_photo "$1" "$2" && shared=$((shared + 1))
+done
+flow shared-photos-check 28-shared-photos-check.yaml
+got=$(texts | grep -oE '[0-9]+ photos' | head -1)
+if [ "$got" = "$shared photos" ]; then say "- Journey shows the $shared shared photos: PASS"; else say "- Journey shows the $shared shared photos: FAIL (shows: ${got:-none})"; fi
 adb shell am force-stop $PKG
 
 # Robustness checks the big app stores run: the app killed in the background (Android does this

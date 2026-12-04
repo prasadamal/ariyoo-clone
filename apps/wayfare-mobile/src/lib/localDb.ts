@@ -2,6 +2,7 @@ import { labelsToCopy } from './packing';
 import { withJournalLock } from './journalGate';
 import * as SQLite from 'expo-sqlite';
 import { uuid } from './id';
+import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
 
 /** Bump when adding a migration step in `migrate()`. */
 const SCHEMA_VERSION = 5;
@@ -373,8 +374,8 @@ async function tombstone(table: SyncedTable, id: string, storagePath: string | n
 export async function deleteTrip(id: string) {
   const database = await getDb();
   const trip = await getTrip(id);
-  const media = await database.getAllAsync<{ id: string; storage_path: string | null }>(
-    'SELECT id, storage_path FROM entry_media WHERE trip_id = ?',
+  const media = await database.getAllAsync<{ id: string; storage_path: string | null; local_uri: string | null }>(
+    'SELECT id, storage_path, local_uri FROM entry_media WHERE trip_id = ?',
     [id]
   );
   // Even a pending trip may have reached the cloud before its latest edit, so always queue
@@ -392,6 +393,22 @@ export async function deleteTrip(id: string) {
     await database.runAsync('DELETE FROM track_points WHERE trip_id = ?', [id]);
     await database.runAsync('DELETE FROM trips WHERE id = ?', [id]);
   });
+  // Its photos, voice notes, clips and cover go from the phone too.
+  await deleteUnusedFiles([...media.map(m => m.local_uri), trip?.cover_uri], mediaUrisInUse);
+}
+
+/** Every media file the journal still points at (moments' photos, voice notes, clips; covers). */
+export async function mediaUrisInUse(): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ uri: string | null }>(
+    "SELECT local_uri AS uri FROM entry_media WHERE local_uri IS NOT NULL AND local_uri <> '' UNION SELECT cover_uri AS uri FROM trips WHERE cover_uri IS NOT NULL AND cover_uri <> ''"
+  );
+  return rows.map(r => r.uri).filter((u): u is string => Boolean(u));
+}
+
+/** Once per launch, a little after start: deletes media files left behind (see mediaTidy). */
+export function tidyMediaFilesSoon(delayMs = 15000) {
+  setTimeout(() => void sweepUnusedMediaOnce(mediaUrisInUse), delayMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -509,6 +526,8 @@ export async function deleteEntry(id: string) {
   }
   await database.runAsync('DELETE FROM entry_media WHERE entry_id = ?', [id]);
   await database.runAsync('DELETE FROM entries WHERE id = ?', [id]);
+  // "Photos and voice notes in it are deleted too": from the phone as well.
+  await deleteUnusedFiles(media.map(m => m.local_uri), mediaUrisInUse);
 }
 
 // ---------------------------------------------------------------------------
@@ -558,7 +577,10 @@ export async function upsertExpense(expense: LocalExpense) {
 /** Sets or clears a journey's cover photo. Separate from upsertTrip so a sync can never erase it. */
 export async function setTripCover(tripId: string, uri: string | null) {
   const database = await getDb();
+  const before = await database.getFirstAsync<{ cover_uri: string | null }>('SELECT cover_uri FROM trips WHERE id = ?', [tripId]);
   await database.runAsync('UPDATE trips SET cover_uri = ? WHERE id = ?', [uri, tripId]);
+  // A replaced or removed cover's file goes.
+  if (before?.cover_uri && before.cover_uri !== uri) await deleteUnusedFiles([before.cover_uri], mediaUrisInUse);
 }
 
 /** Crew details from the cloud. Separate from upsertTrip so a local edit can never change them. */
@@ -857,11 +879,12 @@ export async function deleteEntryMedia(id: string) {
   // A clip kept on this phone only was never uploaded: nothing to delete in the cloud.
   if (media?.sync_status === 'local') {
     await database.runAsync('DELETE FROM entry_media WHERE id = ?', [id]);
-    return;
+  } else {
+    if (media?.storage_path && !media.author_id) await tombstone('entry_media', id, media.storage_path);
+    else await tombstone('entry_media', id);
+    await database.runAsync('DELETE FROM entry_media WHERE id = ?', [id]);
   }
-  if (media?.storage_path && !media.author_id) await tombstone('entry_media', id, media.storage_path);
-  else await tombstone('entry_media', id);
-  await database.runAsync('DELETE FROM entry_media WHERE id = ?', [id]);
+  await deleteUnusedFiles([media?.local_uri], mediaUrisInUse);
 }
 
 // ---------------------------------------------------------------------------

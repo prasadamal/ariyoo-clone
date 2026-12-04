@@ -24,6 +24,8 @@ import { useToast } from '../../context/ToastContext';
 import { CREW_ENABLED } from '../../lib/features';
 import { categoryIcon, categoryLabel, EXPENSE_CATEGORIES, noteAfterCategoryPick } from '../../lib/expenseCategories';
 import { userMessage } from '../../lib/userMessage';
+import { defaultExpenseDay } from '../../lib/whenRules';
+import { WhenPicker } from '../../ui/WhenPicker';
 
 /** How a person shows on a chip or row: "You" for yourself, otherwise just a first name. */
 const personLabel = (name: string) => (name === ME ? 'You' : firstName(name));
@@ -102,6 +104,10 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   // The expense list is open by default; the arrow folds it away.
   const [showExpenses, setShowExpenses] = useState(true);
   const [note, setNote] = useState('');
+  // The day the money was spent: written up after the trip, it still lands on the right day.
+  const [day, setDay] = useState(() => defaultExpenseDay(trip.starts_on, trip.ends_on));
+  // The expense being changed (tap one in the list), or null while adding a new one.
+  const [editing, setEditing] = useState<LocalExpense | null>(null);
   const [paidBy, setPaidBy] = useState(ME);
   const [splitWith, setSplitWith] = useState<string[]>(people);
 
@@ -154,14 +160,17 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
     adding.current = true;
     const now = new Date().toISOString();
     try {
-      await upsertExpense({
+      if (editing) {
+        // Who paid and how it's split stay as they were; the amount, words, category and day change.
+        await upsertExpense({ ...editing, amount: Math.round(value * 100) / 100, category, note: note.trim() || null, spent_on: day, sync_status: 'pending', updated_at: now });
+      } else await upsertExpense({
         id: uuid(),
         trip_id: trip.id,
         category,
         amount: Math.round(value * 100) / 100,
         currency,
         note: note.trim() || null,
-        spent_on: toDayString(new Date()), // the local day (the ISO string is UTC: wrong before 5:30 am in India)
+        spent_on: day, // a local day ("2026-08-14"), never the UTC one
         paid_by: paidBy === ME ? null : paidBy,
         split_with: JSON.stringify(companions.length ? splitWith : []),
         sync_status: 'pending',
@@ -171,7 +180,8 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       setNote('');
       setCategory('other');
       setFormOpen(false);
-      void track('expense_added');
+      if (!editing) void track('expense_added');
+      setEditing(null);
     } catch (e) {
       upiToast(userMessage(e, 'Could not save the expense. Try again.'));
       return;
@@ -217,6 +227,25 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       },
     ]);
 
+  const openAdd = () => {
+    setEditing(null);
+    setAmount('');
+    setNote('');
+    setCategory('other');
+    setDay(defaultExpenseDay(trip.starts_on, trip.ends_on));
+    setFormOpen(true);
+  };
+  /** Tap an expense: the same panel, filled in, to change it (or delete it). */
+  const openEdit = (e: LocalExpense) => {
+    if (e.category === SETTLEMENT) return remove(e); // a "paid back" record is only undone, not edited
+    setEditing(e);
+    setAmount(String(e.amount));
+    setNote(e.note ?? '');
+    setCategory(e.category);
+    setDay(e.spent_on ?? toDayString(new Date(e.updated_at)));
+    setFormOpen(true);
+  };
+
   const remove = (e: LocalExpense) =>
     Alert.alert('Delete expense?', `${e.note || categoryLabel(e.category)} · ${formatMoney(e.amount, e.currency, { exact: true })}`, [
       { text: 'Cancel', style: 'cancel' },
@@ -224,6 +253,8 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
+          setFormOpen(false);
+          setEditing(null);
           await deleteExpense(e.id);
           await load();
           onChanged();
@@ -338,7 +369,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       </Pressable>
 
       {readOnly ? null : (
-        <Button mode="contained" icon="plus" onPress={() => setFormOpen(true)} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>
+        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>
           Add expense
         </Button>
       )}
@@ -402,7 +433,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '800', fontSize: 16 }}>Expenses</Text>
               <Text style={{ color: colors.muted, fontSize: 12 }}>
-                {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}{readOnly ? '' : ' · long-press one to delete'}
+                {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}{readOnly ? '' : ' · tap one to change it'}
               </Text>
             </View>
             <Icon name={showExpenses ? 'chevron-up' : 'chevron-down'} size={22} color={colors.muted} />
@@ -421,7 +452,14 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
                 {list.map(e => {
                   const split = parseSplitWith(e.split_with);
                   return (
-                    <Pressable key={e.id} disabled={readOnly} onLongPress={() => remove(e)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                    <Pressable
+                      key={e.id}
+                      disabled={readOnly}
+                      onPress={() => openEdit(e)}
+                      onLongPress={() => remove(e)}
+                      accessibilityRole={readOnly ? undefined : 'button'}
+                      accessibilityHint={readOnly ? undefined : e.category === SETTLEMENT ? 'Undo this payment' : 'Change or delete this expense'}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center' }}>
                         <Icon name={e.category === SETTLEMENT ? 'handshake-outline' : categoryIcon(e.category)} size={18} color={colors.onPrimaryContainer} />
                       </View>
@@ -505,14 +543,14 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
         ) : null}
       </Sheet>
       {/* Add expense: slides up with the amount ready to type; the panel rises with the keyboard. */}
-      <Sheet visible={formOpen} onDismiss={() => setFormOpen(false)} title="Add expense">
+      <Sheet visible={formOpen} onDismiss={() => { setFormOpen(false); setEditing(null); }} title={editing ? 'Edit expense' : 'Add expense'}>
         <SheetTextInput
           mode="outlined"
           label={`Amount (${tripCurrency})`}
           value={amount}
           onChangeText={t => setAmount(typedAmount(t))}
           keyboardType="decimal-pad"
-          autoFocus
+          autoFocus={!editing}
           maxLength={14}
           error={Boolean(amountProblem(amount))}
         />
@@ -529,19 +567,27 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
             }}
           />
         </View>
-        {companions.length ? (
+        <View style={{ marginTop: 12 }}>
+          <WhenPicker startsOn={trip.starts_on} endsOn={trip.ends_on} day={day} onDay={setDay} />
+        </View>
+        {companions.length && !editing ? (
           <View style={{ marginTop: 12, gap: 8 }}>
             <Text style={{ fontWeight: '700' }}>Paid by</Text>
             <ChipSelect scroll options={people.map(p => ({ value: p, label: personLabel(p) }))} value={paidBy} onChange={setPaidBy} />
             <Text style={{ fontWeight: '700' }}>Split between</Text>
             <ChipSelect multi options={people.map(p => ({ value: p, label: personLabel(p) }))} value={splitWith} onChange={setSplitWith} />
           </View>
-        ) : CREW_ENABLED ? (
+        ) : CREW_ENABLED && !editing ? (
           <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10 }}>Add companions to this journey (Edit) to split costs.</Text>
         ) : null}
-        <Button mode="contained" icon="check" onPress={add} disabled={parseAmount(amount) === null || (companions.length > 0 && !splitWith.length)} style={{ marginTop: 16 }} contentStyle={{ height: 48 }}>
-          Add {amount ? formatMoney(Number(amount) || 0, currency, { exact: true }) : 'expense'}
+        <Button mode="contained" icon="check" onPress={add} disabled={parseAmount(amount) === null || (!editing && companions.length > 0 && !splitWith.length)} style={{ marginTop: 16 }} contentStyle={{ height: 48 }}>
+          {editing ? 'Save' : 'Add'} {parseAmount(amount) !== null ? formatMoney(parseAmount(amount)!, editing?.currency ?? currency, { exact: true }) : 'expense'}
         </Button>
+        {editing ? (
+          <Button textColor={colors.danger} icon="delete-outline" onPress={() => remove(editing)} style={{ marginTop: 6 }}>
+            Delete expense
+          </Button>
+        ) : null}
       </Sheet>
       <Sheet visible={budgetOpen} onDismiss={() => setBudgetOpen(false)} title="Expected budget" subtitle="Leave it empty to remove the budget.">
         <SheetTextInput

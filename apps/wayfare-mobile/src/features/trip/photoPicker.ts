@@ -67,11 +67,16 @@ export function pickPhotos(multiple = true, onPicking?: () => void, opts: { vide
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>) => () => { onPicking?.(); fn().then(resolve, reject); };
+    const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
+    // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
+    // asks "photo or clip" in a second step.
+    const camera = opts.videos
+      ? () => Alert.alert('Camera', undefined, [{ text: 'Take photo', onPress: go(fromCamera) }, { text: 'Record a clip', onPress: go(recordVideo) }, cancel], { cancelable: true, onDismiss: () => resolve([]) })
+      : go(fromCamera);
     Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? 'Video clips stay on this phone (they are not backed up).' : undefined, [
-      { text: 'Take photo', onPress: go(fromCamera) },
-      ...(opts.videos ? [{ text: 'Record a clip', onPress: go(recordVideo) }] : []),
+      { text: opts.videos ? 'Camera' : 'Take photo', onPress: camera },
       { text: 'Choose from library', onPress: go(() => fromLibrary(multiple, opts.videos)) },
-      { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) },
-    ]);
+      cancel,
+    ], { cancelable: true, onDismiss: () => resolve([]) });
   });
 }

@@ -1,0 +1,22 @@
+appId: com.wayfare.app
+name: A photo shared in from another app is saved as a moment
+---
+# The share intent has already opened Wayfare's "Save to Wayfare" screen.
+- extendedWaitUntil:
+    visible: "Save moment"
+    timeout: 60000
+- tapOn: "Device test trip"
+# The camera photo says when it was taken (14 Aug, 7:12 am): the moment goes on that day.
+- runFlow:
+    when:
+      true: ${PHOTO == 'camera-portrait'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Taken .*14 Aug.*"
+          timeout: 10000
+- takeScreenshot: 27-shared-${PHOTO}
+- tapOn: "Save moment"
+# Saved: Wayfare steps aside, back to the app it was shared from.
+- extendedWaitUntil:
+    notVisible: "Save moment"
+    timeout: 30000

@@ -14,6 +14,7 @@ import { Meter } from '../../ui/Meter';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { sortPlan, QUICK_TIMES } from './planRules';
 import { userMessage } from '../../lib/userMessage';
+import { ChipSelect } from '../../ui/ChipSelect';
 
 /** readOnly: a crew member (not an admin) sees the plan but can't change it. */
 type Props = { trip: LocalTrip; onChanged: () => void; readOnly?: boolean };
@@ -37,6 +38,8 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   // Tapped Add with nothing written: say so in red (the button never sits greyed out without a reason).
   const [missingTitle, setMissingTitle] = useState(false);
   const [time, setTime] = useState('');
+  // Editing a plan: the day it is moving to (tap another day's chip).
+  const [moveTo, setMoveTo] = useState(0);
   const load = useCallback(async () => setItems(await listItinerary(trip.id)), [trip.id]);
   useEffect(() => {
     load();
@@ -75,6 +78,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
     setTitle(item.title);
     setTime(item.start_time ?? '');
     setMissingTitle(false);
+    setMoveTo(item.day_index);
     setSheet({ day: item.day_index, item });
   };
 
@@ -96,7 +100,16 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
     const now = new Date().toISOString();
     try {
       if (sheet.item) {
-        await upsertItineraryItem({ ...sheet.item, title: title.trim(), start_time: t, sync_status: 'pending', updated_at: now });
+        const moved = moveTo !== sheet.item.day_index;
+        await upsertItineraryItem({
+          ...sheet.item,
+          title: title.trim(),
+          start_time: t,
+          // Moved to another day: it goes after that day's plans.
+          ...(moved ? { day_index: moveTo, sort_order: items.filter(i => i.day_index === moveTo).length } : {}),
+          sync_status: 'pending',
+          updated_at: now,
+        });
       } else {
         await upsertItineraryItem({
           id: uuid(),
@@ -299,6 +312,17 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
             ))}
           </View>
         </View>
+        {sheet?.item && days.length > 1 ? (
+          <View style={{ marginTop: 14, gap: 6 }}>
+            <Text style={{ fontWeight: '700' }}>Day</Text>
+            <ChipSelect
+              scroll
+              options={days.map(d => ({ value: String(d.index), label: d.date ? `Day ${d.index + 1} · ${formatDay(d.date)}` : `Day ${d.index + 1}` }))}
+              value={String(moveTo)}
+              onChange={v => setMoveTo(Number(v))}
+            />
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 18, gap: 8 }}>
           {sheet?.item ? (
             <Button textColor={colors.danger} icon="delete-outline" onPress={() => sheet.item && remove(sheet.item)}>
