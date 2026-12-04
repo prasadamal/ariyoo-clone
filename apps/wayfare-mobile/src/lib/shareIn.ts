@@ -6,16 +6,19 @@ import { persistVideo, videoProblem } from './video';
 
 /**
  * Saves what another app shared as a moment in the journey: the words, plus its photos (backed up)
- * and clips (kept on this phone only). Returns how many files were skipped (too long or too big).
+ * and clips (kept on this phone only), at the time the photos were taken when known. Returns how
+ * many files were skipped (too long or too big).
  */
-export async function saveSharedMoment(tripId: string, body: string, shared: SharedIn): Promise<{ entryId: string; skipped: number }> {
+export async function saveSharedMoment(tripId: string, body: string, shared: SharedIn, takenAt: string | null = null): Promise<{ entryId: string; skipped: number }> {
   const now = new Date().toISOString();
+  // On the day the photos were taken (written into them by the camera), else now.
+  const when = takenAt ?? now;
   const media = sharedMedia(shared);
   const entryId = uuid();
   await upsertEntry({
     id: entryId,
     trip_id: tripId,
-    recorded_at: now,
+    recorded_at: when,
     body: body.trim() || (media.length ? (media.every(m => m.mimeType?.startsWith('video')) ? '🎬' : '📷') : '📷'),
     mood: null,
     place_name: null,
