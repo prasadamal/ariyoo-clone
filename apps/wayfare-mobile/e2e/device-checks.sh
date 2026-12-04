@@ -233,6 +233,18 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
 if [ "$(alive)" = yes ] && texts | grep -q "Device test trip"; then say "- Killed in background, reopened: PASS (journeys still there)"; else say "- Killed in background, reopened: FAIL · on screen: $(texts)"; fi
 adb exec-out screencap -p > "$OUT/screens/09-after-process-death.png"
 
+# Fixes without a store review (expo-updates): it must be switched on and start the app's own code
+# on both launches above. A silent failure here would leave the app working but unable to receive
+# any fix. This CI build listens on no channel, so its own check for a fix finds none; that's fine.
+adb logcat -d -s dev.expo.updates:V > "$OUT/logcat-updates.txt" 2>/dev/null
+if grep -qiE "expo-updates system is (explicitly )?disabled|Failed to launch embedded|failed to launch|ErrorRecovery.*(crash|roll)" "$OUT/logcat-updates.txt"; then
+  say "- Fixes without a store review (expo-updates): FAIL"
+  grep -m4 -iE "disabled|launch|ErrorRecovery" "$OUT/logcat-updates.txt" | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
+else
+  say "- Fixes without a store review (expo-updates): PASS (on; $(grep -c . "$OUT/logcat-updates.txt") update log lines, none about a failed launch)"
+  grep -v "^-" "$OUT/logcat-updates.txt" | tail -2 | cut -c1-220 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
+fi
+
 adb shell am force-stop $PKG
 adb shell svc wifi disable; adb shell svc data disable; sleep 2
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 10
