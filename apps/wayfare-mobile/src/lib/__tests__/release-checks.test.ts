@@ -8,6 +8,7 @@ const ready: ReleaseInputs = {
   env: {
     EXPO_PUBLIC_SUPABASE_URL: 'https://abcd1234.supabase.co',
     EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_real',
+    EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: '123456789012-abcdef0123456789abcdef0123456789.apps.googleusercontent.com',
   },
   eas: { submit: { production: { ios: { appleId: 'owner@icloud.test', ascAppId: '6700000000', appleTeamId: 'ABCDE12345' } } } },
   webConfig: webConfig('https://abcd1234.supabase.co', 'sb_publishable_real'),
@@ -34,7 +35,7 @@ test('the repository as committed is not ready, and says why', () => {
   assert.match(found, /EAS project id/);
   assert.match(found, /SUPABASE/);
   assert.match(found, /wayfare-config\.js still has placeholders/);
-  assert.equal(warnings(committed).length, 2);
+  assert.equal(warnings(committed).length, 3);
 });
 
 test('placeholder and insecure backend values are errors', () => {
@@ -49,4 +50,14 @@ test('web viewers must use the same project as the app', () => {
 test('custom viewer URLs must be https', () => {
   assert.match(errors({ ...ready, env: { ...ready.env, EXPO_PUBLIC_WAYFARE_LIVE_BASE: 'http://example.test/live' } }).join(), /EXPO_PUBLIC_WAYFARE_LIVE_BASE/);
   assert.deepEqual(errors({ ...ready, env: { ...ready.env, EXPO_PUBLIC_WAYFARE_LIVE_BASE: 'https://example.test/live' } }), []);
+});
+
+test('Google\'s own sign-in sheet needs the web client ID; a wrong one is an error', () => {
+  const without = { ...ready, env: { ...ready.env, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: undefined } };
+  assert.deepEqual(errors(without), []);
+  assert.match(warnings(without).map(w => w.message).join(), /opens a browser/);
+  // An Android client ID or a client secret pasted by mistake.
+  for (const wrong of ['com.wayfare.app', 'GOCSPX-abcdef', '1234-abc.apps.googleusercontent.com.evil.test']) {
+    assert.match(errors({ ...ready, env: { ...ready.env, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: wrong } }).join(), /web client ID/);
+  }
 });

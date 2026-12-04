@@ -11,6 +11,12 @@ export const supabaseAnonKey =
 
 export const isSupabaseConfigured = isUsableSupabaseConfig(supabaseUrl, supabaseAnonKey);
 
+/**
+ * The Google OAuth web client ID that Supabase's Google provider uses. Set, Android shows Google's own
+ * sign-in sheet (no browser); unset, "Continue with Google" opens a browser. store/GOOGLE_SIGN_IN.md.
+ */
+export const googleWebClientId = envValue(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID);
+
 const PAGES_BASE = 'https://ariyoo-docs.onrender.com';
 
 /** Public read-only trip page (ariyoo-docs static site). */

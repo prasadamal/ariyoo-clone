@@ -99,6 +99,7 @@ npm run build:all
 ```
 
 See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `store/APP_REVIEW_NOTES.md`.
+"Continue with Google" without a browser (Google's own sheet on Android): `store/GOOGLE_SIGN_IN.md`.
 
 ## Shipping a fix without a store review
 

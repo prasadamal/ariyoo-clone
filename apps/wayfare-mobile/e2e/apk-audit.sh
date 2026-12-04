@@ -36,7 +36,16 @@ done
 echo "  arm64 libraries checked: $total, misaligned: $bad"
 echo "-- Signature"
 "$BT/apksigner" verify -v --print-certs "$APK" > signer.txt 2>&1; echo "  exit code $?"
-grep -E "^Verifies|Verified using v[1-4]|Signer #1 certificate DN|DOES NOT VERIFY|ERROR" signer.txt | head -8 | sed 's/^/  /'
+grep -E "^Verifies|Verified using v[1-4]|Signer #1 certificate DN|Signer #1 certificate SHA-1|DOES NOT VERIFY|ERROR" signer.txt | head -8 | sed 's/^/  /'
 [ -s signer.txt ] || echo "  (apksigner printed nothing)"
+# Google sign-in without a browser only works for keys registered with Google (store/GOOGLE_SIGN_IN.md).
+sha1=$(grep -m1 "Signer #1 certificate SHA-1" signer.txt | awk '{print $NF}' | sed 's/../&:/g; s/:$//' | tr a-f A-F)
+[ -n "$sha1" ] && echo "  SHA-1 for Google Cloud (Android OAuth client): $sha1"
+echo "-- Google sign-in sheet (Credential Manager)"
+if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "app/wayfare/googlecredential/GoogleCredentialModule"; then
+  echo "  module in the app: PASS"
+else
+  echo "  module in the app: FAIL (modules/wayfare-google-credential was not linked)"
+fi
 echo "-- Size by part"
 unzip -l "$APK" | awk 'NR>3 {split($4,p,"/"); s[p[1]]+=$1} END {for (k in s) if (s[k] > 500000) printf "  %-28s %6.1f MB\n", k, s[k]/1048576}' | sort -k2 -nr

@@ -1,9 +1,12 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { supabaseAnonKey, supabaseUrl } from '../config';
+import { WayfareGoogleCredential } from '../../modules/wayfare-google-credential';
+import { googleWebClientId, supabaseAnonKey, supabaseUrl } from '../config';
 import { parseAuthRedirect } from './authRedirect';
+import { afterSheet, afterSupabase, googleRoute } from './googleNativeRules';
 import { authStorage, OAUTH_STORAGE_KEY, oauthClient, supabase } from './supabase';
+import { reportError } from './telemetry';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -48,12 +51,37 @@ export async function finishGoogleSignIn(url: string): Promise<'signed-in' | 'no
 }
 
 /**
- * "Continue with Google": opens Google in a browser sheet and signs in (making the account the first
- * time). Returns 'cancelled' when you close the sheet.
+ * Android: Google's own sheet with the accounts already on the phone, no browser. Google's signed
+ * token goes to Supabase, which checks it and signs in (the same account as the browser way).
+ * 'browser' when this phone or build can't, or the setup isn't finished (reported, then the browser).
+ */
+async function signInWithGoogleSheet(): Promise<'signed-in' | 'cancelled' | 'browser'> {
+  if (!supabase || !WayfareGoogleCredential || !googleWebClientId) return 'browser';
+  const step = afterSheet(await WayfareGoogleCredential.signIn(googleWebClientId));
+  if (step.kind === 'cancelled') return 'cancelled';
+  if (step.kind === 'browser') {
+    if (step.report) void reportError(new Error(step.report), 'google-sheet');
+    return 'browser';
+  }
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: step.idToken, nonce: step.rawNonce });
+  const outcome = afterSupabase(error);
+  if (outcome === 'error') throw error;
+  if (outcome === 'browser') void reportError(new Error(`supabase ${error?.status}: ${error?.message}`), 'google-sheet');
+  return outcome;
+}
+
+/**
+ * "Continue with Google": on Android, Google's sheet with the phone's accounts; otherwise (or when
+ * that can't be used) Google in a browser sheet. Signs in, making the account the first time.
+ * Returns 'cancelled' when you close the sheet.
  */
 export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
   if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
   if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't available right now. Please try again later, or tap Just journal for now.");
+  if (googleRoute({ os: Platform.OS, webClientId: googleWebClientId, hasNativeModule: WayfareGoogleCredential != null }) === 'native') {
+    const sheet = await signInWithGoogleSheet();
+    if (sheet !== 'browser') return sheet;
+  }
   const redirectTo = googleRedirectUrl();
   if (Platform.OS === 'web') {
     const { error } = await oauthClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });

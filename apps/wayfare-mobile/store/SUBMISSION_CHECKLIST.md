@@ -78,6 +78,8 @@ Dashboard → **Apply for production** → answer the questions about the test �
 - [ ] Email sign-up sends its confirmation email (Supabase → Authentication → Emails → SMTP:
       Supabase's built-in sender only reaches your own team's addresses)
 - [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test
+- [ ] Google's own sign-in sheet (no browser): Play's app signing key is registered with Google
+      (`GOOGLE_SIGN_IN.md`, step 2)
 - [ ] The foreground-service video is on YouTube as **Unlisted**
 - [ ] Data safety: **Device or other IDs** and **Crash logs** are marked **Required** (app fixes
       through Expo, see `DATA_SAFETY_AND_PRIVACY.md`)

@@ -1,4 +1,5 @@
 import { envValue, isUsableSupabaseConfig } from './envValue';
+import { isWebClientId } from './googleNativeRules';
 
 /**
  * Checks that a store build is fully wired up (pure; `scripts/preflight.cjs` feeds it real values).
@@ -58,6 +59,13 @@ export function checkRelease(i: ReleaseInputs): ReleaseProblem[] {
   for (const name of ['EXPO_PUBLIC_WAYFARE_SHARE_BASE', 'EXPO_PUBLIC_WAYFARE_LIVE_BASE']) {
     const value = i.env[name];
     if (value && (!envValue(value) || !value.startsWith('https://'))) error(`${name} must be an https URL (or unset to use the ariyoo-docs pages).`);
+  }
+
+  const googleClient = envValue(i.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID);
+  if (!googleClient) {
+    warning('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is not set: "Continue with Google" opens a browser instead of Google\'s own sheet (store/GOOGLE_SIGN_IN.md).');
+  } else if (!isWebClientId(googleClient)) {
+    error('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID must be a web client ID ("123…-abc….apps.googleusercontent.com"), the one in Supabase → Auth → Providers → Google.');
   }
 
   const ios = i.eas.submit?.production?.ios ?? {};
