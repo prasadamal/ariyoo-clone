@@ -11,3 +11,8 @@ name: The shared photos are in the journey
     element: ".*14 Aug.*"
     direction: DOWN
     timeout: 20000
+# Back to the top, where the journey's photo count is read.
+- scrollUntilVisible:
+    element: ".*[0-9]+ photos.*"
+    direction: UP
+    timeout: 20000

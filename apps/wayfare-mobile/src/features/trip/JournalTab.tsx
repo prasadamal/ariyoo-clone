@@ -2,7 +2,7 @@ import { useAudioRecorder } from 'expo-audio';
 import { track } from '../../lib/telemetry';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
 import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, ScrollView, View } from 'react-native';
@@ -173,6 +173,17 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   useEffect(() => {
     load();
   }, [load]);
+  // Back from editing a moment (its time, words or place): show the change straight away.
+  // (Only on coming back: the first focus is the load above.)
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) loadRef.current();
+      focused.current = true;
+    }, [])
+  );
 
   const hasMore = !everyday && !dayFilter && entries.length < total;
   const loadMore = useCallback(() => {

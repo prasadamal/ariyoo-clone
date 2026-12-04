@@ -2980,27 +2980,27 @@
           "text": "const [jumpTo, setJumpTo] = useState<string | null>(null);"
         },
         {
-          "line": 209,
+          "line": 220,
           "text": "sync_status: 'local',"
         },
         {
-          "line": 223,
+          "line": 234,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 245,
+          "line": 256,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 291,
+          "line": 302,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 318,
+          "line": 329,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 421,
+          "line": 432,
           "text": "autoStop.current = setTimeout(() => {"
         }
       ]
