@@ -36,10 +36,10 @@ done
 echo "  arm64 libraries checked: $total, misaligned: $bad"
 echo "-- Signature"
 "$BT/apksigner" verify -v --print-certs "$APK" > signer.txt 2>&1; echo "  exit code $?"
-grep -E "^Verifies|Verified using v[1-4]|Signer #1 certificate DN|Signer #1 certificate SHA-1|DOES NOT VERIFY|ERROR" signer.txt | head -8 | sed 's/^/  /'
+grep -E "^Verifies|Verified using v[1-4]|certificate DN|certificate SHA-1 digest|DOES NOT VERIFY|ERROR" signer.txt | head -12 | sed 's/^/  /'
 [ -s signer.txt ] || echo "  (apksigner printed nothing)"
 # Google sign-in without a browser only works for keys registered with Google (store/GOOGLE_SIGN_IN.md).
-sha1=$(grep -m1 "Signer #1 certificate SHA-1" signer.txt | awk '{print $NF}' | sed 's/../&:/g; s/:$//' | tr a-f A-F)
+sha1=$(grep -m1 -E "certificate SHA-1 digest" signer.txt | awk '{print $NF}' | sed 's/../&:/g; s/:$//' | tr a-f A-F)
 [ -n "$sha1" ] && echo "  SHA-1 for Google Cloud (Android OAuth client): $sha1"
 echo "-- Google sign-in sheet (Credential Manager)"
 if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "app/wayfare/googlecredential/GoogleCredentialModule"; then
