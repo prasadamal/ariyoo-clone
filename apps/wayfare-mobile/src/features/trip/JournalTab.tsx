@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
-import { ActivityIndicator, Alert, Animated, PanResponder, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, ScrollView, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
@@ -118,6 +118,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   // The moment takes its earliest photo's time unless you tap × on it.
   const [usePhotoTime, setUsePhotoTime] = useState(true);
   const photoTime = usePhotoTime ? earliestTakenAt(photos.map(p => p.takenAt)) : null;
+  // A day and time set by hand (a moment written up after it happened): beats the photo's time.
+  const [chosenWhen, setChosenWhen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A second tap on Save while the first is still running does nothing (checked before any await).
   const saveLock = useRef(false);
@@ -300,7 +302,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     saveLock.current = true;
     setSaving(true);
     try {
-      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : '💰'), true, photoTime);
+      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : '💰'), true, chosenWhen ?? photoTime);
       if (photos.length) {
         setSavedPhotos(0);
         await attachPhotos(entry.id, photos, setSavedPhotos);
@@ -326,6 +328,9 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setMoney(null);
       setTypedPlace(null);
       setUsePhotoTime(true);
+      setChosenWhen(null);
+      // The keyboard steps aside so the moment just saved can be seen.
+      Keyboard.dismiss();
       // A new moment is the latest, so it sits at the end: show everything down to it.
       if (!everyday) setLimit(total + 1);
       await load();
@@ -590,6 +595,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         savedPhotos={savedPhotos}
         photoTime={photoTime}
         onClearPhotoTime={() => setUsePhotoTime(false)}
+        when={chosenWhen}
+        onWhen={everyday ? undefined : setChosenWhen}
+        startsOn={everyday ? null : trip.starts_on}
+        endsOn={everyday ? null : trip.ends_on}
         saving={saving}
         canSave={!recording && !addingPhotos && Boolean(text.trim() || photos.length || money || voices.length)}
         onSave={save}

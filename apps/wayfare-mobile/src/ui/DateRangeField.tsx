@@ -28,6 +28,7 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', sp
   const text = startsOn || endsOn ? formatDateRange(startsOn, endsOn) : '';
   // A start date with no end: an open-ended journey (on the road until you end it).
   const openEnded = !!startsOn && !endsOn;
+  const thisYear = String(new Date().getFullYear());
   const toggleOpenEnded = () => {
     if (openEnded) onChange({ startsOn, endsOn: startsOn });
     else onChange({ startsOn: startsOn ?? toDayString(new Date()), endsOn: null });
@@ -38,8 +39,9 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', sp
       {split ? (
         <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${text || 'not set'}. Opens a calendar.`} style={{ flexDirection: 'row', gap: 8 }}>
           {[
-            { key: 'From', value: startsOn ? formatDay(startsOn, { weekday: true }) : '' },
-            { key: 'To', value: endsOn ? formatDay(endsOn, { weekday: true }) : openEnded ? 'Open' : '' },
+            // The year shows when it isn't this year (a trip last year, or one booked for next).
+            { key: 'From', value: startsOn ? formatDay(startsOn, { weekday: true, year: startsOn.slice(0, 4) !== thisYear }) : '' },
+            { key: 'To', value: endsOn ? formatDay(endsOn, { weekday: true, year: endsOn.slice(0, 4) !== thisYear }) : openEnded ? 'Open' : '' },
           ].map(box => (
             <View key={box.key} pointerEvents="none" style={{ flex: 1 }}>
               <TextInput mode="outlined" label={box.key} value={box.value} placeholder="Pick a day" editable={false} />

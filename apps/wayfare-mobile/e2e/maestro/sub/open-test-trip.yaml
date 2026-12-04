@@ -1,0 +1,12 @@
+appId: com.wayfare.app
+name: Open the run's journey from a fresh start
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Budget"
+    timeout: 30000

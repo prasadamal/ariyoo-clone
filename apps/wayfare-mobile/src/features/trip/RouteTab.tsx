@@ -19,6 +19,7 @@ import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Icon } from '../../ui/Icon';
 import { mapAvailable, TripMap } from '../../ui/TripMap';
 import { userMessage } from '../../lib/userMessage';
+import { routeRecordingState } from '../../lib/routeRules';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
 
@@ -83,7 +84,19 @@ export function RouteTab({ trip, onChanged }: Props) {
   const pins = useMemo(() => [...momentPins, ...routeEnds(clean)], [momentPins, clean]);
   const showMap = mapAvailable && !mapFailed && pins.length > 0;
 
+  // A finished journey keeps its route; recording today's walk into it would mix in a new trip.
+  const recordState = routeRecordingState(trip.status, trip.starts_on, trip.ends_on, tracking);
+
   const toggle = async () => {
+    if (!tracking && recordState === 'over') {
+      const go = await new Promise<boolean>(resolve =>
+        Alert.alert('This journey has ended', 'Its dates are over. Record today\u2019s route into it anyway?', [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Record anyway', onPress: () => resolve(true) },
+        ], { cancelable: true, onDismiss: () => resolve(false) })
+      );
+      if (!go) return;
+    }
     // One route at a time: recording here would quietly stop another journey's route. Ask first.
     if (!tracking) {
       const other = await getActiveTrackingTripId().catch(() => null);
@@ -117,9 +130,15 @@ export function RouteTab({ trip, onChanged }: Props) {
   };
 
   const changeMode = async (next: TrackingMode) => {
+    const before = mode;
     setMode(next);
-    await setTrackingMode(next);
-    if (tracking) await startTripTracking(trip.id, next);
+    try {
+      await setTrackingMode(next);
+      if (tracking) await startTripTracking(trip.id, next);
+    } catch (e) {
+      setMode(before);
+      toast(userMessage(e, 'Could not change the accuracy'));
+    }
   };
 
   const exportGpx = async () => {
@@ -157,8 +176,10 @@ export function RouteTab({ trip, onChanged }: Props) {
         ) : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <Icon name="map-marker-path" size={36} color={colors.primary} />
-            <Text style={{ fontWeight: '800', marginTop: 8 }}>No route yet</Text>
-            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 2 }}>Start recording when you set off. Your path is drawn here.</Text>
+            <Text style={{ fontWeight: '800', marginTop: 8 }}>{recordState === 'completed' ? 'No route recorded' : 'No route yet'}</Text>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 2 }}>
+              {recordState === 'completed' ? 'This journey was completed without a recorded route.' : 'Start recording when you set off. Your path is drawn here.'}
+            </Text>
           </View>
         )}
         </>
@@ -192,6 +213,14 @@ export function RouteTab({ trip, onChanged }: Props) {
         </View>
       ) : null}
 
+      {recordState === 'completed' ? (
+        // Marked complete: its route is kept as it was. Reopen it (⋯ on the cover) to record more.
+        <View style={{ marginTop: 16, padding: 14, borderRadius: 16, backgroundColor: colors.surfaceVariant, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <Icon name="flag-checkered" size={20} color={colors.primary} />
+          <Text style={{ flex: 1, color: colors.onSurfaceVariant }}>This journey is complete, so its route is kept as it is. To record more, reopen it from ⋯ on the cover.</Text>
+        </View>
+      ) : (
+      <>
       <FloatingTabs<TrackingMode>
         accessibilityLabel="Recording accuracy"
         tabs={[
@@ -214,6 +243,8 @@ export function RouteTab({ trip, onChanged }: Props) {
       >
         {tracking ? 'Stop recording' : 'Start recording'}
       </Button>
+      </>
+      )}
     </View>
   );
 }

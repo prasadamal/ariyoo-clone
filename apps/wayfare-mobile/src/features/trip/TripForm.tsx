@@ -73,11 +73,16 @@ type Props = {
   onClose?: () => void;
   /** The journey's id: picks the same default cover the journey will show. */
   coverSeed?: string;
+  /** Told whether anything differs from `initial` (for "Discard changes?"). */
+  onDirty?: (dirty: boolean) => void;
 };
 
 const CUSTOM = '__custom__';
 
-export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'classic', onClose, coverSeed }: Props) {
+/** The form's values as they are saved, to tell whether anything was changed. */
+const formKey = (v: TripFormValues) => JSON.stringify({ ...v, destinationMatch: v.destinationMatch?.key ?? null });
+
+export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'classic', onClose, coverSeed, onDirty }: Props) {
   const { colors } = useAppTheme();
   const canConnect = useCanConnect();
   const [v, setV] = useState<TripFormValues>(initial);
@@ -85,6 +90,11 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
   // Picked a type yourself (or editing a journey): the destination no longer changes it.
   const [typeTouched, setTypeTouched] = useState(!!initial.title);
   const [more, setMore] = useState(false);
+  // Picked a currency yourself: a destination picked after doesn't change it.
+  const [currencyTouched, setCurrencyTouched] = useState(!!initial.title);
+  useEffect(() => {
+    onDirty?.(formKey(v) !== formKey(initial));
+  }, [v, initial, onDirty]);
   // A type that isn't one of the built-in ones is your own ("Custom"): its name, or null.
   const [customType, setCustomType] = useState<string | null>(
     initial.tripType && !TRIP_TYPES.some(t => t.value === initial.tripType) ? (initial.tripType === 'custom' ? '' : initial.tripType) : null,
@@ -105,7 +115,8 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
     };
     const d = patch.destinationMatch;
     if (d && !titleTouched) patch.title = d.name;
-    if (d && v.currency === 'INR' && d.currency !== 'INR') patch.currency = d.currency;
+    // The destination's currency (Bali → IDR, then Goa → INR again), until you choose one yourself.
+    if (d && !currencyTouched && v.currency !== d.currency) patch.currency = d.currency;
     // The destination suggests the type (Goa → Beach), until you pick one yourself.
     const suggested = d ? typeForDestination(d) : null;
     if (suggested && !typeTouched && customType == null && v.tripType !== suggested) patch.tripType = suggested;
@@ -242,7 +253,10 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
                   label: c,
                 }))}
                 value={v.currency}
-                onChange={c => set({ currency: c })}
+                onChange={c => {
+                  setCurrencyTouched(true);
+                  set({ currency: c });
+                }}
               />
               <TextInput
                 mode="outlined"
@@ -375,7 +389,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         </>
       ) : null}
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Trip currency</Text>
-      <ChipSelect scroll options={POPULAR_CURRENCIES.map(c => ({ value: c, label: c }))} value={v.currency} onChange={c => set({ currency: c })} />
+      <ChipSelect scroll options={POPULAR_CURRENCIES.map(c => ({ value: c, label: c }))} value={v.currency} onChange={c => { setCurrencyTouched(true); set({ currency: c }); }} />
       <TextInput
         mode="outlined"
         label={`Expected budget (${v.currency}, optional)`}
