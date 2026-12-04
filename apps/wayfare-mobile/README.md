@@ -87,6 +87,7 @@ npm run typecheck        # TypeScript (run `npx expo start` once to generate typ
 npm test                 # unit tests for pure logic (split, currency, places, geo, badges, wrapped…)
 npm run test:db          # SQL/RLS test-suite on a local Postgres (see supabase/README.md)
 npm run preflight        # before a store build: lists missing or placeholder release values
+npm run update:publish -- --channel preview --message "…" --dry-run   # rehearse a fix (README below)
 npx expo export --platform android   # full Metro/Hermes bundle
 ```
 
@@ -98,3 +99,45 @@ npm run build:all
 ```
 
 See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `store/APP_REVIEW_NOTES.md`.
+
+## Shipping a fix without a store review
+
+Store builds include `expo-updates`, so a JavaScript-only fix (screens, wording, logic) reaches
+phones in hours instead of waiting for a Play review. Phones check at every start, download in the
+background, and use the fix from the start after. Opening the app never waits for it, offline
+included.
+
+**On GitHub:** Actions → "Wayfare fix without a store review" → Run workflow. Choose the channel,
+describe the fix, and pick **check only** first if you want a rehearsal. Production fixes only go
+out from `main`.
+
+**From a terminal** (after `eas login`):
+
+```bash
+npm run update:publish -- --channel preview --message "Fix: expense totals" --dry-run
+npm run update:publish -- --channel production --message "Fix: expense totals" --rollout 20
+npm run update:publish -- --channel production --undo --message "Back to the store build"
+```
+
+The script (`scripts/publish-update.cjs`) refuses to publish when:
+
+- **the fix would lose the server address.** It builds with the store build's own settings from
+  `eas.json` (never the shell or `.env` files) and checks the result talks to Wayfare's Supabase.
+- **no store build would receive it.** A fix only reaches builds with exactly the same native code
+  (`runtimeVersion: fingerprint`). A new or upgraded native library, a permission, an icon or a
+  plugin change in `app.config.ts` needs a new store build instead.
+
+How the big apps do it, and how to do it here:
+
+1. **Try it on a preview build first.** Build one with `eas build --profile preview`. It listens on
+   the `preview` channel, so publish there, open the app twice, and check the fix.
+2. **Roll out gradually.** Start production at `--rollout 20`. In the EAS dashboard (Updates), watch
+   launches and failed launches, then raise the rollout with
+   `npx eas-cli@27.10.0 update:edit --rollout-percentage 100`.
+3. **Undo fast if needed.** The **undo** action puts every phone back on the store build's own code
+   at its next start. `expo-updates` also falls back by itself if a fix crashes while starting.
+4. **Read which fix a phone runs.** Settings and the crash reports show `0.9.0+1a2b3c4d` (the first 8
+   characters of the update ID) on a downloaded fix.
+
+A fix must not change what the app is for, and Play's policies still apply to it. Anything native,
+new permissions and every version change still go through a store build.

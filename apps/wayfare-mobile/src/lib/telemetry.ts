@@ -2,7 +2,7 @@ import { toDayString } from './format';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
-import { APP_VERSION } from '../config';
+import { RUNNING_VERSION } from '../config';
 import { uuid } from './id';
 import { supabase } from './supabase';
 import { consentFromStored, enqueue, isRateLimited, scrubDetail, shouldCount, type QueuedEvent, type UsageConsent, type UsageEvent } from './telemetryRules';
@@ -106,7 +106,7 @@ export async function flushTelemetry() {
     const queue: QueuedEvent[] = raw ? JSON.parse(raw) : [];
     if (!queue.length) return;
     const device = await deviceId();
-    const rows = queue.map(q => ({ device_id: device, kind: q.kind, name: q.name, detail: q.detail, app_version: APP_VERSION.slice(0, 20), platform: Platform.OS }));
+    const rows = queue.map(q => ({ device_id: device, kind: q.kind, name: q.name, detail: q.detail, app_version: RUNNING_VERSION.slice(0, 20), platform: Platform.OS }));
     const { error } = await supabase.from('app_events').insert(rows);
     // Sent, or refused for sending too much (retrying would only be refused again): drop these.
     if (!error || isRateLimited(error.message)) {
@@ -129,7 +129,7 @@ export async function sendFeedback(message: string, contact: string) {
     device_id: await deviceId(),
     message: message.trim().slice(0, 4000),
     contact: contact.trim().slice(0, 200) || null,
-    app_version: APP_VERSION.slice(0, 20),
+    app_version: RUNNING_VERSION.slice(0, 20),
     platform: Platform.OS,
   });
   if (error && isRateLimited(error.message)) throw new Error('You’ve sent a lot of feedback in the last hour. Please try again later.');

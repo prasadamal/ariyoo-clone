@@ -79,6 +79,15 @@ Dashboard → **Apply for production** → answer the questions about the test �
       Supabase's built-in sender only reaches your own team's addresses)
 - [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test
 - [ ] The foreground-service video is on YouTube as **Unlisted**
+- [ ] Data safety: **Device or other IDs** and **Crash logs** are marked **Required** (app fixes
+      through Expo, see `DATA_SAFETY_AND_PRIVACY.md`)
+
+## Fixing a bug after release
+
+Most bugs are JavaScript: ship the fix in hours, with no review, from GitHub → Actions → "Wayfare
+fix without a store review" (README, "Shipping a fix without a store review"). It reaches the
+builds made from this version of the code onwards. Builds made before `expo-updates` was added
+can't receive fixes, so make the closed-test build from `main` after it landed.
 
 ## Later
 

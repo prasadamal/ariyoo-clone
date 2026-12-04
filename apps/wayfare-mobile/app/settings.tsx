@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
-import { APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
+import { PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
 import { useAppLock } from '../src/context/AppLockContext';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
 import { useSync } from '../src/context/SyncContext';
@@ -378,7 +378,7 @@ export default function SettingsScreen() {
       ) : null}
 
       <FromAriyoo style={{ marginTop: 24 }} />
-      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {APP_VERSION} · com.wayfare.app</Text>
+      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {RUNNING_VERSION} · com.wayfare.app</Text>
 
       <Portal>
         <Dialog visible={deleteOpen} onDismiss={() => !deleting && setDeleteOpen(false)}>

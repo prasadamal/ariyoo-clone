@@ -46,6 +46,17 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     owner: 'prasadaamals-team',
     // Shown on Google Play as the version name. The build number (versionCode) is counted by EAS.
     version: '0.9.0',
+    // Fixes without a store review (EAS Update; `npm run update:publish`, README "Shipping a fix").
+    // The runtime version is a fingerprint of everything native: an update only reaches store builds
+    // with exactly the same native code, so a fix can never call native code a phone doesn't have.
+    runtimeVersion: { policy: 'fingerprint' },
+    updates: {
+      url: `https://u.expo.dev/${easProjectId}`,
+      // Open straight away with what's on the phone; a fix downloads in the background and is used
+      // from the next start. Wayfare must open instantly, offline included.
+      checkAutomatically: 'ON_LOAD',
+      fallbackToCacheTimeout: 0,
+    },
     // 'web' is for the local browser preview only (npm run web); the app itself ships to ios and android.
     platforms: ['ios', 'android', 'web'],
     orientation: 'portrait',

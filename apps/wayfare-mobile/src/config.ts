@@ -1,5 +1,7 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { envValue, isUsableSupabaseConfig } from './lib/envValue';
+import { versionLabel } from './lib/otaRules';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
 
@@ -39,4 +41,11 @@ export const DELETE_ACCOUNT_URL = `${SITE_BASE}/wayfare/delete-account/`;
 export const SUPPORT_EMAIL = 'support@ariyoo.app';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.9.0';
+
+/** APP_VERSION plus the fix it runs, if one was downloaded ("0.9.0+1a2b3c4d"): Settings and reports. */
+export const RUNNING_VERSION = versionLabel(APP_VERSION, {
+  isEnabled: Updates.isEnabled,
+  isEmbeddedLaunch: Updates.isEmbeddedLaunch,
+  updateId: Updates.updateId,
+});
 

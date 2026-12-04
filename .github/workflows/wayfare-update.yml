@@ -1,0 +1,89 @@
+name: Wayfare fix without a store review
+
+# Ships a JavaScript fix to installed Wayfare apps through EAS Update (no Play review). Run it from
+# Actions → this workflow → Run workflow. Try "preview" first on a preview build, then "production".
+# What it does and refuses: apps/wayfare-mobile/scripts/publish-update.cjs; how-to: the app README,
+# "Shipping a fix without a store review". Needs the EXPO_TOKEN repository secret (as store builds do).
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Who gets it: preview (test builds) or production (people with the Play app)'
+        type: choice
+        options: [preview, production]
+        default: preview
+      message:
+        description: 'What the fix does (shown in the EAS dashboard)'
+        type: string
+        required: true
+      rollout:
+        description: 'Percent of phones that get it now, 1-100 (raise it later in the EAS dashboard)'
+        type: string
+        default: '100'
+      action:
+        description: 'publish, check only (builds and checks, publishes nothing), or undo (back to the store build''s own code)'
+        type: choice
+        options: [publish, check only, undo]
+        default: publish
+
+permissions:
+  contents: read
+
+# One publish per channel at a time; never cancel one half-way.
+concurrency:
+  group: wayfare-update-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wayfare-mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      CHANNEL: ${{ inputs.channel }}
+      MESSAGE: ${{ inputs.message }}
+      ROLLOUT: ${{ inputs.rollout }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - name: Check the request
+        working-directory: .
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Set the EXPO_TOKEN repository secret first (the same one store builds use)."
+            exit 1
+          fi
+          if [ "$CHANNEL" = production ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Production fixes go out from main only. Merge the fix, then run this on main."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/wayfare-mobile/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Same checks as every change (typecheck, unit tests)
+        if: env.ACTION != 'undo'
+        run: npm run verify
+      - name: Publish
+        run: |
+          args=(--channel "$CHANNEL" --message "$MESSAGE")
+          case "$ACTION" in
+            "check only") args+=(--dry-run) ;;
+            undo) args+=(--undo) ;;
+            *) if [ "$ROLLOUT" != 100 ]; then args+=(--rollout "$ROLLOUT"); fi ;;
+          esac
+          npm run update:publish -- "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/update.log"
+          {
+            echo "### Wayfare fix: $ACTION on $CHANNEL"
+            echo
+            echo '```'
+            grep -E '✔|✖|runtime|Published|Done|Dry run' "$RUNNER_TEMP/update.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash -o pipefail {0}

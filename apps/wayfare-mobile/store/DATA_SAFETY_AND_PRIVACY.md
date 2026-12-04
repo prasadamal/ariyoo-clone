@@ -26,12 +26,18 @@ matching) are switched off in this release, so they are not declared.
 | Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice notes |
 | App activity → Other user-generated content | Yes | Optional | App functionality | Journal text, plans, packing lists, expenses |
 | App activity → App interactions | Yes | Optional (asked once; nothing sent until the user says yes; switch in Settings) | Analytics | Anonymous usage counts ("app opened", "moment added"), not linked to the account |
-| App info and performance → Crash logs, Diagnostics | Yes | Optional (same question and switch as usage counts) | Analytics | Crash reports with personal details removed |
-| Device or other IDs | Yes | Optional | App functionality, Analytics | Push token (if notifications are on); random install ID for usage counts |
+| App info and performance → Crash logs, Diagnostics | Yes | **Required** | Analytics, App functionality | Wayfare's own crash reports with personal details removed: only after the user says yes (same question and switch as usage counts). Required because of Expo's update service: if a downloaded fix fails to start, the next update check sends that fix's ID and its error message (Expo deletes the message after 3 days) |
+| Device or other IDs | Yes | **Required** | App functionality, Analytics | Random install ID that every update check sends to Expo's update service (always); push token (if notifications are on); a separate random install ID for usage counts (only after the user says yes) |
 | Financial info | No | | | Expenses are notes the user types, not payment data; UPI payments happen in the user's own UPI app |
 | Contacts, Messages, Calendar, Web history, Health | No | | | "Add to calendar" hands the journey to the calendar app; Wayfare has no calendar access |
 
 For every row: **collected, not shared; processed ephemerally: No; data is encrypted in transit: Yes.**
+
+Why two rows are **Required**: Wayfare ships fixes through Expo's update service (EAS Update,
+`expo-updates`). Every start checks for a fix, and that check can't be switched off, so Play counts
+its install ID and its "a fix failed to start" report as required. Expo's own guide gives the same
+answers: https://docs.expo.dev/eas-update/store-privacy-declarations/. Wayfare's own usage counts
+and crash reports are still asked for first; say so in the row's description if Play offers space.
 
 ## Permissions declarations (Play Console → App content)
 
