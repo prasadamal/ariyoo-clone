@@ -15,7 +15,15 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
     visible: "Enter more than 0."
     timeout: 5000
 - eraseText: 6
-- inputText: "12.345"
+# The emulator's typing sometimes drops a key ("12.35" is a fine amount): type it again until the
+# message shows, then require it.
+- repeat:
+    times: 3
+    while:
+      notVisible: "Use at most 2 decimals."
+    commands:
+      - eraseText: 10
+      - inputText: "12.345"
 - extendedWaitUntil:
     visible: "Use at most 2 decimals."
     timeout: 5000
@@ -34,7 +42,9 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 - waitForAnimationToEnd:
     timeout: 5000
 # Tap the expense: the same panel, filled in, to change it.
-- tapOn: "T.*the fort"
+- tapOn:
+    text: "T.*the fort"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Edit expense"
     timeout: 10000
@@ -51,7 +61,9 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 # The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn: "T.*the fort"
+- tapOn:
+    text: "T.*the fort"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Delete expense"
     timeout: 10000
