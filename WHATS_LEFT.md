@@ -1,7 +1,8 @@
 # What's left — Wayfare
 
-Last updated: 4 Dec 2026. Branch: `claude/nice-faraday-itoijz`. **Nothing here is merged to `main` yet**:
-the merge is on hold until you say go.
+Last updated: 4 Dec 2026. **Merged to `main`** (commit `44c9060`). `main` now has everything: this
+branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) and the other session's
+(one PDF journal, pages on ariyoo.app, Expo SDK 57 bug-fix updates).
 
 TwoTickets is handled in its own session ("TwoTickets", branch `claude/twotickets` in
 `prasadamal/letterboxd-dating-app`) and isn't covered here.
@@ -51,7 +52,7 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
 ## What's left
 
 ### Needs you
-1. **Say go to merge Wayfare to `main`.** On hold at your request.
+1. ~~Say go to merge Wayfare to `main`.~~ Done.
 2. **Google sign-in on the Play build:** add the Play App Signing **SHA-1** (Play Console → App
    integrity) to the Android OAuth client in Google Cloud (see `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`).
    Without it, "Continue with Google" fails on the store version only.
@@ -59,8 +60,8 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
    about it every run. Add it, or tell me to drop the warning.
 
 ### For me (or next session)
-4. **Confirm the re-run is green** after the two test-script fixes (Packing, Moment time):
-   https://github.com/prasadamal/ariyoo-clone/actions/runs/47398846327
+4. **Confirm the phone checks are green on `main`** after the merge (the first run of the merged
+   app): https://github.com/prasadamal/ariyoo-clone/actions/runs/47399598998
 5. **Record the results** in `apps/wayfare-mobile/store/DEVICE_ACCEPTANCE.md` (new section: everyday
    features and photo formats).
 
