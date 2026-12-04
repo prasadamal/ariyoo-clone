@@ -24,6 +24,7 @@ import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
+import { tidyMediaFilesSoon } from '../src/lib/localDb';
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
@@ -68,6 +69,18 @@ function ShareIntentRouter() {
     const t = setTimeout(() => router.push('/shared' as never), 0);
     return () => clearTimeout(t);
   }, [hasShareIntent, user?.id, loading, journalReady, guest, offlineMode, first]);
+  return null;
+}
+
+/** Once per launch, once the journal is open: photo and voice files nothing uses any more go. */
+function MediaTidy() {
+  const { loading, journalReady, ownerConflict } = useAuth();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || loading || !journalReady || ownerConflict || Platform.OS === 'web') return;
+    started.current = true;
+    tidyMediaFilesSoon();
+  }, [loading, journalReady, ownerConflict]);
   return null;
 }
 
@@ -175,6 +188,7 @@ function RootStack() {
     <SocialRouteGuard />
     <AuthRouteGuard />
     <ShareIntentRouter />
+    <MediaTidy />
     <AppShortcuts />
     {/* Rebuilt once per account (not again when the journal check finishes): two rebuilds in a row
         during sign-in crashed the native screens on Android. The cover below hides the screens
