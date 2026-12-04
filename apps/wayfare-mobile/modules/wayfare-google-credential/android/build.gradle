@@ -1,0 +1,26 @@
+// "Continue with Google" without a browser: Android's Credential Manager shows the Google accounts
+// already on the phone. See ../README.md.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.wayfare'
+version = '1.0.0'
+
+android {
+  namespace "app.wayfare.googlecredential"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles 'proguard-rules.pro'
+  }
+}
+
+dependencies {
+  // Stable releases only. credentials-play-services-auth lets Credential Manager use Google Play
+  // services on Android 13 and older; googleid builds the Google request and reads its answer.
+  implementation "androidx.credentials:credentials:1.5.0"
+  implementation "androidx.credentials:credentials-play-services-auth:1.5.0"
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
+}
