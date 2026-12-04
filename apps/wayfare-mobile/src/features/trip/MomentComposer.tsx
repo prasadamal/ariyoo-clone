@@ -59,7 +59,6 @@ type Props = {
   savedPhotos?: number | null;
   /** The moment's time, taken from its earliest photo (tap × to use now instead). */
   photoTime?: string | null;
-  onClearPhotoTime?: () => void;
   /** A day and time you set for the moment (written up later): it beats the photo's time and now. */
   when?: string | null;
   onWhen?: (iso: string | null) => void;
@@ -95,14 +94,6 @@ function TrayPill({ icon, label, onPress, onRemove, removeLabel, danger }: { ico
       ) : null}
     </View>
   );
-}
-
-/** "Thu 12 Mar, 9:14 am": when the photo was taken. */
-function photoTimeLabel(iso: string) {
-  const d = new Date(iso);
-  const day = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  return `${day}, ${time}`;
 }
 
 /** The money button and pill show the journey's own currency (₹ for INR, $ for USD...), not always ₹. */
@@ -232,14 +223,7 @@ export function MomentComposer(p: Props) {
           {p.when ? (
             <TrayPill icon="calendar-clock" label={whenLabel(p.when)} onPress={openWhen} onRemove={() => p.onWhen?.(null)} removeLabel="Use the time now instead" />
           ) : null}
-          {p.photoTime && !p.when ? (
-            <TrayPill
-              icon="clock-outline"
-              label={`${photoTimeLabel(p.photoTime)} · photo time`}
-              onRemove={p.onClearPhotoTime}
-              removeLabel="Use the time now instead of the photo's time"
-            />
-          ) : null}
+          {/* A photo's own time is used quietly (no pill): the moment lands on the day it was taken. */}
           {p.place ? (
             <TrayPill
               icon={p.place.verified ? 'map-marker-check' : 'map-marker'}
