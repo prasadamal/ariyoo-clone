@@ -23,7 +23,7 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
     account delete; guest diary offline.
   - Failed (2): **Packing** and **Moment time**. Both were mistakes in the test scripts, not app
     bugs (one pressed Back by accident; one typed the time into the wrong box). Both scripts are
-    fixed and a new run was started; see "What's left" below.
+    fixed, and a new run is going: https://github.com/prasadamal/ariyoo-clone/actions/runs/47398846327
 
 ### Fixed or added in this deep check
 - Moments: set **when it happened** (day + 24-hour time, or Morning/Noon/Evening) when writing it up
@@ -59,8 +59,8 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
    about it every run. Add it, or tell me to drop the warning.
 
 ### For me (or next session)
-4. **Confirm the re-run is green** after the two test-script fixes (Packing, Moment time). Started
-   from `claude/nice-faraday-itoijz` after this file was written: Actions → "Wayfare APK (GitHub)".
+4. **Confirm the re-run is green** after the two test-script fixes (Packing, Moment time):
+   https://github.com/prasadamal/ariyoo-clone/actions/runs/47398846327
 5. **Record the results** in `apps/wayfare-mobile/store/DEVICE_ACCEPTANCE.md` (new section: everyday
    features and photo formats).
 
