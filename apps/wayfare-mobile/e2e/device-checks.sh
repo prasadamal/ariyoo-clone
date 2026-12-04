@@ -328,6 +328,10 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 # ---- Release check 7: delete the account while route recording and live location run. ----
 # Then delete the run's account (its journeys, moments and photos go with it): recording must stop
 # before anything is wiped, the live link must stop showing a position, and nothing restarts.
+# The random taps can pull down quick settings and switch on airplane mode; live location needs the network.
+adb shell cmd connectivity airplane-mode disable 2>/dev/null || adb shell settings put global airplane_mode_on 0
+adb shell svc wifi enable; adb shell svc data enable
+waitnet
 flow live-on-before-delete 18-live-on-before-delete.yaml
 LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running
