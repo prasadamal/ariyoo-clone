@@ -211,7 +211,17 @@ flow live-stop-online 17-live-stop-online.yaml
 expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
 sleep 3
 expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
+# Journey wrapped needs a tracked journey: record a Precise route for a while, then open the story.
+flow precise-route 30a-precise-route.yaml
+# Step the position ~55 m every 5 s for 80 s (about 0.9 km), logging what the emulator answers.
+for k in $(seq 0 15); do
+  { printf 'geo %s: ' "$k"; adb emu geo fix "77.$((6000 + k * 5))" 12.9750 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
+  sleep 5
+done
 flow journey-wrapped 30-journey-wrapped.yaml
+if grep -q "Flow journey-wrapped: FAIL" "$SUM"; then head -3 "$OUT/geo-fix.txt" 2>/dev/null | cut -c1-160 | sed 's/^/    gps: /' | tee -a "$SUM" > /dev/null; fi
+sleep 3
+expect "Location service stopped after the Precise route" "$(locsvc stopped)" stopped
 
 # ---- Play Console video (Foreground service: location). Records the screen while a journey's
 # route is started, the phone goes to the home screen with the notification showing, the screen

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildJourneyWrapped, isTrackedJourney, personaFor } from '../journeyWrapped';
+import { buildJourneyWrapped, isTrackedJourney, personaFor, wrappedHighlights } from '../journeyWrapped';
 
 // Midday local times, so the day is the same in every time zone the tests run in.
 const at = (day: string, hh: number, mm = 0) => {
@@ -76,4 +76,38 @@ test('climb and highest point come from the route; the persona follows the journ
   assert.equal(personaFor({ km: 40, maxAltitudeM: null, gainM: 0, photos: 60, moments: 3, days: 3 }).title, 'Shutterbug');
   assert.equal(personaFor({ km: 8, maxAltitudeM: null, gainM: 0, photos: 2, moments: 3, days: 4 }).title, 'Slow traveller');
   assert.equal(personaFor({ km: 40, maxAltitudeM: null, gainM: 0, photos: 2, moments: 3, days: 1 }).title, 'Explorer');
+});
+
+test('the card shows four big numbers and at most four tiles, nothing twice and no zeros', () => {
+  // High up, with photos: the top altitude is a big number, photos move to a tile.
+  const high = buildJourneyWrapped({
+    trip: { starts_on: '2026-08-10', ends_on: '2026-08-11' },
+    moments: [
+      { recorded_at: at('2026-08-10', 11), place_name: 'Leh', mood: '😌 Calm' },
+      { recorded_at: at('2026-08-10', 12), place_name: null, mood: '😌 Calm' },
+    ],
+    points: walk('2026-08-10', 9, 41, 3000, 20),
+    photos: 7,
+    voiceNotes: 0,
+  });
+  const h = wrappedHighlights(high);
+  assert.deepEqual(h.big.map(b => b.label), ['on the recorded route', 'days', 'moments written', 'highest point']);
+  assert.equal(h.big[3].value, '3,800 m');
+  assert.ok(h.tiles.length <= 4);
+  assert.deepEqual(h.tiles.map(t => t.label), ['Longest day', 'Busiest day', 'Trip mood', 'Climbed']);
+  assert.deepEqual(h.tiles[1], { label: 'Busiest day', value: '2 moments', note: 'Day 1' });
+  assert.equal(h.tiles[0].note, 'Day 1');
+
+  // Points an hour apart (battery saver) and no altitude: no "on the move", photos as a big number.
+  const sparse = buildJourneyWrapped({
+    trip: { starts_on: '2026-09-01', ends_on: '2026-09-01' },
+    moments: [],
+    points: [0, 1, 2].map(i => ({ latitude: 12 + i * 0.01, longitude: 77, recorded_at: at('2026-09-01', 9 + i), altitude_m: null, accuracy_m: 10 })),
+    photos: 1,
+    voiceNotes: 2,
+  });
+  const s = wrappedHighlights(sparse);
+  assert.deepEqual(s.big.map(b => `${b.value} ${b.label}`).slice(1), ['1 day', '0 moments written', '1 photo']);
+  assert.ok(!s.tiles.some(t => t.label === 'On the move' || t.label === 'Photos'), JSON.stringify(s.tiles));
+  assert.equal(s.tiles[s.tiles.length - 1].label, 'Voice notes');
 });

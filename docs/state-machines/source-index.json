@@ -1968,35 +1968,27 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 65,
+          "line": 57,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 66,
+          "line": 58,
           "text": "const [w, setW] = useState<JourneyWrapped | null>(null);"
         },
         {
-          "line": 67,
-          "text": "const [cover, setCover] = useState<string | null>(null);"
-        },
-        {
-          "line": 68,
-          "text": "const [page, setPage] = useState(0);"
-        },
-        {
-          "line": 69,
+          "line": 59,
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 70,
+          "line": 60,
           "text": "const [linking, setLinking] = useState(false);"
         },
         {
-          "line": 71,
+          "line": 61,
           "text": "const [burst, setBurst] = useState(0);"
         },
         {
-          "line": 95,
+          "line": 83,
           "text": "const linkUrl = trip?.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;"
         }
       ]

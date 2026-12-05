@@ -1,0 +1,24 @@
+appId: com.wayfare.app
+name: Record a short route in Precise mode, so the journey counts as tracked
+---
+# Battery saver asks for a point about once a minute from any source; the emulator only feeds its
+# GPS, so record in Precise (GPS every 15 s) while device-checks.sh walks the position along.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Route"
+    timeout: 30000
+- tapOn: "Route"
+- runFlow: sub/route-button.yaml
+- tapOn: "Precise"
+- extendedWaitUntil:
+    visible: "Precise: .*"
+    timeout: 10000
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000

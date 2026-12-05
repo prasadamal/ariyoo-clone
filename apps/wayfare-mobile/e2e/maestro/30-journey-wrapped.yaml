@@ -1,7 +1,14 @@
 appId: com.wayfare.app
 name: A journey with a recorded route has its own wrapped story
 ---
-# The route recorded in 14-15 (the emulator's GPS walk) makes this a tracked journey.
+# 30a started a Precise route and device-checks.sh let the emulator's GPS walk for a while: stop it,
+# then open the journey afresh (its numbers are worked out when it opens).
+- runFlow: sub/to-trip-route.yaml
+- tapOn: "Stop recording"
+- extendedWaitUntil:
+    visible: "Start recording"
+    timeout: 30000
+- takeScreenshot: 30-precise-route
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
@@ -13,15 +20,21 @@ name: A journey with a recorded route has its own wrapped story
     timeout: 30000
 - tapOn: "Journey options"
 - tapOn: "Journey wrapped"
+# One card, like the year in travel: the persona and numbers on top, the route and the trip link below.
 - extendedWaitUntil:
-    visible: "JOURNEY WRAPPED"
+    visible: ".*JOURNEY WRAPPED"
     timeout: 20000
-- takeScreenshot: 30-wrapped-intro
-- tapOn: "Next page"
-- extendedWaitUntil:
-    visible: "THE ROUTE"
+- assertVisible: "on the recorded route"
+- takeScreenshot: 30-wrapped-card
+- scrollUntilVisible:
+    element: "THE ROUTE"
+    direction: DOWN
     timeout: 10000
-- takeScreenshot: 30-wrapped-route
+- scrollUntilVisible:
+    element: "Share my journey"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: 30-wrapped-bottom
 - tapOn: "Close"
 - extendedWaitUntil:
     visible: "Journey options"

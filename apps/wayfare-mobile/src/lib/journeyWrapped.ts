@@ -1,10 +1,10 @@
 /**
- * "Journey wrapped": the story of one journey that was tracked with the app, told in a few big
- * numbers (distance, climb, moments, places), like the year in travel but for a single trip.
- * Pure, unit-tested; app/trip/wrapped/[id].tsx draws it.
+ * "Journey wrapped": the story of one journey that was tracked with the app, told on one card in a
+ * few big numbers (distance, days, moments, climb, places), like the year in travel but for a single
+ * trip. Pure, unit-tested; app/trip/wrapped/[id].tsx draws it.
  */
 import { cleanTrack, elevationStats, haversineM, MAX_SPEED_KMH, trackDistanceKm, type TrackPoint } from './geo';
-import { toDayString } from './format';
+import { formatKm, toDayString } from './format';
 
 export type WrappedMomentInput = { recorded_at: string; place_name: string | null; mood: string | null };
 
@@ -128,4 +128,30 @@ export function buildJourneyWrapped(input: {
     route,
   };
   return { ...base, persona: personaFor(base) };
+}
+
+/** A number and what it is; `note` is a small line under it (which day). */
+export type WrappedStat = { value: string; label: string; note?: string };
+
+/**
+ * What the card shows: four big numbers, then up to four small tiles with the journey's character.
+ * Nothing is shown twice, and nothing that would read as zero (no "0 min on the move").
+ */
+export function wrappedHighlights(w: JourneyWrapped): { big: WrappedStat[]; tiles: WrappedStat[] } {
+  const highest = w.maxAltitudeM != null && w.maxAltitudeM >= 100;
+  const big: WrappedStat[] = [
+    { value: formatKm(w.km), label: 'on the recorded route' },
+    { value: String(w.days), label: w.days === 1 ? 'day' : 'days' },
+    { value: String(w.moments), label: w.moments === 1 ? 'moment written' : 'moments written' },
+    highest ? { value: `${w.maxAltitudeM!.toLocaleString('en-IN')} m`, label: 'highest point' } : { value: String(w.photos), label: w.photos === 1 ? 'photo' : 'photos' },
+  ];
+  const tiles: WrappedStat[] = [];
+  if (w.longestDay) tiles.push({ label: 'Longest day', value: formatKm(w.longestDay.km), note: `Day ${w.longestDay.day}` });
+  if (w.busiestDay) tiles.push({ label: 'Busiest day', value: `${w.busiestDay.moments} moments`, note: `Day ${w.busiestDay.day}` });
+  if (w.topMood) tiles.push({ label: 'Trip mood', value: w.topMood });
+  if (w.gainM >= 20) tiles.push({ label: 'Climbed', value: `${w.gainM.toLocaleString('en-IN')} m` });
+  if (w.movingHours >= 0.1) tiles.push({ label: 'On the move', value: w.movingHours >= 1 ? `${w.movingHours} h` : `${Math.round(w.movingHours * 60)} min` });
+  if (highest && w.photos > 0) tiles.push({ label: 'Photos', value: String(w.photos) });
+  if (w.voiceNotes > 0) tiles.push({ label: 'Voice notes', value: String(w.voiceNotes) });
+  return { big, tiles: tiles.slice(0, 4) }; // a lone last tile stretches to the full width
 }
