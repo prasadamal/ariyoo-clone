@@ -20,6 +20,8 @@
       background: linear-gradient(135deg, #7a14b8, #3f0263) center / cover no-repeat; }
     .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.6)); }
     .hero > * { position: relative; z-index: 1; max-width: 42rem; margin-left: auto; margin-right: auto; width: 100%; }
+    /* The mark keeps its own size: the hero's children are full width, an image inside a box is not. */
+    .brand img { display: block; width: 56px; height: auto; margin-bottom: .6rem; }
     .eyebrow { font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .9; }
     h1 { margin: .2rem 0 .3rem; font-size: clamp(1.8rem, 6vw, 2.6rem); line-height: 1.1; font-weight: 900; }
     .sub { opacity: .92; }
@@ -31,8 +33,21 @@
     .moment p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .place { font-size: .85rem; color: var(--muted); }
     .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .4rem; }
-    .photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--soft); }
-    .photos img.wide { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+    .photos button { display: block; padding: 0; border: 0; background: none; border-radius: 12px; cursor: zoom-in; }
+    .photos button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--soft); }
+    .photos .wide { grid-column: 1 / -1; }
+    .photos .wide img { aspect-ratio: 16 / 10; }
+    /* Full-size photo viewer. */
+    .viewer { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.94); touch-action: pinch-zoom; }
+    .viewer[hidden] { display: none; }
+    .viewer img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+    .viewer button { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font: 700 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
+    .viewer button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .viewer .close { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+    .viewer .prev { left: max(10px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); }
+    .viewer .next { right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); }
+    .viewer .count { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; color: #fff; font-size: .85rem; opacity: .85; }
     .note { background: var(--soft); border-radius: 16px; padding: 1rem; color: var(--muted); }
     .cta { margin-top: 2rem; text-align: center; display: grid; gap: .6rem; justify-items: center; }
     .cta a { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 800; padding: .7rem 1.4rem; border-radius: 999px; }
@@ -43,7 +58,7 @@
 </head>
 <body>
   <header class="hero" id="hero">
-    <img class="wf-logo" src="/wayfare/web/wayfare-mark-white.png" width="56" height="31" alt="Wayfare" style="display:block;margin-bottom:.6rem" />
+    <div class="brand"><img src="/wayfare/web/wayfare-mark-white.png" width="56" height="31" alt="Wayfare" /></div>
     <span class="eyebrow" id="eyebrow">A Wayfare journey</span>
     <h1 id="title">Opening the journey…</h1>
     <div class="sub" id="sub"></div>
@@ -66,6 +81,13 @@
       <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
     </p>
   </main>
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+    <img id="viewer-img" alt="" />
+    <button type="button" class="close" id="viewer-close" aria-label="Close photo">&times;</button>
+    <button type="button" class="prev" id="viewer-prev" aria-label="Previous photo">&lsaquo;</button>
+    <button type="button" class="next" id="viewer-next" aria-label="Next photo">&rsaquo;</button>
+    <div class="count" id="viewer-count" aria-live="polite"></div>
+  </div>
   <script src="/wayfare/web/wayfare-config.js"></script>
   <script>
     (async function () {
@@ -111,9 +133,9 @@
 
       // Photo links come from the story-photos function, which signs only this story's photos
       // (and only while its link is on). Storage itself never lets visitors list or read photos.
+      // The links last 10 minutes, so a photo that fails later (read slowly, opened late) is signed again.
       const paths = moments.flatMap(m => m.photos || []);
-      let urls = {};
-      if (paths.length) {
+      const sign = async () => {
         try {
           const cfg = window.WAYFARE_CONFIG;
           const res = await fetch(cfg.supabaseUrl + '/functions/v1/story-photos', {
@@ -121,9 +143,11 @@
             headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey },
             body: JSON.stringify({ share }),
           });
-          if (res.ok) urls = (await res.json()).urls || {};
-        } catch (e) { /* photos are optional */ }
-      }
+          return res.ok ? (await res.json()).urls || {} : null;
+        } catch (e) { return null; /* photos are optional */ }
+      };
+      const urls = (paths.length && (await sign())) || {};
+      let signedAt = Date.now();
       const cover = paths.map(p => urls[p]).find(Boolean);
       if (cover) $('hero').style.backgroundImage = 'url("' + cover.replace(/"/g, '%22') + '")';
 
@@ -140,15 +164,20 @@
       const byDay = new Map();
       for (const m of moments) { const d = localDay(m.recorded_at); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(m); }
       const out = [];
+      const all = []; // every photo's path, in page order, for the viewer
       for (const [d, list] of byDay) {
         const section = el('section', { class: 'day' }, el('h2', { text: label(d) + ' · ' + fmt(day(d), { weekday: 'short', day: 'numeric', month: 'short' }) }));
         for (const m of list) {
           const when = new Date(m.recorded_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
           const text = (m.body || '').replace(/^\u{1F4F7}$/u, '').trim();
-          const photos = (m.photos || []).map(p => urls[p]).filter(Boolean);
+          const photos = (m.photos || []).filter(p => urls[p]);
           section.append(el('article', { class: 'moment' },
             el('time', { text: when + (m.mood ? ' · ' + m.mood : '') }),
-            photos.length ? el('div', { class: 'photos' }, ...photos.map((u, i) => el('img', { src: u, alt: 'Photo from ' + label(d), loading: 'lazy', class: photos.length === 1 || (photos.length % 2 === 1 && i === 0) ? 'wide' : '' }))) : null,
+            photos.length ? el('div', { class: 'photos' }, ...photos.map((p, i) => {
+              all.push(p);
+              return el('button', { type: 'button', 'data-index': String(all.length - 1), class: photos.length === 1 || (photos.length % 2 === 1 && i === 0) ? 'wide' : '' },
+                el('img', { src: urls[p], 'data-path': p, alt: 'Photo from ' + label(d), loading: 'lazy' }));
+            })) : null,
             text ? el('p', { text }) : null,
             m.place_name ? el('span', { class: 'place', text: '\u{1F4CD} ' + m.place_name }) : null,
           ));
@@ -156,6 +185,74 @@
         out.push(section);
       }
       story.replaceChildren(...out);
+      if (!all.length) return;
+      story.querySelectorAll('.photos button').forEach(b => b.setAttribute('aria-label', 'Open photo ' + (Number(b.dataset.index) + 1) + ' of ' + all.length));
+
+      // Expired links: sign again (at most every 30 seconds) and swap every photo's address.
+      const viewer = $('viewer'), big = $('viewer-img'), count = $('viewer-count');
+      let at = 0, opener = null, lastTry = 0;
+      const refresh = async () => {
+        if (Date.now() - lastTry < 30000) return;
+        lastTry = Date.now();
+        const fresh = await sign();
+        if (!fresh) return;
+        Object.assign(urls, fresh);
+        signedAt = Date.now();
+        story.querySelectorAll('img[data-path]').forEach(img => { const u = urls[img.dataset.path]; if (u && img.src !== u) img.src = u; });
+        if (!viewer.hidden && urls[all[at]]) big.src = urls[all[at]];
+      };
+      story.addEventListener('error', e => { if (e.target.tagName === 'IMG') refresh(); }, true);
+      big.addEventListener('error', refresh);
+
+      // The viewer: tap a photo; swipe, the arrows or the keyboard move between them.
+      const several = all.length > 1;
+      $('viewer-prev').hidden = $('viewer-next').hidden = !several;
+      const show = i => {
+        at = (i + all.length) % all.length;
+        big.src = urls[all[at]] || '';
+        big.alt = 'Photo ' + (at + 1) + ' of ' + all.length;
+        count.textContent = several ? at + 1 + ' / ' + all.length : '';
+      };
+      const open = async (i, from) => {
+        opener = from;
+        if (Date.now() - signedAt > 9 * 60000) await refresh();
+        show(i);
+        viewer.hidden = false;
+        document.body.style.overflow = 'hidden';
+        $('viewer-close').focus();
+      };
+      const close = () => {
+        viewer.hidden = true;
+        document.body.style.overflow = '';
+        big.removeAttribute('src');
+        if (opener) opener.focus();
+      };
+      story.addEventListener('click', e => { const b = e.target.closest('.photos button'); if (b) open(Number(b.dataset.index), b); });
+      $('viewer-close').addEventListener('click', close);
+      $('viewer-prev').addEventListener('click', () => show(at - 1));
+      $('viewer-next').addEventListener('click', () => show(at + 1));
+      viewer.addEventListener('click', e => { if (e.target === viewer) close(); });
+      document.addEventListener('keydown', e => {
+        if (viewer.hidden) return;
+        if (e.key === 'Escape') close();
+        else if (e.key === 'ArrowLeft' && several) show(at - 1);
+        else if (e.key === 'ArrowRight' && several) show(at + 1);
+        else if (e.key === 'Tab') {
+          // Keep focus inside the viewer while it is open.
+          const keys = [...viewer.querySelectorAll('button')].filter(b => !b.hidden);
+          const i = keys.indexOf(document.activeElement);
+          e.preventDefault();
+          keys[(i + (e.shiftKey ? -1 : 1) + keys.length) % keys.length].focus();
+        }
+      });
+      let startX = null, startY = 0;
+      viewer.addEventListener('touchstart', e => { if (e.touches.length === 1) { startX = e.touches[0].clientX; startY = e.touches[0].clientY; } else startX = null; }, { passive: true });
+      viewer.addEventListener('touchend', e => {
+        if (startX == null || !several) return;
+        const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
+        startX = null;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
+      });
     })();
   </script>
 </body>
