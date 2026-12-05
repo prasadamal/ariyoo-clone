@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Button, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -98,7 +98,11 @@ export default function JourneyWrappedScreen() {
   const shape = useMemo(() => (w && w.route.length >= 2 ? sketchPath(w.route, cardW - 44, 220, 18) : null), [w, cardW]);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / width));
-  const goTo = (i: number) => pager.current?.scrollTo({ x: i * width, animated: true });
+  // Set the page straight away: a scroll the app makes itself doesn't report its end everywhere (iOS, web).
+  const goTo = (i: number) => {
+    setPage(i);
+    pager.current?.scrollTo({ x: i * width, animated: true });
+  };
 
   const sharePage = async () => {
     if (!trip) return;
@@ -198,7 +202,10 @@ export default function JourneyWrappedScreen() {
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
             <Big value={`${w.days}`} label={w.days === 1 ? 'day' : 'days'} />
-            <Big value={w.movingHours >= 1 ? `${w.movingHours} h` : `${Math.round(w.movingHours * 60)} min`} label="on the move" />
+            {/* Points far apart (battery saver, a phone asleep) give no moving time: leave it out rather than show 0 min. */}
+            {w.movingHours >= 0.1 ? (
+              <Big value={w.movingHours >= 1 ? `${w.movingHours} h` : `${Math.round(w.movingHours * 60)} min`} label="on the move" />
+            ) : null}
             {w.gainM >= 20 ? <Big value={`${w.gainM.toLocaleString('en-IN')} m`} label="climbed" /> : null}
             {w.maxAltitudeM != null && w.maxAltitudeM >= 100 ? <Big value={`${w.maxAltitudeM.toLocaleString('en-IN')} m`} label="highest point" /> : null}
             {w.longestDay ? <Big value={formatKm(w.longestDay.km)} label={`longest day (Day ${w.longestDay.day})`} /> : null}
@@ -316,7 +323,7 @@ export default function JourneyWrappedScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 4 }}>
           <View style={{ flex: 1, flexDirection: 'row', gap: 4, paddingLeft: 8 }}>
             {pages.map((p, i) => (
-              <View key={p.key} onTouchEnd={() => goTo(i)} accessibilityLabel={`Page ${i + 1} of ${pages.length}`} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= page ? '#ffffff' : '#ffffff4d' }} />
+              <Pressable key={p.key} onPress={() => goTo(i)} hitSlop={{ top: 14, bottom: 14 }} accessibilityRole="button" accessibilityLabel={`Page ${i + 1} of ${pages.length}`} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= page ? '#ffffff' : '#ffffff4d' }} />
             ))}
           </View>
           <IconButton icon="close" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Close" />
