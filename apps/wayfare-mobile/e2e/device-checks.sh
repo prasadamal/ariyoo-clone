@@ -199,6 +199,7 @@ expect "Live link shows a position" "$(liveview "$LIVE_ID")" "active lat=set"
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 30
 expect "Route + live resume after the app is closed and reopened" "$(locsvc running)" running
+flow recording-pill-opens-route 29-recording-pill.yaml
 flow route-off-live-stays 15-route-off-live-stays.yaml
 expect "Location service still running for live only" "$(locsvc running)" running
 expect "Live link still on after route stopped" "$(liveview "$LIVE_ID")" "active lat=set"
@@ -210,6 +211,7 @@ flow live-stop-online 17-live-stop-online.yaml
 expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
 sleep 3
 expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
+flow journey-wrapped 30-journey-wrapped.yaml
 
 # ---- Play Console video (Foreground service: location). Records the screen while a journey's
 # route is started, the phone goes to the home screen with the notification showing, the screen
@@ -372,17 +374,17 @@ expect "Location service still stopped after reopening" "$(locsvc stopped)" stop
 if texts | grep -qE "Use email instead|Continue with Google"; then say "- After delete, reopened on sign-in: PASS"; else say "- After delete, reopened on sign-in: FAIL · on screen: $(texts)"; fi
 kill "$GPS_PID" 2>/dev/null || true
 
-# Without an account, "Start a journey" leads to sign-up.
-flow guest-journey-needs-account 06-guest-diary.yaml
+# Without an account, journeys still work: one is made and stays on the phone.
+flow guest-journey-on-phone 06-guest-diary.yaml
 
 # ---- Release check 1: cold start with a guest journal and no network. ----
 adb shell am force-stop $PKG
 adb shell svc wifi disable; adb shell svc data disable; sleep 2
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12
-if [ "$(alive)" = yes ] && texts | grep -q "Journal" && ! texts | grep -qE "Use email instead|Continue with Google"; then
-  say "- Guest cold start with no network opens the diary: PASS"
+if [ "$(alive)" = yes ] && texts | grep -q "Guest test trip" && ! texts | grep -qE "Use email instead|Continue with Google"; then
+  say "- Guest cold start with no network opens with the guest's journey: PASS"
 else
-  say "- Guest cold start with no network opens the diary: FAIL · on screen: $(texts)"
+  say "- Guest cold start with no network opens with the guest's journey: FAIL · on screen: $(texts)"
 fi
 adb exec-out screencap -p > "$OUT/screens/28-guest-offline-cold-start.png"
 adb shell svc wifi enable; adb shell svc data enable

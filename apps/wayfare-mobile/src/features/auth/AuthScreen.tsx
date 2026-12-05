@@ -300,7 +300,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 22 }}>
           {forJourney
             ? 'Make a free account so your journeys are backed up. Your diary comes with you.'
-            : 'Sign in and your pages, photos and voice notes are kept, even if you lose your phone. Nobody else can read them.'}
+            : 'Sign in to back up your journeys, photos and voice notes whenever you choose, and get them back if you lose your phone. Nobody else can read them.'}
         </Text>
         <Text style={{ color: colors.muted, fontSize: 14, marginTop: 4 }}>Works with no signal · No feed, no ads</Text>
       </View>
@@ -316,8 +316,8 @@ export function AuthScreen({ initial }: { initial: Mode }) {
           New or returning, it's the same button. By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
         </Text>
         {forJourney ? null : (
-          <Button mode="outlined" onPress={continueAsGuest} icon="notebook-outline" textColor={colors.onSurface} style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>
-            Just journal for now (no account)
+          <Button mode="outlined" onPress={continueAsGuest} icon="cellphone" textColor={colors.onSurface} style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>
+            Continue without an account
           </Button>
         )}
         {error ? <Notice tone="error" text={error} /> : null}

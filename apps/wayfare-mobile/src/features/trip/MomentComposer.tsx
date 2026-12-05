@@ -19,7 +19,9 @@ import { WhenPicker } from '../../ui/WhenPicker';
 import { toDayString } from '../../lib/format';
 import { clockOf, momentAt, whenLabel, whenProblem } from '../../lib/whenRules';
 
-export type MomentMoney = { amount: number; category: string };
+import { MoneySheet, type MomentMoney } from './MoneySheet';
+
+export type { MomentMoney };
 
 type Props = {
   placeholder: string;
@@ -121,9 +123,6 @@ export function MomentComposer(p: Props) {
   const [placeOpen, setPlaceOpen] = useState(false);
   const [placeText, setPlaceText] = useState('');
   const [placeMatch, setPlaceMatch] = useState<Destination | undefined>(undefined);
-  const [amountText, setAmountText] = useState('');
-  const [category, setCategory] = useState('food');
-  const amount = parseAmount(amountText);
   // "When did it happen?": a day of the journey and a time, for moments written up afterwards.
   const [whenOpen, setWhenOpen] = useState(false);
   const [whenDay, setWhenDay] = useState('');
@@ -155,11 +154,7 @@ export function MomentComposer(p: Props) {
   // The chosen mood's emoji replaces the smiley button itself (no extra chip).
   const moodEmoji = p.mood ? p.mood.split(' ')[0] : '';
 
-  const openMoney = () => {
-    setAmountText(p.money ? String(p.money.amount) : '');
-    setCategory(p.money?.category ?? 'food');
-    setMoneyOpen(true);
-  };
+  const openMoney = () => setMoneyOpen(true);
 
   const tool = (icon: string, label: string, onPress: () => void, active = false, disabled = false) => (
     <IconButton
@@ -425,34 +420,7 @@ export function MomentComposer(p: Props) {
           </Button>
         </View>
       </Sheet>
-      <Sheet visible={moneyOpen} onDismiss={() => setMoneyOpen(false)} title="Money spent here" subtitle="It is added to this journey's budget and total.">
-        <SheetTextInput
-          mode="outlined"
-          label="Amount"
-          value={amountText}
-          onChangeText={t => setAmountText(typedAmount(t))}
-          keyboardType="decimal-pad"
-          left={<TextInput.Affix text={p.currencySymbol} />}
-          autoFocus
-          maxLength={14}
-          error={amountText.length > 0 && amount === null}
-        />
-        {amountProblem(amountText) ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 6 }}>{amountProblem(amountText)}</Text> : null}
-        <View style={{ height: 12 }} />
-        <ChipSelect scroll options={EXPENSE_CATEGORIES} value={category} onChange={setCategory} />
-        <Button
-          mode="contained"
-          disabled={amount === null}
-          style={{ marginTop: 16 }}
-          contentStyle={{ height: 48 }}
-          onPress={() => {
-            if (amount !== null) p.onMoney({ amount, category });
-            setMoneyOpen(false);
-          }}
-        >
-          Add to moment
-        </Button>
-      </Sheet>
+      <MoneySheet visible={moneyOpen} onDismiss={() => setMoneyOpen(false)} currencySymbol={p.currencySymbol} initial={p.money} onDone={p.onMoney} />
     </View>
   );
 }

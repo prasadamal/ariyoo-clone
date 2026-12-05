@@ -7,5 +7,5 @@ export function guestBackupNotice(counts: { trips: number; entries: number }): s
       : counts.trips === 1
         ? 'The journey on this phone, with its photos and voice notes,'
         : 'Your diary on this phone, with its photos and voice notes,';
-  return `${what} will be backed up to this account and kept private to you.`;
+  return `${what} will move to this account, private to you. Tap the cloud on Journeys when you want them backed up.`;
 }

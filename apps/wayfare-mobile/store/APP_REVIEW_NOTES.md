@@ -15,12 +15,13 @@ empty and say so in the instructions (below).
 
 ## Notes for the reviewer
 
-Wayfare is a private travel journal. It works offline; an account backs the journal up. Sharing a
+Wayfare is a private travel journal. It works offline; with an account, the journal can be backed up. Sharing a
 journey with other people (crew) is switched off in this version.
 
 **Signing in:** tap **Continue with Google** and pick any Google account; no invitation is
-needed and a new journal starts empty. Or tap **Just journal for now** to use the diary with no
-account (journeys need an account so they are backed up).
+needed and a new journal starts empty. Or tap **Continue without an account**: everything works and
+stays on the phone. Cloud backup is a choice: with an account, tap the cloud icon on Journeys (or
+the Cloud backup switch in Settings) and confirm to back up.
 
 1. **Journal:** Journeys → + → name a journey (for example "Test trip") → Create. In its Journal:
    write a moment, add a photo

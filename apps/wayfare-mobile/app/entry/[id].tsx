@@ -1,11 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { ActivityIndicator, Button, HelperText, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { MoodChips } from '../../src/components/MoodChips';
 import { useToast } from '../../src/context/ToastContext';
-import { deleteEntry, getEntry, getTrip, listEntryMedia, listExpenses, upsertEntry, upsertExpense, type LocalEntry, type LocalTrip } from '../../src/lib/localDb';
+import { deleteEntry, deleteExpense, getEntry, getTrip, listEntryMedia, listExpenses, upsertEntry, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../src/lib/localDb';
+import { MoneySheet, type MomentMoney } from '../../src/features/trip/MoneySheet';
+import { moneyIcon } from '../../src/features/trip/MomentComposer';
+import { categoryLabel } from '../../src/lib/expenseCategories';
+import { currencySymbol } from '../../src/lib/currencyMath';
+import { formatMoney } from '../../src/lib/momentMoney';
+import { SETTLEMENT } from '../../src/lib/split';
+import { uuid } from '../../src/lib/id';
 import { useAppTheme } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
 import { Sheet } from '../../src/ui/Sheet';
@@ -16,6 +23,12 @@ import { userMessage } from '../../src/lib/userMessage';
 import { toDayString } from '../../src/lib/format';
 import { clockOf, momentAt, whenLabel, whenProblem } from '../../src/lib/whenRules';
 import { MAX_MOMENT_TEXT } from '../../src/features/trip/MomentComposer';
+
+/** True when the money on the moment differs from the expense saved for it. */
+function moneyChanged(saved: LocalExpense | null, money: MomentMoney | null): boolean {
+  if (!saved || !money) return Boolean(saved) !== Boolean(money);
+  return saved.amount !== money.amount || saved.category !== money.category;
+}
 
 export default function EditEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,6 +49,10 @@ export default function EditEntryScreen() {
   const [whenDay, setWhenDay] = useState('');
   const [whenTime, setWhenTime] = useState('');
   const [whenError, setWhenError] = useState<string | null>(null);
+  // Money spent at this moment: the expense tied to it (if any) and what it will be after Save.
+  const [linked, setLinked] = useState<LocalExpense | null>(null);
+  const [money, setMoney] = useState<MomentMoney | null>(null);
+  const [moneyOpen, setMoneyOpen] = useState(false);
 
   useEffect(() => {
     getEntry(String(id)).then(async e => {
@@ -45,21 +62,25 @@ export default function EditEntryScreen() {
         setPlace(e.place_name ?? '');
         setMood(e.mood ?? '');
         setWhen(e.recorded_at);
-        const [t, media] = await Promise.all([getTrip(e.trip_id).catch(() => null), listEntryMedia(e.id).catch(() => [])]);
+        const [t, media, spent] = await Promise.all([getTrip(e.trip_id).catch(() => null), listEntryMedia(e.id).catch(() => []), listExpenses(e.trip_id).catch(() => [] as LocalExpense[])]);
         setTrip(t);
         setHasMedia(media.length > 0);
+        const mine = spent.find(x => x.entry_id === e.id && x.category !== SETTLEMENT) ?? null;
+        setLinked(mine);
+        setMoney(mine ? { amount: mine.amount, category: mine.category } : null);
       }
     });
   }, [id]);
 
-  const dirty = !!entry && (body !== (entry.body ?? '') || place !== (entry.place_name ?? '') || mood !== (entry.mood ?? '') || when !== entry.recorded_at);
+  const dirty = !!entry && (body !== (entry.body ?? '') || place !== (entry.place_name ?? '') || mood !== (entry.mood ?? '') || when !== entry.recorded_at || moneyChanged(linked, money));
   const leave = useDiscardGuard(dirty && !busy);
 
   if (entry === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!entry) return <Text style={{ padding: 16 }}>This moment was deleted.</Text>;
 
+  const symbol = currencySymbol(trip?.currency || 'INR');
   // A moment with no words, photos or voice notes would show as an empty card.
-  const empty = !body.trim() && !hasMedia;
+  const empty = !body.trim() && !hasMedia && !money;
 
   const save = async () => {
     if (empty) {
@@ -83,6 +104,32 @@ export default function EditEntryScreen() {
         const now = new Date().toISOString();
         for (const x of (await listExpenses(entry.trip_id)).filter(x => x.entry_id === entry.id)) {
           await upsertExpense({ ...x, spent_on: newDay, sync_status: 'pending', updated_at: now });
+        }
+      }
+      // Money added, changed or removed here.
+      const now = new Date().toISOString();
+      if (moneyChanged(linked, money)) {
+        if (money && linked) {
+          // A moment moved to another day takes its money along; otherwise the expense keeps its own day.
+          const day = newDay !== toDayString(new Date(entry.recorded_at)) ? newDay : linked.spent_on;
+          await upsertExpense({ ...linked, amount: money.amount, category: money.category, spent_on: day, sync_status: 'pending', updated_at: now });
+        } else if (money) {
+          await upsertExpense({
+            id: uuid(),
+            trip_id: entry.trip_id,
+            category: money.category,
+            amount: money.amount,
+            currency: trip?.currency || 'INR',
+            note: null,
+            spent_on: newDay,
+            paid_by: null,
+            split_with: '[]',
+            entry_id: entry.id,
+            sync_status: 'pending',
+            updated_at: now,
+          });
+        } else if (linked) {
+          await deleteExpense(linked.id);
         }
       }
       leave(() => router.back());
@@ -137,6 +184,28 @@ export default function EditEntryScreen() {
         <TextInput mode="outlined" label="What happened?" value={body} onChangeText={setBody} multiline maxLength={MAX_MOMENT_TEXT} style={{ minHeight: 140 }} error={tried && empty} />
         {tried && empty ? <HelperText type="error" visible style={{ marginTop: -8 }}>Write something, or delete the moment below.</HelperText> : null}
         <TextInput mode="outlined" label="Place" value={place} onChangeText={setPlace} maxLength={120} left={<TextInput.Icon icon="map-marker-outline" />} />
+        {/* Money spent at this moment: added to the journey's budget. */}
+        {money ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable
+              onPress={() => setMoneyOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Money spent: ${formatMoney(money.amount, symbol)}, ${categoryLabel(money.category)}. Tap to change`}
+              style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: pressed ? colors.primaryContainer : colors.surfaceVariant })}
+            >
+              <Icon name={moneyIcon(symbol)} size={18} color={colors.primary} />
+              <Text style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
+                {formatMoney(money.amount, symbol)} · {categoryLabel(money.category)}
+              </Text>
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>Change</Text>
+            </Pressable>
+            <IconButton icon="close" size={20} onPress={() => setMoney(null)} accessibilityLabel="Remove money spent" />
+          </View>
+        ) : (
+          <Button mode="outlined" icon={moneyIcon(symbol)} onPress={() => setMoneyOpen(true)} style={{ alignSelf: 'flex-start' }}>
+            Add money spent
+          </Button>
+        )}
         <MoodChips value={mood} onChange={setMood} />
         <Button mode="contained" onPress={save} loading={busy} disabled={busy}>
           Save
@@ -145,6 +214,7 @@ export default function EditEntryScreen() {
           Delete moment
         </Button>
       </View>
+      <MoneySheet visible={moneyOpen} onDismiss={() => setMoneyOpen(false)} currencySymbol={symbol} initial={money} onDone={setMoney} doneLabel={money ? 'Change' : 'Add to moment'} />
       <Sheet visible={whenOpen} onDismiss={() => setWhenOpen(false)} title="When did it happen?">
         <WhenPicker
           startsOn={trip?.starts_on}

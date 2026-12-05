@@ -1,24 +1,45 @@
 appId: com.wayfare.app
-name: Without an account, Start a journey leads to sign-up
+name: Without an account, journeys still work and stay on the phone
 ---
 # Runs after the account is deleted: the app is back at the sign-in screen.
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Skip|Just journal for now.*"
+    visible: "Skip|Continue without an account"
     timeout: 120000
 - runFlow:
     when:
       visible: "Skip"
     commands:
       - tapOn: "Skip"
-- tapOn: "Just journal for now.*"
+- tapOn: "Continue without an account"
 - tapOn: "Journeys"
 - extendedWaitUntil:
-    visible: "Create a free account"
+    visible: "Start a journey"
     timeout: 20000
-- tapOn: "Create a free account"
+- tapOn: "Start a journey"
+- tapOn:
+    id: "journey-title"
+- inputText: "Guest test trip"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Create journey"
 - extendedWaitUntil:
-    visible: "Journeys need an account"
+    visible: "Guest test trip"
+    timeout: 30000
+- takeScreenshot: 10-guest-journey
+- back
+# Home says where it lives, and the cloud offers sign-in rather than syncing.
+- extendedWaitUntil:
+    visible: ".*Saved on this phone only.*"
     timeout: 20000
-- takeScreenshot: 10-guest-journey-needs-account
+- tapOn: "Cloud backup is off. Turn it on"
+- extendedWaitUntil:
+    visible: "Back up your journeys\\?"
+    timeout: 10000
+- takeScreenshot: 10-guest-cloud-asks-sign-in
+- tapOn: "Not now"
+- assertVisible: "Guest test trip"

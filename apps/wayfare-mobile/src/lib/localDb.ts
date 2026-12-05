@@ -1024,6 +1024,15 @@ export async function countPendingSync() {
   return row?.c ?? 0;
 }
 
+/** True when this phone holds journeys or moments that came from (or went to) the cloud. */
+export async function hasSyncedJournal() {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ c: number }>(
+    `SELECT EXISTS(SELECT 1 FROM trips WHERE sync_status = 'synced') OR EXISTS(SELECT 1 FROM entries WHERE sync_status = 'synced') as c`
+  );
+  return Boolean(row?.c);
+}
+
 /** Wipes the on-device journal (used when another account takes over this device). */
 export function wipeLocalData() {
   return withJournalLock(wipeLocalDataLocked);

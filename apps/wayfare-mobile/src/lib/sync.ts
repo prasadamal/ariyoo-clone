@@ -712,3 +712,18 @@ async function pushTripLocked(userId: string, tripId: string) {
   await markSynced('trips', trip.id, trip.updated_at);
 }
 
+
+/**
+ * Whether this account already has a journal in the cloud (from another phone, or before a
+ * reinstall). Used once per phone to decide if cloud backup starts on, so it comes back. Throws when
+ * the cloud can't be asked (offline), so the caller can ask again later instead of guessing.
+ */
+export async function hasCloudJournal(userId: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) throw new Error('No cloud');
+  for (const table of ['trips', 'entries']) {
+    const { data, error } = await supabase.from(table).select('id').eq('user_id', userId).limit(1);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    if (data && data.length) return true;
+  }
+  return false;
+}

@@ -10,6 +10,7 @@ import { PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/c
 import { useAppLock } from '../src/context/AppLockContext';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
 import { useSync } from '../src/context/SyncContext';
+import { ask, useCloudBackup } from '../src/features/sync/useCloudBackup';
 import { useWayfareTheme, type ThemeMode } from '../src/context/ThemeContext';
 import { useToast } from '../src/context/ToastContext';
 import { timeAgoPhrase } from '../src/lib/format';
@@ -84,7 +85,13 @@ export default function SettingsScreen() {
   const canConnect = useCanConnect();
   const { mode, setMode } = useWayfareTheme();
   const { enabled: lockEnabled, setEnabled: setLock } = useAppLock();
-  const { syncing, syncNow, pending, lastSyncAt, lastErrors } = useSync();
+  const { syncing, syncNow, pending, lastSyncAt, lastErrors, setCloudOn } = useSync();
+  const { cloudOn, ensureBackup } = useCloudBackup();
+  const toggleBackup = async (on: boolean) => {
+    if (on) return void (await ensureBackup());
+    const off = await ask('Turn off cloud backup?', 'New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.', 'Turn off', 'Keep on');
+    if (off) await setCloudOn(false);
+  };
   const [push, setPush] = useState<PushPreference>('unset');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
@@ -147,12 +154,12 @@ export default function SettingsScreen() {
         <Dialog.Content>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {syncing ? <ActivityIndicator size={18} color={colors.primary} /> : <Icon name={backupVerified ? 'cloud-check-outline' : 'cloud-alert-outline'} size={20} color={backupVerified ? colors.success : colors.warning} />}
-            <Text style={{ flex: 1, lineHeight: 20 }}>{signOutMessage(backup)}</Text>
+            <Text style={{ flex: 1, lineHeight: 20 }}>{cloudOn === false ? 'Cloud backup is off, so your journals are only on this phone. Back up first, or keep them here.' : signOutMessage(backup)}</Text>
           </View>
         </Dialog.Content>
         <View style={{ paddingHorizontal: 24, paddingBottom: 20, gap: 8 }}>
           {!backupVerified ? (
-            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || signOutBusy} onPress={() => void syncNow()}>
+            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || signOutBusy} onPress={() => void (cloudOn ? syncNow() : ensureBackup())}>
               {syncing ? 'Backing up…' : 'Back up now'}
             </Button>
           ) : null}
@@ -264,21 +271,33 @@ export default function SettingsScreen() {
         <Notice tone="info" text="This build runs in offline journal mode (cloud not configured). Everything stays on this phone." />
       ) : guest || !user ? (
         <>
-          <Notice tone="warning" text="Your journal lives only on this phone. Create a free account to back it up and use it on other devices." />
-          <Button mode="contained" onPress={() => router.push('/register')}>
-            Create account
+          <Notice tone="warning" text="Your journeys and diary live only on this phone. Sign in with Google to back them up and use them on another phone." />
+          <Button mode="contained" onPress={() => router.push('/login')}>
+            Sign in
           </Button>
         </>
       ) : (
         <>
-          <Text style={{ color: colors.onSurfaceVariant }}>
-            {backupLabel(backup)}
-            {lastSyncAt ? ` · last sync ${timeAgoPhrase(lastSyncAt)}` : ''}
-          </Text>
-          {lastErrors.length ? <Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /> : null}
-          <Button mode="outlined" icon="cloud-sync-outline" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
-            Sync now
-          </Button>
+          <ToggleRow
+            icon={cloudOn ? 'cloud-check-outline' : 'cloud-off-outline'}
+            title="Cloud backup"
+            body={cloudOn ? 'Your journals back up to your account by themselves, privately.' : 'Off: everything stays on this phone only. Turn on to keep a private copy in your account.'}
+            value={cloudOn === true}
+            onChange={v => void toggleBackup(v)}
+            disabled={cloudOn === null}
+          />
+          {cloudOn ? (
+            <>
+              <Text style={{ color: colors.onSurfaceVariant }}>
+                {backupLabel(backup)}
+                {lastSyncAt ? ` · last sync ${timeAgoPhrase(lastSyncAt)}` : ''}
+              </Text>
+              {lastErrors.length ? <Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /> : null}
+              <Button mode="outlined" icon="cloud-sync-outline" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
+                Sync now
+              </Button>
+            </>
+          ) : null}
         </>
       )}
       <Button icon="cellphone-remove" textColor={colors.muted} style={{ alignSelf: 'flex-start', marginTop: 4 }} onPress={clearDeviceData}>

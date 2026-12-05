@@ -8,6 +8,7 @@ import { Button, Text } from 'react-native-paper';
 import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useToast } from '../../../src/context/ToastContext';
+import { useCloudBackup } from '../../../src/features/sync/useCloudBackup';
 import { tripRole } from '../../../src/lib/crewRules';
 import { isEverydayTrip } from '../../../src/lib/everydayMemories';
 import { shareTripStory } from '../../../src/lib/shareTrip';
@@ -39,7 +40,8 @@ export default function TripRecapScreen() {
   const [sharing, setSharing] = useState(false);
   const [linking, setLinking] = useState(false);
   const [burst, setBurst] = useState(0);
-  const { user } = useAuth();
+  const { user, offlineMode } = useAuth();
+  const { ensureBackup } = useCloudBackup();
   const toast = useToast();
 
   useEffect(() => {
@@ -76,8 +78,9 @@ export default function TripRecapScreen() {
    * The journey's own page for family and friends: they read it day by day in a browser, without the
    * app, and can't change anything. The first time asks first (it makes the moments readable by link).
    */
-  const shareLink = () => {
-    if (!trip || !user || linking) return;
+  const shareLink = async () => {
+    if (!trip || linking) return;
+    if (!user || !(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' }))) return;
     const go = async () => {
       setLinking(true);
       try {
@@ -100,8 +103,8 @@ export default function TripRecapScreen() {
   };
 
   if (!trip || !stats) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.primary} />;
-  // Only the owner, signed in, can make the link (the page reads the backed-up copy).
-  const canLink = Boolean(user) && tripRole(trip) === 'owner' && !isEverydayTrip(trip);
+  // Only the owner can make the link; it asks to sign in or back up first (the page reads the cloud copy).
+  const canLink = !offlineMode && tripRole(trip) === 'owner' && !isEverydayTrip(trip);
   const days = Math.max(dayCount(trip.starts_on, trip.ends_on), 1);
   const facts = [
     { value: String(days), label: days === 1 ? 'day' : 'days' },

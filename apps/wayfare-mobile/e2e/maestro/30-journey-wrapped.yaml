@@ -1,0 +1,28 @@
+appId: com.wayfare.app
+name: A journey with a recorded route has its own wrapped story
+---
+# The route recorded in 14-15 (the emulator's GPS walk) makes this a tracked journey.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000
+- tapOn: "Journey options"
+- tapOn: "Journey wrapped"
+- extendedWaitUntil:
+    visible: "JOURNEY WRAPPED"
+    timeout: 20000
+- takeScreenshot: 30-wrapped-intro
+- tapOn: "Next page"
+- extendedWaitUntil:
+    visible: "THE ROUTE"
+    timeout: 10000
+- takeScreenshot: 30-wrapped-route
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 10000
