@@ -1,3 +1,4 @@
+import { canonicalState } from './stateNames';
 /** Aggregates the on-device journal into traveller stats (pure: feed it rows, get numbers). */
 import { getDestination } from '../content/destinations';
 import { elevationStats, haversineM, trackDistanceKm, type TrackPoint } from './geo';
@@ -126,16 +127,20 @@ export function computeTravelStats(input: StatsInput): TravelStats {
     const d = getDestination(t.place_key);
     if (d) {
       countries.add(d.countryCode);
-      states.add(d.region);
-      addState(d.countryCode, d.region);
-      addPlace(d.countryCode, d.region, d.name);
+      const region = canonicalState(d.region);
+      states.add(region);
+      addState(d.countryCode, region);
+      addPlace(d.countryCode, region, d.name);
     }
   }
   for (const e of input.entries) {
     if (e.country_code) countries.add(e.country_code.toUpperCase());
-    if (e.region) states.add(e.region.trim());
-    if (e.region) addState(e.country_code ? e.country_code.toUpperCase() : '', e.region.trim());
-    if (e.region) addPlace(e.country_code ? e.country_code.toUpperCase() : '', e.region.trim(), e.place_name);
+    const region = canonicalState(e.region);
+    if (region) {
+      states.add(region);
+      addState(e.country_code ? e.country_code.toUpperCase() : '', region);
+      addPlace(e.country_code ? e.country_code.toUpperCase() : '', region, e.place_name);
+    }
   }
   // Path between a journey's located moments, in time order (jumps under 50 m are GPS noise).
   const momentKmByTrip: Record<string, number> = {};

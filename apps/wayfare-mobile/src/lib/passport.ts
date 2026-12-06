@@ -1,3 +1,4 @@
+import { canonicalState } from './stateNames';
 /** Passport stamps: one per country, dated with the first visit (pure, unit-tested). */
 import { getDestination } from '../content/destinations';
 import { toDayString } from './format';
@@ -34,13 +35,13 @@ export function passportStamps(trips: StatsTrip[], entries: StatsEntry[], today 
   for (const e of entries) {
     if (!e.country_code) continue;
     const day = toDayString(new Date(e.recorded_at));
-    note(e.country_code, day, day > today, e.region?.trim() || null);
+    note(e.country_code, day, day > today, canonicalState(e.region) || null);
   }
   for (const t of trips) {
     const d = getDestination(t.place_key);
     if (!d || !t.starts_on) continue;
     const started = t.starts_on.slice(0, 10) <= today;
-    note(d.countryCode, t.starts_on.slice(0, 10), !started, started ? d.region : null);
+    note(d.countryCode, t.starts_on.slice(0, 10), !started, started ? canonicalState(d.region) || null : null);
   }
   return [...seen.entries()]
     .map(([code, v]) => ({ code, firstDay: v.firstDay, states: v.states.size, upcoming: v.upcoming }))

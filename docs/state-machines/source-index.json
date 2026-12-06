@@ -4213,19 +4213,19 @@
       "path": "apps/wayfare-mobile/src/lib/travelStats.ts",
       "evidence": [
         {
-          "line": 13,
+          "line": 14,
           "text": "status: string;"
         },
         {
-          "line": 107,
+          "line": 108,
           "text": "const addState = (country: string, state: string) => {"
         },
         {
-          "line": 114,
+          "line": 115,
           "text": "const addPlace = (country: string, state: string, place: string | null | undefined) => {"
         },
         {
-          "line": 174,
+          "line": 179,
           "text": "completedTrips: input.trips.filter(t => t.status === 'completed').length,"
         }
       ]
