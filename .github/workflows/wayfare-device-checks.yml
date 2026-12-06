@@ -50,14 +50,19 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+      # The newest APK, even when its own run failed a check: that run is marked failed, and asking
+      # for "success" would silently test an older APK instead.
       - name: Get the newest APK
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: wayfare-apk-github.yml
           branch: claude/wayfare-apk-build
-          workflow_conclusion: success
+          workflow_conclusion: completed
+          search_artifacts: true
           name: wayfare-apk
           path: apk
+      - name: Which APK this is
+        run: ls apk/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit the APK (permissions, 16 KB pages, signing, exported parts)
         run: bash apps/wayfare-mobile/e2e/apk-audit.sh "$(ls apk/*.apk)" 2>&1 | tee audit.txt
       - name: Let the emulator use hardware acceleration
