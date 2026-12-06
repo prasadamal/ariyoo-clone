@@ -140,6 +140,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     },
     plugins: [
       'expo-router',
+      // Store builds drop unused code and images (smaller download).
+      ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true } }],
       [
         'expo-splash-screen',
         {
