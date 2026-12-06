@@ -104,7 +104,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     try {
       const here = await placeHere();
       setTypedPlace(here);
-      toast(here.verified ? `Added ${here.name ?? 'this place'} · verified` : `Added ${here.name ?? 'this place'} (the reading couldn\u2019t be verified)`);
+      toast(`Added ${here.name ?? 'this place'}`);
     } catch (e) {
       toast(userMessage(e, 'Couldn\u2019t find where you are'));
     } finally {

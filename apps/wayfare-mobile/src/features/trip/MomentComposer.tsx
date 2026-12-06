@@ -222,7 +222,7 @@ export function MomentComposer(p: Props) {
           {p.place ? (
             <TrayPill
               icon={p.place.verified ? 'map-marker-check' : 'map-marker'}
-              label={`${p.place.name ?? 'Place'}${p.place.verified ? ' · verified' : ''}`}
+              label={p.place.name ?? 'Place'}
               onPress={openPlaceSheet}
               onRemove={() => p.onPlace?.(null)}
               removeLabel="Remove place"
@@ -353,7 +353,7 @@ export function MomentComposer(p: Props) {
       </View>
 
       {/* Place and money slide up from the bottom; typing lifts them above the keyboard. */}
-      <Sheet visible={placeOpen} onDismiss={() => setPlaceOpen(false)} title="Where was this?" subtitle="Type the place and pick it from the list to add it to Places visited. Tap the pin instead to use where you are (verified).">
+      <Sheet visible={placeOpen} onDismiss={() => setPlaceOpen(false)} title="Where was this?" subtitle="Type the place and pick it from the list to add it to Places visited. Tap the pin instead to use where you are.">
         <PlaceField
           label="Place"
           inSheet
