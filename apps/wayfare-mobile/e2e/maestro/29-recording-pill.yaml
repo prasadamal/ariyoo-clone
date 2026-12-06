@@ -1,0 +1,21 @@
+appId: com.wayfare.app
+name: The recording pill on Journeys opens that journey's Route tab
+---
+# Route recording is on (14-route-and-live-on). No restart: that is checked separately.
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      visible: "Live location"
+    commands:
+      - back
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Recording route, Device test trip.*"
+    timeout: 30000
+- takeScreenshot: 29-recording-pill
+- tapOn: "Recording route, Device test trip.*"
+# Straight to the Route tab of that journey (its record button says Stop).
+- runFlow: sub/route-button.yaml
+- assertVisible: "Stop recording"
+- takeScreenshot: 29-pill-opens-route

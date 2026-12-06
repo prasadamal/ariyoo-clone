@@ -64,8 +64,9 @@ export function buildWrapped(
   const tripIds = new Set(entries.map(e => e.trip_id));
   // A journey you haven't set off on yet isn't part of the year you travelled.
   const started = (t: { starts_on?: string | null }) => !t.starts_on || t.starts_on.slice(0, 10) <= today;
+  // A moment written ahead of a journey (packing, plans) doesn't make it a journey of this year.
   const trips = input.trips.filter(
-    t => tripIds.has(t.id) || (started(t) && (inYear(t.starts_on, year) || inYear(t.ends_on, year)))
+    t => started(t) && (tripIds.has(t.id) || inYear(t.starts_on, year) || inYear(t.ends_on, year))
   );
   const tripIdSet = new Set(trips.map(t => t.id));
   const trackPointsByTrip: StatsInput['trackPointsByTrip'] = {};
@@ -77,14 +78,17 @@ export function buildWrapped(
     e => tripIdSet.has(e.trip_id) && (!e.spent_on || inYear(e.spent_on, year))
   );
   const yearMedia = media.filter(m => inYear(m.at, year));
-  const stats = computeTravelStats({
+  const stats = computeTravelStats(
+    {
     trips,
     entries,
     expenses,
     trackPointsByTrip,
     photos: yearMedia.filter(m => !m.audio).length,
     voiceNotes: yearMedia.filter(m => m.audio).length,
-  });
+    },
+    today
+  );
 
   const monthCounts = new Array(12).fill(0);
   for (const e of entries) monthCounts[new Date(e.recorded_at).getMonth()]++;
@@ -122,22 +126,24 @@ export function buildWrapped(
  * "Where you went" on the year card, as a statement: the countries if you crossed a border,
  * otherwise the states, otherwise the destinations. Every one is shown (no "+N").
  */
-export type WhereYouWent = { count: number; noun: string; items: { flag?: string; name: string }[] };
+export type WhereYouWent = { count: number; noun: string; items: { flag?: string; name: string; verified?: boolean }[]; verified: number };
 export function whereYouWent(
   w: Pick<WrappedSummary, 'stats' | 'destinations'>,
   names: { flag: (code: string) => string; country: (code: string) => string }
 ): WhereYouWent | null {
   const s = w.stats;
   if (s.countryCodes.length >= 2) {
-    return { count: s.countryCodes.length, noun: 'countries', items: s.countryCodes.map(c => ({ flag: names.flag(c), name: names.country(c) })) };
+    const items = s.countryCodes.map(c => ({ flag: names.flag(c), name: names.country(c), verified: s.verifiedCountryCodes.includes(c) }));
+    return { count: s.countryCodes.length, noun: 'countries', items, verified: items.filter(i => i.verified).length };
   }
   if (s.states.length >= 1) {
     const code = s.countryCodes[0] ?? '';
     const noun = s.states.length === 1 ? stateWord(code, 1) : stateWord(code, 2);
-    return { count: s.states.length, noun, items: s.states.map(name => ({ name })) };
+    const items = s.states.map(name => ({ name, verified: s.verifiedStates.includes(name) }));
+    return { count: s.states.length, noun, items, verified: items.filter(i => i.verified).length };
   }
   if (w.destinations.length) {
-    return { count: w.destinations.length, noun: w.destinations.length === 1 ? 'place' : 'places', items: w.destinations.map(name => ({ name })) };
+    return { count: w.destinations.length, noun: w.destinations.length === 1 ? 'place' : 'places', items: w.destinations.map(name => ({ name })), verified: 0 };
   }
   return null;
 }

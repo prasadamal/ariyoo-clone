@@ -1,3 +1,4 @@
+import { canonicalState } from './stateNames';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { entriesNeedingPlace, setEntryPlace } from './localDb';
@@ -14,7 +15,7 @@ export async function placeFromCoords(latitude: number, longitude: number): Prom
     const [hit] = await Location.reverseGeocodeAsync({ latitude, longitude });
     if (!hit) return null;
     const name = hit.city || hit.subregion || hit.district || hit.name || null;
-    return { name, region: hit.region || null, countryCode: hit.isoCountryCode ? hit.isoCountryCode.toUpperCase() : null };
+    return { name, region: canonicalState(hit.region) || null, countryCode: hit.isoCountryCode ? hit.isoCountryCode.toUpperCase() : null };
   } catch {
     return null;
   }

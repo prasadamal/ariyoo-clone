@@ -206,8 +206,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const continueAsGuest = useCallback(async () => {
     await setGuestMode(true);
     setGuest(true);
-    // Without an account you keep the diary (journeys need one), so that's where you land.
-    router.replace('/(tabs)/journal');
+    // Journeys and the diary both work without an account (kept on this phone).
+    router.replace('/(tabs)');
   }, []);
 
   const resolveOwnerConflict = useCallback(
@@ -276,12 +276,11 @@ export function useCanConnect() {
 }
 
 /**
- * Journeys need an account (they back up, take a crew and a budget); without one you keep the diary.
- * A build with no cloud at all (offline journal mode) lets everyone start journeys on the phone.
+ * Everyone can start journeys. Without an account they stay on this phone (no backup, no trip links);
+ * signing in later keeps them, and backing up is one tap on the cloud.
  */
 export function useCanStartJourney() {
-  const { user, offlineMode } = useAuth();
-  return offlineMode || !!user;
+  return true;
 }
 
 /** Where "Start a journey" goes: the journey form, or sign-up first when you're journaling without an account. */

@@ -11,6 +11,7 @@ import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDay, toDayString } from '../../lib/format';
+import { defaultMomentTime } from '../../lib/momentTime';
 import { countEntries, deleteEntry, listEntries, listEntriesOnDay, listEntriesPage, listEntryTimes, listExpenses, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
@@ -25,6 +26,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
 import { pickPhotos, type PickedPhoto } from './photoPicker';
+import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { Pill } from '../../ui/Pill';
 import { DayPill } from '../../ui/DayPill';
 import { AFTER_TRIP, datePills, dayBucket, PRE_TRIP, swipeDay, tripDayLabel } from './dayStripCells';
@@ -120,6 +122,9 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const photoTime = usePhotoTime ? earliestTakenAt(photos.map(p => p.takenAt)) : null;
   // A day and time set by hand (a moment written up after it happened): beats the photo's time.
   const [chosenWhen, setChosenWhen] = useState<string | null>(null);
+  // A journey that's over (added later or written up at home), or an earlier day picked above: a
+  // new moment goes on that day, not today. Shown in the box, so it's never a surprise.
+  const defaultWhen = everyday ? null : defaultMomentTime({ day: dayFilter, startsOn: trip.starts_on, endsOn: trip.ends_on });
   const [saving, setSaving] = useState(false);
   // A second tap on Save while the first is still running does nothing (checked before any await).
   const saveLock = useRef(false);
@@ -309,14 +314,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const save = async () => {
     if (saveLock.current || addingPhotos) return;
-    if (recording || (!text.trim() && !photos.length && !money && !voices.length)) return;
+    // A place on its own is a moment too: tap the pin and Save to check in ("I was in Mumbai").
+    if (recording || (!text.trim() && !photos.length && !money && !voices.length && !typedPlace)) return;
     saveLock.current = true;
     setSaving(true);
     try {
-      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : '💰'), true, chosenWhen ?? photoTime);
+      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen);
       if (photos.length) {
         setSavedPhotos(0);
         await attachPhotos(entry.id, photos, setSavedPhotos);
+        void saveCameraPhotos(photos);
       }
       for (const v of voices) {
         await upsertEntryMedia({
@@ -404,6 +411,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       const picked = keepGoodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), 0);
       if (!picked.length) return;
       await attachPhotos(entryId, picked);
+      void saveCameraPhotos(picked);
       setMediaKey(k => k + 1);
       onChanged();
     } catch (e) {
@@ -605,12 +613,12 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         addingPhotos={addingPhotos}
         savedPhotos={savedPhotos}
         photoTime={photoTime}
-        when={chosenWhen}
+        when={chosenWhen ?? (photoTime ? null : defaultWhen)}
         onWhen={everyday ? undefined : setChosenWhen}
         startsOn={everyday ? null : trip.starts_on}
         endsOn={everyday ? null : trip.ends_on}
         saving={saving}
-        canSave={!recording && !addingPhotos && Boolean(text.trim() || photos.length || money || voices.length)}
+        canSave={!recording && !addingPhotos && Boolean(text.trim() || photos.length || money || voices.length || typedPlace)}
         onSave={save}
       />
       ) : (

@@ -8,6 +8,8 @@ import { tripTypeIcon } from '../../src/components/TripCard';
 import { getDestination } from '../../src/content/destinations';
 import { useAuth, useCanConnect, useSocial } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
+import { isTrackedJourney } from '../../src/lib/journeyWrapped';
+import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
 import { shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
 import { sharedMessage, stopMessage } from '../../src/lib/storyLink';
 import { unsavedNotice } from '../../src/lib/unsavedChanges';
@@ -38,6 +40,7 @@ import { getActiveTrackingTripId, stopTripTracking } from '../../src/lib/locatio
 import { pushTripNow } from '../../src/lib/sync';
 import { exportTripJournalPdf } from '../../src/lib/tripPdf';
 import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
+import { explainVerified } from '../../src/ui/Verified';
 import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
@@ -78,7 +81,8 @@ export default function TripDetailScreen() {
   const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));
   const tripId = String(params.id);
   const { colors } = useAppTheme();
-  const { user, profile } = useAuth();
+  const { user, profile, offlineMode } = useAuth();
+  const { ensureBackup } = useCloudBackup();
   const canConnect = useCanConnect();
   const social = useSocial();
   const [rates, setRates] = useState<RatesSnapshot | null>(null);
@@ -165,6 +169,8 @@ export default function TripDetailScreen() {
     );
   }
 
+  // Recorded with the app: its route makes a "journey wrapped" story.
+  const tracked = Boolean(stats && isTrackedJourney(stats));
   const role = tripRole(trip);
   const canEdit = canEditTrip(trip);
   const everyday = isEverydayTrip(trip);
@@ -317,13 +323,14 @@ export default function TripDetailScreen() {
                 }}
               />
             ) : null}
-            {/* Story link for family: owner only, signed in (the page reads the cloud copy). */}
-            {role === 'owner' && user && !everyday ? (
+            {/* Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first. */}
+            {role === 'owner' && !everyday && !offlineMode ? (
               <Menu.Item
                 leadingIcon="link-variant"
                 title={trip.visibility === 'link' ? 'Share trip link again' : 'Share trip link'}
-                onPress={() => {
+                onPress={async () => {
                   setMenu(false);
+                  if (!user || !(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' }))) return;
                   const go = () =>
                     shareTripStory(trip, user.id)
                       .then(r => {
@@ -369,6 +376,9 @@ export default function TripDetailScreen() {
                 }}
               />
             ) : null}
+            {tracked ? (
+              <Menu.Item leadingIcon="creation-outline" title="Journey wrapped" onPress={() => { setMenu(false); router.push(`/trip/wrapped/${trip.id}` as never); }} />
+            ) : null}
             <Menu.Item leadingIcon="image-outline" title="Share recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
             <Menu.Item leadingIcon="file-pdf-box" title="Journal as PDF (with photos)" onPress={() => { setMenu(false); exportPdf(); }} />
             {canEdit ? (
@@ -411,11 +421,11 @@ export default function TripDetailScreen() {
               </Pressable>
             ) : null}
             {stats.distanceKm >= 0.1 ? <Pill icon="map-marker-path" label={formatKm(stats.distanceKm)} color="#fff" background="#ffffff26" /> : null}
-            {/* Places recorded where they happened (tap the pin when adding a moment). */}
-            {stats.verifiedPlaces ? (
-              <View accessible accessibilityLabel={`Verified: ${stats.verifiedPlaces} ${stats.verifiedPlaces === 1 ? 'place' : 'places'} recorded where ${stats.verifiedPlaces === 1 ? 'it' : 'they'} happened`}>
+            {/* GPS saw this journey (a moment pinned there, or a recorded route). Tap: what it means. */}
+            {stats.gpsVerified ? (
+              <Pressable onPress={explainVerified} accessibilityRole="button" accessibilityLabel="Verified with GPS" accessibilityHint="Explains what verified means" hitSlop={6}>
                 <Pill icon="check-decagram" label="Verified" color="#fff" background="#ffffff26" />
-              </View>
+              </Pressable>
             ) : null}
             {social && trip.open_to_meet ? <Pill icon="account-group" label="Open to meet" color="#fff" background="#ffffff26" /> : null}
           </View>
@@ -435,7 +445,7 @@ export default function TripDetailScreen() {
       {!everyday && canEdit && trip.status !== 'completed' && tripPhase(trip.starts_on, trip.ends_on) === 'past' ? (
         <View style={{ marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: colors.primaryContainer }}>
           <Text style={{ fontWeight: '800', fontSize: 16, color: colors.onPrimaryContainer }}>This journey is over 🎉</Text>
-          <Text style={{ color: colors.onPrimaryContainer, marginTop: 2 }}>Mark it complete and share a recap of it.</Text>
+          <Text style={{ color: colors.onPrimaryContainer, marginTop: 2 }}>{tracked ? 'Mark it complete and see your journey wrapped.' : 'Mark it complete and share a recap of it.'}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             <Button
               mode="contained"
@@ -446,10 +456,11 @@ export default function TripDetailScreen() {
                 // Same as "Mark complete" in the menu: a finished journey stops recording its route.
                 if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking().catch(() => undefined);
                 refreshPending();
-                router.push(`/trip/recap/${trip.id}?celebrate=1` as never);
+                // A journey tracked with the app gets its wrapped story; others the recap picture.
+                router.push((tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`) as never);
               }}
             >
-              Complete & see recap
+              {tracked ? 'Complete & see wrapped' : 'Complete & see recap'}
             </Button>
             <Button compact onPress={() => router.push(`/trip/recap/${trip.id}` as never)}>
               Just the recap

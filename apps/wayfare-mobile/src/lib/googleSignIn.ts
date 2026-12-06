@@ -77,7 +77,7 @@ async function signInWithGoogleSheet(): Promise<'signed-in' | 'cancelled' | 'bro
  */
 export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
   if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
-  if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't available right now. Please try again later, or tap Just journal for now.");
+  if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't available right now. Please try again later, or tap Continue without an account.");
   if (googleRoute({ os: Platform.OS, webClientId: googleWebClientId, hasNativeModule: WayfareGoogleCredential != null }) === 'native') {
     const sheet = await signInWithGoogleSheet();
     if (sheet !== 'browser') return sheet;

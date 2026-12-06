@@ -27,6 +27,7 @@ import { useToast } from '../../src/context/ToastContext';
 import { DIARY_LINE_HEIGHT, DIARY_THEMES, diaryTheme, type DiaryTheme, type DiaryThemeId } from '../../src/features/diary/diaryThemes';
 import { dayOf, diarySheets, linesToTap, pageIndexFor, swipeOutcome, todayPageKey, type DiarySheet } from '../../src/features/diary/diaryPages';
 import { pickPhotos } from '../../src/features/trip/photoPicker';
+import { saveCameraPhotos } from '../../src/lib/saveToGallery';
 import { MoodCalendar } from '../../src/features/diary/MoodCalendar';
 import { writingStreak } from '../../src/features/diary/moodCalendarRules';
 import { ensureEverydayTrip } from '../../src/lib/everyday';
@@ -390,6 +391,7 @@ export default function DiaryScreen() {
           const r = insertPhotos(body, at ?? body.length, added);
           applyEdit(key, r.text, { start: r.cursor, end: r.cursor });
           void save(key, r.text);
+          void saveCameraPhotos(picked.filter((_, i) => i < added.length));
           setMediaKey(k => k + 1);
           refreshPending();
         }

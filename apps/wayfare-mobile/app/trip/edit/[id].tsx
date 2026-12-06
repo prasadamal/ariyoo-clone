@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { useAuth } from '../../../src/context/AuthContext';
+import { useSync } from '../../../src/context/SyncContext';
 import { useToast } from '../../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../../src/features/trip/TripForm';
 import { getTrip, setTripCover, updateTrip } from '../../../src/lib/localDb';
@@ -16,6 +17,7 @@ export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tripId = String(id);
   const { user } = useAuth();
+  const { cloudOn } = useSync();
   const toast = useToast();
   // undefined while loading; null when the journey isn't on this phone (deleted, or left).
   const [initial, setInitial] = useState<TripFormValues | null | undefined>(undefined);
@@ -65,7 +67,8 @@ export default function EditTripScreen() {
         dest_lng: d?.lng ?? null,
       });
       await setTripCover(tripId, v.coverUri);
-      if (user) await pushTripNow(user.id, tripId).catch(() => undefined);
+      // Straight to the cloud only when backup is on; otherwise the change stays on this phone.
+      if (user && cloudOn) await pushTripNow(user.id, tripId).catch(() => undefined);
       leave(() => router.back());
     } catch (e) {
       toast(userMessage(e, 'Could not save'));

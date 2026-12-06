@@ -1,24 +1,28 @@
 /** Expense categories, and how they read on screen (pure, unit-tested). */
 
+/** What you can pick when adding money spent. "Others" sits fourth so it shows without scrolling. */
 export const EXPENSE_CATEGORIES = [
   { value: 'food', label: 'Food', icon: 'silverware-fork-knife' },
   { value: 'stay', label: 'Stay', icon: 'bed-outline' },
   { value: 'transport', label: 'Transport', icon: 'bus' },
-  { value: 'gear', label: 'Gear', icon: 'bag-personal-outline' },
+  { value: 'other', label: 'Others', icon: 'dots-horizontal' },
   { value: 'permit', label: 'Permits', icon: 'card-account-details-outline' },
   { value: 'activity', label: 'Activities', icon: 'ticket-outline' },
-  { value: 'other', label: 'Other', icon: 'dots-horizontal' },
 ];
+
+/** No longer offered, but money saved under it earlier still reads properly. */
+const RETIRED = [{ value: 'gear', label: 'Gear', icon: 'bag-personal-outline' }];
+const ALL = [...EXPENSE_CATEGORIES, ...RETIRED];
 
 /** "Permits" for "permit"; an unknown category (an older or newer app's) gets a capital first letter. */
 export function categoryLabel(value: string): string {
-  const known = EXPENSE_CATEGORIES.find(c => c.value === value)?.label;
+  const known = ALL.find(c => c.value === value)?.label;
   if (known) return known;
-  return value ? value[0].toUpperCase() + value.slice(1) : 'Other';
+  return value ? value[0].toUpperCase() + value.slice(1) : 'Others';
 }
 
 export function categoryIcon(value: string): string {
-  return EXPENSE_CATEGORIES.find(c => c.value === value)?.icon ?? 'cash';
+  return ALL.find(c => c.value === value)?.icon ?? 'cash';
 }
 
 /**
@@ -28,6 +32,6 @@ export function categoryIcon(value: string): string {
  */
 export function noteAfterCategoryPick(note: string, category: string): string {
   const typed = note.trim();
-  const isLabel = !typed || EXPENSE_CATEGORIES.some(c => c.label === typed);
+  const isLabel = !typed || ALL.some(c => c.label === typed) || typed === 'Other';
   return isLabel ? categoryLabel(category) : note;
 }

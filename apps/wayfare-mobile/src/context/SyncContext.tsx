@@ -1,8 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { isSupabaseConfigured } from '../config';
-import { countPendingSync } from '../lib/localDb';
-import { syncAll, type SyncResult } from '../lib/sync';
+import { countPendingSync, hasSyncedJournal } from '../lib/localDb';
+import { readCloudBackup, writeCloudBackup } from '../lib/cloudBackupPref';
+import { hasCloudJournal, syncAll, type SyncResult } from '../lib/sync';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
 import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
@@ -17,16 +19,48 @@ type Ctx = {
   pending: number | null;
   syncNow: () => Promise<SyncResult | null>;
   refreshPending: () => Promise<void>;
+  /**
+   * Cloud backup switched on for this account on this phone. null while it's being read, or when
+   * there is nothing to back up to (no account, or a build without the cloud).
+   */
+  cloudOn: boolean | null;
+  /** Turns cloud backup on (it then syncs straight away) or off. */
+  setCloudOn: (on: boolean) => Promise<void>;
 };
 
 const SyncContext = createContext<Ctx | null>(null);
 
 const MIN_AUTO_INTERVAL_MS = 60_000;
 
-/** Auto-syncs on sign-in and when the app returns to the foreground; exposes status to screens. */
+/**
+ * Once cloud backup is on, syncs on sign-in, when the app returns to the foreground and about a
+ * minute after new changes; exposes status to screens. With backup off nothing leaves the phone.
+ */
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   const { user, ownerConflict, journalReady, refreshProfile } = useAuth();
-  const scope = isSupabaseConfigured && user?.id && journalReady && !ownerConflict ? user.id : null;
+  const account = isSupabaseConfigured && user?.id && journalReady && !ownerConflict ? user.id : null;
+  // The choice for the account it was read for (a different account reads its own).
+  const [choice, setChoice] = useState<{ account: string; on: boolean } | null>(null);
+  const cloudOn = account && choice?.account === account ? choice.on : null;
+  useEffect(() => {
+    if (!account) return;
+    let alive = true;
+    readCloudBackup(account, { store: AsyncStorage, hasSyncedJournal, hasCloudJournal: () => hasCloudJournal(account) })
+      .then(on => alive && setChoice({ account, on }))
+      .catch(() => alive && setChoice({ account, on: false }));
+    return () => {
+      alive = false;
+    };
+  }, [account]);
+  const setCloudOn = useCallback(
+    async (on: boolean) => {
+      if (!account) return;
+      await writeCloudBackup(account, on, AsyncStorage);
+      setChoice({ account, on });
+    },
+    [account]
+  );
+  const scope = account && cloudOn ? account : null;
   const [state, dispatch] = useReducer(syncReducer, initialSyncState(scope));
   const current = state.scope === scope ? state : initialSyncState(scope);
   const inFlight = useRef<{ scope: string; request: number; promise: Promise<SyncResult | null> } | null>(null);
@@ -72,7 +106,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshPending();
-    if (!user?.id || !journalReady || ownerConflict) return;
+    if (!scope) return;
     lastAuto.current = Date.now();
     syncNow();
     const sub = AppState.addEventListener('change', state => {
@@ -105,10 +139,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       sub.remove();
       clearInterval(timer);
     };
-  }, [user?.id, journalReady, ownerConflict, syncNow, refreshPending]);
+  }, [scope, syncNow, refreshPending]);
 
   return (
-    <SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, syncNow, refreshPending }}>
+    <SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, syncNow, refreshPending, cloudOn, setCloudOn }}>
       {children}
     </SyncContext.Provider>
   );

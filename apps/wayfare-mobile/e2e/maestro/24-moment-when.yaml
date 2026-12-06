@@ -1,5 +1,5 @@
 appId: com.wayfare.app
-name: Moments - set when it happened, change it later, and keep unsaved edits
+name: Moments - set when it happened, change it later, keep unsaved edits, add money while editing
 ---
 - runFlow: sub/open-test-trip.yaml
 - tapOn: "What happened.*"
@@ -52,6 +52,24 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
     timeout: 10000
 - tapOn: "Keep editing"
 - assertVisible: "Edit moment"
+# Money spent can be added while editing, too (it goes to the journey's budget).
+- scrollUntilVisible:
+    element: "Add money spent"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Add money spent"
+- extendedWaitUntil:
+    visible: "Money spent here"
+    timeout: 10000
+- tapOn: "Amount.*"
+- inputText: "345"
+- hideKeyboard
+- tapOn: "Food"
+- tapOn: "Add to moment"
+- extendedWaitUntil:
+    visible: "Money spent: .*345.*Food.*"
+    timeout: 10000
+- takeScreenshot: 24-moment-edit-money
 - tapOn: "Save"
 - extendedWaitUntil:
     notVisible: "Edit moment"
@@ -60,3 +78,19 @@ name: Moments - set when it happened, change it later, and keep unsaved edits
     element: "12:02.*"
     direction: DOWN
     timeout: 20000
+# Open it again: the money was saved with the moment.
+- tapOn:
+    text: "Moment options"
+    index: 0
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit moment"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Money spent: .*345.*Food.*"
+    direction: DOWN
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible: "Edit moment"
+    timeout: 10000

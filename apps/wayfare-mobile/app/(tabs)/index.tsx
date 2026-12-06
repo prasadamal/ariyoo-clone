@@ -10,6 +10,7 @@ import { AnnouncementBanner } from '../../src/components/AnnouncementBanner';
 import { TripCard } from '../../src/components/TripCard';
 import { NEW_JOURNEY_SIGNUP, useAuth, useCanStartJourney } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
+import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
 import { timeAgoPhrase } from '../../src/lib/format';
 import { journeysOnly } from '../../src/lib/everydayMemories';
 import { listTrips, type LocalTrip } from '../../src/lib/localDb';
@@ -48,6 +49,7 @@ export default function JourneysTab() {
   const { colors } = useAppTheme();
   const { user, profile, guest, offlineMode, journalReady } = useAuth();
   const { syncing, syncNow, pending, lastSyncAt, lastErrors, refreshPending } = useSync();
+  const { cloudOn, ensureBackup } = useCloudBackup();
   // Every journey's basic details (cheap); the three featured tiles; the full list, a page at a time.
   const [all, setAll] = useState<LocalTrip[]>([]);
   const [rows, setRows] = useState<TripRow[]>([]);
@@ -68,7 +70,7 @@ export default function JourneysTab() {
   const [coverEpoch, setCoverEpoch] = useState(0);
   const toast = useToast();
   const pinOwner = user?.id ?? 'guest';
-  // Journeys need an account: without one, "Start a journey" leads to sign-up (the diary stays free).
+  // Journeys work without an account too (kept on this phone); a build without the cloud as well.
   const canStart = useCanStartJourney();
   const startJourney = () => (canStart ? router.push('/trip/new') : router.push(NEW_JOURNEY_SIGNUP as never));
   const [recordingTripId, setRecordingTripId] = useState<string | null>(null);
@@ -165,11 +167,18 @@ export default function JourneysTab() {
     }
   };
 
-  /** The cloud button: back up now and show how it went for a few seconds. */
+  /**
+   * The cloud button. Backup is off until you say yes here (without an account it offers sign-in);
+   * once it's on, it backs up now and shows how it went for a few seconds.
+   */
   const backUp = async () => {
+    if (!user || !cloudOn) {
+      if (!(await ensureBackup())) return;
+    }
     setShowStatus(true);
     if (statusTimer.current) clearTimeout(statusTimer.current);
-    if (user) await syncNow();
+    // Turning backup on starts a sync by itself; otherwise back up now.
+    if (cloudOn) await syncNow();
     await load();
     statusTimer.current = setTimeout(() => setShowStatus(false), 6000);
   };
@@ -182,9 +191,11 @@ export default function JourneysTab() {
     navigation.setOptions({
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4 }}>
-          {user ? (
-            <IconButton icon={syncing ? 'cloud-sync' : 'cloud-sync-outline'} onPress={backUp} disabled={syncing} accessibilityLabel="Back up now" />
-          ) : null}
+          {offlineMode ? null : user && cloudOn ? (
+            <IconButton icon={syncing ? 'cloud-sync' : 'cloud-check-outline'} onPress={backUp} disabled={syncing} accessibilityLabel="Back up now" />
+          ) : (
+            <IconButton icon="cloud-off-outline" onPress={backUp} accessibilityLabel="Cloud backup is off. Turn it on" />
+          )}
           <IconButton icon="magnify" onPress={() => router.push('/find' as never)} accessibilityLabel="Search your journal" />
           <IconButton icon="shield-alert-outline" iconColor={colors.danger} onPress={() => router.push('/safety')} accessibilityLabel="Safety and SOS" />
         </View>
@@ -199,8 +210,10 @@ export default function JourneysTab() {
   const syncLine = offlineMode
     ? 'Offline journal mode'
     : guest || !user
-      ? 'Journal saved on this phone · sign up to back it up'
-      : backupState(backup) === 'verified' && lastSyncAt
+      ? 'Saved on this phone only · sign in to back up'
+      : cloudOn === false
+        ? 'Saved on this phone only · tap the cloud to back up'
+        : backupState(backup) === 'verified' && lastSyncAt
         ? `Backed up ${timeAgoPhrase(lastSyncAt)}`
         : backupLabel(backup);
 
@@ -308,8 +321,8 @@ export default function JourneysTab() {
             </View>
           )}
           {/* Shown after tapping the cloud, or when something needs your attention. */}
-          {showStatus || syncing || lastErrors.length || guest || !user ? (
-            <Pressable onPress={guest || !user ? () => router.push('/register') : backUp} accessibilityRole="button">
+          {showStatus || syncing || lastErrors.length || guest || !user || cloudOn === false ? (
+            <Pressable onPress={backUp} accessibilityRole="button">
               <Text style={{ color: lastErrors.length ? colors.error : colors.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
                 {syncLine}
               </Text>
@@ -322,7 +335,7 @@ export default function JourneysTab() {
       <AnnouncementBanner />
 
       {recordingTrip ? (
-        <Pressable onPress={() => router.push(`/trip/${recordingTrip.id}`)} accessibilityRole="button">
+        <Pressable onPress={() => router.push(`/trip/${recordingTrip.id}?tab=route`)} accessibilityRole="button" accessibilityLabel={`Recording route, ${recordingTrip.title}. Open its route`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.errorContainer, padding: 10, borderRadius: 12, marginTop: 10 }}>
             <Icon name="record-circle" size={18} color={colors.danger} />
             <Text style={{ flex: 1, color: colors.onErrorContainer, fontWeight: '600' }} numberOfLines={1}>

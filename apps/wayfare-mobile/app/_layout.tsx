@@ -213,6 +213,7 @@ function RootStack() {
       <Stack.Screen name="find" options={{ title: 'Search' }} />
       <Stack.Screen name="invite/[token]" options={{ title: 'Journey invite' }} />
       <Stack.Screen name="trip/recap/[id]" options={{ title: 'Journey recap', presentation: 'modal' }} />
+      <Stack.Screen name="trip/wrapped/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       <Stack.Screen name="guidelines" options={{ title: 'Community guidelines', presentation: 'modal' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="trip/new" options={{ headerShown: false, presentation: 'modal' }} />

@@ -25,6 +25,13 @@ name: Back up, then sign out and keep the journals on the phone
       visible: "Back up now"
     commands:
       - tapOn: "Back up now"
+      # A new account starts with cloud backup off: the first backup asks to turn it on.
+      - runFlow:
+          when:
+            visible: "Back up to the cloud\\?"
+          commands:
+            - takeScreenshot: 20-backup-question
+            - tapOn: "Back up"
       - extendedWaitUntil:
           visible: "Your journals are backed up to your account."
           timeout: 90000

@@ -1,3 +1,5 @@
+import { canonicalState, destinationState, stateKey } from './stateNames';
+import { travelEvidence } from './evidence';
 /** Aggregates the on-device journal into traveller stats (pure: feed it rows, get numbers). */
 import { getDestination } from '../content/destinations';
 import { elevationStats, haversineM, trackDistanceKm, type TrackPoint } from './geo';
@@ -59,6 +61,11 @@ export type TravelStats = {
   placesByRegion: Record<string, string[]>;
   longestTripDays: number;
   longestStreakDays: number;
+  /** Journeys with GPS proof (see evidence.ts). */
+  verifiedTrips: number;
+  /** Of `countryCodes` and `states`, the ones the phone's GPS saw. */
+  verifiedCountryCodes: string[];
+  verifiedStates: string[];
   earlyBirdEntries: number;
   nightOwlEntries: number;
   snowEntries: number;
@@ -86,7 +93,17 @@ export function tripDays(trip: StatsTrip, entries: StatsEntry[]) {
   return days.size;
 }
 
-export function computeTravelStats(input: StatsInput): TravelStats {
+/**
+ * A journey you've actually set off on: its start date has come, or it has no dates but you wrote in
+ * it. A planned journey doesn't put its destination in places visited or count as a journey taken.
+ */
+export function journeyTaken(t: StatsTrip, entries: StatsEntry[], today = toDayString(new Date())) {
+  if (t.starts_on) return t.starts_on.slice(0, 10) <= today;
+  return entries.some(e => e.trip_id === t.id);
+}
+
+export function computeTravelStats(input: StatsInput, today = toDayString(new Date())): TravelStats {
+  const trips = input.trips.filter(t => journeyTaken(t, input.entries, today));
   let km = 0;
   let maxAlt = 0;
   let gain = 0;
@@ -102,12 +119,14 @@ export function computeTravelStats(input: StatsInput): TravelStats {
   }
   const placeKeys = new Set<string>();
   const countries = new Set<string>();
-  const states = new Set<string>();
+  // Keyed by lower case so "goa" and "Goa" are one; the first spelling seen is shown.
+  const stateNames = new Map<string, string>();
+  const states = { add: (n: string) => { if (n && !stateNames.has(n.toLowerCase())) stateNames.set(n.toLowerCase(), n); } };
   const byCountry = new Map<string, Set<string>>();
   const addState = (country: string, state: string) => {
     if (!state) return;
     if (!byCountry.has(country)) byCountry.set(country, new Set());
-    byCountry.get(country)!.add(state);
+    byCountry.get(country)!.add(stateNames.get(state.toLowerCase()) ?? state);
   };
   // Places under their state; the same place spelled with different case counts once.
   const places = new Map<string, Map<string, string>>();
@@ -115,27 +134,32 @@ export function computeTravelStats(input: StatsInput): TravelStats {
     const name = place?.trim();
     // "Goa" inside Goa or "Ladakh" inside Ladakh adds nothing: the state already says it.
     if (!state || !name || name.toLowerCase() === state.toLowerCase()) return;
-    const key = `${country}|${state}`;
+    const key = `${country}|${stateNames.get(state.toLowerCase()) ?? state}`;
     if (!places.has(key)) places.set(key, new Map());
     const m = places.get(key)!;
     if (!m.has(name.toLowerCase())) m.set(name.toLowerCase(), name);
   };
-  for (const t of input.trips) {
-    const key = t.place_key || t.destination?.trim().toLowerCase() || null;
-    if (key) placeKeys.add(key);
+  for (const t of trips) {
     const d = getDestination(t.place_key);
+    // A listed destination and the same name typed in are one place.
+    const key = (d?.name ?? t.destination ?? '').trim().toLowerCase() || null;
+    if (key) placeKeys.add(key);
     if (d) {
       countries.add(d.countryCode);
-      states.add(d.region);
-      addState(d.countryCode, d.region);
-      addPlace(d.countryCode, d.region, d.name);
+      const region = destinationState(d);
+      if (region) states.add(region);
+      addState(d.countryCode, region);
+      addPlace(d.countryCode, region, d.name);
     }
   }
   for (const e of input.entries) {
     if (e.country_code) countries.add(e.country_code.toUpperCase());
-    if (e.region) states.add(e.region.trim());
-    if (e.region) addState(e.country_code ? e.country_code.toUpperCase() : '', e.region.trim());
-    if (e.region) addPlace(e.country_code ? e.country_code.toUpperCase() : '', e.region.trim(), e.place_name);
+    const region = canonicalState(e.region);
+    if (region) {
+      states.add(region);
+      addState(e.country_code ? e.country_code.toUpperCase() : '', region);
+      addPlace(e.country_code ? e.country_code.toUpperCase() : '', region, e.place_name);
+    }
   }
   // Path between a journey's located moments, in time order (jumps under 50 m are GPS noise).
   const momentKmByTrip: Record<string, number> = {};
@@ -157,6 +181,8 @@ export function computeTravelStats(input: StatsInput): TravelStats {
     kmTravelled += Math.max(routeKmByTrip[tripId] ?? 0, momentKmByTrip[tripId] ?? 0);
   }
 
+  const evidence = travelEvidence({ trips, entries: input.entries, trackPointsByTrip: input.trackPointsByTrip });
+
   let early = 0;
   let night = 0;
   let snow = 0;
@@ -170,8 +196,8 @@ export function computeTravelStats(input: StatsInput): TravelStats {
     if (w.includes('rain') || w.includes('drizzle') || w.includes('shower')) rain++;
   }
   return {
-    trips: input.trips.length,
-    completedTrips: input.trips.filter(t => t.status === 'completed').length,
+    trips: trips.length,
+    completedTrips: trips.filter(t => t.status === 'completed').length,
     entries: input.entries.length,
     photos: input.photos,
     voiceNotes: input.voiceNotes,
@@ -182,15 +208,18 @@ export function computeTravelStats(input: StatsInput): TravelStats {
     destinations: placeKeys.size,
     countries: countries.size,
     countryCodes: [...countries].sort(),
-    states: [...states].filter(Boolean).sort((a, b) => a.localeCompare(b)),
+    states: [...stateNames.values()].sort((a, b) => a.localeCompare(b)),
     statesByCountry: Object.fromEntries(
       [...byCountry].map(([c, set]) => [c, [...set].sort((a, b) => a.localeCompare(b))])
     ),
     placesByRegion: Object.fromEntries(
       [...places].map(([k, m]) => [k, [...m.values()].sort((a, b) => a.localeCompare(b))])
     ),
-    longestTripDays: input.trips.reduce((m, t) => Math.max(m, tripDays(t, input.entries)), 0),
+    longestTripDays: trips.reduce((m, t) => Math.max(m, tripDays(t, input.entries)), 0),
     longestStreakDays: longestStreak(input.entries.map(e => e.recorded_at)),
+    verifiedTrips: evidence.trips.size,
+    verifiedCountryCodes: [...countries].filter(c => evidence.countries.has(c)).sort(),
+    verifiedStates: [...stateNames.values()].filter(n => evidence.states.has(stateKey(n))).sort((a, b) => a.localeCompare(b)),
     earlyBirdEntries: early,
     nightOwlEntries: night,
     snowEntries: snow,

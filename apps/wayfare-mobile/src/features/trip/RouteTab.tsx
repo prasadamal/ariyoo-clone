@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
@@ -12,6 +13,7 @@ import { buildTripGpx } from '../../lib/geoExport';
 import { getTrip, listEntries, listTrackPoints, type LocalTrackPoint, type LocalTrip } from '../../lib/localDb';
 import { getActiveTrackingTripId, getTrackingMode, setTrackingMode, startTripTracking, stopTripTracking, type TrackingMode } from '../../lib/locationTask';
 import { routeEnds, type MapPin } from '../../lib/mapView';
+import { isTrackedJourney } from '../../lib/journeyWrapped';
 import { sketchPath } from '../../lib/routeSketch';
 import { useAppTheme } from '../../theme';
 import { ElevationChart } from '../../ui/ElevationChart';
@@ -213,6 +215,13 @@ export function RouteTab({ trip, onChanged }: Props) {
         </View>
       ) : null}
 
+      {/* A recorded route makes a "journey wrapped" story (also in ⋯ on the cover). */}
+      {!tracking && isTrackedJourney({ gpsPoints: clean.length, distanceKm: km }) ? (
+        <Button mode="contained-tonal" icon="creation-outline" onPress={() => router.push(`/trip/wrapped/${trip.id}` as never)} style={{ marginTop: 12 }} contentStyle={{ height: 46 }}>
+          See journey wrapped
+        </Button>
+      ) : null}
+
       {recordState === 'completed' ? (
         // Marked complete: its route is kept as it was. Reopen it (⋯ on the cover) to record more.
         <View style={{ marginTop: 16, padding: 14, borderRadius: 16, backgroundColor: colors.surfaceVariant, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
@@ -231,6 +240,11 @@ export function RouteTab({ trip, onChanged }: Props) {
         onChange={changeMode}
         style={{ alignSelf: 'center', marginTop: 16 }}
       />
+      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 6 }}>
+        {mode === 'precise'
+          ? 'Precise: a GPS point every 15 seconds or 10 m, for walks, treks and twisty roads. Uses more battery.'
+          : 'Battery saver: a point about every minute or 25 m. Good for drives and long days; the line is a little less exact.'}
+      </Text>
       <Button
         mode="contained"
         icon={tracking ? 'stop-circle-outline' : 'record-circle-outline'}

@@ -1,5 +1,6 @@
 import { NOTES_ENABLED } from '../lib/features';
-import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
+import { ICON_ADD_MOMENT, ICON_MOMENTS, ICON_NOTES, ICON_PACK, ICON_RECORD } from './widgetIcons';
 import { type TripWidgetView, widgetLink } from './widgetView';
 
 const BRAND = '#6a01a3' as const;
@@ -31,16 +32,16 @@ export function TripWidget({ view }: { view: TripWidgetView }) {
   );
 }
 
-function Action({ label, emoji, uri }: { label: string; emoji: string; uri: string }) {
+function Action({ label, icon, uri }: { label: string; icon: string; uri: string }) {
   return (
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri }}
       accessibilityLabel={label}
-      style={{ flex: 1, height: 'match_parent', margin: 4, borderRadius: 18, backgroundColor: '#ffffff26', alignItems: 'center', justifyContent: 'center' }}
+      style={{ flex: 1, height: 'match_parent', margin: 4, borderRadius: 20, backgroundColor: '#ffffff1f', alignItems: 'center', justifyContent: 'center' }}
     >
-      <TextWidget text={emoji} style={{ fontSize: 22 }} />
-      <TextWidget text={label} style={{ fontSize: 12, color: '#ffffff', fontWeight: '700', marginTop: 4 }} />
+      <SvgWidget svg={icon} style={{ height: 48, width: 48 }} />
+      <TextWidget text={label} style={{ fontSize: 12, color: '#ffffff', fontWeight: '700', marginTop: 6 }} />
     </FlexWidget>
   );
 }
@@ -67,12 +68,12 @@ export function ActionsWidget({ view }: { view: TripWidgetView }) {
         <TextWidget text={view.tripId ? `${view.big} ${view.caption}`.trim() : ''} style={{ fontSize: 12, color: '#e9d5ff' }} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-        <Action label="Add moment" emoji="📷" uri={widgetLink('moment')} />
-        <Action label="Moments" emoji="🗂️" uri={widgetLink('moments')} />
+        <Action label="Add moment" icon={ICON_ADD_MOMENT} uri={widgetLink('moment')} />
+        <Action label="Moments" icon={ICON_MOMENTS} uri={widgetLink('moments')} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-        <Action label={NOTES_ENABLED ? 'Notes' : 'Pack'} emoji={NOTES_ENABLED ? '📝' : '🎒'} uri={widgetLink('notes')} />
-        <Action label="Record" emoji="🎙️" uri={widgetLink('record')} />
+        <Action label={NOTES_ENABLED ? 'Notes' : 'Pack'} icon={NOTES_ENABLED ? ICON_NOTES : ICON_PACK} uri={widgetLink('notes')} />
+        <Action label="Voice note" icon={ICON_RECORD} uri={widgetLink('record')} />
       </FlexWidget>
     </FlexWidget>
   );
