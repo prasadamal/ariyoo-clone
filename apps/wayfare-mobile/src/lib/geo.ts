@@ -66,12 +66,17 @@ export type ElevationStats = {
   maxM: number | null;
 };
 
+const median3 = (a: number, b: number, c: number) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+
 /** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted. */
 export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationStats {
-  const alts = cleanTrack(points)
+  let alts = cleanTrack(points)
     .map(p => p.altitude_m)
     .filter((a): a is number => typeof a === 'number' && a > -500 && a < 9000);
   if (!alts.length) return { gainM: 0, lossM: 0, minM: null, maxM: null };
+  // GPS height jumps on its own now and then (one reading 900 m too high): a median of each reading
+  // and its neighbours drops a lone jump, so it can't become the "highest point" or count as a climb.
+  if (alts.length >= 3) alts = alts.map((a, i) => median3(alts[i - 1] ?? a, a, alts[i + 1] ?? a));
   let gain = 0;
   let loss = 0;
   let anchor = alts[0];

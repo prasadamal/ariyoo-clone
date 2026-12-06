@@ -19,6 +19,7 @@ import { loadStatsInput } from '../../src/lib/useTravelStats';
 import { useAppTheme } from '../../src/theme';
 import { Avatar } from '../../src/ui/Avatar';
 import { Icon } from '../../src/ui/Icon';
+import { VerifiedLegend, VerifiedMark } from '../../src/ui/Verified';
 import { Screen } from '../../src/ui/Screen';
 import { TAB_BAR_SPACE } from '../../src/ui/GlassTabBar';
 
@@ -241,8 +242,9 @@ export default function ProfileTab() {
 
         <Tile title="Places visited" action={<Pill icon="passport" label="Passport" onPress={() => router.push('/passport' as never)} />}>
           {countries.length ? (
-            // One card per country (flag, name, how many places); tap to see its states. A fixed box
-            // that scrolls inside, so a hundred countries don't stretch the page.
+            <>
+            {/* One card per country (flag, name, how many places); tap to see its states. A fixed box
+                that scrolls inside, so a hundred countries don't stretch the page. */}
             <ScrollView style={{ maxHeight: 316 }} contentContainerStyle={{ gap: 8 }} nestedScrollEnabled showsVerticalScrollIndicator={countries.length > 4}>
               {countries.map(c => {
                 const { states, placeCount } = placesOf(c);
@@ -258,9 +260,12 @@ export default function ProfileTab() {
                     >
                       <Text style={{ fontSize: 26 }}>{c ? flagEmoji(c) : '🌍'}</Text>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontWeight: '800', fontSize: 15 }} numberOfLines={1}>
-                          {c ? countryName(c) : 'Other places'}
-                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={{ fontWeight: '800', fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+                            {c ? countryName(c) : 'Other places'}
+                          </Text>
+                          {c && stats?.verifiedCountryCodes.includes(c) ? <VerifiedMark /> : null}
+                        </View>
                         <Text style={{ color: colors.muted, fontSize: 12 }}>{countrySummary(c, states.length, placeCount)}</Text>
                       </View>
                       {states.length ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} /> : null}
@@ -272,7 +277,10 @@ export default function ProfileTab() {
                           <View key={st.name} style={{ flexDirection: 'row', gap: 10 }}>
                             <View style={{ width: 3, borderRadius: 2, backgroundColor: colors.primaryContainer }} />
                             <View style={{ flex: 1 }}>
-                              <Text style={{ fontWeight: '700' }}>{st.name}</Text>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <Text style={{ fontWeight: '700', flexShrink: 1 }}>{st.name}</Text>
+                                {stats?.verifiedStates.includes(st.name) ? <VerifiedMark size={13} /> : null}
+                              </View>
                               {st.places.length ? (
                                 <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 1 }}>{st.places.join(' · ')}</Text>
                               ) : null}
@@ -285,6 +293,8 @@ export default function ProfileTab() {
                 );
               })}
             </ScrollView>
+            <VerifiedLegend count={stats?.verifiedCountryCodes.length ?? 0} total={countries.filter(Boolean).length} noun={countries.filter(Boolean).length === 1 ? 'country' : 'countries'} />
+            </>
           ) : (
             <Text style={{ color: colors.muted, lineHeight: 20 }}>Pick a destination when you start a journey, and the places you travel to collect here.</Text>
           )}

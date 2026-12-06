@@ -10,6 +10,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { formatKm } from '../src/lib/format';
 import { loadStatsInput } from '../src/lib/useTravelStats';
 import { buildWrapped, whereYouWent, type WrappedSummary } from '../src/lib/wrapped';
+import { explainVerified } from '../src/ui/Verified';
 import { Icon } from '../src/ui/Icon';
 import { countryName, flagEmoji } from '../src/lib/travelStats';
 import { Image } from 'expo-image';
@@ -133,9 +134,15 @@ export default function WrappedScreen() {
                       </Text>
                     ) : (
                       <Text style={{ color: '#ffffffe6', fontSize: 15, lineHeight: 24, marginTop: 6 }}>
-                        {went.items.map(i => i.name.replace(/ /g, '\u00a0')).join('   ')}
+                        {went.items.map(i => `${i.name}${i.verified ? ' \u2713' : ''}`.replace(/ /g, '\u00a0')).join('   ')}
                       </Text>
                     )}
+                    {/* Honest on a shared card: how much of it the phone's GPS saw. */}
+                    {went.verified ? (
+                      <Text onPress={explainVerified} style={{ color: '#ffffffb3', fontSize: 12, marginTop: 6 }}>
+                        {'\u2713'} {went.verified === went.count ? `All verified with GPS` : `${went.verified} of ${went.count} verified with GPS`}
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
 

@@ -39,6 +39,18 @@ test('elevation hysteresis ignores GPS altitude noise', () => {
   assert.equal(elevationStats(noisy).gainM, 0);
 });
 
+test('a lone GPS height jump is not the highest point', () => {
+  const pts: TrackPoint[] = Array.from({ length: 20 }, (_, i) => ({
+    recorded_at: new Date(Date.parse('2026-01-01T00:00:00Z') + i * 60_000).toISOString(),
+    latitude: 10.08 + i * 0.0005,
+    longitude: 77.06,
+    altitude_m: i === 9 ? 2400 : 1500 + i,
+  }));
+  const elev = elevationStats(pts);
+  assert.ok(elev.maxM! < 1600, `max ${elev.maxM}`);
+  assert.ok(elev.gainM < 50, `gain ${elev.gainM}`);
+});
+
 test('regionFor pads and enforces a minimum zoom', () => {
   const r = regionFor([{ latitude: 10, longitude: 20 }]);
   assert.equal(r?.latitudeDelta, 0.02);
@@ -73,7 +85,7 @@ const input = {
 };
 
 test('travel stats + badges', () => {
-  const stats = computeTravelStats(input);
+  const stats = computeTravelStats(input, '2026-12-31');
   assert.equal(stats.trips, 3);
   assert.equal(stats.completedTrips, 2);
   assert.equal(stats.countries, 2);
@@ -132,7 +144,7 @@ test('wrapped only counts the chosen year', () => {
     { at: '2026-04-03T12:00:00Z', audio: false },
     { at: '2026-12-21T06:00:00Z', audio: true },
     { at: '2025-01-02T12:00:00Z', audio: false },
-  ]);
+  ], '2026-12-31');
   assert.equal(w.stats.trips, 2);
   assert.equal(w.stats.entries, 3);
   assert.equal(w.stats.photos, 1);
@@ -143,6 +155,37 @@ test('wrapped only counts the chosen year', () => {
   assert.equal(w.persona.title, 'The Summit Seeker');
   assert.equal(w.busiestMonth, 'December');
   assert.equal(buildWrapped(2024, input).persona.title, 'The Dreamer');
+});
+
+test('a planned journey is not a place visited or a journey taken', () => {
+  const stats = computeTravelStats(input, '2026-06-01');
+  // Kedarkantha (December) hasn't started on 1 June: not counted, nor its state.
+  assert.equal(stats.trips, 2);
+  assert.equal(stats.destinations, 2);
+  assert.ok(!stats.states.includes('Uttarakhand'));
+  // Pre-trip notes don't make a December journey part of the year either.
+  const w = buildWrapped(2026, input, [], '2026-06-01');
+  assert.ok(!w.destinations.includes('Kedarkantha'));
+});
+
+test('one state, one count: spellings, case and listed areas', () => {
+  const e = (region: string | null, country_code: string | null) => ({ trip_id: 'x', recorded_at: '2026-01-01T08:00:00Z', mood: null, place_name: 'Munnar', weather: null, latitude: null, longitude: null, region, country_code });
+  const stats = computeTravelStats({
+    trips: [
+      { id: 'x', title: 'Trip', destination: null, place_key: null, starts_on: null, ends_on: null, status: 'active' },
+      { id: 'y', title: 'Islands', destination: 'Thai Islands', place_key: 'thailand-islands', starts_on: '2026-01-01', ends_on: '2026-01-05', status: 'completed' },
+      { id: 'z', title: 'ABC', destination: 'Annapurna Base Camp', place_key: 'annapurna-base-camp', starts_on: '2026-02-01', ends_on: '2026-02-09', status: 'completed' },
+    ],
+    entries: [e('Kerala', 'IN'), e('Keralam', 'IN'), e('kerala', 'IN'), e('Gandaki Province', 'NP')],
+    trackPointsByTrip: {},
+    photos: 0,
+    voiceNotes: 0,
+  }, '2026-12-31');
+  assert.deepEqual(stats.statesByCountry, { IN: ['Kerala'], NP: ['Gandaki'] });
+  // "Krabi & Phuket" is an area, not a state: Thailand counts, no made-up state.
+  assert.ok(stats.countryCodes.includes('TH'));
+  assert.ok(!stats.states.some(s => s.includes('&')));
+  assert.deepEqual(stats.placesByRegion['IN|Kerala'], ['Munnar']);
 });
 
 test('places visited are grouped by country', () => {
@@ -207,6 +250,6 @@ test('where you went: countries when you crossed a border, else states, else des
   assert.equal(states.noun, 'states');
   assert.deepEqual(states.items.map(i => i.name), ['Kerala', 'Ladakh']);
   const none = computeTravelStats({ trips: [], entries: [], trackPointsByTrip: {}, photos: 0, voiceNotes: 0 });
-  assert.deepEqual(whereYouWent({ stats: none, destinations: ['Somewhere'] }, names), { count: 1, noun: 'place', items: [{ name: 'Somewhere' }] });
+  assert.deepEqual(whereYouWent({ stats: none, destinations: ['Somewhere'] }, names), { count: 1, noun: 'place', items: [{ name: 'Somewhere' }], verified: 0 });
   assert.equal(whereYouWent({ stats: none, destinations: [] }, names), null);
 });

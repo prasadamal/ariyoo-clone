@@ -5,6 +5,7 @@ import { elevationStats, trackDistanceKm } from './geo';
 import { listEntries, listExpenses, listItinerary, listPacking, listTrackPoints, listTripMedia } from './localDb';
 import { isAudio, isPhoto, isVideo } from './media';
 import { isVerifiedPlace } from './fixTrust';
+import { travelEvidence } from './evidence';
 import { defaultListFor, packCounts } from './packingLists';
 import { loadPackingLists, loadTripList } from './packingListsStore';
 
@@ -27,10 +28,12 @@ export type TripStats = {
   lastEntryAt: string | null;
   /** Moments whose place came from a trustworthy reading where they happened. */
   verifiedPlaces: number;
+  /** GPS saw this journey (at its destination when it's a listed one): see evidence.ts. */
+  gpsVerified: boolean;
 };
 
 /** dates: the journey's start/end, used to pick its default packing list when none was chosen yet. */
-export async function computeTripStats(tripId: string, dates?: { starts_on: string | null; ends_on: string | null }): Promise<TripStats> {
+export async function computeTripStats(tripId: string, dates?: { starts_on: string | null; ends_on: string | null; place_key?: string | null }): Promise<TripStats> {
   const [entries, expenses, packing, points, plan, media, lists, chosen] = await Promise.all([
     listEntries(tripId),
     listExpenses(tripId),
@@ -52,6 +55,7 @@ export async function computeTripStats(tripId: string, dates?: { starts_on: stri
   return {
     entryCount: entries.length,
     verifiedPlaces: entries.filter(isVerifiedPlace).length,
+    gpsVerified: travelEvidence({ trips: [{ id: tripId, place_key: dates?.place_key ?? null }], entries, trackPointsByTrip: { [tripId]: points } }).trips.has(tripId),
     photoCount: media.filter(m => isPhoto(m.mime_type)).length,
     videoCount: media.filter(m => isVideo(m.mime_type)).length,
     voiceCount: media.filter(m => isAudio(m.mime_type)).length,

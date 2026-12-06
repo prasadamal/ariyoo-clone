@@ -746,23 +746,23 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [width, setWidth] = useState(0);"
         },
         {
-          "line": 106,
+          "line": 107,
           "text": "const [stats, setStats] = useState<TravelStats | null>(null);"
         },
         {
-          "line": 107,
+          "line": 108,
           "text": "const [openCountry, setOpenCountry] = useState<string | null>(null);"
         },
         {
-          "line": 108,
+          "line": 109,
           "text": "const [memberNo, setMemberNo] = useState<number | null>(null);"
         },
         {
-          "line": 134,
+          "line": 135,
           "text": "const [burst, setBurst] = useState(0);"
         }
       ]
@@ -1764,103 +1764,103 @@
           "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 80,
+          "line": 81,
           "text": "const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));"
         },
         {
-          "line": 87,
+          "line": 88,
           "text": "const [rates, setRates] = useState<RatesSnapshot | null>(null);"
         },
         {
-          "line": 93,
+          "line": 94,
           "text": "const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);"
         },
         {
-          "line": 94,
+          "line": 95,
           "text": "const [stats, setStats] = useState<TripStats | null>(null);"
         },
         {
-          "line": 95,
+          "line": 96,
           "text": "const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');"
         },
         {
-          "line": 96,
+          "line": 97,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 97,
+          "line": 98,
           "text": "const [crew, setCrew] = useState<CrewPerson[]>([]);"
         },
         {
-          "line": 98,
+          "line": 99,
           "text": "const [coverUri, setCoverUri] = useState<string | null>(null);"
         },
         {
-          "line": 100,
+          "line": 101,
           "text": "const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);"
         },
         {
-          "line": 106,
+          "line": 107,
           "text": "const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);"
         },
         {
-          "line": 107,
+          "line": 108,
           "text": "const [pinned, setPinnedState] = useState(false);"
         },
         {
-          "line": 129,
+          "line": 130,
           "text": "setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8), animated: true }), 60);"
         },
         {
-          "line": 183,
+          "line": 184,
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 202,
+          "line": 203,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 250,
+          "line": 251,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 267,
+          "line": 268,
           "text": "{trip.status === 'completed'"
         },
         {
-          "line": 271,
+          "line": 272,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 273,
+          "line": 274,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 275,
+          "line": 276,
           "text": ": phase === 'past'"
         },
         {
-          "line": 329,
+          "line": 330,
           "text": "title={trip.visibility === 'link' ? 'Share trip link again' : 'Share trip link'}"
         },
         {
-          "line": 344,
+          "line": 345,
           "text": "if (trip.visibility === 'link') return void go();"
         },
         {
-          "line": 353,
+          "line": 354,
           "text": "{role === 'owner' && user && trip.visibility === 'link' ? ("
         },
         {
-          "line": 385,
+          "line": 386,
           "text": "leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}"
         },
         {
-          "line": 386,
+          "line": 387,
           "text": "title={trip.status === 'completed' ? 'Reopen journey' : trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete'}"
         },
         {
-          "line": 453,
+          "line": 454,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         }
       ]
@@ -2055,19 +2055,19 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 34,
+          "line": 35,
           "text": "const [year, setYear] = useState(thisYear);"
         },
         {
-          "line": 35,
+          "line": 36,
           "text": "const [summary, setSummary] = useState<WrappedSummary | null>(null);"
         },
         {
-          "line": 36,
+          "line": 37,
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 44,
+          "line": 45,
           "text": "const [lastYearHasStory, setLastYearHasStory] = useState(false);"
         }
       ]
@@ -2929,139 +2929,139 @@
           "text": "import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 80,
+          "line": 81,
           "text": "const [entries, setEntries] = useState<LocalEntry[]>([]);"
         },
         {
-          "line": 81,
+          "line": 82,
           "text": "const [text, setText] = useState('');"
         },
         {
-          "line": 82,
+          "line": 83,
           "text": "const [mood, setMood] = useState('');"
         },
         {
-          "line": 86,
+          "line": 87,
           "text": "const [dayFilter, setDayFilter] = useState<string | null>(null);"
         },
         {
-          "line": 88,
+          "line": 89,
           "text": "const [newestFirst, setNewestFirst] = useState(() => !everyday && tripStatus(trip) !== 'completed');"
         },
         {
-          "line": 89,
+          "line": 90,
           "text": "const [sortOpen, setSortOpen] = useState(false);"
         },
         {
-          "line": 91,
+          "line": 92,
           "text": "const [grid, setGrid] = useState(false);"
         },
         {
-          "line": 95,
+          "line": 96,
           "text": "const [focusSignal, setFocusSignal] = useState(0);"
         },
         {
-          "line": 96,
+          "line": 97,
           "text": "const [money, setMoney] = useState<MomentMoney | null>(null);"
         },
         {
-          "line": 98,
+          "line": 99,
           "text": "const [typedPlace, setTypedPlace] = useState<FoundPlace | HerePlace | null>(null);"
         },
         {
-          "line": 99,
+          "line": 100,
           "text": "const [placeBusy, setPlaceBusy] = useState(false);"
         },
         {
-          "line": 113,
+          "line": 114,
           "text": "const [expenses, setExpenses] = useState<LocalExpense[]>([]);"
         },
         {
-          "line": 114,
+          "line": 115,
           "text": "const [photos, setPhotos] = useState<PickedPhoto[]>([]);"
         },
         {
-          "line": 116,
+          "line": 117,
           "text": "const [addingPhotos, setAddingPhotos] = useState(false);"
         },
         {
-          "line": 118,
+          "line": 119,
           "text": "const [savedPhotos, setSavedPhotos] = useState<number | null>(null);"
         },
         {
-          "line": 120,
+          "line": 121,
           "text": "const [usePhotoTime, setUsePhotoTime] = useState(true);"
         },
         {
-          "line": 123,
+          "line": 124,
           "text": "const [chosenWhen, setChosenWhen] = useState<string | null>(null);"
         },
         {
-          "line": 124,
+          "line": 128,
           "text": "const [saving, setSaving] = useState(false);"
         },
         {
-          "line": 128,
+          "line": 132,
           "text": "const [voiceBusy, setVoiceBusy] = useState(false);"
         },
         {
-          "line": 129,
+          "line": 133,
           "text": "const [recording, setRecording] = useState(false);"
         },
         {
-          "line": 131,
+          "line": 135,
           "text": "const [voices, setVoices] = useState<VoiceDraft[]>([]);"
         },
         {
-          "line": 135,
+          "line": 139,
           "text": "const [mediaKey, setMediaKey] = useState(0);"
         },
         {
-          "line": 137,
+          "line": 141,
           "text": "const [shownDays, setShownDays] = useState(DAYS_PER_PAGE);"
         },
         {
-          "line": 140,
+          "line": 144,
           "text": "const [limit, setLimit] = useState(MOMENTS_PER_PAGE);"
         },
         {
-          "line": 141,
+          "line": 145,
           "text": "const [total, setTotal] = useState(0);"
         },
         {
-          "line": 142,
+          "line": 146,
           "text": "const [loadingMore, setLoadingMore] = useState(false);"
         },
         {
-          "line": 144,
+          "line": 148,
           "text": "const [times, setTimes] = useState<string[]>([]);"
         },
         {
-          "line": 146,
+          "line": 150,
           "text": "const [jumpTo, setJumpTo] = useState<string | null>(null);"
         },
         {
-          "line": 221,
+          "line": 225,
           "text": "sync_status: 'local',"
         },
         {
-          "line": 235,
+          "line": 239,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 257,
+          "line": 261,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 303,
+          "line": 307,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 331,
+          "line": 336,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 435,
+          "line": 440,
           "text": "autoStop.current = setTimeout(() => {"
         }
       ]
@@ -3578,6 +3578,15 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/lib/evidence.ts",
+      "evidence": [
+        {
+          "line": 56,
+          "text": "const state = destinationState(d);"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/lib/galleryCopyRules.ts",
       "evidence": [
         {
@@ -3922,7 +3931,7 @@
           "text": "TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {"
         },
         {
-          "line": 118,
+          "line": 121,
           "text": "const state = await createLiveShare({"
         }
       ]
@@ -4078,6 +4087,15 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/lib/stateNames.ts",
+      "evidence": [
+        {
+          "line": 40,
+          "text": "* country or several states (\"Krabi & Phuket\", \"Bhutan\") name no single state: they add the"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/lib/storyLink.ts",
       "evidence": [
         {
@@ -4213,20 +4231,20 @@
       "path": "apps/wayfare-mobile/src/lib/travelStats.ts",
       "evidence": [
         {
-          "line": 14,
+          "line": 15,
           "text": "status: string;"
         },
         {
-          "line": 108,
+          "line": 126,
           "text": "const addState = (country: string, state: string) => {"
         },
         {
-          "line": 115,
+          "line": 133,
           "text": "const addPlace = (country: string, state: string, place: string | null | undefined) => {"
         },
         {
-          "line": 179,
-          "text": "completedTrips: input.trips.filter(t => t.status === 'completed').length,"
+          "line": 200,
+          "text": "completedTrips: trips.filter(t => t.status === 'completed').length,"
         }
       ]
     },

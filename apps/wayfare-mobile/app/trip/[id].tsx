@@ -40,6 +40,7 @@ import { getActiveTrackingTripId, stopTripTracking } from '../../src/lib/locatio
 import { pushTripNow } from '../../src/lib/sync';
 import { exportTripJournalPdf } from '../../src/lib/tripPdf';
 import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
+import { explainVerified } from '../../src/ui/Verified';
 import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
@@ -420,11 +421,11 @@ export default function TripDetailScreen() {
               </Pressable>
             ) : null}
             {stats.distanceKm >= 0.1 ? <Pill icon="map-marker-path" label={formatKm(stats.distanceKm)} color="#fff" background="#ffffff26" /> : null}
-            {/* Places recorded where they happened (tap the pin when adding a moment). */}
-            {stats.verifiedPlaces ? (
-              <View accessible accessibilityLabel={`Verified: ${stats.verifiedPlaces} ${stats.verifiedPlaces === 1 ? 'place' : 'places'} recorded where ${stats.verifiedPlaces === 1 ? 'it' : 'they'} happened`}>
+            {/* GPS saw this journey (a moment pinned there, or a recorded route). Tap: what it means. */}
+            {stats.gpsVerified ? (
+              <Pressable onPress={explainVerified} accessibilityRole="button" accessibilityLabel="Verified with GPS" accessibilityHint="Explains what verified means" hitSlop={6}>
                 <Pill icon="check-decagram" label="Verified" color="#fff" background="#ffffff26" />
-              </View>
+              </Pressable>
             ) : null}
             {social && trip.open_to_meet ? <Pill icon="account-group" label="Open to meet" color="#fff" background="#ffffff26" /> : null}
           </View>

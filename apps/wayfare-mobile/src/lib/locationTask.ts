@@ -27,6 +27,9 @@ TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
     const tripId = await getActiveTripId();
     if (tripId && await getTrip(tripId)) {
       for (const loc of locations) {
+        // A reading from a fake-location app never becomes part of a route (routes are the
+        // GPS proof of where you went, the same rule as a pinned moment).
+        if (loc.mocked) continue;
         await insertTrackPoint({
           id: uuid(),
           trip_id: tripId,
