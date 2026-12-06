@@ -24,6 +24,7 @@ jobs:
     env:
       # Public values (same as the preview profile in eas.json).
       EXPO_PUBLIC_SUPABASE_URL: https://ujtylwimukufmbungnju.supabase.co
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 534971964929-biga0qvh5e8vjjl88ta0imqckk0stnu3.apps.googleusercontent.com
       EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w
       CI: '1'
     steps:
