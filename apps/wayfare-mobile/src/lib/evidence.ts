@@ -12,13 +12,15 @@ import { getDestination } from '../content/destinations';
 import { cleanTrack, haversineM, type LatLng, type TrackPoint } from './geo';
 import { isVerifiedPlace } from './fixTrust';
 import { destinationState, stateKey } from './stateNames';
+import { toDayString } from './format';
 
 /** How near a listed destination's centre the GPS must have been (big areas like Ladakh: see below). */
 export const NEAR_DESTINATION_KM = 100;
 
-type Trip = { id: string; place_key: string | null };
+type Trip = { id: string; place_key: string | null; starts_on?: string | null; ends_on?: string | null };
 type Entry = {
   trip_id: string;
+  recorded_at?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   region?: string | null;
@@ -42,7 +44,8 @@ export function travelEvidence(input: { trips: Trip[]; entries: Entry[]; trackPo
     if (e.country_code) out.countries.add(e.country_code.toUpperCase());
   }
   for (const t of input.trips) {
-    const moments = gpsMoments.filter(e => e.trip_id === t.id);
+    // Only moments from the journey's own days vouch for it (a packing note pinned at home doesn't).
+    const moments = gpsMoments.filter(e => e.trip_id === t.id && onJourneyDays(e.recorded_at, t));
     const route = cleanTrack(input.trackPointsByTrip[t.id] ?? []);
     const points: LatLng[] = [...moments.map(e => ({ latitude: e.latitude as number, longitude: e.longitude as number })), ...route];
     if (!points.length) continue;
@@ -67,4 +70,13 @@ export function travelEvidence(input: { trips: Trip[]; entries: Entry[]; trackPo
     }
   }
   return out;
+}
+
+/** Whether a moment falls on the journey's dates (any time, for a journey without dates or a moment without a time). */
+export function onJourneyDays(recordedAt: string | null | undefined, t: { starts_on?: string | null; ends_on?: string | null }): boolean {
+  if (!recordedAt) return true;
+  const day = toDayString(new Date(recordedAt));
+  if (t.starts_on && day < t.starts_on.slice(0, 10)) return false;
+  if (t.ends_on && day > t.ends_on.slice(0, 10)) return false;
+  return true;
 }

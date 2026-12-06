@@ -34,6 +34,7 @@ import { TripGalleryCard } from './TripGalleryCard';
 import { galleryAvailable } from '../../lib/galleryPhotos';
 import { PhotoGrid } from './PhotoGrid';
 import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
+import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
@@ -124,7 +125,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const [chosenWhen, setChosenWhen] = useState<string | null>(null);
   // A journey that's over (added later or written up at home), or an earlier day picked above: a
   // new moment goes on that day, not today. Shown in the box, so it's never a surprise.
-  const defaultWhen = everyday ? null : defaultMomentTime({ day: dayFilter, startsOn: trip.starts_on, endsOn: trip.ends_on });
+  // "Use now" (or the time pill's x) wins over the journey's default day, until the moment is saved
+  // or another day is picked.
+  const [useNow, setUseNow] = useState(false);
+  useEffect(() => setUseNow(false), [dayFilter]);
+  const pickWhen = (w: string | null) => {
+    setChosenWhen(w);
+    setUseNow(w == null);
+  };
+  const defaultWhen = everyday || useNow ? null : defaultMomentTime({ day: dayFilter, startsOn: trip.starts_on, endsOn: trip.ends_on });
   const [saving, setSaving] = useState(false);
   // A second tap on Save while the first is still running does nothing (checked before any await).
   const saveLock = useRef(false);
@@ -286,8 +295,9 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         // offline / no fix — the entry still saves
       }
     }
-    // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified.
-    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified ? typedPlace : null;
+    // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified,
+    // but only on a moment dated around when it was read (not one put on an earlier day).
+    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, now) ? typedPlace : null;
     if (!coords && here?.latitude != null && here.longitude != null) {
       coords = { latitude: here.latitude, longitude: here.longitude, altitude: here.altitude, accuracy: null, altitudeAccuracy: null, heading: null, speed: null };
     }
@@ -347,6 +357,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setTypedPlace(null);
       setUsePhotoTime(true);
       setChosenWhen(null);
+      setUseNow(false);
       // The keyboard steps aside so the moment just saved can be seen.
       Keyboard.dismiss();
       // A new moment is the latest, so it sits at the end: show everything down to it.
@@ -599,7 +610,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onAddPhotos={addPhotosToDraft}
         money={money}
         onMoney={setMoney}
-        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace ? typedPlace.verified : false } : null}
+        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, chosenWhen ?? photoTime ?? defaultWhen ?? new Date().toISOString()) } : null}
         onPlace={setTypedPlace}
         onPlaceHere={addPlaceHere}
         placeBusy={placeBusy}
@@ -614,7 +625,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         savedPhotos={savedPhotos}
         photoTime={photoTime}
         when={chosenWhen ?? (photoTime ? null : defaultWhen)}
-        onWhen={everyday ? undefined : setChosenWhen}
+        onWhen={everyday ? undefined : pickWhen}
         startsOn={everyday ? null : trip.starts_on}
         endsOn={everyday ? null : trip.ends_on}
         saving={saving}

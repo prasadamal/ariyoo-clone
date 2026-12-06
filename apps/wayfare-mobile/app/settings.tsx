@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
 import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
@@ -34,7 +34,7 @@ import { listTrips } from '../src/lib/localDb';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
-import { saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: string; title: string; body: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const { colors } = useAppTheme();
@@ -59,7 +59,14 @@ export default function SettingsScreen() {
   // on asks for the permission.
   const [packNudges, setPackNudges] = useState(false);
   const [galleryCopy, setGalleryCopy] = useState(true);
-  useEffect(() => { void saveCameraPhotosEnabled().then(setGalleryCopy); }, []);
+  // A flip made before the saved choice has loaded wins over it.
+  const galleryTouched = useRef(false);
+  useEffect(() => { void saveCameraPhotosEnabled().then(v => { if (!galleryTouched.current) setGalleryCopy(v); }); }, []);
+  const toggleGalleryCopy = (v: boolean) => {
+    galleryTouched.current = true;
+    setGalleryCopy(v);
+    setSaveCameraPhotosEnabled(v).catch(() => { setGalleryCopy(!v); toast('Couldn\u2019t save that setting. Try again.'); });
+  };
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
@@ -229,14 +236,19 @@ export default function SettingsScreen() {
         ]}
       />
 
-      <SectionHeader title="Photos" />
-      <ToggleRow
-        icon="image-move"
-        title="Save photos I take to my gallery"
-        body="Photos you take in Wayfare are copied to your phone's gallery when you save the moment. Photos you remove first are not."
-        value={galleryCopy}
-        onChange={v => { setGalleryCopy(v); void setSaveCameraPhotosEnabled(v); }}
-      />
+      {/* Android 10 and older would need storage access for this, which Wayfare doesn't ask for. */}
+      {canCopyToGallery() ? (
+        <>
+          <SectionHeader title="Photos" />
+          <ToggleRow
+            icon="image-move"
+            title="Save photos I take to my gallery"
+            body="Photos you take in Wayfare are copied to your phone's gallery when you save the moment. Photos you remove first are not."
+            value={galleryCopy}
+            onChange={toggleGalleryCopy}
+          />
+        </>
+      ) : null}
 
       <SectionHeader title="Security" />
       <ToggleRow icon="fingerprint" title="App lock" body="Ask for your fingerprint, face or phone PIN to open your journal." value={lockEnabled} onChange={toggleLock} />

@@ -94,7 +94,7 @@ export default function PassportScreen() {
       let alive = true;
       Promise.all([loadStatsInput(), AsyncStorage.getItem(SEEN_KEY).catch(() => null)])
         .then(async ([{ input }, raw]) => {
-          const list = passportStamps(input.trips, input.entries);
+          const list = passportStamps(input.trips, input.entries, undefined, input.trackPointsByTrip);
           const fresh = newStampCodes(parseSeen(raw, isCodeList), list);
           await AsyncStorage.setItem(SEEN_KEY, JSON.stringify(list.filter(x => !x.upcoming).map(x => x.code))).catch(() => undefined);
           if (!alive) return;

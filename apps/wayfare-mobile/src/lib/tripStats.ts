@@ -55,7 +55,7 @@ export async function computeTripStats(tripId: string, dates?: { starts_on: stri
   return {
     entryCount: entries.length,
     verifiedPlaces: entries.filter(isVerifiedPlace).length,
-    gpsVerified: travelEvidence({ trips: [{ id: tripId, place_key: dates?.place_key ?? null }], entries, trackPointsByTrip: { [tripId]: points } }).trips.has(tripId),
+    gpsVerified: travelEvidence({ trips: [{ id: tripId, place_key: dates?.place_key ?? null, starts_on: dates?.starts_on ?? null, ends_on: dates?.ends_on ?? null }], entries, trackPointsByTrip: { [tripId]: points } }).trips.has(tripId),
     photoCount: media.filter(m => isPhoto(m.mime_type)).length,
     videoCount: media.filter(m => isVideo(m.mime_type)).length,
     voiceCount: media.filter(m => isAudio(m.mime_type)).length,

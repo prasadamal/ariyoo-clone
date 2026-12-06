@@ -10,6 +10,16 @@ import { galleryCopyOn, photosToCopy } from './galleryCopyRules';
  */
 const KEY = 'wayfare_save_camera_photos_v1';
 
+/**
+ * Whether this phone can take the copy without Wayfare asking for storage access. Android 11 and
+ * later let an app add its own photos to the shared Pictures with no permission; older Android needs
+ * the storage permission, which Wayfare doesn't ask for, so the setting isn't offered there.
+ */
+export function canCopyToGallery(): boolean {
+  if (Platform.OS === 'android') return Number(Platform.Version) >= 30;
+  return Platform.OS === 'ios';
+}
+
 export async function saveCameraPhotosEnabled(): Promise<boolean> {
   try { return galleryCopyOn(await AsyncStorage.getItem(KEY)); } catch { return true; }
 }
@@ -21,14 +31,22 @@ export async function setSaveCameraPhotosEnabled(on: boolean): Promise<void> {
 /** Copies them to the phone's gallery. Never throws: a refusal or error leaves the moment as it is. */
 export async function saveCameraPhotos(photos: { uri: string; fromCamera?: boolean; video?: unknown }[]): Promise<number> {
   const list = photosToCopy(photos);
-  if (!list.length || Platform.OS === 'web') return 0;
+  if (!list.length || !canCopyToGallery()) return 0;
   try {
     if (!(await saveCameraPhotosEnabled())) return 0;
+    let n = 0;
+    if (Platform.OS === 'android') {
+      // Added straight to the shared Pictures (MediaStore): no permission, and nothing of the gallery is read.
+      const { Asset } = await import('expo-media-library');
+      for (const p of list) {
+        try { await Asset.create(p.uri); n += 1; } catch { /* skip this one */ }
+      }
+      return n;
+    }
     const MediaLibrary = await import('expo-media-library/legacy');
-    // Write-only: Wayfare never asks to read your gallery.
+    // Add-only: Wayfare never asks to read your photo library.
     const perm = await holdLock(() => MediaLibrary.requestPermissionsAsync(true));
     if (!perm.granted) return 0;
-    let n = 0;
     for (const p of list) {
       try { await MediaLibrary.saveToLibraryAsync(p.uri); n += 1; } catch { /* skip this one */ }
     }

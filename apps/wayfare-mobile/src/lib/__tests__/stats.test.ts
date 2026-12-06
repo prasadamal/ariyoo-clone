@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { computeBadges, sortBadges } from '../badges';
-import { cleanTrack, elevationStats, regionFor, trackDistanceKm, type TrackPoint } from '../geo';
+import { cleanTrack, elevationProfile, elevationStats, regionFor, smoothAltitudes, trackDistanceKm, type TrackPoint } from '../geo';
 import { computeTravelStats, countryPlaces, countrySummary, flagEmoji, longestStreak, stateWord } from '../travelStats';
 import { buildWrapped, whereYouWent } from '../wrapped';
 
@@ -49,6 +49,26 @@ test('a lone GPS height jump is not the highest point', () => {
   const elev = elevationStats(pts);
   assert.ok(elev.maxM! < 1600, `max ${elev.maxM}`);
   assert.ok(elev.gainM < 50, `gain ${elev.gainM}`);
+});
+
+test('a GPS height jump on the first or last reading is dropped too, and the chart matches', () => {
+  const flat = (alts: number[]): TrackPoint[] => alts.map((a, i) => ({
+    recorded_at: new Date(Date.parse('2026-01-01T00:00:00Z') + i * 60_000).toISOString(),
+    latitude: 10.08 + i * 0.0005,
+    longitude: 77.06,
+    altitude_m: a,
+  }));
+  const first = elevationStats(flat([2400, 1500, 1501, 1502, 1503, 1504]));
+  assert.ok(first.maxM! < 1600, `first ${first.maxM}`);
+  assert.ok(first.lossM < 50, `loss ${first.lossM}`);
+  const last = elevationStats(flat([1500, 1501, 1502, 1503, 1504, 2400]));
+  assert.ok(last.maxM! < 1600, `last ${last.maxM}`);
+  assert.ok(last.gainM < 50, `gain ${last.gainM}`);
+  assert.deepEqual(smoothAltitudes([1, 2]), [1, 2], 'too few readings to judge');
+  const profile = elevationProfile(flat([1500, 1501, 2400, 1503, 1504]));
+  assert.ok(Math.max(...profile.map(p => p.alt)) < 1600, 'the chart has no spike either');
+  // A real climb keeps its ends.
+  assert.deepEqual(smoothAltitudes([1000, 1100, 1200, 1300]), [1000, 1100, 1200, 1300]);
 });
 
 test('regionFor pads and enforces a minimum zoom', () => {

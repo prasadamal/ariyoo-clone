@@ -80,6 +80,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           'Wayfare records a journey route or a live-location link only after you start it, and stops when you stop it.',
         // The plugins below set these too; every copy says the same, so the order never matters.
         NSPhotoLibraryUsageDescription: 'Wayfare uses the photos you choose so you can add them to journal moments and trip covers. Photos stay on your phone unless you add them.',
+        NSPhotoLibraryAddUsageDescription:
+          'Wayfare saves the photos you take with its camera to your photo library, if "Save photos I take to my gallery" is on in Settings.',
         NSCameraUsageDescription: 'Wayfare uses the camera to take photos for your journal moments and trip covers.',
         NSMicrophoneUsageDescription: 'Wayfare records voice notes for your journal when you tap the microphone.',
         NSFaceIDUsageDescription: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.',
