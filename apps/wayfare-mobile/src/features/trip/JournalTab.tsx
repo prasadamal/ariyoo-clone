@@ -25,6 +25,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
 import { pickPhotos, type PickedPhoto } from './photoPicker';
+import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { Pill } from '../../ui/Pill';
 import { DayPill } from '../../ui/DayPill';
 import { AFTER_TRIP, datePills, dayBucket, PRE_TRIP, swipeDay, tripDayLabel } from './dayStripCells';
@@ -317,6 +318,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       if (photos.length) {
         setSavedPhotos(0);
         await attachPhotos(entry.id, photos, setSavedPhotos);
+        void saveCameraPhotos(photos);
       }
       for (const v of voices) {
         await upsertEntryMedia({
@@ -404,6 +406,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       const picked = keepGoodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), 0);
       if (!picked.length) return;
       await attachPhotos(entryId, picked);
+      void saveCameraPhotos(picked);
       setMediaKey(k => k + 1);
       onChanged();
     } catch (e) {

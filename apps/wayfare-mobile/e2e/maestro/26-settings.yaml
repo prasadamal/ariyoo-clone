@@ -16,6 +16,11 @@ name: Settings - open it, switch to dark and back
 - tapOn: "Light"
 - tapOn: "Auto"
 - scrollUntilVisible:
+    element: "Save photos I take to my gallery"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 26-settings-gallery
+- scrollUntilVisible:
     element: "Wayfare .* · com.wayfare.app"
     direction: DOWN
     timeout: 20000

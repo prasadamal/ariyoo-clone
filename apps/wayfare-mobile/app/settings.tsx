@@ -34,6 +34,7 @@ import { listTrips } from '../src/lib/localDb';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
+import { saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: string; title: string; body: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const { colors } = useAppTheme();
@@ -57,6 +58,8 @@ export default function SettingsScreen() {
   // On only when reminders will really arrive (switched on and notifications allowed); turning it
   // on asks for the permission.
   const [packNudges, setPackNudges] = useState(false);
+  const [galleryCopy, setGalleryCopy] = useState(true);
+  useEffect(() => { void saveCameraPhotosEnabled().then(setGalleryCopy); }, []);
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
@@ -224,6 +227,15 @@ export default function SettingsScreen() {
           { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
           { value: 'dark', label: 'Dark', icon: 'weather-night' },
         ]}
+      />
+
+      <SectionHeader title="Photos" />
+      <ToggleRow
+        icon="image-move"
+        title="Save photos I take to my gallery"
+        body="Photos you take in Wayfare are copied to your phone's gallery when you save the moment. Photos you remove first are not."
+        value={galleryCopy}
+        onChange={v => { setGalleryCopy(v); void setSaveCameraPhotosEnabled(v); }}
       />
 
       <SectionHeader title="Security" />

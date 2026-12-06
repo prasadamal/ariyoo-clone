@@ -14,6 +14,8 @@ export type PickedPhoto = {
   width?: number;
   height?: number;
   takenAt?: string | null;
+  /** Taken with Wayfare's camera just now (so not in the gallery yet). */
+  fromCamera?: boolean;
   video?: { durationMs: number | null; fileSize: number | null; mimeType: string | null };
 };
 
@@ -40,7 +42,7 @@ async function fromCamera(): Promise<PickedPhoto[]> {
   if (!perm.granted) throw new Error('Camera permission is needed to take photos.');
   const res = await holdLock(() => ImagePicker.launchCameraAsync({ quality: 0.9, exif: true }));
   if (res.canceled) return [];
-  return res.assets.map(toPicked);
+  return res.assets.map(a => ({ ...toPicked(a), fromCamera: true }));
 }
 
 // The system photo picker needs no library permission (Android Photo Picker / iOS PHPicker).
