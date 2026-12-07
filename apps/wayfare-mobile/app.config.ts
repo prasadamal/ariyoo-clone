@@ -66,7 +66,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     ios: {
       bundleIdentifier: BUNDLE_ID,
       buildNumber: '4',
-      supportsTablet: true,
+      // iPhone only for the first release: iPad would need its own screenshots, layouts and review.
+      // (iPads can still run the iPhone app.)
+      supportsTablet: false,
       config: {
         usesNonExemptEncryption: false,
       },
@@ -197,6 +199,15 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           recordAudioAndroid: true,
           enableBackgroundRecording: false,
           enableBackgroundPlayback: false,
+        },
+      ],
+      // "Add to calendar" shows the phone's own new-event form. iOS 17+ needs no access for that;
+      // iOS 16 asks once. Wayfare never reads calendars or reminders; iOS needs the strings anyway.
+      [
+        'expo-calendar',
+        {
+          calendarPermission: 'Wayfare adds a journey to your calendar when you tap "Add to calendar". It never reads your events.',
+          remindersPermission: 'Wayfare never reads or changes your reminders.',
         },
       ],
       ['expo-local-authentication', { faceIDPermission: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.' }],

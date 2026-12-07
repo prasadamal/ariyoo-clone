@@ -366,13 +366,15 @@ export default function TripDetailScreen() {
                 }}
               />
             ) : null}
-            {!everyday && trip.starts_on && Platform.OS === 'android' ? (
+            {!everyday && trip.starts_on && (Platform.OS === 'android' || Platform.OS === 'ios') ? (
               <Menu.Item
                 leadingIcon="calendar-plus"
                 title="Add to calendar"
                 onPress={() => {
                   setMenu(false);
-                  addTripToCalendar(trip).catch(() => toast('Could not open your calendar app'));
+                  addTripToCalendar(trip)
+                    .then(opened => { if (!opened) toast('Calendar access is off. Turn it on in Settings → Wayfare to add journeys.'); })
+                    .catch(() => toast('Could not open your calendar app'));
                 }}
               />
             ) : null}
