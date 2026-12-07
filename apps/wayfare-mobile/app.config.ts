@@ -238,6 +238,28 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           },
         },
       ],
+      // iPhone: the journey widget (Home Screen and Lock Screen) and the Live Activity on the Lock Screen
+      // and in the Dynamic Island while a route records or a live link is on (src/ios/). Android's
+      // widgets are the next plugin; package.json keeps this module and @expo/ui out of Android builds.
+      [
+        'expo-widgets',
+        {
+          bundleIdentifier: `${BUNDLE_ID}.widgets`,
+          groupIdentifier: `group.${BUNDLE_ID}`,
+          widgets: [
+            {
+              name: 'WayfareTrip',
+              displayName: 'Wayfare journey',
+              description: "The journey you're on, or the countdown to the next",
+              ios: {
+                supportedFamilies: ['systemSmall', 'systemMedium', 'accessoryRectangular', 'accessoryInline'],
+                initialLayout: './src/ios/TripWidget.tsx',
+              },
+              android: null,
+            },
+          ],
+        },
+      ],
       // Home-screen widgets (Android): the journey you're on or the countdown; four quick buttons.
       [
         'react-native-android-widget',

@@ -1,8 +1,10 @@
 import { createJournalGate, withJournalLock } from './journalGate';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 import { uuid } from './id';
 import { createLiveShare, endLiveShare, pushLiveLocation } from './liveShare';
+import { refreshJourneyActivity, syncJourneyActivity } from './journeyActivity';
 import { getTrip, insertTrackPoint } from './localDb';
 import {
   getActiveTripId,
@@ -48,7 +50,15 @@ TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
     longitude: last.coords.longitude,
     accuracy: last.coords.accuracy,
   }).catch(() => undefined);
+  // iPhone: distance on the Lock Screen / Dynamic Island (no-op elsewhere; never throws).
+  if (Platform.OS === 'ios') await withLocationLock(async () => refreshJourneyActivity(await activityIntent()));
 });
+
+/** What the Live Activity should show: the journey being recorded and when a live link ends. */
+async function activityIntent() {
+  const [tripId, live] = await Promise.all([getActiveTripId(), getLiveShareState()]);
+  return { tripId, liveUntil: live ? new Date(live.expiresAt).getTime() : null };
+}
 
 async function requestPermissions() {
   const fg = await Location.requestForegroundPermissionsAsync();
@@ -62,7 +72,10 @@ async function refreshLocationUpdatesLocked() {
   const [tripId, live, mode] = await Promise.all([getActiveTripId(), getLiveShareState(), getTrackingMode()]);
   const running = await Location.hasStartedLocationUpdatesAsync(WAYFARE_LOCATION_TASK).catch(() => false);
   if (running) await Location.stopLocationUpdatesAsync(WAYFARE_LOCATION_TASK);
-  if (!tripId && !live) return;
+  if (!tripId && !live) {
+    await syncJourneyActivity({ tripId: null, liveUntil: null });
+    return;
+  }
   const precise = tripId && mode === 'precise';
   await Location.startLocationUpdatesAsync(WAYFARE_LOCATION_TASK, {
     accuracy: precise ? Location.Accuracy.High : Location.Accuracy.Balanced,
@@ -81,6 +94,8 @@ async function refreshLocationUpdatesLocked() {
       notificationColor: '#6a01a3',
     },
   });
+  // iPhone: the Live Activity follows the service that is now running (no-op elsewhere; never throws).
+  await syncJourneyActivity({ tripId, liveUntil: live ? new Date(live.expiresAt).getTime() : null });
 }
 
 async function startTripTrackingLocked(tripId: string, mode?: TrackingMode) {
@@ -164,6 +179,7 @@ export const stopLocalLocationUpdates = () => withLocationLock(async () => {
   if (await Location.hasStartedLocationUpdatesAsync(WAYFARE_LOCATION_TASK)) {
     await Location.stopLocationUpdatesAsync(WAYFARE_LOCATION_TASK);
   }
+  await syncJourneyActivity({ tripId: null, liveUntil: null });
 });
 
 /** Stops route recording and live location with one change to the phone's service (sign-out,
