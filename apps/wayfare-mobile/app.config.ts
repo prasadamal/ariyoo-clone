@@ -69,6 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       // iPhone only for the first release: iPad would need its own screenshots, layouts and review.
       // (iPads can still run the iPhone app.)
       supportsTablet: false,
+      // "Continue with Apple" (src/lib/appleSignIn.ts): required beside Google sign-in (guideline 4.8).
+      usesAppleSignIn: true,
       config: {
         usesNonExemptEncryption: false,
       },

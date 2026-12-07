@@ -12,9 +12,9 @@
     {
       "id": "W02",
       "flow": "Auth / guest / confirmation / reset",
-      "sources": "`src/context/AuthContext.tsx`, `app/login.tsx`, `app/register.tsx`, `app/forgot-password.tsx`, `src/lib/session.ts`",
-      "transitions": "restoring → signed-out / guest / signed-in / offline-only; signup → confirmation-needed / session",
-      "decision": "Keep Supabase authority. Follow-up: hydration errors, reset recovery deep link, stale account profile responses.",
+      "sources": "`src/context/AuthContext.tsx`, `app/login.tsx`, `app/register.tsx`, `app/forgot-password.tsx`, `src/lib/session.ts`, `src/lib/googleSignIn.ts`, `src/lib/appleSignIn.ts`",
+      "transitions": "restoring → signed-out / guest / signed-in / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error",
+      "decision": "Keep Supabase authority. One provider sign-in at a time (synchronous guard on the auth screen). Follow-up: hydration errors, reset recovery deep link, stale account profile responses.",
       "inventory": "WAYFARE.md"
     },
     {
