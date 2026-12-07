@@ -35,3 +35,11 @@ export function appleErrorKind(error: unknown): 'cancelled' | 'error' {
   const code = (error as { code?: unknown } | null)?.code;
   return code === 'ERR_REQUEST_CANCELED' ? 'cancelled' : 'error';
 }
+
+/**
+ * Deleting an account that signs in with Apple: on iPhone, Apple's sign-in is revoked first (one
+ * Face ID tap gives the server a fresh code). Android can't ask Apple; the account is still deleted.
+ */
+export function needsAppleRevoke(os: string, providers: unknown): boolean {
+  return os === 'ios' && Array.isArray(providers) && providers.includes('apple');
+}

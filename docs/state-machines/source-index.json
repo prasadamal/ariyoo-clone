@@ -1628,55 +1628,55 @@
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [myUpi, setMyUpi] = useState('');"
         },
         {
-          "line": 60,
+          "line": 61,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 73,
+          "line": 74,
           "text": "const [upiOpen, setUpiOpen] = useState(false);"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const [upiDraft, setUpiDraft] = useState('');"
         },
         {
-          "line": 78,
+          "line": 79,
           "text": "const [telemetryOn, setTelemetryOn] = useState(true);"
         },
         {
-          "line": 105,
+          "line": 106,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 106,
+          "line": 107,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 107,
+          "line": 108,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 108,
+          "line": 109,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 151,
+          "line": 152,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 152,
+          "line": 153,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -4881,6 +4881,15 @@
         {
           "line": 17,
           "text": "const timer = setTimeout(() => socket.disconnect(true),"
+        }
+      ]
+    },
+    {
+      "path": "supabase/functions/apple-revoke/index.ts",
+      "evidence": [
+        {
+          "line": 22,
+          "text": "const json = (status: number, body: Record<string, unknown>) =>"
         }
       ]
     },

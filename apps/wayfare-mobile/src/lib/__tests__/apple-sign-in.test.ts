@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appleDisplayName, appleErrorKind, isNewAccount, showAppleButton } from '../appleSignInRules';
+import { appleDisplayName, appleErrorKind, isNewAccount, needsAppleRevoke, showAppleButton } from '../appleSignInRules';
 
 test('Continue with Apple shows on iPhone only, when the phone supports it', () => {
   assert.equal(showAppleButton('ios', true), true);
@@ -31,4 +31,12 @@ test("closing Apple's sheet is a cancel, anything else an error", () => {
   assert.equal(appleErrorKind({ code: 'ERR_REQUEST_FAILED' }), 'error');
   assert.equal(appleErrorKind(new Error('x')), 'error');
   assert.equal(appleErrorKind(null), 'error');
+});
+
+test('only an Apple-sign-in account deleted on iPhone revokes Apple first', () => {
+  assert.equal(needsAppleRevoke('ios', ['apple']), true);
+  assert.equal(needsAppleRevoke('ios', ['google', 'apple']), true);
+  assert.equal(needsAppleRevoke('ios', ['google']), false);
+  assert.equal(needsAppleRevoke('android', ['apple']), false);
+  assert.equal(needsAppleRevoke('ios', undefined), false);
 });

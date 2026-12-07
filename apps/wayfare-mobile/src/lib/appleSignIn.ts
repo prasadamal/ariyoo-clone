@@ -2,7 +2,7 @@ import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytes } from 'expo-c
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Platform } from 'react-native';
 import { updateMyProfile } from '../social/profiles';
-import { appleDisplayName, appleErrorKind, isNewAccount, showAppleButton } from './appleSignInRules';
+import { appleDisplayName, appleErrorKind, isNewAccount, needsAppleRevoke, showAppleButton } from './appleSignInRules';
 import { signInProviderAvailable } from './googleSignIn';
 import { supabase } from './supabase';
 import { reportError } from './telemetry';
@@ -54,4 +54,30 @@ export async function signInWithApple(): Promise<'signed-in' | 'cancelled'> {
     ]).catch(e => void reportError(e instanceof Error ? e : new Error('apple-name'), 'apple-name'));
   }
   return 'signed-in';
+}
+
+/**
+ * Before deleting an account that signs in with Apple (iPhone): Apple's sheet gives a fresh
+ * one-time code and the apple-revoke function revokes Wayfare's Apple sign-in with it.
+ * 'cancelled': the person closed Apple's sheet, so nothing should be deleted yet.
+ * 'failed': Apple or the server didn't confirm; the deletion still goes ahead (deleting must
+ * always work; the person can also remove Wayfare under their Apple ID's "Sign in with Apple").
+ */
+export async function revokeAppleBeforeDelete(providers: unknown): Promise<'not-needed' | 'revoked' | 'cancelled' | 'failed'> {
+  if (!needsAppleRevoke(Platform.OS, providers) || !supabase) return 'not-needed';
+  let code: string | null;
+  try {
+    code = (await AppleAuthentication.signInAsync({ requestedScopes: [] })).authorizationCode;
+  } catch (e) {
+    if (appleErrorKind(e) === 'cancelled') return 'cancelled';
+    void reportError(new Error('apple-revoke: sheet failed'), 'apple-revoke');
+    return 'failed';
+  }
+  if (!code) return 'failed';
+  const { error } = await supabase.functions.invoke('apple-revoke', { body: { authorization_code: code } });
+  if (error) {
+    void reportError(new Error(`apple-revoke: ${String((error as { message?: string }).message ?? '').slice(0, 80)}`), 'apple-revoke');
+    return 'failed';
+  }
+  return 'revoked';
 }
