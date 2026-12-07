@@ -69,7 +69,9 @@ export function checkRelease(i: ReleaseInputs): ReleaseProblem[] {
   }
 
   const ios = i.eas.submit?.production?.ios ?? {};
-  if (['appleId', 'ascAppId', 'appleTeamId'].some(k => !envValue(ios[k]))) {
+  // No appleId on purpose: it is the owner's private email. EAS Submit uses the App Store Connect
+  // API key stored on EAS (store/IOS_LAUNCH_GUIDE.md, Part 3), or asks for the Apple ID.
+  if (['ascAppId', 'appleTeamId'].some(k => !envValue(ios[k]))) {
     warning('eas.json → submit.production.ios still has placeholders: `eas submit` for iOS will ask for them or fail.');
   }
   if (!i.hasGoogleServices) {

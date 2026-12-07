@@ -49,5 +49,5 @@ Contact: support@ariyoo.app
 - **Guideline 4.8 (login services):** Sign in with Apple is offered above Google, the same size.
 - **Guideline 5.1.1(v) (account deletion):** in the app (step 7). Accounts made with Sign in with
   Apple also have their Apple sign-in revoked when deleted (needs the server step in
-  `IOS_LAUNCH_GUIDE.md`, part 5, before submitting).
+  `IOS_LAUNCH_GUIDE.md`, Part 6, before submitting).
 - **Guideline 2.1 (completeness):** everything works in guest mode; nothing is behind an invite.
