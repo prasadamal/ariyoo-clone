@@ -45,6 +45,7 @@ import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
+import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { TabStrip, type TabItem } from '../../src/ui/TabStrip';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { BudgetBar } from '../../src/ui/BudgetBar';
@@ -95,6 +96,7 @@ export default function TripDetailScreen() {
   const [stats, setStats] = useState<TripStats | null>(null);
   const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');
   const [menu, setMenu] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [crew, setCrew] = useState<CrewPerson[]>([]);
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // Changes made offline that the server refused after the owner made you a viewer.
@@ -248,6 +250,68 @@ export default function TripDetailScreen() {
     }
   };
 
+  // Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first.
+  const canLink = role === 'owner' && !everyday && !offlineMode;
+  const linkOn = trip.visibility === 'link';
+
+  const sendLink = async () => {
+    if (!user || !(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' }))) return;
+    const go = () =>
+      shareTripStory(trip, user.id)
+        .then(r => {
+          const note = sharedMessage(r.pendingUploads);
+          if (note) toast(note);
+          load();
+        })
+        .catch(e => {
+          load();
+          Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
+        });
+    if (linkOn) return void go();
+    Alert.alert(
+      'Make a trip link?',
+      'Anyone with the link can read this journey\u2019s moments, photos, moods and place names, day by day, without the app. They can read it, not change it. Money, routes, weather and voice notes stay private. You can turn the link off any time; turning it on again makes a new link.',
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Make link', onPress: () => void go() }]
+    );
+  };
+
+  const turnOffLink = () => {
+    if (!user) return;
+    Alert.alert('Turn off the trip link?', 'The link stops working for everyone who has it. You can make a new one later.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off',
+        style: 'destructive',
+        onPress: () =>
+          stopTripStory(trip, user.id)
+            .then(outcome => {
+              load();
+              Alert.alert(outcome === 'stopped' ? 'Trip link turned off' : 'Turning off when online', stopMessage(outcome));
+            })
+            .catch(() => toast('Could not turn off the link. Try again.')),
+      },
+    ]);
+  };
+
+  // What the Share sheet offers. Each closes the sheet first, then does its thing.
+  const shareActions: SheetAction[] = [
+    ...(canLink
+      ? [
+          linkOn
+            ? { icon: 'link-variant', label: 'Send the trip link', hint: 'The link is on. Family and friends read it in a browser.', onPress: () => { setShareOpen(false); void sendLink(); } }
+            : { icon: 'link-variant', label: 'Make a trip link', hint: 'Family and friends read it in a browser. Money stays private.', onPress: () => { setShareOpen(false); void sendLink(); } },
+        ]
+      : []),
+    { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
+    { icon: 'book-open-page-variant-outline', label: 'PDF journal', hint: 'A printable book with your photos', onPress: () => { setShareOpen(false); void exportPdf(); } },
+    ...(social
+      ? [{ icon: 'account-multiple-outline', label: 'Post to your feed', hint: 'Friends on Wayfare see it', onPress: () => { setShareOpen(false); router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }); } }]
+      : []),
+    ...(canLink && user && linkOn
+      ? [{ icon: 'link-variant-off', label: 'Turn off the trip link', hint: 'The link stops working for everyone', danger: true, onPress: () => { setShareOpen(false); turnOffLink(); } }]
+      : []),
+  ];
+
   const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };
 
   return (
@@ -309,64 +373,13 @@ export default function TripDetailScreen() {
             anchor={<CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />}
           >
             {canEdit ? (
-              <Menu.Item leadingIcon="pencil-outline" title="Edit details" onPress={() => { setMenu(false); router.push(`/trip/edit/${trip.id}`); }} />
+              <Menu.Item leadingIcon="pencil-outline" title="Edit journey" onPress={() => { setMenu(false); router.push(`/trip/edit/${trip.id}`); }} />
             ) : null}
-            <Menu.Item leadingIcon={pinned ? 'pin-off-outline' : 'pin-outline'} title={pinned ? 'Unpin from the top' : 'Pin to the top'} onPress={() => { setMenu(false); void togglePin(); }} />
+            <Menu.Item leadingIcon={pinned ? 'pin-off-outline' : 'pin-outline'} title={pinned ? 'Unpin' : 'Pin to the top'} onPress={() => { setMenu(false); void togglePin(); }} />
             <Menu.Item leadingIcon="image-edit-outline" title={trip.cover_uri ? 'Change cover photo' : 'Add cover photo'} onPress={() => { setMenu(false); void changeCover(); }} />
-            {social ? (
-              <Menu.Item
-                leadingIcon="share-variant-outline"
-                title="Share to feed"
-                onPress={() => {
-                  setMenu(false);
-                  router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } });
-                }}
-              />
-            ) : null}
-            {/* Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first. */}
-            {role === 'owner' && !everyday && !offlineMode ? (
-              <Menu.Item
-                leadingIcon="link-variant"
-                title={trip.visibility === 'link' ? 'Share trip link again' : 'Share trip link'}
-                onPress={async () => {
-                  setMenu(false);
-                  if (!user || !(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' }))) return;
-                  const go = () =>
-                    shareTripStory(trip, user.id)
-                      .then(r => {
-                        const note = sharedMessage(r.pendingUploads);
-                        if (note) toast(note);
-                        load();
-                      })
-                      .catch(e => {
-                        load();
-                        Alert.alert('Story not shared', userMessage(e, 'Could not share the story'));
-                      });
-                  if (trip.visibility === 'link') return void go();
-                  Alert.alert(
-                    'Share a trip link?',
-                    'Anyone with the link can read this journey\u2019s moments, photos, moods and place names, day by day, without the app. They can read it, not change it. Money, routes, weather and voice notes stay private. You can stop sharing any time; sharing again makes a new link.',
-                    [{ text: 'Cancel', style: 'cancel' }, { text: 'Share link', onPress: () => void go() }]
-                  );
-                }}
-              />
-            ) : null}
-            {role === 'owner' && user && trip.visibility === 'link' ? (
-              <Menu.Item
-                leadingIcon="link-variant-off"
-                title="Stop sharing trip link"
-                onPress={() => {
-                  setMenu(false);
-                  stopTripStory(trip, user.id)
-                    .then(outcome => {
-                      load();
-                      Alert.alert(outcome === 'stopped' ? 'Story link stopped' : 'Stopping when online', stopMessage(outcome));
-                    })
-                    .catch(() => toast('Could not stop sharing. Try again.'));
-                }}
-              />
-            ) : null}
-            {!everyday && trip.starts_on && (Platform.OS === 'android' || Platform.OS === 'ios') ? (
+            <Menu.Item leadingIcon="share-variant-outline" title="Share…" onPress={() => { setMenu(false); setShareOpen(true); }} />
+            {/* Only for a journey still to come: a past one has no use in the calendar. */}
+            {!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios') ? (
               <Menu.Item
                 leadingIcon="calendar-plus"
                 title="Add to calendar"
@@ -381,8 +394,6 @@ export default function TripDetailScreen() {
             {tracked ? (
               <Menu.Item leadingIcon="creation-outline" title="Journey wrapped" onPress={() => { setMenu(false); router.push(`/trip/wrapped/${trip.id}` as never); }} />
             ) : null}
-            <Menu.Item leadingIcon="image-outline" title="Share recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
-            <Menu.Item leadingIcon="file-pdf-box" title="Journal as PDF (with photos)" onPress={() => { setMenu(false); exportPdf(); }} />
             {canEdit ? (
               <Menu.Item
                 leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}
@@ -527,6 +538,9 @@ export default function TripDetailScreen() {
           {SOCIAL_ENABLED ? <CrewTab trip={trip} onChanged={load} /> : null}
         </>
       ) : null}
+      <Sheet visible={shareOpen} onDismiss={() => setShareOpen(false)} title="Share this journey">
+        <SheetActions actions={shareActions} />
+      </Sheet>
     </Screen>
   );
 }

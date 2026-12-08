@@ -30,8 +30,8 @@ the Cloud backup switch in Settings) and confirm to back up.
 3. **Route recording (foreground service, location):** Route tab → Start recording → allow
    location *While using the app* (the only location access Wayfare asks for). A notification
    shows while recording, with the screen off too. Tap Stop recording to end.
-4. **Sharing:** the journey's ⋯ menu → Share trip link (asks to confirm first; never includes
-   money, routes or voice notes) and Stop sharing trip link.
+4. **Sharing:** the journey's ⋯ menu → Share… → Make a trip link (asks to confirm first; never
+   includes money, routes or voice notes). The same sheet has Turn off the trip link.
 5. **Account deletion:** You tab → gear (Settings) → Delete account → type DELETE. Deletes the
    account and its cloud data at once. Web: https://ariyoo.app/wayfare/delete-account/
 6. **Safety:** Journeys → shield icon: SOS opens the SMS app pre-filled for the user's own

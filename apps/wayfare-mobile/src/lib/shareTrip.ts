@@ -89,7 +89,7 @@ export async function fetchSharedTrip(shareId: string): Promise<SharedTripPayloa
  * Starting to share makes a fresh link. The journey and its moments are uploaded first, and the
  * link is offered only once the page answers; if it can't be published, sharing is undone.
  */
-export async function shareTripStory(trip: LocalTrip, userId: string): Promise<{ url: string; pendingUploads: number }> {
+export async function shareTripStory(trip: LocalTrip, userId: string, opts: { openShare?: boolean } = {}): Promise<{ url: string; pendingUploads: number }> {
   if (!supabase) throw new Error('Sign in to share a story');
   const wasLive = trip.visibility === 'link' && Boolean(trip.share_id);
   const shareId = storyShareId(trip, uuid);
@@ -102,7 +102,8 @@ export async function shareTripStory(trip: LocalTrip, userId: string): Promise<{
   }
   const pendingUploads = await countTripPendingUploads(trip.id);
   const url = storyLinkUrl(shareId);
-  await Share.share({ message: `${trip.title} on Wayfare: follow along, day by day.\n${url}`, title: trip.title });
+  // The recap screen shares the link inside its own picture caption instead of a separate sheet.
+  if (opts.openShare !== false) await Share.share({ message: `${trip.title} on Wayfare: follow along, day by day.\n${url}`, title: trip.title });
   return { url, pendingUploads };
 }
 

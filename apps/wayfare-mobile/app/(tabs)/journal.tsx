@@ -39,6 +39,7 @@ import { capitalizeWords } from '../../src/lib/names';
 import { parseRich, RICH_COLORS, stripRich, toggleLine, toggleWrap, type RichColor, type RichLine, type Selection } from '../../src/lib/richText';
 import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
+import { Sheet } from '../../src/ui/Sheet';
 import { userMessage } from '../../src/lib/userMessage';
 
 const THEME_KEY = 'wayfare_diary_theme_v1';
@@ -484,13 +485,12 @@ export default function DiaryScreen() {
 
   const openPicker = () => setPickerOpen(true);
 
-  // One tap: the next paper style.
-  const nextTheme = () => {
-    const i = DIARY_THEMES.findIndex(t => t.id === themeId);
-    const next = DIARY_THEMES[(i + 1) % DIARY_THEMES.length];
-    setThemeId(next.id);
-    toast(next.name);
-    AsyncStorage.setItem(THEME_KEY, next.id).catch(() => undefined);
+  // The paper picker: a page of each paper, by name.
+  const [paperOpen, setPaperOpen] = useState(false);
+  const pickTheme = (id: DiaryThemeId) => {
+    setThemeId(id);
+    setPaperOpen(false);
+    AsyncStorage.setItem(THEME_KEY, id).catch(() => undefined);
   };
 
   const applyEdit = (key: string, nextText: string, sel: Selection) => {
@@ -839,7 +839,18 @@ export default function DiaryScreen() {
         </View>
         {page !== 0 ? <IconButton icon="calendar-today" onPress={() => goTo(today)} accessibilityLabel="Back to today" /> : null}
         <IconButton icon="calendar-month-outline" onPress={openPicker} accessibilityLabel="Mood calendar: go to a day" />
-        <IconButton icon="note-multiple-outline" onPress={nextTheme} accessibilityLabel={`Paper: ${theme.name}. Tap for the next paper`} />
+        {/* The paper's own colour, as a dot: tap to choose another. */}
+        <Pressable
+          onPress={() => setPaperOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Paper: ${theme.name}. Tap to change the paper`}
+          hitSlop={8}
+          style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: theme.paper, borderWidth: 2, borderColor: theme.dark ? theme.faint : theme.rule ?? colors.outline, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.ink }} />
+          </View>
+        </Pressable>
       </View>
 
       {/* One day at a time: drag sideways to turn to the day before or after. */}
@@ -849,6 +860,28 @@ export default function DiaryScreen() {
 
       {/* The month at a glance: moods and written days; tap one to open it. */}
       <MoodCalendar visible={pickerOpen} onClose={() => setPickerOpen(false)} entries={moodEntries} today={today} onPick={goTo} diaryTripId={trip.id} />
+      <Sheet visible={paperOpen} onDismiss={() => setPaperOpen(false)} title="Paper">
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {DIARY_THEMES.map(t => {
+            const on = t.id === theme.id;
+            return (
+              <Pressable key={t.id} onPress={() => pickTheme(t.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t.name} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                <View style={{ alignSelf: 'stretch', aspectRatio: 0.75, borderRadius: 12, backgroundColor: t.paper, borderWidth: on ? 2.5 : 1, borderColor: on ? colors.primary : colors.border, overflow: 'hidden', padding: 8, paddingTop: 10 }}>
+                  {t.margin ? <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, width: 1, backgroundColor: t.margin }} /> : null}
+                  {t.rule ? [0, 1, 2, 3].map(n => <View key={n} style={{ position: 'absolute', left: 0, right: 0, top: 26 + n * 14, height: 1, backgroundColor: t.rule! }} />) : null}
+                  <Text style={{ color: t.ink, fontFamily: t.font, fontSize: 16, fontWeight: '700', marginLeft: t.margin ? 8 : 0 }}>Aa</Text>
+                  {on ? (
+                    <View style={{ position: 'absolute', right: 6, bottom: 6, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="check" size={13} color={colors.onPrimary} />
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={{ fontSize: 13, fontWeight: on ? '800' : '600', color: on ? colors.primary : colors.onSurface }}>{t.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
     </KeyboardAvoidingView>
   );
 }

@@ -184,7 +184,12 @@ export default function ProfileTab() {
         </View>
         <View style={{ alignItems: 'center', marginTop: -8 }}>
           {signedIn ? (
-            <Avatar id={profile!.id} name={displayName(profile)} path={profile!.avatar_path} size={88} />
+            <Pressable onPress={() => router.push('/profile/edit?photo=1' as never)} accessibilityRole="button" accessibilityLabel="Change profile photo" hitSlop={4}>
+              <Avatar id={profile!.id} name={displayName(profile)} path={profile!.avatar_path} size={88} />
+              <View style={{ position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: colors.background, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="pencil" size={14} color={colors.onPrimary} />
+              </View>
+            </Pressable>
           ) : (
             <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="account-outline" size={42} color={colors.muted} />

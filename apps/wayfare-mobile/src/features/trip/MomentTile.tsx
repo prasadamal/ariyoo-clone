@@ -11,6 +11,7 @@ import { splitMentions } from '../../lib/mentions';
 import { foldsMoment, isShortMoment, moodTint, shortWeather } from '../../lib/momentStyle';
 import { formatMoney } from '../../lib/momentMoney';
 import { stripRich } from '../../lib/richText';
+import { splitTranscripts } from '../../lib/transcript';
 import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
 import { PhotoViewer } from '../../ui/PhotoGrid';
@@ -73,7 +74,10 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
 
   const at = new Date(e.recorded_at);
   const time = at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-  const body = e.body && !PLACEHOLDER_BODIES.has(e.body) ? stripRich(e.body).trim() : '';
+  const fullBody = e.body && !PLACEHOLDER_BODIES.has(e.body) ? stripRich(e.body).trim() : '';
+  // With its voice notes here, what was said shows in their bubbles, not in the text.
+  const spoken = splitTranscripts(fullBody);
+  const body = hasVoice ? spoken.typed : fullBody;
   const folds = foldsMoment(body);
   const emoji = e.mood ? e.mood.split(' ')[0] : null;
   const moodWord = e.mood ? e.mood.split(' ').slice(1).join(' ') : '';
@@ -238,7 +242,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
               {folds ? <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13.5, marginTop: 4 }}>{expanded ? 'Show less' : 'Read more'}</Text> : null}
             </Pressable>
           ) : null}
-          {hasVoice ? <EntryVoiceNotes entryId={e.id} refreshKey={mediaKey} inset={0} canEdit={canEdit} /> : null}
+          {hasVoice ? <EntryVoiceNotes entryId={e.id} refreshKey={mediaKey} inset={0} canEdit={canEdit} transcripts={spoken.said} /> : null}
           {meta.length ? <View style={styles.meta}>{meta}</View> : null}
         </View>
       ) : null}
