@@ -548,67 +548,67 @@
           "text": "import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 56,
+          "line": 54,
           "text": "const [all, setAll] = useState<LocalTrip[]>([]);"
         },
         {
-          "line": 57,
+          "line": 55,
           "text": "const [rows, setRows] = useState<TripRow[]>([]);"
         },
         {
-          "line": 59,
+          "line": 57,
           "text": "const [tileRows, setTileRows] = useState<Map<string, TripRow>>(new Map());"
         },
         {
-          "line": 63,
+          "line": 61,
           "text": "const [tilesArea, setTilesArea] = useState(0);"
         },
         {
-          "line": 64,
+          "line": 62,
           "text": "const [listOpen, setListOpen] = useState(false);"
         },
         {
-          "line": 70,
+          "line": 68,
           "text": "const [pins, setPins] = useState<string[]>([]);"
         },
         {
-          "line": 72,
+          "line": 70,
           "text": "const [coverEpoch, setCoverEpoch] = useState(0);"
         },
         {
-          "line": 78,
+          "line": 76,
           "text": "const [recordingTripId, setRecordingTripId] = useState<string | null>(null);"
         },
         {
-          "line": 79,
+          "line": 77,
           "text": "const [loaded, setLoaded] = useState(false);"
         },
         {
-          "line": 80,
+          "line": 78,
           "text": "const [loadingMore, setLoadingMore] = useState(false);"
         },
         {
-          "line": 81,
+          "line": 79,
           "text": "const [refreshing, setRefreshing] = useState(false);"
         },
         {
-          "line": 83,
+          "line": 81,
           "text": "const [showStatus, setShowStatus] = useState(false);"
         },
         {
-          "line": 185,
+          "line": 183,
           "text": "statusTimer.current = setTimeout(() => setShowStatus(false), 6000);"
         },
         {
-          "line": 265,
+          "line": 248,
           "text": "else setTimeout(() => (swiping.current = false), 250);"
         },
         {
-          "line": 315,
+          "line": 294,
           "text": "const skip = featured.filter(f => f.status === x.status && f.count === 1).map(f => f.trip.id).join(',');"
         },
         {
-          "line": 316,
+          "line": 295,
           "text": "router.push({ pathname: '/trips/[status]', params: skip ? { status: x.status, skip } : { status: x.status } } as never);"
         }
       ]

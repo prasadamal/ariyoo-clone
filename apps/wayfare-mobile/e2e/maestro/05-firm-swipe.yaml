@@ -4,7 +4,7 @@ name: A firm swipe up opens All trips, then back
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "All journeys"
+    visible: "All trips"
     timeout: 60000
 - waitForAnimationToEnd
 - swipe:
@@ -18,11 +18,3 @@ name: A firm swipe up opens All trips, then back
 - back
 - waitForAnimationToEnd
 - takeScreenshot: 08b-list-closed
-# The small "All journeys" peek beside the + button opens the same list.
-- tapOn: "All journeys"
-- extendedWaitUntil:
-    visible: "ALL TRIPS"
-    timeout: 5000
-- takeScreenshot: 08c-peek-opens-list
-- back
-- waitForAnimationToEnd

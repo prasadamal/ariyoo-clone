@@ -28,8 +28,6 @@ import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
-import { TripCover } from '../../src/ui/TripCover';
-import { coverArtFor } from '../../src/ui/coverArt';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -230,21 +228,6 @@ export default function JourneysTab() {
   const openList = () => sheetRef.current?.expand();
   const closeList = () => sheetRef.current?.close();
   const fabBottom = Math.max(insets.bottom, 10) + 84;
-  // The journey whose cover peeks out at the bottom: the first one that has no tile of its own.
-  const tileIds = new Set(featured.filter(x => x.count === 1).map(x => x.trip.id));
-  const peekTrip = sortedAll.find(t => !tileIds.has(t.id)) ?? sortedAll[0];
-  const peekCover = peekTrip ? (rows.find(r => r.id === peekTrip.id) ?? tileRows.get(peekTrip.id))?.cover ?? null : null;
-  // Swiping the peek up opens the list too (a tap does the same).
-  const peekSwipe = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetY([-12, 12])
-        .onEnd(e => {
-          if (e.translationY < -24 || e.velocityY < -500) runOnJS(openList)();
-        }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
 
   // Android's back button closes the All trips panel first.
   useEffect(() => {
@@ -302,10 +285,6 @@ export default function JourneysTab() {
   const tileHeight = tilesArea && featured.length
     ? Math.max(96, Math.min(240, Math.floor((tilesArea - gaps) / Math.max(featured.length, 3))))
     : undefined;
-  // On tall phones the tiles stop short of the bottom (they never grow past a comfortable height):
-  // the peek rises into that leftover room a little, showing more of the next cover. Tiles never shrink.
-  const leftover = tilesArea && tileHeight ? tilesArea - featured.length * tileHeight - gaps : 0;
-  const peekHeight = 60 + Math.max(0, Math.min(36, leftover - 18));
   /** A tile: the journey itself when it's the only one in its group, else that group's list. */
   const openTile = (x: (typeof featured)[number]) => {
     if (swiping.current) return;
@@ -425,38 +404,13 @@ export default function JourneysTab() {
         </View>
       </GestureDetector>
 
-      {/* All trips: the top of the list peeks out beside the + button (a handle, the count and the
-          top edge of the next journey's cover). Tap it or swipe it up and the full list slides up. */}
+      {/* All trips: a small pill centred above the tab bar; it slides the full list up. */}
       {loaded && hasList ? (
-        <GestureDetector gesture={peekSwipe}>
-          <Pressable
-            onPress={openList}
-            accessibilityRole="button"
-            accessibilityLabel={`All journeys, ${all.length}. Opens the full list`}
-            style={({ pressed }) => ({ position: 'absolute', left: 16, right: 16 + 60 + 12, bottom: fabBottom, height: peekHeight, opacity: pressed ? 0.85 : 1 })}
-          >
-            <View style={{ flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surfaceVariant, paddingTop: 6, paddingHorizontal: 10 }}>
-              <View style={{ alignSelf: 'center', width: 30, height: 4, borderRadius: 2, backgroundColor: colors.outline, opacity: 0.7 }} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, paddingHorizontal: 2 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.onSurfaceVariant }}>All journeys</Text>
-                <Text style={{ fontSize: 12, color: colors.muted }}>{all.length}</Text>
-                <View style={{ flex: 1 }} />
-                <Icon name="chevron-up" size={18} color={colors.muted} />
-              </View>
-              {peekTrip ? (
-                <TripCover
-                  uri={peekCover}
-                  imageKey={coverEpoch}
-                  art={coverArtFor(peekTrip.trip_type, peekTrip.id)}
-                  gradient={[colors.heroStart, colors.heroEnd]}
-                  style={{ position: 'absolute', left: 10, right: 10, bottom: -14, height: 30 + (peekHeight - 60), borderRadius: 12 }}
-                >
-                  {null}
-                </TripCover>
-              ) : null}
-            </View>
-          </Pressable>
-        </GestureDetector>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: fabBottom + 17, alignItems: 'center' }}>
+          <View style={{ borderRadius: 999, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
+            <Pill icon="chevron-up" label="All trips" onPress={openList} />
+          </View>
+        </View>
       ) : null}
       {/* New journey: a brand-coloured glass button floating above the tab bar (the empty screen has its own button). */}
       {loaded && !all.length ? null : (
