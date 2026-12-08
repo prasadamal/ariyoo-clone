@@ -6,7 +6,7 @@ name: A light, slow swipe on the tiles
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "All trips"
+    visible: "All journeys"
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 06-home-two-trips
