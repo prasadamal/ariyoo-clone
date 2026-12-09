@@ -22,12 +22,19 @@ name: Plan - add a plan, then move it to another day
     direction: DOWN
     timeout: 20000
 - tapOn: "Add a day"
-# Let the new day settle in, then tap the plan; retry once if the emulator lost the tap.
+# Let the new day settle in, then tap the plan's row. The emulator sometimes loses a tap,
+# so tap again (up to 3 times) until its panel opens.
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn:
-    text: "Mus.*visit"
-    retryTapIfNoChange: true
+- repeat:
+    times: 3
+    while:
+      notVisible: "Edit plan"
+    commands:
+      - tapOn:
+          text: "19:00, Mus.*visit"
+      - waitForAnimationToEnd:
+          timeout: 3000
 - extendedWaitUntil:
     visible: "Edit plan"
     timeout: 10000
