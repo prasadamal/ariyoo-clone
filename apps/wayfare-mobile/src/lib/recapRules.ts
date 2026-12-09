@@ -12,7 +12,12 @@ export function recapFacts(input: { days: number; moments: number; photos: numbe
     { value: String(input.moments), label: input.moments === 1 ? 'moment' : 'moments' },
     { value: String(input.photos), label: input.photos === 1 ? 'photo' : 'photos' },
   ];
-  if (input.km) facts.push({ value: input.km, label: 'travelled' });
+  if (input.km) {
+    // The number alone stays big ("108"), the unit moves to the label ("km travelled"), so a long
+    // distance like "1,240 km" doesn't have to shrink or get cut off in its column.
+    const unit = input.km.match(/^(.+?)\s(km|m)$/);
+    facts.push(unit ? { value: unit[1], label: `${unit[2]} travelled` } : { value: input.km, label: 'travelled' });
+  }
   return facts;
 }
 
