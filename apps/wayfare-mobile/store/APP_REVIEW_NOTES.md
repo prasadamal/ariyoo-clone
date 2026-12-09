@@ -9,9 +9,9 @@ empty and say so in the instructions (below).
 
 - **Reviewers and testers:** their own Google account (closed testers already need one to install
   from Google Play). A new account starts with an empty journal.
-- **Automated phone checks only:** email accounts, through a link the app never shows
-  (`wayfare://login?email=1`). The demo account `demo.traveller@example.com` (fifteen journeys with
-  photos, voice notes, plans, expenses and routes) stays for screenshots and our own checks.
+- **Not for reviewers:** the email sign-in used by our automated phone checks is hidden in the app
+  (`wayfare://login?email=1`), and the demo account `demo.traveller@example.com` is only for our
+  screenshots and checks. Don't give either to the reviewer: the one instruction is "any Google account".
 
 ## Notes for the reviewer
 
