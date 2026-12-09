@@ -155,8 +155,8 @@
     },
     {
       "id": "W20",
-      "flow": "Route / PDF / journal export",
-      "sources": "`src/lib/geoExport.ts`, `src/lib/tripPdf.ts`, `src/features/trip/RouteTab.tsx`",
+      "flow": "Route export",
+      "sources": "`src/lib/geoExport.ts`, `src/features/trip/RouteTab.tsx`",
       "transitions": "building → file written → native share / fallback → complete/cancel/error",
       "decision": "Export is not automatic publishing. Keep.",
       "inventory": "WAYFARE.md"

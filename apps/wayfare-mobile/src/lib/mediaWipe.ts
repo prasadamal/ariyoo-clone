@@ -47,8 +47,8 @@ export type LeftoverFs = {
 export const LEFTOVER_AGE_MS = 60 * 60 * 1000;
 
 /**
- * Copies made only to hand to a share sheet (journal PDFs in the cache's Print folder, route .gpx
- * files) would otherwise sit on the phone with the journal's words and photos inside. Once per launch,
+ * Copies made only to hand to a share sheet (route .gpx files, and journal PDFs
+ * left in the cache's Print folder by older versions) would otherwise sit on the phone with the journal's words and photos inside. Once per launch,
  * the ones older than an hour are deleted. Returns how many went. Best effort: never throws.
  */
 export async function clearShareLeftovers(fs: LeftoverFs, cacheDir: string | null, now = Date.now()) {

@@ -15,7 +15,7 @@ React Native Paper and Supabase.
 - **Packing** lists that adapt to trip type, altitude and season; add/remove/reset
 - **Route**: background GPS recording (battery-saver or precise), map with entry pins, distance,
   elevation gain, high point, elevation profile, GPX/GeoJSON export
-- PDF journal export, read-only web share links, “Next up” countdown, phase filters
+- Read-only web share links, “Next up” countdown, phase filters
 
 **Community (Supabase)**
 - Profiles with avatar, bio, travel styles, **GPS-verified** distance/altitude and traveller tiers

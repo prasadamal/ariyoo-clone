@@ -38,7 +38,6 @@ import { TripCover } from '../../src/ui/TripCover';
 import { coverArtFor } from '../../src/ui/coverArt';
 import { getActiveTrackingTripId, stopTripTracking } from '../../src/lib/locationTask';
 import { pushTripNow } from '../../src/lib/sync';
-import { exportTripJournalPdf } from '../../src/lib/tripPdf';
 import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
 import { explainVerified } from '../../src/ui/Verified';
 import { useAppTheme } from '../../src/theme';
@@ -241,15 +240,6 @@ export default function TripDetailScreen() {
       },
     ]);
 
-  const exportPdf = async () => {
-    try {
-      toast('Making your journal PDF…');
-      await exportTripJournalPdf(trip);
-    } catch (e) {
-      toast(userMessage(e, 'Could not make the journal PDF'));
-    }
-  };
-
   // Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first.
   const canLink = role === 'owner' && !everyday && !offlineMode;
   const linkOn = trip.visibility === 'link';
@@ -303,7 +293,6 @@ export default function TripDetailScreen() {
         ]
       : []),
     { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
-    { icon: 'book-open-page-variant-outline', label: 'PDF journal', hint: 'A printable book with your photos', onPress: () => { setShareOpen(false); void exportPdf(); } },
     ...(social
       ? [{ icon: 'account-multiple-outline', label: 'Post to your feed', hint: 'Friends on Wayfare see it', onPress: () => { setShareOpen(false); router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }); } }]
       : []),

@@ -1776,103 +1776,103 @@
           "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 82,
+          "line": 81,
           "text": "const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));"
         },
         {
-          "line": 89,
+          "line": 88,
           "text": "const [rates, setRates] = useState<RatesSnapshot | null>(null);"
         },
         {
-          "line": 95,
+          "line": 94,
           "text": "const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);"
         },
         {
-          "line": 96,
+          "line": 95,
           "text": "const [stats, setStats] = useState<TripStats | null>(null);"
         },
         {
-          "line": 97,
+          "line": 96,
           "text": "const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');"
         },
         {
-          "line": 98,
+          "line": 97,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 99,
+          "line": 98,
           "text": "const [shareOpen, setShareOpen] = useState(false);"
         },
         {
-          "line": 100,
+          "line": 99,
           "text": "const [crew, setCrew] = useState<CrewPerson[]>([]);"
         },
         {
-          "line": 101,
+          "line": 100,
           "text": "const [coverUri, setCoverUri] = useState<string | null>(null);"
         },
         {
-          "line": 103,
+          "line": 102,
           "text": "const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);"
         },
         {
-          "line": 109,
+          "line": 108,
           "text": "const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);"
         },
         {
-          "line": 110,
+          "line": 109,
           "text": "const [pinned, setPinnedState] = useState(false);"
         },
         {
-          "line": 132,
+          "line": 131,
           "text": "setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8), animated: true }), 60);"
         },
         {
-          "line": 186,
+          "line": 185,
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 205,
+          "line": 204,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 255,
+          "line": 245,
           "text": "const linkOn = trip.visibility === 'link';"
         },
         {
-          "line": 315,
+          "line": 304,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 332,
+          "line": 321,
           "text": "{trip.status === 'completed'"
         },
         {
-          "line": 336,
+          "line": 325,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 338,
+          "line": 327,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 340,
+          "line": 329,
           "text": ": phase === 'past'"
         },
         {
-          "line": 382,
+          "line": 371,
           "text": "{!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios') ? ("
         },
         {
-          "line": 399,
+          "line": 388,
           "text": "leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}"
         },
         {
-          "line": 400,
+          "line": 389,
           "text": "title={trip.status === 'completed' ? 'Reopen journey' : trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete'}"
         },
         {
-          "line": 467,
+          "line": 456,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         }
       ]

@@ -20,7 +20,7 @@ YOUR JOURNEY, JOURNALED
 • Record your GPS route — elevation profile, distance and high point
 • Day-by-day plans with live forecasts, packing lists that adapt to altitude
 • Split expenses with companions in any currency and settle up in a tap
-• Export a beautiful PDF journal, GPX or GeoJSON
+• Share a read-only link to the whole journey; export your route as GPX or GeoJSON
 
 YOUR PEOPLE, FOUND
 • Trip matching: see travellers heading to the same place around your dates
