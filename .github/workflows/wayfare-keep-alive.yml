@@ -2,7 +2,7 @@ name: Wayfare backend keep-alive
 
 # Supabase pauses a free project after 7 days without database activity, and a paused project
 # breaks sign-in, sync and shared links until someone restores it by hand. Every two days this
-# makes one read-only, anonymous call that touches the database (a share-link lookup for an id
+# makes one read-only, anonymous call that touches the database (a trip-story lookup for an id
 # that does not exist). It needs no secrets: the project URL and the public anon key are read
 # from docs/wayfare-config.js, which the web viewers already publish.
 #
@@ -32,7 +32,7 @@ jobs:
           key=$(sed -n "s/^ *supabaseAnonKey: '\([^']*\)'.*/\1/p" docs/wayfare-config.js)
           case "$url" in https://*.supabase.co) ;; *) echo "::error::docs/wayfare-config.js has no project URL"; exit 1;; esac
           status=$(curl -sS -o body.txt -w '%{http_code}' --max-time 60 \
-            -X POST "$url/rest/v1/rpc/get_shared_trip" \
+            -X POST "$url/rest/v1/rpc/get_trip_story" \
             -H "apikey: $key" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
             -d '{"p_share_id":"keepalive-not-a-real-id"}')
           echo "HTTP $status: $(head -c 200 body.txt)"

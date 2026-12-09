@@ -1024,6 +1024,20 @@ export async function countPendingSync() {
   return row?.c ?? 0;
 }
 
+/**
+ * What on this phone was never backed up: journeys and moments not in the cloud, plus any other
+ * change waiting to go (expenses, plans, routes, photos, deletions). Before "Start fresh here"
+ * deletes another account's journals, so the person is told what can't be got back.
+ */
+export async function countNotBackedUp() {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ trips: number; moments: number }>(
+    `SELECT (SELECT COUNT(*) FROM trips WHERE sync_status != 'synced') as trips,
+            (SELECT COUNT(*) FROM entries WHERE sync_status != 'synced') as moments`
+  );
+  return { trips: row?.trips ?? 0, moments: row?.moments ?? 0, changes: await countPendingSync() };
+}
+
 /** True when this phone holds journeys or moments that came from (or went to) the cloud. */
 export async function hasSyncedJournal() {
   const database = await getDb();
