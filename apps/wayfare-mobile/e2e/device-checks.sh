@@ -46,10 +46,11 @@ crashlog cold-start
 # The release build is shrunk (unused code and resources removed): the two home-screen widgets and
 # the long-press shortcuts (set when the app opens) must still be there.
 adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' > "$OUT/appwidget.txt"
-nw=$(grep -oE "com\.wayfare\.app/com\.wayfare\.app\.widget\.Wayfare(Trip|Actions)" "$OUT/appwidget.txt" | sort -u | wc -l | tr -d ' ')
+PKG_RE=$(printf '%s' "$PKG" | sed 's/\./\\./g')
+nw=$(grep -oE "$PKG_RE/$PKG_RE\.widget\.Wayfare(Trip|Actions)" "$OUT/appwidget.txt" | sort -u | wc -l | tr -d ' ')
 if [ "$nw" = 2 ]; then say "- Home-screen widgets offered (2): PASS"; else say "- Home-screen widgets offered: FAIL (found $nw of 2)"; fi
 adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' > "$OUT/shortcuts.txt"
-ns=$(awk '/Package: / { inpkg = ($0 ~ /Package: com\.wayfare\.app( |$)/) } inpkg && /ShortcutInfo \{/ { n++ } END { print n + 0 }' "$OUT/shortcuts.txt")
+ns=$(awk -v pkg="Package: $PKG" '/Package: / { inpkg = (index($0, pkg " ") > 0 || substr($0, length($0) - length(pkg) + 1) == pkg) } inpkg && /ShortcutInfo \{/ { n++ } END { print n + 0 }' "$OUT/shortcuts.txt")
 if [ "$ns" -ge 4 ]; then say "- Long-press shortcuts set ($ns): PASS"; else say "- Long-press shortcuts set: FAIL (found $ns, wanted 4)"; fi
 
 texts() {  # what is on screen now, for the log when a step fails

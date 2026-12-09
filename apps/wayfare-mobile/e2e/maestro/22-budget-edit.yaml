@@ -41,10 +41,17 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 # The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
 - waitForAnimationToEnd:
     timeout: 5000
-# Tap the expense: the same panel, filled in, to change it.
-- tapOn:
-    text: "T.*the fort"
-    retryTapIfNoChange: true
+# Tap the expense: the same panel, filled in, to change it. The emulator sometimes loses a tap,
+# so tap again (up to 3 times) until the panel opens.
+- repeat:
+    times: 3
+    while:
+      notVisible: "Edit expense"
+    commands:
+      - tapOn:
+          text: "T.*the fort"
+      - waitForAnimationToEnd:
+          timeout: 3000
 - extendedWaitUntil:
     visible: "Edit expense"
     timeout: 10000
