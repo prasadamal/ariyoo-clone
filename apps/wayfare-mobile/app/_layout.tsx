@@ -13,6 +13,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as QuickActions from 'expo-quick-actions';
 import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
 import { AppLockProvider } from '../src/context/AppLockContext';
@@ -25,6 +26,7 @@ import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
 import { tidyMediaFilesSoon } from '../src/lib/localDb';
+import { clearShareLeftovers } from '../src/lib/mediaWipe';
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
@@ -80,6 +82,7 @@ function MediaTidy() {
     if (started.current || loading || !journalReady || ownerConflict || Platform.OS === 'web') return;
     started.current = true;
     tidyMediaFilesSoon();
+    void clearShareLeftovers(FileSystem, FileSystem.cacheDirectory);
   }, [loading, journalReady, ownerConflict]);
   return null;
 }

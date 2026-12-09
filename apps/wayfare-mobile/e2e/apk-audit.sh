@@ -48,5 +48,11 @@ if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "WayfareGoogleCredentia
 else
   echo "  module in the app: FAIL (modules/wayfare-google-credential was not linked)"
 fi
+echo "-- App switcher privacy (app lock)"
+if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "WayfarePrivacy"; then
+  echo "  module in the app: PASS"
+else
+  echo "  module in the app: FAIL (modules/wayfare-privacy was not linked)"
+fi
 echo "-- Size by part"
 unzip -l "$APK" | awk 'NR>3 {split($4,p,"/"); s[p[1]]+=$1} END {for (k in s) if (s[k] > 500000) printf "  %-28s %6.1f MB\n", k, s[k]/1048576}' | sort -k2 -nr

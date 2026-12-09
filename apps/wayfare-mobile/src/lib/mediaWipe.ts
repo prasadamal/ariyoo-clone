@@ -5,7 +5,7 @@
  */
 export const MEDIA_FOLDERS = ['journal', 'covers', 'voice', 'video'] as const;
 /** Temporary copies made by the photo picker, image resizer and voice recorder. Best effort. */
-export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio'] as const;
+export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio', 'Print'] as const;
 
 export type WipeFs = {
   deleteAsync: (uri: string, opts: { idempotent: true }) => Promise<void>;
@@ -36,3 +36,42 @@ export async function removeMediaFolders(fs: WipeFs, documentDir: string | null,
 
 export const PARTIAL_WIPE_MESSAGE =
   'Your journals were removed, but some photos or voice notes could not be deleted from this phone. Try again.';
+
+export type LeftoverFs = {
+  readDirectoryAsync: (uri: string) => Promise<string[]>;
+  getInfoAsync: (uri: string) => Promise<{ exists: boolean; modificationTime?: number; isDirectory?: boolean }>;
+  deleteAsync: (uri: string, opts: { idempotent: true }) => Promise<void>;
+};
+
+/** A share sheet can still be reading the file for a while (Gmail attaches lazily), so only older copies go. */
+export const LEFTOVER_AGE_MS = 60 * 60 * 1000;
+
+/**
+ * Copies made only to hand to a share sheet (journal PDFs in the cache's Print folder, route .gpx
+ * files) would otherwise sit on the phone with the journal's words and photos inside. Once per launch,
+ * the ones older than an hour are deleted. Returns how many went. Best effort: never throws.
+ */
+export async function clearShareLeftovers(fs: LeftoverFs, cacheDir: string | null, now = Date.now()) {
+  if (!cacheDir) return 0;
+  let removed = 0;
+  const sweep = async (dir: string, keep: (name: string) => boolean) => {
+    const names = await fs.readDirectoryAsync(dir).catch(() => [] as string[]);
+    for (const name of names) {
+      if (keep(name)) continue;
+      const uri = `${dir}${name}`;
+      try {
+        const info = await fs.getInfoAsync(uri);
+        if (!info.exists || info.isDirectory) continue;
+        const age = now - (info.modificationTime ?? 0) * 1000;
+        if (age < LEFTOVER_AGE_MS) continue;
+        await fs.deleteAsync(uri, { idempotent: true });
+        removed += 1;
+      } catch {
+        // next one
+      }
+    }
+  };
+  await sweep(`${cacheDir}Print/`, name => !name.toLowerCase().endsWith('.pdf'));
+  await sweep(cacheDir, name => !name.toLowerCase().endsWith('.gpx'));
+  return removed;
+}

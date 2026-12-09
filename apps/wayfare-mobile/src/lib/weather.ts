@@ -46,10 +46,18 @@ export function describeWeather(code: number | null, tempC: number | null, windK
   return `${label}, ${Math.round(tempC)}°C${windKmh != null ? `, wind ${Math.round(windKmh)} km/h` : ''}`;
 }
 
+/**
+ * Weather only needs the area, not the exact spot: coordinates go to Open-Meteo rounded to two
+ * decimals (about 1 km), so the request never carries where exactly the person is standing.
+ */
+export function coarse(n: number) {
+  return Math.round(n * 100) / 100;
+}
+
 export async function fetchCurrentWeather(latitude: number, longitude: number): Promise<CurrentWeather | null> {
   try {
     const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
+      `https://api.open-meteo.com/v1/forecast?latitude=${coarse(latitude)}&longitude=${coarse(longitude)}` +
       '&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto';
     const res = await fetch(url);
     if (!res.ok) return null;
@@ -71,7 +79,7 @@ export async function fetchWeatherSummary(latitude: number, longitude: number): 
 export async function fetchForecast(latitude: number, longitude: number, days = 7): Promise<ForecastDay[]> {
   try {
     const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
+      `https://api.open-meteo.com/v1/forecast?latitude=${coarse(latitude)}&longitude=${coarse(longitude)}` +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
       `&timezone=auto&forecast_days=${Math.min(Math.max(days, 1), 16)}`;
     const res = await fetch(url);

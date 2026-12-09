@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { removeMediaFolders, type WipeFs } from '../mediaWipe';
+import { clearShareLeftovers, removeMediaFolders, type WipeFs } from '../mediaWipe';
 
 function fakeFs(files: string[], opts: { stuck?: string; throws?: string } = {}) {
   const present = new Set(files);
@@ -46,4 +46,40 @@ test('second run after a partial failure succeeds (idempotent)', async () => {
   const { fs } = fakeFs(all);
   await removeMediaFolders(fs, doc, cache);
   assert.deepEqual(await removeMediaFolders(fs, doc, cache), []);
+});
+
+test('share leftovers: old journal PDFs and route files go, fresh ones and everything else stay', async () => {
+  const now = Date.UTC(2026, 11, 9, 12);
+  const hourAgo = (h: number) => (now - h * 3600_000) / 1000;
+  const files: Record<string, number> = {
+    [`${cache}Print/old.pdf`]: hourAgo(3),
+    [`${cache}Print/fresh.pdf`]: hourAgo(0.2),
+    [`${cache}Print/notes.txt`]: hourAgo(5),
+    [`${cache}Goa.gpx`]: hourAgo(2),
+    [`${cache}photo.jpg`]: hourAgo(9),
+  };
+  const deleted: string[] = [];
+  const fs = {
+    async readDirectoryAsync(dir: string) {
+      return Object.keys(files).filter(f => f.startsWith(dir) && !f.slice(dir.length).includes('/')).map(f => f.slice(dir.length));
+    },
+    async getInfoAsync(uri: string) {
+      return uri in files ? { exists: true, isDirectory: false, modificationTime: files[uri] } : { exists: false };
+    },
+    async deleteAsync(uri: string) {
+      deleted.push(uri);
+    },
+  };
+  assert.equal(await clearShareLeftovers(fs, cache, now), 2);
+  assert.deepEqual(deleted.sort(), [`${cache}Goa.gpx`, `${cache}Print/old.pdf`]);
+  assert.equal(await clearShareLeftovers(fs, null, now), 0);
+});
+
+test('share leftovers never throw when the folder is missing', async () => {
+  const fs = {
+    readDirectoryAsync: async () => { throw new Error('ENOENT'); },
+    getInfoAsync: async () => ({ exists: false }),
+    deleteAsync: async () => undefined,
+  };
+  assert.equal(await clearShareLeftovers(fs, cache), 0);
 });

@@ -32,7 +32,7 @@ export function configureNotifications() {
       vibrationPattern: [0, 200, 120, 200],
     }).catch(() => undefined);
     Notifications.setNotificationChannelAsync('social', {
-      name: 'Follows, likes & trip matches',
+      name: 'Reminders', // packing nudges and the diary reminder (social is off); Android lets a channel be renamed
       importance: Notifications.AndroidImportance.DEFAULT,
     }).catch(() => undefined);
     Notifications.setNotificationChannelAsync('safety', {

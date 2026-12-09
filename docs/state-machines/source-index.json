@@ -428,31 +428,31 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 51,
+          "line": 53,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 69,
+          "line": 71,
           "text": "const t = setTimeout(() => router.push('/shared' as never), 0);"
         },
         {
-          "line": 105,
+          "line": 108,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 106,
+          "line": 109,
           "text": "const [error, setError] = useState<string | null>(null);"
         },
         {
-          "line": 142,
+          "line": 145,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 143,
+          "line": 146,
           "text": "if (state === 'active') {"
         },
         {
-          "line": 180,
+          "line": 183,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -2327,23 +2327,23 @@
           "text": "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 16,
+          "line": 17,
           "text": "const [enabled, setEnabledState] = useState(false);"
         },
         {
-          "line": 17,
+          "line": 18,
           "text": "const [unlocked, setUnlocked] = useState(true);"
         },
         {
-          "line": 18,
+          "line": 19,
           "text": "const [checking, setChecking] = useState(true);"
         },
         {
-          "line": 22,
+          "line": 23,
           "text": "const [noSecurity, setNoSecurity] = useState(false);"
         },
         {
-          "line": 79,
+          "line": 80,
           "text": "const [covered, setCovered] = useState(false);"
         }
       ]
