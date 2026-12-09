@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Moments - set when it happened, change it later, keep unsaved edits, add money while editing
 ---
 - runFlow: sub/open-test-trip.yaml

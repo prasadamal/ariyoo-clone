@@ -60,7 +60,7 @@ test('the home page names all three apps with their timing; only Wayfare has its
 test('the Wayfare policies say who runs Wayfare and how to reach the Grievance Officer', () => {
   for (const p of ['wayfare/privacy/index.html', 'wayfare/terms/index.html', 'wayfare/delete-account/index.html']) {
     const h = read(p);
-    assert.ok(h.includes('com.wayfare.app'), `${p}: app id`);
+    assert.ok(h.includes('app.ariyoo.wayfare'), `${p}: app id`);
     assert.ok(h.includes(EMAIL), `${p}: contact`);
   }
   assert.match(read('wayfare/privacy/index.html'), /Grievance Officer[\s\S]*Data Protection Board of India/);

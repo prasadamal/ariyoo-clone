@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Play Console video, part 2 - back in the app, stop recording
 ---
 - runFlow: sub/to-trip-route.yaml

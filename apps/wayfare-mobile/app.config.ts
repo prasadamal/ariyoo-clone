@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ExpoConfig, ConfigContext } from 'expo/config';
 import { ConfigPlugin, withAndroidManifest, withInfoPlist } from 'expo/config-plugins';
 
-const BUNDLE_ID = 'com.wayfare.app';
+const BUNDLE_ID = 'app.ariyoo.wayfare';
 const BG = '#ffffff';
 const BRAND = '#6a01a3';
 // Android push (FCM): google-services.json from the Firebase console, saved next to this file or

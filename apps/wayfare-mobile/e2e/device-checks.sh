@@ -2,7 +2,7 @@
 # Runs on an Android emulator in CI: install the real APK, scripted flows (Maestro), keyboard
 # geometry, cold start, Google's monkey stress test, crash/ANR scan, memory. Writes summary.md.
 set -u
-APK="$1"; OUT="$2"; PKG=com.wayfare.app
+APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
 mkdir -p "$OUT/screens"
 E2E="$(cd "$(dirname "$0")" && pwd)"
 SUM="$OUT/summary.md"

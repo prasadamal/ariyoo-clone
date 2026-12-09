@@ -15,7 +15,7 @@ Committed `node_modules` and `rn-platform/server/.env` were stripped from histor
 | App | Path | Bundle ID |
 | --- | --- | --- |
 | **Ariyoo** (expert Q&A) | `apps/mobile` | `com.ariyoo.mobile` |
-| **Wayfare** (travel journal + traveller network) | `apps/wayfare-mobile` | `com.wayfare.app` |
+| **Wayfare** (travel journal + traveller network) | `apps/wayfare-mobile` | `app.ariyoo.wayfare` |
 
 The Ariyoo Expo app is configured for production builds via EAS. See `apps/mobile/README.md` and `apps/mobile/store/SUBMISSION_CHECKLIST.md` for build and store submission steps.
 

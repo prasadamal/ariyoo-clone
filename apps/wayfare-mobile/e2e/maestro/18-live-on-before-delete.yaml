@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Before deleting the account, live location on (route recording too where it can be reached)
 ---
 # After the random-tap run the Route tab can be in any state, so the route part may be skipped;

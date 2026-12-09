@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Budget - wrong amounts refused, then add, change and delete an expense
 ---
 - runFlow: sub/open-test-trip.yaml

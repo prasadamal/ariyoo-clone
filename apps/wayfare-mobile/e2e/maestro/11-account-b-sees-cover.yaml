@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Account B signs in on A's phone - A's journals stay covered; double-tapped Sign out runs once
 ---
 # Release check 2 and 3. A's journeys are still on the phone.

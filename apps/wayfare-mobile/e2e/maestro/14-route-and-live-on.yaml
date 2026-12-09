@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Start route recording on the first journey, then live location
 ---
 # Location permission is granted and the emulator's GPS is fed by device-checks.sh.

@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: A light, slow swipe on the tiles
 ---
 # Whether All trips stayed closed is checked afterwards from what TalkBack sees (device-checks.sh):

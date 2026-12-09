@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Plan - add a plan, then move it to another day
 ---
 - runFlow: sub/open-test-trip.yaml

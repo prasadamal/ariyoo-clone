@@ -57,7 +57,7 @@ test('Google\'s own sign-in sheet needs the web client ID; a wrong one is an err
   assert.deepEqual(errors(without), []);
   assert.match(warnings(without).map(w => w.message).join(), /opens a browser/);
   // An Android client ID or a client secret pasted by mistake.
-  for (const wrong of ['com.wayfare.app', 'GOCSPX-abcdef', '1234-abc.apps.googleusercontent.com.evil.test']) {
+  for (const wrong of ['app.ariyoo.wayfare', 'GOCSPX-abcdef', '1234-abc.apps.googleusercontent.com.evil.test']) {
     assert.match(errors({ ...ready, env: { ...ready.env, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: wrong } }).join(), /web client ID/);
   }
 });

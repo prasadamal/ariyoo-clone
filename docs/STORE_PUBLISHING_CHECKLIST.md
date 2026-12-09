@@ -17,7 +17,7 @@ Both apps live in this monorepo, ship with **Expo EAS**, and can be built **with
 | App | Folder | Android package / iOS bundle | Backend |
 | --- | --- | --- | --- |
 | **Ariyoo** | `apps/mobile` | `com.ariyoo.mobile` | `services/api` (HTTPS + PostgreSQL) |
-| **Wayfare** | `apps/wayfare-mobile` | `com.wayfare.app` | Supabase (Auth + DB + Storage) |
+| **Wayfare** | `apps/wayfare-mobile` | `app.ariyoo.wayfare` | Supabase (Auth + DB + Storage) |
 
 ---
 
@@ -162,7 +162,7 @@ Create **two separate apps** in Play Console (different package names).
 | App | Package |
 | --- | --- |
 | Ariyoo | `com.ariyoo.mobile` |
-| Wayfare | `com.wayfare.app` |
+| Wayfare | `app.ariyoo.wayfare` |
 
 ---
 
@@ -173,7 +173,7 @@ Create **two separate apps** in App Store Connect.
 ### Identifiers & EAS
 
 - [ ] App ID / bundle ID registered in Apple Developer  
-  - `com.ariyoo.mobile` / `com.wayfare.app`
+  - `com.ariyoo.mobile` / `app.ariyoo.wayfare`
 - [ ] App record in App Store Connect with matching bundle ID
 - [ ] `eas.json` → `submit.production.ios`: `appleId`, `ascAppId`, `appleTeamId`
 

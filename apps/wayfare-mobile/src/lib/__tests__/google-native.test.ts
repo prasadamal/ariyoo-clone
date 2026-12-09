@@ -10,7 +10,7 @@ test('Google\'s sheet is used only on Android, with the module in the build and 
   assert.equal(googleRoute({ os: 'android', webClientId: ID, hasNativeModule: false }), 'browser');
   assert.equal(googleRoute({ os: 'ios', webClientId: ID, hasNativeModule: true }), 'browser');
   assert.equal(googleRoute({ os: 'web', webClientId: ID, hasNativeModule: false }), 'browser');
-  assert.equal(googleRoute({ os: 'android', webClientId: 'com.wayfare.app', hasNativeModule: true }), 'browser');
+  assert.equal(googleRoute({ os: 'android', webClientId: 'app.ariyoo.wayfare', hasNativeModule: true }), 'browser');
 });
 
 test('only a web client ID counts', () => {

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filesToDelete, keysInUse, mediaKey, sweepUnusedMedia, TIDY_GRACE_MS, unusedFiles, type TidyFs } from '../mediaTidy';
 
-const DOC = 'file:///data/user/0/com.wayfare.app/files/';
+const DOC = 'file:///data/user/0/app.ariyoo.wayfare/files/';
 const NOW = Date.UTC(2026, 11, 4, 12);
 const OLD = NOW - 2 * TIDY_GRACE_MS;
 
 test('a file is known by its folder and name, whichever way its path was written', () => {
   assert.equal(mediaKey(`${DOC}journal/abc.jpg`), 'journal/abc.jpg');
-  assert.equal(mediaKey('file:///data/data/com.wayfare.app/files/journal/abc.jpg'), 'journal/abc.jpg');
+  assert.equal(mediaKey('file:///data/data/app.ariyoo.wayfare/files/journal/abc.jpg'), 'journal/abc.jpg');
   assert.equal(mediaKey(`${DOC}covers/x%20y.jpg`), 'covers/x y.jpg');
   assert.equal(mediaKey(`${DOC}covers/100%.jpg`), 'covers/100%.jpg');
   // Not one of the app's media folders: never the sweep's business.
