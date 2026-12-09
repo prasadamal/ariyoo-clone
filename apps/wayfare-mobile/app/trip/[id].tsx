@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image as ExpoImage } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
-import { ActivityIndicator, Button, Menu, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { tripTypeIcon } from '../../src/components/TripCard';
 import { getDestination } from '../../src/content/destinations';
 import { useAuth, useCanConnect, useSocial } from '../../src/context/AuthContext';
@@ -301,6 +301,52 @@ export default function TripDetailScreen() {
       : []),
   ];
 
+  // Where the journey stands, in words: on the cover (in capitals) and at the top of the options sheet.
+  const statusLabel =
+    trip.status === 'completed'
+      ? 'Completed'
+      : isCollectionJourney(trip) && phase !== 'past'
+        ? 'Collection'
+        : phase === 'upcoming' && until != null
+          ? `In ${until} day${until === 1 ? '' : 's'}`
+          : phase === 'ongoing'
+            ? 'On the road'
+            : phase === 'past'
+              ? 'Past'
+              : 'Planning';
+
+  // The ⋯ sheet: three big buttons for what people do most, a short list for the rest, then delete.
+  const closeMenuThen = (fn: () => void) => () => { setMenu(false); fn(); };
+  const menuTiles = [
+    { icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },
+    ...(canEdit ? [{ icon: 'pencil-outline', label: 'Edit', onPress: closeMenuThen(() => router.push(`/trip/edit/${trip.id}`)) }] : []),
+    { icon: pinned ? 'pin-off-outline' : 'pin-outline', label: pinned ? 'Unpin' : 'Pin', onPress: closeMenuThen(() => void togglePin()) },
+  ];
+  const menuRows: SheetAction[] = [
+    ...(tracked ? [{ icon: 'creation-outline', label: 'Journey wrapped', hint: 'Your journey as a story', onPress: closeMenuThen(() => router.push(`/trip/wrapped/${trip.id}` as never)) }] : []),
+    // Only for a journey still to come: a past one has no use in the calendar.
+    ...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')
+      ? [{
+          icon: 'calendar-plus',
+          label: 'Add to calendar',
+          onPress: closeMenuThen(() => {
+            addTripToCalendar(trip)
+              .then(opened => { if (!opened) toast('Calendar access is off. Turn it on in Settings → Wayfare to add journeys.'); })
+              .catch(() => toast('Could not open your calendar app'));
+          }),
+        }]
+      : []),
+    { icon: 'image-edit-outline', label: trip.cover_uri ? 'Change cover photo' : 'Add cover photo', onPress: closeMenuThen(() => void changeCover()) },
+    ...(canEdit
+      ? [trip.status === 'completed'
+          ? { icon: 'restore', label: 'Reopen journey', hint: 'Add more moments', onPress: closeMenuThen(() => markComplete(false)) }
+          : { icon: 'flag-checkered', label: trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete', onPress: closeMenuThen(() => markComplete(true)) }]
+      : []),
+  ];
+  const menuEnd: SheetAction = role === 'owner'
+    ? { icon: 'delete-outline', label: 'Delete journey', danger: true, onPress: closeMenuThen(remove) }
+    : { icon: 'exit-run', label: 'Leave journey', danger: true, onPress: closeMenuThen(leave) };
+
   const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };
 
   return (
@@ -318,17 +364,7 @@ export default function TripDetailScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name={tripTypeIcon(trip.trip_type)} size={16} color="#ffffffcc" />
               <Text style={{ color: '#ffffffcc', fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>
-                {trip.status === 'completed'
-                  ? 'COMPLETED'
-                  : isCollectionJourney(trip) && phase !== 'past'
-                    ? 'COLLECTION'
-                  : phase === 'upcoming' && until != null
-                    ? `IN ${until} DAY${until === 1 ? '' : 'S'}`
-                    : phase === 'ongoing'
-                      ? 'ON THE ROAD'
-                      : phase === 'past'
-                        ? 'PAST'
-                        : 'PLANNING'}
+                {statusLabel.toUpperCase()}
               </Text>
             </View>
             <Text variant="headlineSmall" style={{ color: '#fff', fontWeight: '900', marginTop: 6 }} numberOfLines={2}>
@@ -356,49 +392,7 @@ export default function TripDetailScreen() {
               onPress={() => setTab('crew')}
             />
           )}
-          <Menu
-            visible={menu}
-            onDismiss={() => setMenu(false)}
-            anchor={<CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />}
-          >
-            {canEdit ? (
-              <Menu.Item leadingIcon="pencil-outline" title="Edit journey" onPress={() => { setMenu(false); router.push(`/trip/edit/${trip.id}`); }} />
-            ) : null}
-            <Menu.Item leadingIcon={pinned ? 'pin-off-outline' : 'pin-outline'} title={pinned ? 'Unpin' : 'Pin to the top'} onPress={() => { setMenu(false); void togglePin(); }} />
-            <Menu.Item leadingIcon="image-edit-outline" title={trip.cover_uri ? 'Change cover photo' : 'Add cover photo'} onPress={() => { setMenu(false); void changeCover(); }} />
-            <Menu.Item leadingIcon="share-variant-outline" title="Share…" onPress={() => { setMenu(false); setShareOpen(true); }} />
-            {/* Only for a journey still to come: a past one has no use in the calendar. */}
-            {!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios') ? (
-              <Menu.Item
-                leadingIcon="calendar-plus"
-                title="Add to calendar"
-                onPress={() => {
-                  setMenu(false);
-                  addTripToCalendar(trip)
-                    .then(opened => { if (!opened) toast('Calendar access is off. Turn it on in Settings → Wayfare to add journeys.'); })
-                    .catch(() => toast('Could not open your calendar app'));
-                }}
-              />
-            ) : null}
-            {tracked ? (
-              <Menu.Item leadingIcon="creation-outline" title="Journey wrapped" onPress={() => { setMenu(false); router.push(`/trip/wrapped/${trip.id}` as never); }} />
-            ) : null}
-            {canEdit ? (
-              <Menu.Item
-                leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}
-                title={trip.status === 'completed' ? 'Reopen journey' : trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete'}
-                onPress={() => {
-                  setMenu(false);
-                  markComplete(trip.status !== 'completed');
-                }}
-              />
-            ) : null}
-            {role === 'owner' ? (
-              <Menu.Item leadingIcon="delete-outline" title="Delete journey" onPress={() => { setMenu(false); remove(); }} />
-            ) : (
-              <Menu.Item leadingIcon="exit-run" title="Leave journey" onPress={() => { setMenu(false); leave(); }} />
-            )}
-          </Menu>
+          <CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />
           </View>
         </View>
         {stats ? (
@@ -527,6 +521,49 @@ export default function TripDetailScreen() {
           {SOCIAL_ENABLED ? <CrewTab trip={trip} onChanged={load} /> : null}
         </>
       ) : null}
+      <Sheet visible={menu} onDismiss={() => setMenu(false)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          {coverUri ? (
+            <ExpoImage source={{ uri: coverUri }} style={{ width: 48, height: 48, borderRadius: 14 }} contentFit="cover" />
+          ) : (
+            <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: colors.heroStart, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={tripTypeIcon(trip.trip_type)} size={22} color="#ffffff" />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: '800' }} numberOfLines={1} accessibilityRole="header">{trip.title}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
+              {[statusLabel, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
+          {menuTiles.map(t => (
+            <Pressable
+              key={t.label}
+              onPress={t.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={t.label === 'Pin' ? 'Pin to the top' : t.label}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 72,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: colors.primaryContainer,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Icon name={t.icon} size={22} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <SheetActions actions={menuRows} />
+        <View style={{ height: 1, backgroundColor: colors.outlineVariant, marginVertical: 6 }} />
+        <SheetActions actions={[menuEnd]} />
+      </Sheet>
       <Sheet visible={shareOpen} onDismiss={() => setShareOpen(false)} title="Share this journey">
         <SheetActions actions={shareActions} />
       </Sheet>
