@@ -36,14 +36,14 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 - takeScreenshot: 22-expense-add
 - tapOn: "Add ₹450"
 - extendedWaitUntil:
-    visible: "T.*the fort"
+    visible: "T.*fort"
     timeout: 10000
 # The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
 - waitForAnimationToEnd:
     timeout: 5000
 # Tap the expense: the same panel, filled in, to change it.
 - tapOn:
-    text: "T.*the fort"
+    text: "T.*fort"
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Edit expense"
@@ -62,7 +62,7 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
-    text: "T.*the fort"
+    text: "T.*fort"
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Delete expense"
@@ -70,5 +70,5 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 - tapOn: "Delete expense"
 - tapOn: "Delete"
 - extendedWaitUntil:
-    notVisible: "T.*the fort"
+    notVisible: "T.*fort"
     timeout: 10000
