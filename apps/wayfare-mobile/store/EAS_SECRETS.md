@@ -44,7 +44,7 @@ community features switched off — and placeholder values from the docs are tre
 
 - **iOS:** when `eas build` sets up credentials it offers to create an Apple Push Notifications key — accept.
 - **Android (FCM V1):**
-  1. Create a Firebase project and add an Android app with package `com.wayfare.app`.
+  1. Create a Firebase project and add an Android app with package `app.ariyoo.wayfare`.
   2. Download `google-services.json` and save it as `apps/wayfare-mobile/google-services.json`
      (it only holds public identifiers and may be committed; `app.config.ts` picks it up
      automatically). Alternatively upload it as an EAS *file* variable named `GOOGLE_SERVICES_JSON`.

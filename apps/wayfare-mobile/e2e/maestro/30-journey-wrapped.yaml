@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: A journey with a recorded route has its own wrapped story
 ---
 # 30a started a Precise route and device-checks.sh let the emulator's GPS walk for a while: stop it,

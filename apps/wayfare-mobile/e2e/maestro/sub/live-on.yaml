@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Start live location from Safety
 ---
 - openLink: "wayfare://safety"

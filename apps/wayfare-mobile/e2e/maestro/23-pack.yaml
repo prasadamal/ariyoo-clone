@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Pack - tick, add with Enter, remove, unpack all
 ---
 - runFlow: sub/open-test-trip.yaml

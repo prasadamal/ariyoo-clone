@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Back up, then sign out and keep the journals on the phone
 ---
 - launchApp:

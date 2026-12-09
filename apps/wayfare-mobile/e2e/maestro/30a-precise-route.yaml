@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Record a short route in Precise mode, so the journey counts as tracked
 ---
 # Battery saver asks for a point about once a minute from any source; the emulator only feeds its

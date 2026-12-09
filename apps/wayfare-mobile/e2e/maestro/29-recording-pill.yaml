@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: The recording pill on Journeys opens that journey's Route tab
 ---
 # Route recording is on (14-route-and-live-on). No restart: that is checked separately.

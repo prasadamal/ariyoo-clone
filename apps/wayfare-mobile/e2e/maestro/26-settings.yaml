@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Settings - open it, switch to dark and back
 ---
 - launchApp:
@@ -21,7 +21,7 @@ name: Settings - open it, switch to dark and back
     timeout: 20000
 - takeScreenshot: 26-settings-gallery
 - scrollUntilVisible:
-    element: "Wayfare .* · com.wayfare.app"
+    element: "Wayfare .* · app.ariyoo.wayfare"
     direction: DOWN
     timeout: 20000
 - takeScreenshot: 26-settings-bottom

@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Sign in with email (EMAIL, PASS)
 ---
 # Starts on the sign-in screen (after a sign-out). The screen shows Google only; the email form opens

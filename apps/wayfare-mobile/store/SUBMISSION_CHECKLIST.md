@@ -1,6 +1,6 @@
 # Wayfare 0.9 — Google Play submission (closed test first)
 
-Package **`com.wayfare.app`** · version **0.9.0** · developer name **Ariyoo** · contact
+Package **`app.ariyoo.wayfare`** · version **0.9.0** · developer name **Ariyoo** · contact
 **support@ariyoo.app** · website **https://ariyoo.app/wayfare/**
 
 A personal Play developer account must run a **closed test with at least 12 testers for 14 days in a
@@ -22,7 +22,7 @@ row** before it can apply for production. So: closed test now, production after 
 ## Steps
 
 ### 1. Check the package name is free (2 minutes)
-Open `https://play.google.com/store/apps/details?id=com.wayfare.app`. "We're sorry, the requested URL was
+Open `https://play.google.com/store/apps/details?id=app.ariyoo.wayfare`. "We're sorry, the requested URL was
 not found" means it is free. If an app is there, stop and tell us: the name must change before the
 first upload, because it can never change afterwards.
 

@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Scroll the Route tab down to its record button
 ---
 # The map and the elevation chart take drags, so swipe along the left edge of the screen.

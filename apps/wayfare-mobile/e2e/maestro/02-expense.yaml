@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Add expense with the keyboard up
 ---
 # Starts fresh from home (the app keeps the guest journey from flow 1).

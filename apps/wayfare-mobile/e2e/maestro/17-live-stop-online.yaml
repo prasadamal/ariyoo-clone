@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Stop live location online
 ---
 # No restart: that would stop the location service this check is about.

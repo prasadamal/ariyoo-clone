@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Sign up (a throwaway account made for this run; deleted at the end)
 ---
 # CI_NAME, CI_USER, CI_EMAIL and CI_PASS come from device-checks.sh, made fresh each run.

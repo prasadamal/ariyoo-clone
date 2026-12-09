@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Sign up account B from the sign-in screen (no app reset)
 ---
 - extendedWaitUntil:

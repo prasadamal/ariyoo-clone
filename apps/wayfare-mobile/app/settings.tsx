@@ -409,7 +409,7 @@ export default function SettingsScreen() {
       ) : null}
 
       <FromAriyoo style={{ marginTop: 24 }} />
-      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {RUNNING_VERSION} · com.wayfare.app</Text>
+      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {RUNNING_VERSION} · app.ariyoo.wayfare</Text>
 
       <Portal>
         <Dialog visible={deleteOpen} onDismiss={() => !deleting && setDeleteOpen(false)}>

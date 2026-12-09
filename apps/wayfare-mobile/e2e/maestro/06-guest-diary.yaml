@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Without an account, journeys still work and stay on the phone
 ---
 # Runs after the account is deleted: the app is back at the sign-in screen.

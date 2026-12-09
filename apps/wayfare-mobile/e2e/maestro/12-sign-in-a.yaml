@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Account A signs back in - its journeys are there, no conflict
 ---
 - runFlow:

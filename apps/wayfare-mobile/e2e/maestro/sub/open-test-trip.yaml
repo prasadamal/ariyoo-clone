@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Open the run's journey from a fresh start
 ---
 - launchApp:

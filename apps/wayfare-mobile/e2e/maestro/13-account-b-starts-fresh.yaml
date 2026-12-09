@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Account B chooses Start fresh - A's journeys leave the phone, B starts empty
 ---
 - runFlow:

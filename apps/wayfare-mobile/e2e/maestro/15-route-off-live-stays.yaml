@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Stop route recording only - live location keeps going
 ---
 - runFlow: sub/to-trip-route.yaml

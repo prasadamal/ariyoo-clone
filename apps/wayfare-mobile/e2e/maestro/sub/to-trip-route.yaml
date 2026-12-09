@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: Open the first journey's Route tab without restarting the app
 ---
 # Restarting the app (stopApp) would also stop its location service, which is what is being

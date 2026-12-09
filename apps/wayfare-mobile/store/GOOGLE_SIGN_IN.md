@@ -17,7 +17,7 @@ can live in the repository.
 
 Google only answers apps whose signing key it knows. In the **same Google Cloud project**:
 APIs & Services → Credentials → **Create credentials → OAuth client ID → Android**.
-Package name `com.wayfare.app`, then one SHA-1 fingerprint. Create **one Android client per key**:
+Package name `app.ariyoo.wayfare`, then one SHA-1 fingerprint. Create **one Android client per key**:
 
 | Key | Where to find its SHA-1 |
 | --- | --- |

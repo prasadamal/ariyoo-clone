@@ -1,4 +1,4 @@
-appId: com.wayfare.app
+appId: app.ariyoo.wayfare
 name: The shared photos are in the journey
 ---
 - runFlow: sub/open-test-trip.yaml
