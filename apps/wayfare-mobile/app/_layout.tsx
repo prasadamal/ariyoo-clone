@@ -25,8 +25,10 @@ import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
-import { tidyMediaFilesSoon } from '../src/lib/localDb';
+import { countNotBackedUp, tidyMediaFilesSoon } from '../src/lib/localDb';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
+import { startFreshWarning } from '../src/lib/startFreshWarning';
+import { ask } from '../src/features/sync/useCloudBackup';
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
@@ -112,7 +114,14 @@ function OwnerConflictDialog() {
     lock.current = true;
     setBusy(true);
     setError(null);
-    try { await resolveOwnerConflict(choice); }
+    try {
+      // Cloud backup is a choice now: the other account's journals may exist only on this phone.
+      if (choice === 'wipe') {
+        const warning = startFreshWarning(await countNotBackedUp().catch(() => ({ trips: 0, moments: 0, changes: 1 })));
+        if (warning && !(await ask('Delete journals that were never backed up?', warning, 'Delete them', 'Cancel'))) return;
+      }
+      await resolveOwnerConflict(choice);
+    }
     catch { setError('Could not complete this action. Your journals have not been assigned to this account. Retry.'); }
     finally { lock.current = false; setBusy(false); }
   };
