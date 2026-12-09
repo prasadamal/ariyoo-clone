@@ -12,6 +12,21 @@ Ariyoo (the public developer name in Play Console; Play still verifies the accou
 
 (23 characters. "Wayfare: Offline Travel Journal" is 31 and too long.)
 
+Other names that fit (characters in brackets). Play rejects names with "best", "#1", "free",
+emoji or all capitals, and names that promise what the app doesn't do, so "Your Travel Guide"
+is out: Wayfare is a journal, not a guide.
+- Wayfare: Offline Travel Diary (29)
+- Wayfare: Trip Journal & Diary (29)
+- Wayfare: Trip Diary & Planner (29)
+- Wayfare: Trek & Travel Journal (30)
+- Wayfare: Your Travel Story (26)
+- Wayfare: Journal Every Journey (30)
+- Wayfare: Road Trip Journal (26)
+- Wayfare: Private Travel Log (27)
+- Wayfare: Travel Memories (24)
+
+The name under the icon on the phone stays "Wayfare" (`app.config.ts`); only the store title is longer.
+
 ## Short description (80 characters max)
 A private travel journal that works offline: moments, photos, plans and costs.
 
