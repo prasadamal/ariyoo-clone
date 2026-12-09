@@ -54,5 +54,11 @@ if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "WayfarePrivacy"; then
 else
   echo "  module in the app: FAIL (modules/wayfare-privacy was not linked)"
 fi
+echo "-- Native UI module (expo-router loads @expo/ui on Android when it is installed)"
+if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "ExpoUI"; then
+  echo "  module in the app: PASS"
+else
+  echo "  module in the app: FAIL (@expo/ui is installed but not linked on Android: the app crashes at start)"
+fi
 echo "-- Size by part"
 unzip -l "$APK" | awk 'NR>3 {split($4,p,"/"); s[p[1]]+=$1} END {for (k in s) if (s[k] > 500000) printf "  %-28s %6.1f MB\n", k, s[k]/1048576}' | sort -k2 -nr

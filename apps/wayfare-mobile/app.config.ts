@@ -240,7 +240,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ],
       // iPhone: the journey widget (Home Screen and Lock Screen) and the Live Activity on the Lock Screen
       // and in the Dynamic Island while a route records or a live link is on (src/ios/). Android's
-      // widgets are the next plugin; package.json keeps this module and @expo/ui out of Android builds.
+      // widgets are the next plugin; package.json keeps this module out of Android builds (@expo/ui stays: expo-router loads it on Android).
       [
         'expo-widgets',
         {
