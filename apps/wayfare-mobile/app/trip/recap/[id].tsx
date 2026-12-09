@@ -31,7 +31,7 @@ const LOGO = require('../../../assets/logo-mark.png');
 
 /**
  * A journey as a story-shaped picture (9:16, the shape Instagram, WhatsApp and Snapchat stories use),
- * so nothing gets cropped: the cover blurred behind, a card with the journey in numbers in front.
+ * so nothing gets cropped: the cover photo fills the whole picture, the journey in numbers over it.
  * Money is never on it. With the link switched on, the journey's trip link goes with the picture as
  * its caption (and is copied, for Instagram, which drops captions on stories).
  */
@@ -147,41 +147,43 @@ export default function TripRecapScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ padding: 16, alignItems: 'center', flexGrow: 1 }}>
-        {/* The picture that gets shared, story-shaped (9:16). */}
-        <View
-          ref={frame}
-          collapsable={false}
-          style={{ width: W, height: (W * 16) / 9, borderRadius: 22 * s, overflow: 'hidden', backgroundColor: '#1b1218', justifyContent: 'center', alignItems: 'center' }}
-        >
-          <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={28} />
-          <LinearGradient colors={['rgba(20,10,20,0.25)', 'rgba(20,10,20,0.7)']} style={StyleSheet.absoluteFill} />
-          <View style={{ width: W - 48 * s, borderRadius: 24 * s, overflow: 'hidden', backgroundColor: '#ffffff' }}>
-            <View style={{ height: 250 * s }}>
-              <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />
-              <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.62)']} style={StyleSheet.absoluteFill} />
-              <View style={{ position: 'absolute', left: 18 * s, right: 18 * s, bottom: 16 * s }}>
-                <Text style={{ color: '#fff', fontSize: 30 * s, lineHeight: 34 * s, fontWeight: '900' }} numberOfLines={2}>
-                  {trip.title}
-                </Text>
-                {place ? <Text style={{ color: '#ffffffe0', fontSize: 13 * s, marginTop: 3 * s }} numberOfLines={1}>{place}</Text> : null}
+        {/* The picture that gets shared: story-shaped (9:16) and full-bleed, so in an Instagram or
+            WhatsApp story it fills the whole screen. The rounded corners are only on the preview
+            (the outer view); the captured picture itself is square-cornered. */}
+        <View style={{ width: W, height: (W * 16) / 9, borderRadius: 22 * s, overflow: 'hidden' }}>
+          <View ref={frame} collapsable={false} style={{ width: W, height: (W * 16) / 9, backgroundColor: '#1b1218' }}>
+            <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />
+            {/* Dark fades top and bottom keep the white words readable on any photo. */}
+            <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130 * s }} />
+            <LinearGradient
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.88)']}
+              locations={[0, 0.35, 1]}
+              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%' }}
+            />
+            <View style={{ position: 'absolute', top: 26 * s, left: 24 * s, flexDirection: 'row', alignItems: 'center', gap: 7 * s }}>
+              <Image source={LOGO} style={{ width: 30 * s, height: 17 * s }} tintColor="#ffffff" contentFit="contain" />
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 * s }}>Wayfare</Text>
+            </View>
+            <View style={{ position: 'absolute', left: 24 * s, right: 24 * s, bottom: 30 * s }}>
+              {place ? <Text style={{ color: '#ffffffd9', fontSize: 14 * s, marginBottom: 6 * s }} numberOfLines={1}>{place}</Text> : null}
+              <Text style={{ color: '#fff', fontSize: 42 * s, lineHeight: 45 * s, fontWeight: '900', letterSpacing: -0.5 * s }} numberOfLines={3}>
+                {trip.title}
+              </Text>
+              <View style={{ height: 1, backgroundColor: '#ffffff40', marginTop: 20 * s, marginBottom: 16 * s }} />
+              <View style={{ flexDirection: 'row' }}>
+                {facts.map(f => (
+                  <View key={f.label} style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 28 * s, fontWeight: '900', color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>
+                      {f.value}
+                    </Text>
+                    <Text style={{ fontSize: 12 * s, color: '#ffffffcc' }} numberOfLines={1}>{f.label}</Text>
+                  </View>
+                ))}
               </View>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 18 * s, paddingHorizontal: 8 * s }}>
-              {facts.map(f => (
-                <View key={f.label} style={{ alignItems: 'center', flex: 1 }}>
-                  <Text style={{ fontSize: 24 * s, fontWeight: '900', color: '#3f0263' }} numberOfLines={1} adjustsFontSizeToFit>
-                    {f.value}
-                  </Text>
-                  <Text style={{ fontSize: 11 * s, color: '#6b5a78' }}>{f.label}</Text>
-                </View>
-              ))}
-            </View>
-            {stats.topMood ? (
-              <Text style={{ textAlign: 'center', color: '#6b5a78', fontSize: 12 * s, marginTop: -6 * s, marginBottom: 6 * s }}>Mood of the trip: {stats.topMood}</Text>
-            ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 * s, paddingBottom: 16 * s, paddingTop: 4 * s }}>
-              <Image source={LOGO} style={{ width: 30 * s, height: 17 * s }} contentFit="contain" />
-              <Text style={{ color: '#6a01a3', fontWeight: '800', fontSize: 13 * s }}>Journaled on Wayfare</Text>
+              {stats.topMood ? (
+                <Text style={{ color: '#ffffffd9', fontSize: 13 * s, marginTop: 14 * s }}>Mood of the trip: {stats.topMood}</Text>
+              ) : null}
+              <Text style={{ color: '#ffffffb3', fontSize: 12 * s, marginTop: 18 * s }}>Journaled on Wayfare</Text>
             </View>
           </View>
         </View>
