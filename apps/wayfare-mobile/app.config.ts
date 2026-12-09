@@ -66,7 +66,11 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     ios: {
       bundleIdentifier: BUNDLE_ID,
       buildNumber: '4',
-      supportsTablet: true,
+      // iPhone only for the first release: iPad would need its own screenshots, layouts and review.
+      // (iPads can still run the iPhone app.)
+      supportsTablet: false,
+      // "Continue with Apple" (src/lib/appleSignIn.ts): required beside Google sign-in (guideline 4.8).
+      usesAppleSignIn: true,
       config: {
         usesNonExemptEncryption: false,
       },
@@ -199,6 +203,15 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           enableBackgroundPlayback: false,
         },
       ],
+      // "Add to calendar" shows the phone's own new-event form. iOS 17+ needs no access for that;
+      // iOS 16 asks once. Wayfare never reads calendars or reminders; iOS needs the strings anyway.
+      [
+        'expo-calendar',
+        {
+          calendarPermission: 'Wayfare adds a journey to your calendar when you tap "Add to calendar". It never reads your events.',
+          remindersPermission: 'Wayfare never reads or changes your reminders.',
+        },
+      ],
       ['expo-local-authentication', { faceIDPermission: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.' }],
       // Video clips in moments (kept on this phone only).
       'expo-video',
@@ -223,6 +236,28 @@ export default ({ config }: ConfigContext): ExpoConfig =>
             shortcut_record: { foregroundImage: './assets/shortcuts/record.png', backgroundColor: BRAND },
             shortcut_notes: { foregroundImage: './assets/shortcuts/notes.png', backgroundColor: BRAND },
           },
+        },
+      ],
+      // iPhone: the journey widget (Home Screen and Lock Screen) and the Live Activity on the Lock Screen
+      // and in the Dynamic Island while a route records or a live link is on (src/ios/). Android's
+      // widgets are the next plugin; package.json keeps this module and @expo/ui out of Android builds.
+      [
+        'expo-widgets',
+        {
+          bundleIdentifier: `${BUNDLE_ID}.widgets`,
+          groupIdentifier: `group.${BUNDLE_ID}`,
+          widgets: [
+            {
+              name: 'WayfareTrip',
+              displayName: 'Wayfare journey',
+              description: "The journey you're on, or the countdown to the next",
+              ios: {
+                supportedFamilies: ['systemSmall', 'systemMedium', 'accessoryRectangular', 'accessoryInline'],
+                initialLayout: './src/ios/TripWidget.tsx',
+              },
+              android: null,
+            },
+          ],
         },
       ],
       // Home-screen widgets (Android): the journey you're on or the countdown; four quick buttons.

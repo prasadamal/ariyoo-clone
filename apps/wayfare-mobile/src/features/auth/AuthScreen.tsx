@@ -5,12 +5,14 @@ import { Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, SegmentedButtons, Text } from 'react-native-paper';
 import { PRIVACY_URL, TERMS_URL } from '../../config';
 import { useAuth } from '../../context/AuthContext';
+import { appleSignInSupported, signInWithApple } from '../../lib/appleSignIn';
 import { signInWithGoogle } from '../../lib/googleSignIn';
 import { useGuestBackupNotice } from '../../lib/guestJournal';
 import { capitalizeWords, suggestUsername } from '../../lib/names';
 import { normalizeUsername, usernameAvailable } from '../../social/profiles';
 import { useAppTheme } from '../../theme';
 import { EmptyState } from '../../ui/EmptyState';
+import { AppleButton } from '../../ui/AppleButton';
 import { GoogleButton } from '../../ui/GoogleButton';
 import { Icon } from '../../ui/Icon';
 import { Notice } from '../../ui/Notice';
@@ -44,6 +46,10 @@ export function AuthScreen({ initial }: { initial: Mode }) {
   const useEmail = emailParam === '1';
   const [mode, setMode] = useState<Mode>(initial);
   const [googleBusy, setGoogleBusy] = useState(false);
+  // iPhone: "Continue with Apple" sits above Google (App Store guideline 4.8). One sign-in at a time.
+  const [appleShown, setAppleShown] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+  const signingIn = useRef(false);
   const [error, setError] = useState('');
 
   // Email form
@@ -92,7 +98,17 @@ export function AuthScreen({ initial }: { initial: Mode }) {
     };
   }, [username, mode]);
 
+  useEffect(() => {
+    let current = true;
+    appleSignInSupported().then(ok => current && setAppleShown(ok), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
+
   const google = async () => {
+    if (signingIn.current) return;
+    signingIn.current = true;
     setGoogleBusy(true);
     setError('');
     try {
@@ -100,7 +116,23 @@ export function AuthScreen({ initial }: { initial: Mode }) {
     } catch (e: unknown) {
       setError(userMessage(e, 'Google sign-in did not finish. Try again.'));
     } finally {
+      signingIn.current = false;
       setGoogleBusy(false);
+    }
+  };
+
+  const apple = async () => {
+    if (signingIn.current) return;
+    signingIn.current = true;
+    setAppleBusy(true);
+    setError('');
+    try {
+      await signInWithApple();
+    } catch (e: unknown) {
+      setError(userMessage(e, 'Apple sign-in did not finish. Try again.'));
+    } finally {
+      signingIn.current = false;
+      setAppleBusy(false);
     }
   };
 
@@ -311,9 +343,10 @@ export function AuthScreen({ initial }: { initial: Mode }) {
       {/* Bottom: the ways in, all the same width, evenly spaced. */}
       <View style={{ gap: 12, marginTop: useEmail ? 32 : 8 }}>
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
+        {appleShown ? <AppleButton onPress={apple} busy={appleBusy} /> : null}
         <GoogleButton onPress={google} busy={googleBusy} />
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
-          New or returning, it's the same button. By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
+          {appleShown ? 'New or returning, use the same button each time.' : "New or returning, it's the same button."} By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
         </Text>
         {forJourney ? null : (
           <Button mode="outlined" onPress={continueAsGuest} icon="cellphone" textColor={colors.onSurface} style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>

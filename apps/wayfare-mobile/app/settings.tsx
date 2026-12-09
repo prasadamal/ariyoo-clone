@@ -20,6 +20,7 @@ import { backupLabel, backupState, signOutMessage } from '../src/lib/backupStatu
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner } from '../src/lib/sync';
 import { deleteMyAccount, updateMyProfile } from '../src/social/profiles';
+import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Notice } from '../src/ui/Notice';
@@ -190,6 +191,11 @@ export default function SettingsScreen() {
   const deleteAccount = async () => {
     setDeleting(true);
     try {
+      // iPhone, Sign in with Apple: Apple confirms once so Wayfare's Apple sign-in is revoked too.
+      if ((await revokeAppleBeforeDelete(user?.app_metadata?.providers)) === 'cancelled') {
+        Alert.alert('Account not deleted', 'Confirm with Apple to delete your account. Nothing was deleted.');
+        return;
+      }
       await forgetPushToken();
       await stopDeviceActivity();
       await deleteMyAccount();

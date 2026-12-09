@@ -35,14 +35,18 @@ export async function savePick(widgetId: number, tripId: string | null) {
   await FileSystem.writeAsStringAsync(PICKS, JSON.stringify(picks));
 }
 
-/** Saves the journeys for the widgets and redraws any on the home screen (Android only). */
+/** Saves the journeys for the widgets and redraws any on the home screen (Android and iPhone). */
 export async function refreshWidgets(trips: WidgetTrip[], pins: string[]) {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
   const snap: WidgetSnapshot = {
     trips: trips.map(t => ({ id: t.id, title: t.title, status: t.status, starts_on: t.starts_on, ends_on: t.ends_on, updated_at: t.updated_at ?? null })),
     pins,
     savedAt: new Date().toISOString(),
   };
+  if (Platform.OS === 'ios') {
+    const { updateIosWidgets } = await import('../lib/iosWidgets');
+    return updateIosWidgets(snap);
+  }
   await FileSystem.writeAsStringAsync(SNAPSHOT, JSON.stringify(snap));
   const { redrawWidgets } = await import('./redraw');
   await redrawWidgets();
@@ -50,6 +54,10 @@ export async function refreshWidgets(trips: WidgetTrip[], pins: string[]) {
 
 /** Signing out or wiping the phone: the widgets forget your journeys. */
 export async function clearWidgets() {
+  if (Platform.OS === 'ios') {
+    const { updateIosWidgets } = await import('../lib/iosWidgets');
+    return updateIosWidgets(null);
+  }
   if (Platform.OS !== 'android') return;
   await FileSystem.writeAsStringAsync(SNAPSHOT, JSON.stringify(EMPTY_SNAPSHOT)).catch(() => undefined);
   await FileSystem.deleteAsync(PICKS, { idempotent: true }).catch(() => undefined);

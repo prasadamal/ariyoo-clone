@@ -39,3 +39,25 @@ export function quickTarget<T extends DatedTrip>(
       return '/(tabs)';
   }
 }
+
+export type AppShortcut = { id: string; title: string; icon: string; params: { href: string } };
+
+/**
+ * Long-press the app icon: New moment, Start a journey, Voice note, Notes/Packing. Android uses the
+ * shortcut images from app.config.ts; iPhone uses Apple's built-in symbols. None elsewhere.
+ */
+export function appShortcuts(os: string, notesEnabled: boolean): AppShortcut[] {
+  if (os !== 'android' && os !== 'ios') return [];
+  const ios = os === 'ios';
+  return [
+    { id: 'moment', title: 'New moment', icon: ios ? 'symbol:square.and.pencil' : 'shortcut_moment', params: { href: '/quick/moment' } },
+    { id: 'journey', title: 'Start a journey', icon: ios ? 'symbol:map' : 'shortcut_journey', params: { href: '/quick/journey' } },
+    { id: 'record', title: 'Record a voice note', icon: ios ? 'symbol:mic' : 'shortcut_record', params: { href: '/quick/record' } },
+    {
+      id: 'notes',
+      title: notesEnabled ? 'Trip notes' : 'Packing list',
+      icon: ios ? (notesEnabled ? 'symbol:note.text' : 'symbol:checklist') : 'shortcut_notes',
+      params: { href: '/quick/notes' },
+    },
+  ];
+}

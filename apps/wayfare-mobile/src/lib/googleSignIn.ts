@@ -20,15 +20,20 @@ export function googleRedirectUrl() {
  * answering) is not "switched off": that throws, so the person is told to check their connection.
  */
 export async function googleSignInAvailable(): Promise<boolean> {
+  return signInProviderAvailable('google');
+}
+
+/** Whether this Wayfare server has a sign-in provider switched on (Google, Apple). Throws offline. */
+export async function signInProviderAvailable(provider: 'google' | 'apple'): Promise<boolean> {
   if (!supabaseUrl) return false;
-  let body: { external?: { google?: boolean } } | null;
+  let body: { external?: Record<string, boolean | undefined> } | null;
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } });
     body = await res.json();
   } catch {
     throw new Error('Network request failed');
   }
-  return body?.external?.google === true;
+  return body?.external?.[provider] === true;
 }
 
 /** Turns what Google/Supabase put on the return link into a signed-in session. */

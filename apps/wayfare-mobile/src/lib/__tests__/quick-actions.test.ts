@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quickTarget } from '../quickActions';
+import { appShortcuts, QUICK_ACTIONS, quickTarget } from '../quickActions';
 
 const today = new Date('2026-11-28T10:00:00');
 const t = (id: string, starts_on: string | null, ends_on: string | null, status = 'active') => ({ id, title: id, status, starts_on, ends_on, updated_at: '2026-11-01' });
@@ -24,4 +24,16 @@ test('with no journey on the road, a moment goes to the diary; guests sign up to
   assert.equal(quickTarget('journey', [], { today, canStartJourney: false }), '/register?reason=journey');
   assert.equal(quickTarget('journey', [], { today, canStartJourney: true }), '/trip/new');
   assert.equal(quickTarget('nonsense', [], { today, canStartJourney: true }), '/(tabs)');
+});
+
+test('app-icon shortcuts: the same four on Android and iPhone, with each platform’s icons; none on web', () => {
+  const android = appShortcuts('android', false);
+  const ios = appShortcuts('ios', false);
+  assert.deepEqual(android.map(a => a.params.href), ios.map(a => a.params.href));
+  assert.deepEqual(android.map(a => a.icon), ['shortcut_moment', 'shortcut_journey', 'shortcut_record', 'shortcut_notes']);
+  assert.ok(ios.every(a => a.icon.startsWith('symbol:')));
+  assert.equal(ios[3].title, 'Packing list');
+  assert.equal(appShortcuts('ios', true)[3].title, 'Trip notes');
+  assert.deepEqual(appShortcuts('web', false), []);
+  for (const a of ios) assert.ok(QUICK_ACTIONS.includes(a.params.href.replace('/quick/', '') as never));
 });

@@ -97,7 +97,7 @@ export default function JourneysTab() {
     shown.current = count;
     setPins(pinned);
     setAll(list);
-    // Home-screen widgets read a small copy of the journeys (Android).
+    // Home-screen widgets read a small copy of the journeys (Android; iPhone gets a week of entries).
     void refreshWidgets(list, pinned).catch(() => undefined);
     // Packing nudges follow packing and date changes; re-planned at most every 10 minutes.
     if (Date.now() - nudgedAt.current > 10 * 60 * 1000) {

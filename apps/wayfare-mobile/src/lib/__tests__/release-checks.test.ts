@@ -10,7 +10,7 @@ const ready: ReleaseInputs = {
     EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_real',
     EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: '123456789012-abcdef0123456789abcdef0123456789.apps.googleusercontent.com',
   },
-  eas: { submit: { production: { ios: { appleId: 'owner@icloud.test', ascAppId: '6700000000', appleTeamId: 'ABCDE12345' } } } },
+  eas: { submit: { production: { ios: { ascAppId: '6700000000', appleTeamId: 'ABCDE12345' } } } },
   webConfig: webConfig('https://abcd1234.supabase.co', 'sb_publishable_real'),
   hasGoogleServices: true,
   easProjectId: '12345678-1234-1234-1234-123456789abc',
@@ -26,7 +26,7 @@ test('a fully configured release has nothing to report', () => {
 test('the repository as committed is not ready, and says why', () => {
   const committed: ReleaseInputs = {
     env: {},
-    eas: { submit: { production: { ios: { appleId: 'REPLACE_WITH_APPLE_ID_EMAIL', ascAppId: 'REPLACE_WITH_ASC_APP_ID', appleTeamId: 'REPLACE_WITH_TEAM_ID' } } } },
+    eas: { submit: { production: { ios: { ascAppId: 'REPLACE_WITH_ASC_APP_ID', appleTeamId: 'REPLACE_WITH_TEAM_ID' } } } },
     webConfig: webConfig('https://YOUR_PROJECT.supabase.co', 'YOUR_ANON_KEY'),
     hasGoogleServices: false,
     easProjectId: '',
