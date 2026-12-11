@@ -1,4 +1,3 @@
-import { NOTES_ENABLED } from '../src/lib/features';
 import { useShareIntentContext } from 'expo-share-intent';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -96,7 +95,7 @@ export default function SharedIntoWayfare() {
   );
 
   const trip = trips.find(t => t.id === tripId) ?? null;
-  const noteAllowed = NOTES_ENABLED && !!trip && trip.trip_type !== 'everyday' && canEditTrip(trip);
+  const noteAllowed = !!trip && trip.trip_type !== 'everyday' && canEditTrip(trip);
   const mode = kind === 'note' && !noteAllowed ? 'moment' : kind;
   const nothing = !text.trim() && !media.length;
 
@@ -135,7 +134,7 @@ export default function SharedIntoWayfare() {
 
   return (
     <Screen>
-      <Text style={{ color: colors.muted, marginBottom: 14 }}>{NOTES_ENABLED ? 'Pick the journey, then keep it as a moment or a note.' : 'Pick the journey to save it to.'}</Text>
+      <Text style={{ color: colors.muted, marginBottom: 14 }}>Pick the journey, then keep it as a moment or a note.</Text>
 
       <Text style={{ fontWeight: '700', marginBottom: 8 }}>Journey</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
@@ -162,7 +161,7 @@ export default function SharedIntoWayfare() {
         })}
       </ScrollView>
 
-      {NOTES_ENABLED ? <SegmentedButtons
+      <SegmentedButtons
         style={{ marginTop: 16 }}
         value={mode}
         onValueChange={v => {
@@ -176,7 +175,7 @@ export default function SharedIntoWayfare() {
           { value: 'moment', label: 'Moment', icon: 'image-text' },
           { value: 'note', label: 'Note', icon: 'note-text-outline' },
         ]}
-      /> : null}
+      />
 
       {media.length && mode === 'moment' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 14 }}>

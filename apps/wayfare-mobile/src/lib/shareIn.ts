@@ -1,7 +1,8 @@
 import { uuid } from './id';
 import { getTrip, updateTrip, upsertEntry, upsertEntryMedia } from './localDb';
 import { persistJournalPhoto } from './media';
-import { appendNote, sharedMedia, type SharedIn } from './shareInRules';
+import { sharedMedia, type SharedIn } from './shareInRules';
+import { addSharedNote } from './tripNotes';
 import { persistVideo, videoProblem } from './video';
 
 /**
@@ -53,5 +54,5 @@ export async function saveSharedMoment(tripId: string, body: string, shared: Sha
 export async function saveSharedNote(tripId: string, note: string) {
   const trip = await getTrip(tripId);
   if (!trip) throw new Error('That journey is no longer on this phone.');
-  await updateTrip(tripId, { notes: appendNote(trip.notes, note) });
+  await updateTrip(tripId, { notes: addSharedNote(trip.notes, note) });
 }

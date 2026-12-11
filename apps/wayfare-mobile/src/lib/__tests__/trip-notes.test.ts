@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isPlaceNote, MAX_NOTES_TEXT, noteIcon, notesFit, parseNotes, serializeNotes } from '../tripNotes';
+import { addSharedNote, changeNote, isPlaceNote, MAX_NOTES_TEXT, noteIcon, notesFit, parseNotes as parseStored, serializeNotes, type TripNote } from '../tripNotes';
+
+/** Notes as read, without the stored text each keeps (checked on its own below). */
+const parseNotes = (raw: string | null | undefined): TripNote[] => parseStored(raw).map(({ raw: _raw, ...n }) => n);
 
 test('notes round-trip through the journey text', () => {
   const notes = [
@@ -49,4 +52,31 @@ test('icons and Open in Maps follow the title', () => {
   assert.equal(noteIcon(null), 'note-text-outline');
   assert.equal(isPlaceNote('Address'), true);
   assert.equal(isPlaceNote('Wi-Fi'), false);
+});
+
+test('editing one note leaves the others exactly as they were stored', () => {
+  const stored = 'Wifi:goa123\n\nhttps://booking.example/abc\n\nCheck: in after 2';
+  const notes = parseStored(stored);
+  const next = changeNote(notes, notes[1], { title: 'Booking', text: 'https://booking.example/abc' });
+  assert.equal(serializeNotes(next!), 'Wifi:goa123\n\nBooking: https://booking.example/abc\n\nCheck: in after 2');
+  // Unchanged notes round-trip byte for byte.
+  assert.equal(serializeNotes(notes), stored);
+});
+
+test('a note changed or deleted meanwhile is not overwritten', () => {
+  const before = parseStored('A: one\n\nB: two');
+  const now = parseStored('A: one, changed on the other phone\n\nB: two');
+  assert.equal(changeNote(now, before[0], { title: 'A', text: 'mine' }), null);
+  assert.deepEqual(changeNote(now, before[1], null)!.map(n => n.text), ['one, changed on the other phone']);
+  // A note added meanwhile stays when another note is edited.
+  const grown = parseStored('A: one\n\nC: new\n\nB: two');
+  assert.deepEqual(changeNote(grown, before[1], { title: 'B', text: 'three' })!.map(n => n.text), ['one', 'new', 'three']);
+});
+
+test('shared-in words become one note, and a full journey refuses instead of cutting them off', () => {
+  assert.equal(addSharedNote(null, ' Door code 4512 '), 'Door code 4512');
+  assert.equal(addSharedNote('Wifi: goa123\n', 'Line one\n\nLine two'), 'Wifi: goa123\n\nLine one\nLine two');
+  assert.equal(parseNotes(addSharedNote('Wifi: goa123', 'Line one\n\nLine two')).length, 2);
+  assert.throws(() => addSharedNote('x'.repeat(MAX_NOTES_TEXT - 3), 'too long'), /full/);
+  assert.throws(() => addSharedNote('Wifi: goa123', '   '), /no words/);
 });

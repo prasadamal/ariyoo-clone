@@ -54,12 +54,6 @@ export function shareTargets<T extends TripLike>(trips: T[], today = new Date(),
 }
 
 /** A shared note added under the journey's notes, with a blank line between notes. */
-export function appendNote(existing: string | null | undefined, note: string, maxLength = 20000): string {
-  const clean = note.trim();
-  const before = (existing ?? '').trimEnd();
-  const joined = before ? `${before}\n\n${clean}` : clean;
-  return joined.slice(0, maxLength);
-}
 
 /** Splits notes into plain text and web links (only http/https links are tappable). */
 export function linkParts(text: string): { text: string; url?: string }[] {

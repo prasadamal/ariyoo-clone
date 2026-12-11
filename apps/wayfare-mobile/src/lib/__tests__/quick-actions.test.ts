@@ -27,13 +27,12 @@ test('with no journey on the road, a moment goes to the diary; guests sign up to
 });
 
 test('app-icon shortcuts: the same four on Android and iPhone, with each platform’s icons; none on web', () => {
-  const android = appShortcuts('android', false);
-  const ios = appShortcuts('ios', false);
+  const android = appShortcuts('android');
+  const ios = appShortcuts('ios');
   assert.deepEqual(android.map(a => a.params.href), ios.map(a => a.params.href));
   assert.deepEqual(android.map(a => a.icon), ['shortcut_moment', 'shortcut_journey', 'shortcut_record', 'shortcut_notes']);
   assert.ok(ios.every(a => a.icon.startsWith('symbol:')));
-  assert.equal(ios[3].title, 'Packing list');
-  assert.equal(appShortcuts('ios', true)[3].title, 'Trip notes');
-  assert.deepEqual(appShortcuts('web', false), []);
+  assert.equal(ios[3].title, 'Trip notes');
+  assert.deepEqual(appShortcuts('web'), []);
   for (const a of ios) assert.ok(QUICK_ACTIONS.includes(a.params.href.replace('/quick/', '') as never));
 });

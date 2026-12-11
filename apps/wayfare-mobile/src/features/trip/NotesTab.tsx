@@ -1,12 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { canEditTrip } from '../../lib/crewRules';
-import { updateTrip, type LocalTrip } from '../../lib/localDb';
+import { getTrip, updateTrip, type LocalTrip } from '../../lib/localDb';
 import { openLink } from '../../lib/openLink';
 import { linkParts } from '../../lib/shareInRules';
-import { isPlaceNote, MAX_NOTE_TITLE, MAX_NOTES_TEXT, NOTE_KINDS, noteIcon, notesFit, parseNotes, serializeNotes, type TripNote } from '../../lib/tripNotes';
+import { changeNote, isPlaceNote, MAX_NOTE_TITLE, MAX_NOTES_TEXT, NOTE_KINDS, noteIcon, notesFit, parseNotes, serializeNotes, type TripNote } from '../../lib/tripNotes';
 import { userMessage } from '../../lib/userMessage';
 import { useToast } from '../../context/ToastContext';
 import { useAppTheme } from '../../theme';
@@ -33,11 +33,13 @@ export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
   const canEdit = canEditTrip(trip);
   const notes = parseNotes(trip.notes);
   const [packing, setPacking] = useState(false);
-  // The note being added (index null) or changed (its index); the sheet is open while set.
-  const [sheet, setSheet] = useState<{ index: number | null } | null>(null);
+  // The note being added (original null) or changed (the note as it was read); the sheet is open while set.
+  const [sheet, setSheet] = useState<{ original: TripNote | null } | null>(null);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
+  // A second tap while a save is running does nothing (checked before any await).
+  const savingRef = useRef(false);
 
   if (packing) {
     return (
@@ -54,21 +56,36 @@ export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
   const openAdd = () => {
     setTitle('');
     setText('');
-    setSheet({ index: null });
+    setSheet({ original: null });
   };
-  const openEdit = (i: number) => {
-    setTitle(notes[i].title ?? '');
-    setText(notes[i].text);
-    setSheet({ index: i });
+  const openEdit = (n: TripNote) => {
+    setTitle(n.title ?? '');
+    setText(n.text);
+    setSheet({ original: n });
   };
 
-  const write = async (next: TripNote[]) => {
-    if (!notesFit(next)) {
-      toast(`Notes can hold up to ${MAX_NOTES_TEXT.toLocaleString('en-IN')} characters in all. Shorten one first.`);
-      return false;
-    }
+  /**
+   * Applies a change to the journey's notes as they are saved now (a sync may have brought changes
+   * since this screen drew them), so another note added or changed meanwhile isn't overwritten.
+   */
+  const write = async (change: (current: TripNote[]) => TripNote[] | null) => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
     setSaving(true);
     try {
+      const fresh = await getTrip(trip.id);
+      if (!fresh) throw new Error('That journey is no longer on this phone.');
+      const next = change(parseNotes(fresh.notes));
+      if (!next) {
+        // Keeps the sheet open with what was typed, so nothing is lost.
+        toast('This note was changed meanwhile (maybe on another phone). Close this and check it first.');
+        onChanged();
+        return false;
+      }
+      if (!notesFit(next)) {
+        toast(`Notes can hold up to ${MAX_NOTES_TEXT.toLocaleString('en-IN')} characters in all. Shorten one first.`);
+        return false;
+      }
       await updateTrip(trip.id, { notes: serializeNotes(next) });
       onChanged();
       return true;
@@ -76,27 +93,28 @@ export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
       toast(userMessage(e, 'Could not save the note. Try again.'));
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const save = async () => {
-    if (!sheet || !text.trim() || saving) return;
+    if (!sheet || !text.trim()) return;
     const note: TripNote = { title: title.trim() || null, text: text.trim() };
-    const next = sheet.index == null ? [...notes, note] : notes.map((n, i) => (i === sheet.index ? note : n));
-    if (await write(next)) setSheet(null);
+    const { original } = sheet;
+    if (await write(current => (original ? changeNote(current, original, note) : [...current, note]))) setSheet(null);
   };
 
   const remove = () => {
-    if (!sheet || sheet.index == null) return;
-    const index = sheet.index;
-    Alert.alert('Delete this note?', notes[index].title ?? undefined, [
+    const original = sheet?.original;
+    if (!original) return;
+    Alert.alert('Delete this note?', original.title ?? undefined, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          if (await write(notes.filter((_, i) => i !== index))) setSheet(null);
+          if (await write(current => changeNote(current, original, null))) setSheet(null);
         },
       },
     ]);
@@ -178,7 +196,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
               ) : null}
             </View>
             {canEdit ? (
-              <Pressable onPress={() => openEdit(i)} accessibilityRole="button" accessibilityLabel={`Edit ${n.title ?? 'note'}`} hitSlop={10} style={{ padding: 4, alignSelf: 'flex-start' }}>
+              <Pressable onPress={() => openEdit(n)} accessibilityRole="button" accessibilityLabel={`Edit ${n.title ?? 'note'}`} hitSlop={10} style={{ padding: 4, alignSelf: 'flex-start' }}>
                 <Icon name="pencil-outline" size={18} color={colors.muted} />
               </Pressable>
             ) : null}
@@ -194,7 +212,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
         </Button>
       ) : null}
 
-      <Sheet visible={!!sheet} onDismiss={() => setSheet(null)} title={sheet?.index == null ? 'New note' : 'Edit note'}>
+      <Sheet visible={!!sheet} onDismiss={() => setSheet(null)} title={sheet?.original ? 'Edit note' : 'New note'}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           {NOTE_KINDS.map(k => {
             const on = k === 'Other' ? false : title === k;
@@ -216,7 +234,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
         <Button mode="contained" onPress={save} loading={saving} disabled={saving || !text.trim()} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>
           Save note
         </Button>
-        {sheet?.index != null ? (
+        {sheet?.original ? (
           <Button textColor={colors.error} icon="delete-outline" onPress={remove} disabled={saving} style={{ marginTop: 6 }}>
             Delete note
           </Button>

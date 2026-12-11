@@ -94,8 +94,7 @@ function MediaTidy() {
 function AppShortcuts() {
   useQuickActionRouting();
   useEffect(() => {
-    // The shortcut opens the Notes tab (packing list inside), so it is named for notes.
-    const items = appShortcuts(Platform.OS, true);
+    const items = appShortcuts(Platform.OS);
     if (!items.length) return;
     void QuickActions.setItems<RouterAction>(items).catch(() => undefined);
   }, []);

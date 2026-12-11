@@ -280,7 +280,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
             {
               name: 'WayfareActions',
               label: 'Wayfare quick actions',
-              description: process.env.EXPO_PUBLIC_WAYFARE_NOTES === '1' ? 'Add moment, Moments, Notes and Record for the journey you are on' : 'Add moment, Moments, Pack and Record for the journey you are on',
+              description: 'Add moment, Moments, Notes and Record for the journey you are on',
               minWidth: '250dp',
               minHeight: '110dp',
               targetCellWidth: 4,

@@ -7,7 +7,11 @@
  * without a title, so nothing already saved is lost.
  */
 
-export type TripNote = { title: string | null; text: string };
+/**
+ * raw: the note exactly as it was stored, when it was read from the journey. A note that isn't
+ * changed is written back as it was, so editing one note doesn't reformat the others.
+ */
+export type TripNote = { title: string | null; text: string; raw?: string };
 
 /** The most a journey's notes may hold in total (the same limit as before). */
 export const MAX_NOTES_TEXT = 20000;
@@ -31,14 +35,15 @@ export function parseNotes(raw: string | null | undefined): TripNote[] {
       // "https://…" is a link, not a title; "Title:" with nothing after keeps the next lines as its text.
       if (m && !m[2].startsWith('//')) {
         const body = [m[2], ...rest].join('\n').trim();
-        if (body) return { title: m[1].trim(), text: body };
+        if (body) return { title: m[1].trim(), text: body, raw: block };
       }
-      return { title: null, text: block };
+      return { title: null, text: block, raw: block };
     });
 }
 
 /** One note as stored: its text loses empty lines inside it (an empty line starts the next note). */
 function noteBlock(n: TripNote): string {
+  if (n.raw !== undefined) return n.raw;
   const text = n.text.replace(/\r\n?/g, '\n').replace(/\n[ \t]*\n+/g, '\n').trim();
   const title = (n.title ?? '').replace(/[:\n]/g, ' ').trim().slice(0, MAX_NOTE_TITLE);
   return title ? `${title}: ${text}` : text;
@@ -70,4 +75,31 @@ export function noteIcon(title: string | null): NoteIcon {
 /** Address-like notes get "Open in Maps". */
 export function isPlaceNote(title: string | null): boolean {
   return noteIcon(title) === 'map-marker-outline';
+}
+
+/** The same stored note in a list read again (matched by its stored text), or -1 when it's gone. */
+export function findNote(notes: TripNote[], note: TripNote): number {
+  if (note.raw !== undefined) return notes.findIndex(n => n.raw === note.raw);
+  return notes.findIndex(n => n.title === note.title && n.text === note.text);
+}
+
+/**
+ * The notes with one changed (next) or deleted (next null), applied to the journey's notes as they are
+ * now. Null when that note is no longer there (changed meanwhile, say by a sync): nothing is changed.
+ */
+export function changeNote(notes: TripNote[], original: TripNote, next: TripNote | null): TripNote[] | null {
+  const at = findNote(notes, original);
+  if (at < 0) return null;
+  return next ? notes.map((n, i) => (i === at ? next : n)) : notes.filter((_, i) => i !== at);
+}
+
+/**
+ * Words shared in from another app, added as one more note (empty lines inside are kept as single
+ * line breaks, so it stays one note). Throws when the notes would get too long, instead of cutting it off.
+ */
+export function addSharedNote(existing: string | null | undefined, words: string): string {
+  const next = [...parseNotes(existing), { title: null, text: words.trim() }];
+  if (!words.trim()) throw new Error('There are no words to keep as a note.');
+  if (!notesFit(next)) throw new Error(`This journey's notes are full (${MAX_NOTES_TEXT.toLocaleString('en-IN')} characters). Remove a note first.`);
+  return serializeNotes(next) ?? '';
 }
