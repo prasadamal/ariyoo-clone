@@ -25,7 +25,7 @@ import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
 import { tripCoverUri } from '../../src/lib/tripCover';
 import { JournalTab } from '../../src/features/trip/JournalTab';
-import { PackingTab } from '../../src/features/trip/PackingTab';
+import { NotesTab } from '../../src/features/trip/NotesTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
@@ -59,7 +59,8 @@ const ALL_TABS: TabItem<Tab>[] = [
   { value: 'journal', label: 'Journal', icon: 'notebook-outline' },
   { value: 'route', label: 'Route', icon: 'map-marker-path' },
   { value: 'budget', label: 'Budget', icon: 'wallet-outline' },
-  { value: 'pack', label: 'Pack', icon: 'bag-checked' },
+  // Notes took Pack's place; the packing list is a card inside it (the value stays 'pack' for old links).
+  { value: 'pack', label: 'Notes', icon: 'note-text-outline' },
   { value: 'plan', label: 'Plan', icon: 'calendar-text-outline' },
   { value: 'crew', label: 'Crew', icon: 'account-group-outline' },
 ];
@@ -543,7 +544,7 @@ export default function TripDetailScreen() {
           />
       </View>
       {tab === 'plan' ? <PlanTab trip={trip} onChanged={load} readOnly={!canEdit} /> : null}
-      {tab === 'pack' ? <PackingTab trip={trip} onChanged={load} /> : null}
+      {tab === 'pack' ? <NotesTab trip={trip} onChanged={load} packed={stats?.packingDone ?? 0} packTotal={stats?.packingTotal ?? 0} /> : null}
       {tab === 'budget' ? <BudgetTab trip={trip} onChanged={load} readOnly={!canEdit} authorNames={authorNames} myNames={myNames} /> : null}
       {tab === 'route' && canEdit ? <RouteTab trip={trip} onChanged={load} /> : null}
       {tab === 'crew' && !everyday && CREW_ENABLED ? (

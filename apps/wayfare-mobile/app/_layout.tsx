@@ -24,7 +24,7 @@ import { ThemeProvider, useWayfareTheme } from '../src/context/ThemeContext';
 import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
-import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
+import { isHiddenSocialRoute } from '../src/lib/features';
 import { appShortcuts } from '../src/lib/quickActions';
 import { countNotBackedUp, tidyMediaFilesSoon } from '../src/lib/localDb';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
@@ -94,7 +94,8 @@ function MediaTidy() {
 function AppShortcuts() {
   useQuickActionRouting();
   useEffect(() => {
-    const items = appShortcuts(Platform.OS, NOTES_ENABLED);
+    // The shortcut opens the Notes tab (packing list inside), so it is named for notes.
+    const items = appShortcuts(Platform.OS, true);
     if (!items.length) return;
     void QuickActions.setItems<RouterAction>(items).catch(() => undefined);
   }, []);

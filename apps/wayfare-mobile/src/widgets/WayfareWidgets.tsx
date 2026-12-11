@@ -1,6 +1,5 @@
-import { NOTES_ENABLED } from '../lib/features';
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
-import { ICON_ADD_MOMENT, ICON_MOMENTS, ICON_NOTES, ICON_PACK, ICON_RECORD } from './widgetIcons';
+import { ICON_ADD_MOMENT, ICON_MOMENTS, ICON_NOTES, ICON_RECORD } from './widgetIcons';
 import { type TripWidgetView, widgetLink } from './widgetView';
 
 const BRAND = '#6a01a3' as const;
@@ -72,7 +71,7 @@ export function ActionsWidget({ view }: { view: TripWidgetView }) {
         <Action label="Moments" icon={ICON_MOMENTS} uri={widgetLink('moments')} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-        <Action label={NOTES_ENABLED ? 'Notes' : 'Pack'} icon={NOTES_ENABLED ? ICON_NOTES : ICON_PACK} uri={widgetLink('notes')} />
+        <Action label="Notes" icon={ICON_NOTES} uri={widgetLink('notes')} />
         <Action label="Voice note" icon={ICON_RECORD} uri={widgetLink('record')} />
       </FlexWidget>
     </FlexWidget>
