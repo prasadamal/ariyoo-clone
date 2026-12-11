@@ -38,6 +38,22 @@ export default function SharedIntoWayfare() {
   const [tripId, setTripId] = useState<string | null>(null);
   const [kind, setKind] = useState<'moment' | 'note'>('moment');
   const [text, setText] = useState(() => sharedText(shareIntent));
+  // A second share while this screen is open brings its own words (its photos already follow it).
+  const incomingText = sharedText(shareIntent);
+  const firstText = useRef(true);
+  useEffect(() => {
+    if (firstText.current) {
+      firstText.current = false;
+      return;
+    }
+    setText(incomingText);
+  }, [incomingText]);
+  // However this screen closes (Android back, a swipe down, Cancel or Save), the share is used up.
+  // Otherwise the app would open "Save to Wayfare" again straight after back.
+  // (The library hands out a new reset function on every render, so the latest one is kept in a ref.)
+  const resetRef = useRef(resetShareIntent);
+  resetRef.current = resetShareIntent;
+  useEffect(() => () => resetRef.current(), []);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const media = sharedMedia(shareIntent);

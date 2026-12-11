@@ -78,7 +78,8 @@ export default function EditEntryScreen() {
   if (entry === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!entry) return <Text style={{ padding: 16 }}>This moment was deleted.</Text>;
 
-  const symbol = currencySymbol(trip?.currency || 'INR');
+  // Money already on the moment keeps the currency it was spent in (the journey's may have changed since).
+  const symbol = currencySymbol(linked?.currency || trip?.currency || 'INR');
   // A moment with no words, photos or voice notes would show as an empty card.
   const empty = !body.trim() && !hasMedia && !money;
 

@@ -546,7 +546,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       <Sheet visible={formOpen} onDismiss={() => { setFormOpen(false); setEditing(null); }} title={editing ? 'Edit expense' : 'Add expense'}>
         <SheetTextInput
           mode="outlined"
-          label={`Amount (${tripCurrency})`}
+          label={`Amount (${editing?.currency ?? tripCurrency})`}
           value={amount}
           onChangeText={t => setAmount(typedAmount(t))}
           keyboardType="decimal-pad"

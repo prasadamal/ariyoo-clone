@@ -12,7 +12,7 @@ import { useCanConnect, useSocial } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDay, toDayString } from '../../lib/format';
 import { defaultMomentTime } from '../../lib/momentTime';
-import { countEntries, deleteEntry, listEntries, listEntriesOnDay, listEntriesPage, listEntryTimes, listExpenses, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
+import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay, listEntriesPage, listEntryTimes, listExpenses, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
@@ -57,6 +57,10 @@ type Props = {
   viewRequest?: { grid: boolean; at: number };
   /** From a shortcut or widget: open the moment box ready to type, or start a voice note. */
   startRequest?: { kind: 'compose' | 'record'; at: number };
+  /** False while another tab of the journey is open (the journal stays mounted, hidden). */
+  active?: boolean;
+  /** Tells the page whether a moment is being written and not yet saved. */
+  onDraftChange?: (hasDraft: boolean) => void;
 };
 
 /** A journey's moments load this many at a time as you scroll. */
@@ -74,7 +78,7 @@ async function currentFix() {
   return pos.coords;
 }
 
-export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest }: Props) {
+export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const canConnect = useCanConnect();
@@ -137,6 +141,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const [saving, setSaving] = useState(false);
   // A second tap on Save while the first is still running does nothing (checked before any await).
   const saveLock = useRef(false);
+  const saveAttempt = useRef<{ entryId: string; expenseId: string | null } | null>(null);
   const voiceLock = useRef(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -198,6 +203,12 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       focused.current = true;
     }, [])
   );
+  // Back from another tab (Budget may have changed or removed money on a moment): show it as it is now.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) loadRef.current();
+    wasActive.current = active;
+  }, [active]);
 
   const hasMore = !everyday && !dayFilter && entries.length < total;
   const loadMore = useCallback(() => {
@@ -254,9 +265,19 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   /** The money typed into the composer becomes an expense tied to this moment. */
   const attachMoney = async (entryId: string, at: string) => {
-    if (!money) return;
+    const attempt = saveAttempt.current;
+    if (!money) {
+      // Money was on an earlier try that failed, then taken off the moment: it goes too.
+      if (attempt?.expenseId) {
+        await deleteExpense(attempt.expenseId);
+        attempt.expenseId = null;
+      }
+      return;
+    }
+    const expenseId = attempt?.expenseId ?? uuid();
+    if (attempt) attempt.expenseId = expenseId;
     await upsertExpense({
-      id: uuid(),
+      id: expenseId,
       trip_id: trip.id,
       category: money.category,
       amount: money.amount,
@@ -302,7 +323,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       coords = { latitude: here.latitude, longitude: here.longitude, altitude: here.altitude, accuracy: null, altitudeAccuracy: null, heading: null, speed: null };
     }
     const entry: LocalEntry = {
-      id: uuid(),
+      // Tapping Save again after a failed try updates the same moment instead of writing a second one.
+      id: saveAttempt.current?.entryId ?? uuid(),
       trip_id: trip.id,
       recorded_at: now,
       body,
@@ -322,8 +344,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     return entry;
   };
 
+  const hasDraft = Boolean(text.trim() || photos.length || money || voices.length || typedPlace || recording);
+  useEffect(() => {
+    onDraftChange?.(hasDraft);
+  }, [hasDraft, onDraftChange]);
+  useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
+
   const save = async () => {
     if (saveLock.current || addingPhotos) return;
+    // Kept across a failed try (photo or voice note not stored): the next Save reuses its ids.
+    if (!saveAttempt.current) saveAttempt.current = { entryId: uuid(), expenseId: null };
     // A place on its own is a moment too: tap the pin and Save to check in ("I was in Mumbai").
     if (recording || (!text.trim() && !photos.length && !money && !voices.length && !typedPlace)) return;
     saveLock.current = true;
@@ -332,7 +362,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen);
       if (photos.length) {
         setSavedPhotos(0);
-        await attachPhotos(entry.id, photos, setSavedPhotos);
+        let stored = 0;
+        try {
+          await attachPhotos(entry.id, photos, n => {
+            stored = n;
+            setSavedPhotos(n);
+          });
+        } finally {
+          // Photos already stored are in the moment now: a retry adds only the rest.
+          if (stored && stored < photos.length) setPhotos(prev => prev.slice(stored));
+        }
         void saveCameraPhotos(photos);
       }
       for (const v of voices) {
@@ -347,6 +386,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
           updated_at: new Date().toISOString(),
         });
       }
+      saveAttempt.current = null;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setText('');
       void track('moment_added');

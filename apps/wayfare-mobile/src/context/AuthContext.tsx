@@ -188,7 +188,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await setLocalOwner(null);
     }
     if (supabase) {
-      const { error } = await supabase.auth.signOut();
+      const client = supabase;
+      // Waits for a sync that is running to finish first. Signed out halfway through, its reads came
+      // back empty and it then removed every backed-up journey from the phone, unsent moments too.
+      const { error } = await withJournalLock(() => client.auth.signOut());
       if (error) throw error;
     }
     setOwnership({ userId: null, phase: 'ready' });

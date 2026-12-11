@@ -80,13 +80,17 @@ export function formatSpend(spendByCurrency: Record<string, number>) {
   return parts.join(' + ');
 }
 
-/** The one-line summary on a journey tile. Packing only shows before and during the trip. */
-export function buildTripSynopsis(title: string, stats: TripStats, done = false) {
+/**
+ * The one-line summary on a journey tile. Packing only shows before and during the trip.
+ * spendText: the spending already converted to the journey's currency (as on its cover), so the tile
+ * and the cover agree after the journey's currency is changed; without it each currency is listed.
+ */
+export function buildTripSynopsis(title: string, stats: TripStats, done = false, spendText?: string) {
   const parts: string[] = [];
   if (stats.entryCount) parts.push(`${stats.entryCount} moment${stats.entryCount === 1 ? '' : 's'}`);
   if (stats.photoCount) parts.push(`${stats.photoCount} photo${stats.photoCount === 1 ? '' : 's'}`);
   if (stats.distanceKm >= 0.5) parts.push(`${formatKm(stats.distanceKm)} tracked`);
-  const spend = formatSpend(stats.spendByCurrency);
+  const spend = spendText ?? formatSpend(stats.spendByCurrency);
   if (spend) parts.push(`${spend} spent`);
   if (stats.packingTotal && !done) parts.push(`${stats.packingDone}/${stats.packingTotal} packed`);
   if (!parts.length) return `Your ${title} journal is ready for its first moment.`;

@@ -26,10 +26,22 @@ function normalizeTime(t: string) {
   return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
 }
 
+/**
+ * Empty days added with "Add a day", per journey. Kept outside the tab so they are still there after
+ * switching to another tab and back (the tab is unmounted); a plan added to one makes it stay for good.
+ */
+const extraDaysByTrip = new Map<string, number>();
+
 export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   const { colors } = useAppTheme();
   const [items, setItems] = useState<LocalItineraryItem[]>([]);
-  const [extraDays, setExtraDays] = useState(0);
+  const [extraDays, setExtraDaysState] = useState(() => extraDaysByTrip.get(trip.id) ?? 0);
+  const setExtraDays = (next: (n: number) => number) =>
+    setExtraDaysState(n => {
+      const v = next(n);
+      extraDaysByTrip.set(trip.id, v);
+      return v;
+    });
   const [forecast, setForecast] = useState<Record<string, ForecastDay>>({});
   const [menuDay, setMenuDay] = useState<number | null>(null);
   // One sheet adds or edits a plan: which day, the plan being edited (null: a new one), the words, the time.

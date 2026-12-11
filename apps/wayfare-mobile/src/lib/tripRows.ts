@@ -1,5 +1,5 @@
 import { getRates } from './currency';
-import { splitSpend, type MoneyAmount } from './currencyMath';
+import { formatSpendLine, splitSpend, type MoneyAmount } from './currencyMath';
 import type { LocalTrip } from './localDb';
 import { tripCoverUri } from './tripCover';
 import { tripStatus } from './tripList';
@@ -17,7 +17,7 @@ export async function prepareTripRows(list: LocalTrip[]): Promise<TripRow[]> {
       const spend = splitSpend(stats.spendByCurrency, t.currency || 'INR', rates?.rates ?? null);
       return {
         ...t,
-        synopsis: buildTripSynopsis(t.title, stats, tripStatus(t) === 'completed'),
+        synopsis: buildTripSynopsis(t.title, stats, tripStatus(t) === 'completed', formatSpendLine(spend.total, t.currency || 'INR', spend.pending)),
         packingRatio: stats.packingTotal ? stats.packingDone / stats.packingTotal : 0,
         spentAmount: spend.total,
         unconverted: spend.pending,

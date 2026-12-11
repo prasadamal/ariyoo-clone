@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   Animated,
   PanResponder,
   Modal,
@@ -236,6 +237,17 @@ export default function DiaryScreen() {
       open();
     }, [open])
   );
+
+  // Left open overnight: coming back to the app on a new day opens the new day's page (a focus
+  // doesn't happen when the app only returns from the background, so the old page kept "Today").
+  const todayRef = useRef(today);
+  todayRef.current = today;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && dayOf(new Date()) !== todayRef.current) void open();
+    });
+    return () => sub.remove();
+  }, [open]);
 
   useEffect(() => {
     AsyncStorage.getItem(THEME_KEY)

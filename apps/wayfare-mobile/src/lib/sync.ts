@@ -660,7 +660,11 @@ async function runSync(userId: string): Promise<SyncResult> {
     const keep = new Set([...ownTrips, ...joinedTrips].map(r => r.id as string));
     // Crew unknown this time: keep shared journeys rather than drop them.
     if (!shares) for (const t of await listTrips()) if (t.owner_id) keep.add(t.id);
-    if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified)) result.removed += await removeSyncedTripsNotIn(keep);
+    // Removing journeys the cloud no longer lists: only if this account is still signed in now (a
+    // session that ended during the reads gets empty lists back, which would remove every journey).
+    if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified) && (await sessionVerified(userId))) {
+      result.removed += await removeSyncedTripsNotIn(keep);
+    }
   } catch (e) {
     result.errors.push((e as Error).message);
   }

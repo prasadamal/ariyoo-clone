@@ -42,6 +42,7 @@ import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
 import { explainVerified } from '../../src/ui/Verified';
 import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
+import { useDiscardGuard } from '../../src/ui/useDiscardGuard';
 import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
@@ -161,6 +162,11 @@ export default function TripDetailScreen() {
     }, [load])
   );
 
+  // A moment still being written (words, photos, voice notes or money not yet saved): leaving the
+  // journey asks first, as Edit moment does. Switching tabs keeps it (the journal stays mounted).
+  const [journalDraft, setJournalDraft] = useState(false);
+  const leaveScreen = useDiscardGuard(journalDraft);
+
   if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!trip) {
     return (
@@ -177,6 +183,7 @@ export default function TripDetailScreen() {
   const everyday = isEverydayTrip(trip);
   // Members only look, so no route recording; the everyday journal is never shared.
   const tabs = ALL_TABS.filter(t => !(t.value === 'route' && !canEdit) && !(t.value === 'crew' && (everyday || !CREW_ENABLED)));
+  const journalShown = tab === 'journal' || !tabs.some(t => t.value === tab);
   const crewNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, p.username ? `@${p.username}` : personName(p)]));
   // Budget: crew members by name, and every name that means the viewer.
   const authorNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, personName(p)]));
@@ -218,7 +225,7 @@ export default function TripDetailScreen() {
         onPress: async () => {
           if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
           await deleteTrip(trip.id);
-          router.replace('/(tabs)');
+          leaveScreen(() => router.replace('/(tabs)'));
         },
       },
     ]);
@@ -232,7 +239,7 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if (user) await leaveTrip(trip.id, user.id);
-            router.replace('/(tabs)');
+            leaveScreen(() => router.replace('/(tabs)'));
           } catch (e) {
             toast(userMessage(e, 'Could not leave the journey'));
           }
@@ -500,9 +507,18 @@ export default function TripDetailScreen() {
         <TabStrip tabs={tabs.filter(t => t.value !== 'crew' || tab === 'crew')} value={tabs.some(t => t.value === tab) ? tab : 'journal'} onChange={setTab} />
       </View>
 
-      {tab === 'journal' || !tabs.some(t => t.value === tab) ? <View onLayout={e => (journalY.current = e.nativeEvent.layout.y)}>
+      {/* The journal stays mounted while another tab is open (only hidden), so a moment being written
+          (its words, photos, voice notes and money) is still there when you come back. */}
+      <View
+        style={journalShown ? undefined : { display: 'none' }}
+        onLayout={e => {
+          if (journalShown) journalY.current = e.nativeEvent.layout.y;
+        }}
+      >
           <JournalTab
             trip={trip}
+            active={journalShown}
+            onDraftChange={setJournalDraft}
             onChanged={load}
             viewRequest={journalView}
             startRequest={startRequest}
@@ -510,7 +526,7 @@ export default function TripDetailScreen() {
             registerLoadMore={registerLoadMore}
             onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8), animated: true })}
           />
-        </View> : null}
+      </View>
       {tab === 'plan' ? <PlanTab trip={trip} onChanged={load} readOnly={!canEdit} /> : null}
       {tab === 'pack' ? <PackingTab trip={trip} onChanged={load} /> : null}
       {tab === 'budget' ? <BudgetTab trip={trip} onChanged={load} readOnly={!canEdit} authorNames={authorNames} myNames={myNames} /> : null}
