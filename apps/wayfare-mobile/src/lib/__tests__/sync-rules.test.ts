@@ -8,11 +8,15 @@ test('empty cloud result removes local copies only when access was verified', ()
   assert.equal(mayReconcile(0, false), false, 'could be an expired session, keep local rows');
 });
 
-test('remote wins only when newer and local has no pending edits', () => {
+test('a backed-up copy follows the cloud when they differ; unsynced edits always stay', () => {
   assert.equal(shouldApplyRemote(null, '2026-01-01'), true);
   assert.equal(shouldApplyRemote({ sync_status: 'pending', updated_at: '2020-01-01' }, '2026-01-01'), false);
-  assert.equal(shouldApplyRemote({ sync_status: 'synced', updated_at: '2026-01-02' }, '2026-01-01'), false);
   assert.equal(shouldApplyRemote({ sync_status: 'synced', updated_at: '2026-01-01' }, '2026-01-02'), true);
+  // Another phone pushed an older offline edit last: this phone takes it too, so both agree.
+  assert.equal(shouldApplyRemote({ sync_status: 'synced', updated_at: '2026-01-02' }, '2026-01-01'), true);
+  // The same version (the cloud writes microseconds, the phone milliseconds): nothing to do.
+  assert.equal(shouldApplyRemote({ sync_status: 'synced', updated_at: '2026-12-10T09:53:30.134Z' }, '2026-12-10T09:53:30.134+00:00'), false);
+  assert.equal(shouldApplyRemote({ sync_status: 'synced', updated_at: '2026-01-01' }, null), false);
 });
 
 test('background auto-sync only when in front, idle, something waiting and not too soon', () => {

@@ -110,10 +110,12 @@ export type LiveShareView = {
   active: boolean;
 };
 
+/** The shared live location, or null when the link no longer exists. Throws when it couldn't be read (offline). */
 export async function fetchLiveShare(id: string): Promise<LiveShareView | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.rpc('get_live_share', { p_id: id });
-  if (error || !data) return null;
+  if (error) throw new Error(error.message);
+  if (!data) return null;
   return data as LiveShareView;
 }
 

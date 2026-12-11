@@ -166,6 +166,9 @@ export default function TripDetailScreen() {
   // journey asks first, as Edit moment does. Switching tabs keeps it (the journal stays mounted).
   const [journalDraft, setJournalDraft] = useState(false);
   const leaveScreen = useDiscardGuard(journalDraft);
+  // "Complete & see recap": one tap at a time (a quick second tap opened the recap twice).
+  const [completing, setCompleting] = useState(false);
+  const completingRef = useRef(false);
 
   if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!trip) {
@@ -453,14 +456,26 @@ export default function TripDetailScreen() {
             <Button
               mode="contained"
               compact
+              disabled={completing}
+              loading={completing}
               onPress={async () => {
-                const next = await updateTrip(trip.id, { status: 'completed' });
-                if (next) setTrip(next);
-                // Same as "Mark complete" in the menu: a finished journey stops recording its route.
-                if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking().catch(() => undefined);
-                refreshPending();
-                // A journey tracked with the app gets its wrapped story; others the recap picture.
-                router.push((tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`) as never);
+                if (completingRef.current) return;
+                completingRef.current = true;
+                setCompleting(true);
+                try {
+                  const next = await updateTrip(trip.id, { status: 'completed' });
+                  if (next) setTrip(next);
+                  // Same as "Mark complete" in the menu: a finished journey stops recording its route.
+                  if ((await getActiveTrackingTripId().catch(() => null)) === trip.id) await stopTripTracking().catch(() => undefined);
+                  refreshPending();
+                  // A journey tracked with the app gets its wrapped story; others the recap picture.
+                  router.push((tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`) as never);
+                } catch (e) {
+                  toast(userMessage(e, 'Could not complete the journey. Try again.'));
+                } finally {
+                  completingRef.current = false;
+                  setCompleting(false);
+                }
               }}
             >
               {tracked ? 'Complete & see wrapped' : 'Complete & see recap'}

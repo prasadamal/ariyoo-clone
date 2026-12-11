@@ -206,7 +206,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   // Back from another tab (Budget may have changed or removed money on a moment): show it as it is now.
   const wasActive = useRef(active);
   useEffect(() => {
-    if (active && !wasActive.current) loadRef.current();
+    if (active && !wasActive.current) {
+      loadRef.current();
+      setMediaKey(k => k + 1);
+    }
     wasActive.current = active;
   }, [active]);
 
@@ -387,6 +390,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         });
       }
       saveAttempt.current = null;
+      // The photo grid (if open) shows the new moment's photos.
+      if (photos.length) setMediaKey(k => k + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setText('');
       void track('moment_added');
@@ -532,7 +537,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await deleteEntry(e.id);
+          try {
+            await deleteEntry(e.id);
+          } catch (err) {
+            toast(userMessage(err, 'Could not delete the moment. Try again.'));
+            return;
+          }
+          setMediaKey(k => k + 1);
           await load();
           onChanged();
         },
@@ -678,7 +689,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
       {/* Gallery photos taken during this journey, offered once it has started. */}
       {galleryAvailable && canEdit && !everyday && trip.starts_on && trip.starts_on <= toDayString(new Date()) ? (
-        <TripGalleryCard trip={trip} onAdded={() => { void load(); onChanged(); }} />
+        <TripGalleryCard trip={trip} onAdded={() => { setMediaKey(k => k + 1); void load(); onChanged(); }} />
       ) : null}
 
       {!groups.length ? (

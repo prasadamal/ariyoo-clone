@@ -255,7 +255,12 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
         onPress: async () => {
           setFormOpen(false);
           setEditing(null);
-          await deleteExpense(e.id);
+          try {
+            await deleteExpense(e.id);
+          } catch (err) {
+            upiToast(userMessage(err, 'Could not delete the expense. Try again.'));
+            return;
+          }
           await load();
           onChanged();
         },
@@ -282,7 +287,12 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   const saveBudget = async () => {
     if (amountProblem(budgetText)) return;
     const value = Number(typedAmount(budgetText));
-    await updateTrip(trip.id, { budget_total: value > 0 ? Math.round(value) : null });
+    try {
+      await updateTrip(trip.id, { budget_total: value > 0 ? Math.round(value) : null });
+    } catch (err) {
+      upiToast(userMessage(err, 'Could not save the budget. Try again.'));
+      return;
+    }
     setBudgetOpen(false);
     onChanged();
   };

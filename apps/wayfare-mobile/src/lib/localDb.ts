@@ -851,6 +851,22 @@ export async function countAllMedia() {
   return { photos: row?.photos ?? 0, voice: row?.voice ?? 0 };
 }
 
+/**
+ * After a photo's upload: records where it went (and that it is backed up, unless it was changed
+ * meanwhile). Only updates a row that still exists, so a photo deleted during its upload is not
+ * brought back. False when the row is gone.
+ */
+export async function markEntryMediaUploaded(id: string, storagePath: string, synced: boolean, updatedAt: string) {
+  const database = await getDb();
+  const done = await database.runAsync(
+    `UPDATE entry_media SET storage_path = ?,
+       sync_status = CASE WHEN ? = 1 AND updated_at = ? THEN 'synced' ELSE sync_status END
+     WHERE id = ?`,
+    [storagePath, synced ? 1 : 0, updatedAt, id]
+  );
+  return done.changes > 0;
+}
+
 export async function upsertEntryMedia(media: LocalEntryMedia) {
   const database = await getDb();
   await database.runAsync(
@@ -896,11 +912,13 @@ export async function listPending<T>(table: SyncedTable): Promise<T[]> {
   return database.getAllAsync<T>(`SELECT * FROM ${table} WHERE sync_status = 'pending'`);
 }
 
-export async function listPendingTrackPoints(limit = 500) {
+/** Route points waiting to upload, oldest first, leaving out journeys whose upload failed this sync. */
+export async function listPendingTrackPoints(limit = 500, skipTripIds: string[] = []) {
   const database = await getDb();
+  const skip = skipTripIds.length ? ` AND trip_id NOT IN (${skipTripIds.map(() => '?').join(', ')})` : '';
   return database.getAllAsync<LocalTrackPoint>(
-    `SELECT * FROM track_points WHERE sync_status = 'pending' ORDER BY recorded_at ASC LIMIT ?`,
-    [limit]
+    `SELECT * FROM track_points WHERE sync_status = 'pending'${skip} ORDER BY recorded_at ASC LIMIT ?`,
+    [...skipTripIds, limit]
   );
 }
 

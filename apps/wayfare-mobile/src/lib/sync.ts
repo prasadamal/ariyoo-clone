@@ -25,6 +25,7 @@ import {
   tombstonedIds,
   upsertEntry,
   upsertEntryMedia,
+  markEntryMediaUploaded,
   upsertExpense,
   upsertItineraryItem,
   upsertPackingItem,
@@ -426,27 +427,40 @@ async function pushDeletes(result: SyncResult) {
 // --- track points ------------------------------------------------------------------
 
 async function pushTrackPoints(userId: string, result: SyncResult) {
+  const toRemote = (p: Awaited<ReturnType<typeof listPendingTrackPoints>>[number]) => ({
+    id: p.id,
+    trip_id: p.trip_id,
+    user_id: userId,
+    recorded_at: p.recorded_at,
+    latitude: p.latitude,
+    longitude: p.longitude,
+    altitude_m: p.altitude_m,
+    accuracy_m: p.accuracy_m,
+  });
+  // A journey the cloud refuses points for (it isn't uploaded, or you're no longer its admin) is
+  // skipped for this sync, so it can't hold back every other journey's route.
+  const skipped: string[] = [];
   let batch = await listPendingTrackPoints(TRACK_BATCH);
   while (batch.length) {
-    const { error } = await supabase!.from('track_points').upsert(
-      batch.map(p => ({
-        id: p.id,
-        trip_id: p.trip_id,
-        user_id: userId,
-        recorded_at: p.recorded_at,
-        latitude: p.latitude,
-        longitude: p.longitude,
-        altitude_m: p.altitude_m,
-        accuracy_m: p.accuracy_m,
-      }))
-    );
-    if (error) {
-      result.errors.push(`track points: ${error.message}`);
-      return;
+    const { error } = await supabase!.from('track_points').upsert(batch.map(toRemote));
+    if (!error) {
+      await markTrackPointsSynced(batch.map(b => b.id));
+      result.pushed.track_points += batch.length;
+    } else {
+      // The batch mixes journeys: try each journey's points on their own.
+      for (const tripId of [...new Set(batch.map(b => b.trip_id))]) {
+        const mine = batch.filter(b => b.trip_id === tripId);
+        const one = await supabase!.from('track_points').upsert(mine.map(toRemote));
+        if (one.error) {
+          result.errors.push(`track points ${tripId.slice(0, 8)}: ${one.error.message}`);
+          skipped.push(tripId);
+          continue;
+        }
+        await markTrackPointsSynced(mine.map(b => b.id));
+        result.pushed.track_points += mine.length;
+      }
     }
-    await markTrackPointsSynced(batch.map(b => b.id));
-    result.pushed.track_points += batch.length;
-    batch = await listPendingTrackPoints(TRACK_BATCH);
+    batch = await listPendingTrackPoints(TRACK_BATCH, skipped);
   }
 }
 
@@ -511,6 +525,12 @@ async function pullTrackPoints(userId: string, result: SyncResult) {
 
 // --- media ------------------------------------------------------------------------
 
+/** A photo deleted on the phone during its upload: its cloud row and file go too (best effort). */
+async function dropUploadedMedia(id: string, storagePath: string) {
+  await supabase!.from('entry_media').delete().eq('id', id).then(() => undefined, () => undefined);
+  await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove([storagePath]).then(() => undefined, () => undefined);
+}
+
 async function pushEntryMedia(userId: string, result: SyncResult) {
   const pending = await listPending<LocalEntryMedia>('entry_media');
   for (const media of pending) {
@@ -536,11 +556,15 @@ async function pushEntryMedia(userId: string, result: SyncResult) {
       });
       if (error) {
         // Keep the uploaded path so the next attempt only retries the metadata row.
-        await upsertEntryMedia({ ...media, storage_path: storagePath });
+        if (!(await markEntryMediaUploaded(media.id, storagePath, false, media.updated_at))) await dropUploadedMedia(media.id, storagePath);
         result.errors.push(`media ${media.id.slice(0, 8)}: ${error.message}`);
         continue;
       }
-      await upsertEntryMedia({ ...media, storage_path: storagePath, sync_status: 'synced' });
+      if (!(await markEntryMediaUploaded(media.id, storagePath, true, media.updated_at))) {
+        // Deleted on the phone while it uploaded: take it out of the cloud too.
+        await dropUploadedMedia(media.id, storagePath);
+        continue;
+      }
       result.pushed.media++;
     } catch (e) {
       result.errors.push(`media ${media.id.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`);
