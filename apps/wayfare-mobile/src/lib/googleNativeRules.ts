@@ -22,8 +22,24 @@ export type AfterSheet =
   /** Open Google in the browser instead; `report` says why, for the error log (a setup problem). */
   | { kind: 'browser'; report?: string };
 
+/**
+ * Google answers "cancelled" both when the person closes the sheet ("activity is cancelled by the
+ * user") and for some refusals that are setup problems, which carry a Google status code, e.g.
+ * "[16] Account reauth failed" when this copy's signing key isn't registered with Google. Before,
+ * those looked like the person changing their mind: the sheet closed and nothing happened.
+ */
+export function cancelledByPerson(message: string | undefined): boolean {
+  const m = (message ?? '').trim();
+  if (!m) return true;
+  if (/cancel+ed by the user|user cancel+ed|user canceled/i.test(m)) return true;
+  return !/\[\d+\]|reauth|developer console|not set up|no credentials|blocked/i.test(m);
+}
+
 export function afterSheet(r: NativeGoogleResult): AfterSheet {
-  if (r.status === 'cancelled') return { kind: 'cancelled' };
+  if (r.status === 'cancelled') {
+    if (cancelledByPerson(r.message)) return { kind: 'cancelled' };
+    return { kind: 'browser', report: `cancelled: ${r.message}`.slice(0, 300) };
+  }
   if (r.status === 'signed-in') {
     return r.idToken && r.rawNonce ? { kind: 'token', idToken: r.idToken, rawNonce: r.rawNonce } : { kind: 'browser', report: 'empty-token' };
   }

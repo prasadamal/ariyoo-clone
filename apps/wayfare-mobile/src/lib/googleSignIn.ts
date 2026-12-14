@@ -36,23 +36,39 @@ export async function signInProviderAvailable(provider: 'google' | 'apple'): Pro
   return body?.external?.[provider] === true;
 }
 
+/**
+ * On Android the return link reaches the app twice: the browser sheet hands it back, and the app also
+ * opens it as the /auth-callback screen. Both finish the same sign-in; the one-time code can only be
+ * traded once, so the second caller waits for the first instead of failing with "did not finish".
+ */
+const finishing = new Map<string, Promise<'signed-in' | 'none'>>();
+
 /** Turns what Google/Supabase put on the return link into a signed-in session. */
 export async function finishGoogleSignIn(url: string): Promise<'signed-in' | 'none'> {
   if (!supabase || !oauthClient) return 'none';
   const link = parseAuthRedirect(url);
   if (link.kind === 'error') throw new Error(link.message);
   if (link.kind === 'code') {
-    // Trade the one-time code (with the secret this app kept) for the session, then sign the main client in.
-    const { data, error } = await oauthClient.auth.exchangeCodeForSession(link.code);
-    if (error || !data.session) throw new Error('Google sign-in did not finish. Please try again.');
-    const { error: setError } = await supabase.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
-    // This client only borrowed the session: erase its copy (signing it out would end the shared session).
-    await authStorage.removeItem(OAUTH_STORAGE_KEY).catch(() => undefined);
-    if (setError) throw setError;
-    return 'signed-in';
+    const running = finishing.get(link.code);
+    if (running) return running;
+    const done = tradeCode(link.code);
+    finishing.set(link.code, done);
+    return done;
   }
   // Tokens straight on the link are not how this flow works: ignore them rather than trust them.
   return 'none';
+}
+
+async function tradeCode(code: string): Promise<'signed-in' | 'none'> {
+  if (!supabase || !oauthClient) return 'none';
+  // Trade the one-time code (with the secret this app kept) for the session, then sign the main client in.
+  const { data, error } = await oauthClient.auth.exchangeCodeForSession(code);
+  if (error || !data.session) throw new Error('Google sign-in did not finish. Please try again.');
+  const { error: setError } = await supabase.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+  // This client only borrowed the session: erase its copy (signing it out would end the shared session).
+  await authStorage.removeItem(OAUTH_STORAGE_KEY).catch(() => undefined);
+  if (setError) throw setError;
+  return 'signed-in';
 }
 
 /**
