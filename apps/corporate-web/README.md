@@ -14,6 +14,7 @@ from `main`), with the domain on Cloudflare.
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
 | `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
 | `/anyrate/` | `anyrate/` | anyrate web version: an Expo web build copied from the anyrate repo (`app/dist-web`). Talks to the anyrate API on Neon |
+| `/adukku/` | `adukku/` | Adukku web version (works on iPhone and Android, installable from the browser): an Expo web build copied from the Forward repo (`npm run build:web` → `dist-web`). Everything stays encrypted in the visitor's browser; no server |
 | `/support/` | `support/index.html` | Contact, questions, Grievance Officer |
 | `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms |
 | | `404.html` | Not found |
