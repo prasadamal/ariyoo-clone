@@ -10,7 +10,9 @@ const read = p => readFileSync(join(root, p), 'utf8');
 const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
 // Pages the app opens for other people (a shared journey, live location, an invite): small web apps
 // with their own look, so they have their own rules below.
-const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html'];
+const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html',
+  // anyrate's web version: an Expo web build (source in the anyrate repo), with its own look and scripts.
+  'anyrate/index.html'];
 const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
 
 test('the pages Google Play needs exist', () => {
@@ -79,7 +81,7 @@ test('the pages the app shares load everything from ariyoo.app', () => {
   for (const p of VIEWERS) {
     const h = read(p);
     assert.match(h, /<title>[^<]{5,}<\/title>/, p);
-    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith('/wayfare/web/'), `${p}: script ${src}`);
+    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : '/wayfare/web/'), `${p}: script ${src}`);
     for (const [, href] of h.matchAll(/<link[^>]*\shref="([^"]+)"/g)) assert.ok(href.startsWith('/'), `${p}: loads ${href}`);
     for (const [, src] of h.matchAll(/\ssrc="(https?:[^"]+)"/g)) assert.fail(`${p}: loads ${src}`);
   }
