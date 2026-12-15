@@ -7,6 +7,8 @@ import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 
 const EMAIL = 'support@ariyoo.app';
 const read = p => readFileSync(join(root, p), 'utf8');
+// TwoTickets' policies are still served by its own API; the site notice links to them (a link, nothing loaded).
+const LINKED_POLICIES = ['https://reelmates-api-kshi.onrender.com/privacy', 'https://reelmates-api-kshi.onrender.com/terms'];
 const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
 // Pages the app opens for other people (a shared journey, live location, an invite): small web apps
 // with their own look, so they have their own rules below.
@@ -52,7 +54,8 @@ test('nothing is loaded from other sites, and no scripts at all', () => {
   for (const p of pages) {
     const h = read(p);
     assert.doesNotMatch(h, /<script/i, p);
-    for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
+    for (const [tag, attr, ref] of h.matchAll(/<(\w+)[^>]*\s(src|href)="(https?:[^"]+)"/g).map(m => [m[1], m[2], m[3]])) {
+      if (tag === 'a' && attr === 'href' && LINKED_POLICIES.includes(ref)) continue;
       assert.ok(ref.startsWith('https://ariyoo.app/'), `${p}: outside link in src/href ${ref}`);
     }
   }
