@@ -1056,6 +1056,31 @@ export async function countNotBackedUp() {
   return { trips: row?.trips ?? 0, moments: row?.moments ?? 0, changes: await countPendingSync() };
 }
 
+/**
+ * Files that only ever live on this phone and are never backed up: journey cover photos you chose,
+ * and video clips. Removing journals from the phone deletes them for good, so they're named first.
+ */
+export async function countPhoneOnlyMedia(): Promise<{ covers: number; clips: number }> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ covers: number; clips: number }>(
+    `SELECT (SELECT COUNT(*) FROM trips WHERE cover_uri IS NOT NULL AND cover_uri <> '') as covers,
+            (SELECT COUNT(*) FROM entry_media WHERE local_uri IS NOT NULL AND local_uri <> ''
+               AND (sync_status = 'local' OR mime_type LIKE 'video%')) as clips`
+  );
+  return { covers: row?.covers ?? 0, clips: row?.clips ?? 0 };
+}
+
+/** Their files on this phone, to copy to the gallery before they're removed. */
+export async function listPhoneOnlyMediaUris(): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ uri: string }>(
+    `SELECT cover_uri AS uri FROM trips WHERE cover_uri IS NOT NULL AND cover_uri <> ''
+     UNION SELECT local_uri AS uri FROM entry_media WHERE local_uri IS NOT NULL AND local_uri <> ''
+       AND (sync_status = 'local' OR mime_type LIKE 'video%')`
+  );
+  return rows.map(r => r.uri);
+}
+
 /** True when this phone holds journeys or moments that came from (or went to) the cloud. */
 export async function hasSyncedJournal() {
   const database = await getDb();

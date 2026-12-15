@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Share } from 'react-native';
 import { uuid } from './id';
 import { getShareBaseUrl, isSupabaseConfigured, storyLinkUrl } from '../config';
@@ -5,6 +6,7 @@ import { pushTripNow, syncAll } from './sync';
 import { supabase } from './supabase';
 import { countTripPendingUploads, updateTrip, type LocalTrip } from './localDb';
 import { storyShareId, type StopOutcome } from './storyLink';
+import { addPendingStop, flushPendingStops, removePendingStop, type PendingStop } from './storyStopQueue';
 
 /** Turns on the read-only link (synced on next sync / pushTripNow). */
 export async function enableTripShareLink(trip: LocalTrip): Promise<string> {
@@ -109,16 +111,42 @@ export async function shareTripStory(trip: LocalTrip, userId: string, opts: { op
 
 /**
  * Stops the story link. It's 'stopped' only when the server has the change and the page no
- * longer answers; offline it's 'pending' and stops at the next sync.
+ * longer answers. Otherwise it's 'pending': the stop is kept in its own list and retried whenever
+ * the app is open and signed in, even with cloud backup off, until the server confirms it.
  */
 export async function stopTripStory(trip: LocalTrip, userId: string | null): Promise<StopOutcome> {
   await disableTripShareLink(trip);
-  if (!userId || !supabase || !trip.share_id) return 'pending';
+  if (!trip.share_id) return 'stopped';
+  if (!userId || !supabase) return 'pending';
+  const stop: PendingStop = { userId, tripId: trip.id, shareId: trip.share_id };
+  await addPendingStop(AsyncStorage, stop);
   try {
     await pushTripNow(userId, trip.id);
     const { data, error } = await supabase.rpc('get_trip_story', { p_share_id: trip.share_id });
-    return !error && !data ? 'stopped' : 'pending';
+    if (error || data) return 'pending';
+    await removePendingStop(AsyncStorage, stop.shareId);
+    return 'stopped';
   } catch {
     return 'pending';
   }
+}
+
+/**
+ * Finishes link stops that couldn't reach the server earlier. Only the one setting changes on the
+ * server (visibility, for that link id), so nothing else leaves the phone when backup is off.
+ */
+export async function flushStoryStops(userId: string): Promise<number> {
+  const client = supabase;
+  if (!client) return 0;
+  return flushPendingStops(AsyncStorage, userId, {
+    async turnOff(stop) {
+      const { error } = await client.from('trips').update({ visibility: 'private' }).eq('id', stop.tripId).eq('share_id', stop.shareId);
+      if (error) throw new Error(error.message);
+    },
+    async stillOpens(shareId) {
+      const { data, error } = await client.rpc('get_trip_story', { p_share_id: shareId });
+      if (error) throw new Error(error.message);
+      return Boolean(data);
+    },
+  });
 }

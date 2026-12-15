@@ -12,7 +12,7 @@ export type StopOutcome = 'stopped' | 'pending';
 export function stopMessage(outcome: StopOutcome): string {
   return outcome === 'stopped'
     ? 'The story link no longer opens. Anyone who already opened it may have saved what they saw.'
-    : 'You’re offline. The story link stops as soon as Wayfare can reach the internet; until then it still opens.';
+    : 'Wayfare couldn’t reach the internet. The link stops as soon as it can, even with cloud backup off; until then it still opens.';
 }
 
 /** What to tell the traveller once a story is published. */
