@@ -15,6 +15,7 @@ from `main`), with the domain on Cloudflare.
 | `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
 | `/anyrate/` | `anyrate/` | anyrate web version: an Expo web build copied from the anyrate repo (`app/dist-web`). Talks to the anyrate API on Neon |
 | `/adukku/` | `adukku/` | Adukku web version (works on iPhone and Android, installable from the browser): an Expo web build copied from the Forward repo (`npm run build:web` → `dist-web`). Everything stays encrypted in the visitor's browser; no server. Commit a new build with `git add -f apps/corporate-web/adukku` (the repo's .gitignore skips folders named `build`) |
+| `/kando/` | `kando/` | TwoTickets web version (iPhone Safari, Add to Home Screen, computers): an Expo web build copied from the letterboxd-dating-app repo (`cd mobile && npm run build:web` → `dist-web`, or the "twotickets-web" file of its "TwoTickets web version" workflow run). Talks to the TwoTickets API on Render, which allows ariyoo.app. Not linked from other pages. Replace the folder whole with each new build (`git add -f apps/corporate-web/kando`) |
 | `/support/` | `support/index.html` | Contact, questions, Grievance Officer |
 | `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms |
 | | `404.html` | Not found |
