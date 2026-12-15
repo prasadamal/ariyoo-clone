@@ -78,7 +78,7 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
 }
 
 export default function TripDetailScreen() {
-  const params = useLocalSearchParams<{ id: string; tab?: string; start?: string }>();
+  const params = useLocalSearchParams<{ id: string; tab?: string; start?: string; open?: string }>();
   // From a shortcut or widget: open ready to write a moment, or recording a voice note.
   const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));
   const tripId = String(params.id);
@@ -212,11 +212,21 @@ export default function TripDetailScreen() {
     // Ending an open-ended journey fixes its last day as today.
     const today = toDayString(new Date());
     const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: today < trip.starts_on ? trip.starts_on : today } : {};
-    await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
+    try {
+      await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
+    } catch (e) {
+      toast(userMessage(e, done ? 'Could not complete the journey' : 'Could not reopen the journey'));
+      return;
+    }
     if (done && (await getActiveTrackingTripId().catch(() => null)) === trip.id) await stopTripTracking().catch(() => undefined);
     await load();
-    if (done && social) {
+    if (!done) {
+      toast('Journey reopened');
+    } else if (social) {
       toast('Journey complete! 🎉', { label: 'Share it', onPress: () => router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }) });
+    } else {
+      const recap = tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`;
+      toast('Journey complete! 🎉', { label: 'See recap', onPress: () => router.push(recap as never) });
     }
   };
 
@@ -227,9 +237,13 @@ export default function TripDetailScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
-          await deleteTrip(trip.id);
-          leaveScreen(() => router.replace('/(tabs)'));
+          try {
+            if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
+            await deleteTrip(trip.id);
+            leaveScreen(() => router.replace('/(tabs)'));
+          } catch (e) {
+            toast(userMessage(e, 'Could not delete the journey'));
+          }
         },
       },
     ]);
@@ -544,7 +558,7 @@ export default function TripDetailScreen() {
           />
       </View>
       {tab === 'plan' ? <PlanTab trip={trip} onChanged={load} readOnly={!canEdit} /> : null}
-      {tab === 'pack' ? <NotesTab trip={trip} onChanged={load} packed={stats?.packingDone ?? 0} packTotal={stats?.packingTotal ?? 0} /> : null}
+      {tab === 'pack' ? <NotesTab trip={trip} onChanged={load} openPacking={params.open === 'packing'} packed={stats?.packingDone ?? 0} packTotal={stats?.packingTotal ?? 0} /> : null}
       {tab === 'budget' ? <BudgetTab trip={trip} onChanged={load} readOnly={!canEdit} authorNames={authorNames} myNames={myNames} /> : null}
       {tab === 'route' && canEdit ? <RouteTab trip={trip} onChanged={load} /> : null}
       {tab === 'crew' && !everyday && CREW_ENABLED ? (

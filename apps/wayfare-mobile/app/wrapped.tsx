@@ -34,12 +34,25 @@ export default function WrappedScreen() {
   const [year, setYear] = useState(thisYear);
   const [summary, setSummary] = useState<WrappedSummary | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const cardRef = useRef<View>(null);
 
   useEffect(() => {
+    let live = true;
     setSummary(null);
-    loadStatsInput().then(({ input, media }) => setSummary(buildWrapped(year, input, media)));
-  }, [year]);
+    setLoadFailed(false);
+    loadStatsInput()
+      .then(({ input, media }) => {
+        if (live) setSummary(buildWrapped(year, input, media));
+      })
+      .catch(() => {
+        if (live) setLoadFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [year, attempt]);
   // Last year's tab only when last year has journeys or writing to show.
   const [lastYearHasStory, setLastYearHasStory] = useState(false);
   useEffect(() => {
@@ -96,7 +109,14 @@ export default function WrappedScreen() {
           </View>
           <View style={{ width: 48 }} />
         </View>
-        {!summary ? (
+        {loadFailed ? (
+          <View style={{ alignItems: 'center', marginTop: 60, paddingHorizontal: 24, gap: 12 }}>
+            <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center' }}>Your year in travel didn’t load.</Text>
+            <Button mode="contained" buttonColor="#fff" textColor="#3f0263" onPress={() => setAttempt(a => a + 1)}>
+              Try again
+            </Button>
+          </View>
+        ) : !summary ? (
           <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>

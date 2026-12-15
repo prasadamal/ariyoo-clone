@@ -1648,59 +1648,59 @@
       "path": "apps/wayfare-mobile/app/settings.tsx",
       "evidence": [
         {
-          "line": 5,
+          "line": 6,
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 58,
+          "line": 59,
           "text": "const [myUpi, setMyUpi] = useState('');"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const [upiOpen, setUpiOpen] = useState(false);"
         },
         {
-          "line": 75,
+          "line": 76,
           "text": "const [upiDraft, setUpiDraft] = useState('');"
         },
         {
-          "line": 79,
+          "line": 80,
           "text": "const [telemetryOn, setTelemetryOn] = useState(true);"
         },
         {
-          "line": 106,
+          "line": 112,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 107,
+          "line": 113,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 108,
+          "line": 114,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 109,
+          "line": 115,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 152,
+          "line": 169,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 153,
+          "line": 170,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -1852,51 +1852,51 @@
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 215,
+          "line": 216,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 256,
+          "line": 270,
           "text": "const linkOn = trip.visibility === 'link';"
         },
         {
-          "line": 317,
+          "line": 331,
           "text": "trip.status === 'completed'"
         },
         {
-          "line": 321,
+          "line": 335,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 323,
+          "line": 337,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 325,
+          "line": 339,
           "text": ": phase === 'past'"
         },
         {
-          "line": 332,
+          "line": 346,
           "text": "{ icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },"
         },
         {
-          "line": 339,
+          "line": 353,
           "text": "...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')"
         },
         {
-          "line": 352,
+          "line": 366,
           "text": "? [trip.status === 'completed'"
         },
         {
-          "line": 361,
+          "line": 375,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 467,
+          "line": 481,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         },
         {
-          "line": 536,
+          "line": 550,
           "text": "active={journalShown}"
         }
       ]
@@ -1909,15 +1909,23 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 23,
+          "line": 25,
           "text": "const [initial, setInitial] = useState<TripFormValues | null | undefined>(undefined);"
         },
         {
-          "line": 24,
+          "line": 26,
+          "text": "const [loadFailed, setLoadFailed] = useState(false);"
+        },
+        {
+          "line": 28,
+          "text": "const [saved, setSaved] = useState<{ currency: string; budget: number | null } | null>(null);"
+        },
+        {
+          "line": 29,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 25,
+          "line": 30,
           "text": "const [dirty, setDirty] = useState(false);"
         }
       ]
@@ -1959,44 +1967,56 @@
       "path": "apps/wayfare-mobile/app/trip/recap/[id].tsx",
       "evidence": [
         {
-          "line": 6,
+          "line": 8,
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 44,
+          "line": 46,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 45,
+          "line": 47,
           "text": "const [stats, setStats] = useState<TripStats | null>(null);"
         },
         {
-          "line": 46,
+          "line": 48,
           "text": "const [cover, setCover] = useState<string | null>(null);"
         },
         {
-          "line": 47,
+          "line": 49,
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 48,
+          "line": 50,
           "text": "const [linking, setLinking] = useState(false);"
         },
         {
-          "line": 50,
+          "line": 52,
           "text": "const [withLink, setWithLink] = useState(false);"
         },
         {
-          "line": 51,
+          "line": 53,
           "text": "const [burst, setBurst] = useState(0);"
         },
         {
-          "line": 61,
+          "line": 55,
+          "text": "const [gone, setGone] = useState<'missing' | 'failed' | null>(null);"
+        },
+        {
+          "line": 65,
           "text": "setWithLink(t.visibility === 'link' && Boolean(t.share_id));"
         },
         {
-          "line": 68,
+          "line": 76,
+          "text": "const timer = setTimeout(() => void maybeAskForReview(), 4000);"
+        },
+        {
+          "line": 80,
           "text": "const linkUrl = trip && trip.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;"
+        },
+        {
+          "line": 144,
+          "text": "if (gone) return <JourneyGone failed={gone === 'failed'} />;"
         }
       ]
     },
@@ -2004,32 +2024,44 @@
       "path": "apps/wayfare-mobile/app/trip/wrapped/[id].tsx",
       "evidence": [
         {
-          "line": 5,
+          "line": 7,
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 57,
+          "line": 59,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 58,
+          "line": 60,
           "text": "const [w, setW] = useState<JourneyWrapped | null>(null);"
         },
         {
-          "line": 59,
+          "line": 61,
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 60,
+          "line": 62,
           "text": "const [linking, setLinking] = useState(false);"
         },
         {
-          "line": 61,
+          "line": 63,
           "text": "const [burst, setBurst] = useState(0);"
         },
         {
-          "line": 83,
+          "line": 65,
+          "text": "const [gone, setGone] = useState<'missing' | 'failed' | null>(null);"
+        },
+        {
+          "line": 91,
+          "text": "const timer = setTimeout(() => void maybeAskForReview(), 4000);"
+        },
+        {
+          "line": 95,
           "text": "const linkUrl = trip?.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;"
+        },
+        {
+          "line": 146,
+          "text": "if (gone) return <JourneyGone failed={gone === 'failed'} />;"
         }
       ]
     },
@@ -2103,7 +2135,15 @@
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 44,
+          "line": 37,
+          "text": "const [loadFailed, setLoadFailed] = useState(false);"
+        },
+        {
+          "line": 38,
+          "text": "const [attempt, setAttempt] = useState(0);"
+        },
+        {
+          "line": 57,
           "text": "const [lastYearHasStory, setLastYearHasStory] = useState(false);"
         }
       ]
@@ -3261,23 +3301,23 @@
           "text": "import { useRef, useState } from 'react';"
         },
         {
-          "line": 35,
-          "text": "const [packing, setPacking] = useState(false);"
-        },
-        {
           "line": 37,
-          "text": "const [sheet, setSheet] = useState<{ original: TripNote | null } | null>(null);"
-        },
-        {
-          "line": 38,
-          "text": "const [title, setTitle] = useState('');"
+          "text": "const [packing, setPacking] = useState(openPacking);"
         },
         {
           "line": 39,
-          "text": "const [text, setText] = useState('');"
+          "text": "const [sheet, setSheet] = useState<{ original: TripNote | null } | null>(null);"
         },
         {
           "line": 40,
+          "text": "const [title, setTitle] = useState('');"
+        },
+        {
+          "line": 41,
+          "text": "const [text, setText] = useState('');"
+        },
+        {
+          "line": 42,
           "text": "const [saving, setSaving] = useState(false);"
         }
       ]
@@ -3696,15 +3736,15 @@
       "path": "apps/wayfare-mobile/src/lib/googleNativeRules.ts",
       "evidence": [
         {
-          "line": 26,
-          "text": "if (r.status === 'cancelled') return { kind: 'cancelled' };"
+          "line": 39,
+          "text": "if (r.status === 'cancelled') {"
         },
         {
-          "line": 27,
+          "line": 43,
           "text": "if (r.status === 'signed-in') {"
         },
         {
-          "line": 42,
+          "line": 58,
           "text": "return typeof error.status === 'number' && error.status >= 400 && error.status < 500 ? 'browser' : 'error';"
         }
       ]
@@ -4046,7 +4086,7 @@
       "path": "apps/wayfare-mobile/src/lib/notifications.ts",
       "evidence": [
         {
-          "line": 160,
+          "line": 167,
           "text": "setTimeout(() => router.push(url as never), handled ? 0 : 400);"
         }
       ]
@@ -4574,6 +4614,15 @@
         {
           "line": 112,
           "text": "isInteractive={interactive}"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/ui/JourneyGone.tsx",
+      "evidence": [
+        {
+          "line": 9,
+          "text": "export function JourneyGone({ failed = false }: { failed?: boolean }) {"
         }
       ]
     },

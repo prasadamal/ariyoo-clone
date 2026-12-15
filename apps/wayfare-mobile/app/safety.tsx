@@ -188,15 +188,19 @@ export default function SafetyScreen() {
       {
         text: 'Text them',
         onPress: async () => {
-          const found = await fix().catch(() => null);
-          const c = found?.coords;
-          // An old fix says how old it is, like the SOS text.
-          const old = found && Date.now() - found.at.getTime() > STALE_FIX_MS ? ` (last known, ${fixAge(found.at, new Date())} ago)` : '';
-          await sendSms(
-            contacts.map(x => x.phone),
-            buildCheckInMessage(name || profile?.display_name || null, tripTitle, new Date()) +
-              (c ? `\nhttps://maps.google.com/?q=${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}${old}` : '')
-          );
+          try {
+            const found = await fix().catch(() => null);
+            const c = found?.coords;
+            // An old fix says how old it is, like the SOS text.
+            const old = found && Date.now() - found.at.getTime() > STALE_FIX_MS ? ` (last known, ${fixAge(found.at, new Date())} ago)` : '';
+            await sendSms(
+              contacts.map(x => x.phone),
+              buildCheckInMessage(name || profile?.display_name || null, tripTitle, new Date()) +
+                (c ? `\nhttps://maps.google.com/?q=${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}${old}` : '')
+            );
+          } catch (e) {
+            Alert.alert('Message not opened', userMessage(e, 'Could not open your messages app.'));
+          }
         },
       },
     ]);
@@ -307,7 +311,7 @@ export default function SafetyScreen() {
         <Notice tone="info" text="Live location links need a free Wayfare account. SOS texts and check-ins work without one." />
       )}
 
-      <SectionHeader title="Check-in timer" subtitle="A reminder to tell your people you are OK — and a nudge to send SOS if you don't" />
+      <SectionHeader title="Check-in timer" subtitle="A reminder to tell your people you are OK, and a nudge to send SOS if you don't. Android may show it a few minutes late." />
       {checkIn ? (
         <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.secondaryContainer }}>
           <Text style={{ color: colors.onSecondaryContainer, fontWeight: '700' }}>
@@ -317,7 +321,18 @@ export default function SafetyScreen() {
             <Button mode="contained" icon="check-circle-outline" onPress={checkInNow} style={{ flex: 1 }}>
               I'm safe
             </Button>
-            <Button onPress={async () => { await cancelCheckIn(); setCheckInState(null); }}>Cancel</Button>
+            <Button
+              onPress={async () => {
+                try {
+                  await cancelCheckIn();
+                  setCheckInState(null);
+                } catch (e) {
+                  Alert.alert('Timer not cancelled', userMessage(e, 'Could not cancel the check-in timer. Try again.'));
+                }
+              }}
+            >
+              Cancel
+            </Button>
           </View>
         </View>
       ) : (

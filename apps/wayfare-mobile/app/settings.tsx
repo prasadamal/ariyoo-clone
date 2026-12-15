@@ -1,3 +1,4 @@
+import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
 import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
@@ -101,7 +102,12 @@ export default function SettingsScreen() {
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
     const off = await ask('Turn off cloud backup?', 'New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.', 'Turn off', 'Keep on');
-    if (off) await setCloudOn(false);
+    if (!off) return;
+    try {
+      await setCloudOn(false);
+    } catch (e) {
+      toast(userMessage(e, 'Could not turn off backup'));
+    }
   };
   const [push, setPush] = useState<PushPreference>('unset');
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -109,7 +115,7 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    getPushPreference().then(setPush);
+    getPushPreference().then(setPush).catch(() => undefined);
   }, []);
 
   const updatePrivacy = async (patch: Parameters<typeof updateMyProfile>[0]) => {
@@ -127,14 +133,25 @@ export default function SettingsScreen() {
       toast(r.message);
       setPush(r.ok ? 'on' : 'off');
     } else {
-      await disablePush();
-      setPush('off');
+      try {
+        await disablePush();
+        setPush('off');
+      } catch (e) {
+        toast(userMessage(e, 'Could not turn off'));
+      }
     }
   };
 
   const toggleLock = async (on: boolean) => {
-    const ok = await setLock(on);
-    if (on && !ok) toast('Set a screen lock (PIN, pattern, fingerprint or face) on this phone first.');
+    try {
+      const ok = await setLock(on);
+      if (ok || !on) return;
+      // Not switched on: either the phone has no screen lock at all, or the person cancelled the check.
+      const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
+      if (level === LocalAuthentication.SecurityLevel.NONE) toast('Set a screen lock (PIN, pattern, fingerprint or face) on this phone first.');
+    } catch (e) {
+      toast(userMessage(e, 'Could not change the lock'));
+    }
   };
 
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
@@ -258,14 +275,18 @@ export default function SettingsScreen() {
 
       <SectionHeader title="Security" />
       <ToggleRow icon="fingerprint" title="App lock" body="Ask for your fingerprint, face or phone PIN to open your journal." value={lockEnabled} onChange={toggleLock} />
-      <ToggleRow
-        icon="bell-outline"
-        title="Push notifications"
-        body={CREW_ENABLED ? 'Reminders, check-in timer alerts and crew updates.' : 'Reminders and check-in timer alerts.'}
-        value={push === 'on'}
-        onChange={togglePush}
-        disabled={!canConnect}
-      />
+      {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
+          crew and social updates, so the switch shows only when one of them is on. */}
+      {CREW_ENABLED || SOCIAL_ENABLED ? (
+        <ToggleRow
+          icon="bell-outline"
+          title="Push notifications"
+          body="Crew and travel-friend updates."
+          value={push === 'on'}
+          onChange={togglePush}
+          disabled={!canConnect}
+        />
+      ) : null}
 
       {canConnect && profile && SOCIAL_ENABLED ? (
         <>
@@ -396,7 +417,15 @@ export default function SettingsScreen() {
         title="Share usage & crash reports"
         body="Counts (like “a moment was added”) and error reports, linked to a random ID for this install, not your account. Never your words, photos or places."
         value={telemetryOn}
-        onChange={async on => { setTelemetryOn(on); await setTelemetryEnabled(on); }}
+        onChange={async on => {
+          setTelemetryOn(on);
+          try {
+            await setTelemetryEnabled(on);
+          } catch (e) {
+            setTelemetryOn(!on);
+            toast(userMessage(e, 'Could not save'));
+          }
+        }}
       />
       <Button icon="message-text-outline" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/feedback' as never)}>
         Send feedback

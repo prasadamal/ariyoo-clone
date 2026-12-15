@@ -1,3 +1,5 @@
+import { maybeAskForReview } from '../../../src/lib/askForReview';
+import { JourneyGone } from '../../../src/ui/JourneyGone';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -49,6 +51,8 @@ export default function TripRecapScreen() {
   // Whether the trip link goes with the picture. On by default once the journey has a link.
   const [withLink, setWithLink] = useState(false);
   const [burst, setBurst] = useState(0);
+  // Set when the journey isn't on this phone ('missing') or couldn't be read ('failed').
+  const [gone, setGone] = useState<'missing' | 'failed' | null>(null);
   const { user, offlineMode } = useAuth();
   const { ensureBackup } = useCloudBackup();
   const toast = useToast();
@@ -56,14 +60,22 @@ export default function TripRecapScreen() {
   useEffect(() => {
     (async () => {
       const t = await getTrip(id);
-      if (!t) return;
+      if (!t) return setGone('missing');
       setTrip(t);
       setWithLink(t.visibility === 'link' && Boolean(t.share_id));
       setStats(await computeTripStats(t.id, t));
       if (celebrate === '1') setBurst(1);
       setCover(await tripCoverUri(t).catch(() => null));
-    })().catch(() => undefined);
+    })().catch(() => setGone('failed'));
   }, [id, celebrate]);
+
+  // After the celebration of a journey just completed, Play's own rating card (once per install).
+  const loaded = Boolean(trip);
+  useEffect(() => {
+    if (celebrate !== '1' || !loaded) return;
+    const timer = setTimeout(() => void maybeAskForReview(), 4000);
+    return () => clearTimeout(timer);
+  }, [celebrate, loaded]);
 
   const linkUrl = trip && trip.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;
 
@@ -129,6 +141,7 @@ export default function TripRecapScreen() {
     }
   };
 
+  if (gone) return <JourneyGone failed={gone === 'failed'} />;
   if (!trip || !stats) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.primary} />;
   // Only the owner can make the link; it asks to sign in or back up first (the page reads the cloud copy).
   const canLink = !offlineMode && Boolean(user) && tripRole(trip) === 'owner' && !isEverydayTrip(trip);
