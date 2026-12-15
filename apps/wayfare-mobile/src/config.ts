@@ -45,6 +45,8 @@ export const PRIVACY_URL = `${SITE_BASE}/wayfare/privacy/`;
 export const TERMS_URL = `${SITE_BASE}/wayfare/terms/`;
 export const DELETE_ACCOUNT_URL = `${SITE_BASE}/wayfare/delete-account/`;
 export const SUPPORT_EMAIL = 'support@ariyoo.app';
+/** Wayfare's Google Play page (Settings → Rate Wayfare). */
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.ariyoo.wayfare';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
