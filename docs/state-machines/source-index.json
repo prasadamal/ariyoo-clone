@@ -1652,47 +1652,47 @@
           "text": "import { Children, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 111,
+          "line": 110,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 114,
+          "line": 113,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 115,
+          "line": 114,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 127,
+          "line": 126,
           "text": "const [telemetryOn, setTelemetryOn] = useState(true);"
         },
         {
-          "line": 159,
+          "line": 158,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 160,
+          "line": 159,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 161,
+          "line": 160,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 162,
+          "line": 161,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 210,
+          "line": 209,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 235,
+          "line": 234,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 236,
+          "line": 235,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
