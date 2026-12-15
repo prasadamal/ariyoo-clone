@@ -20,7 +20,6 @@ import { wipeDevice } from '../src/lib/wipeDevice';
 import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../src/lib/backupStatus';
 import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
-import { canCopyToGallery, copyFilesToGallery } from '../src/lib/saveToGallery';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner } from '../src/lib/sync';
 import { deleteMyAccount, updateMyProfile } from '../src/social/profiles';
@@ -37,7 +36,7 @@ import { listTrips } from '../src/lib/localDb';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
-import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { canCopyToGallery, copyFilesToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
