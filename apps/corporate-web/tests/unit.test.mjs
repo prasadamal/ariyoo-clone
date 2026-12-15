@@ -11,6 +11,8 @@ const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'conta
 // Pages the app opens for other people (a shared journey, live location, an invite): small web apps
 // with their own look, so they have their own rules below.
 const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html',
+  // The page the Play reviewer's QR code opens: hands the reviewer to the app's email sign-in.
+  'wayfare/review/index.html',
   // anyrate's web version: an Expo web build (source in the anyrate repo), with its own look and scripts.
   'anyrate/index.html',
   // Adukku's web version: an Expo web build (source in the Forward repo, npm run build:web).
