@@ -546,7 +546,9 @@ export default function SettingsScreen() {
           <Dialog.Title>Delete your account?</Dialog.Title>
           <Dialog.Content>
             <Text style={{ lineHeight: 21 }}>
-              This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.
+              {SOCIAL_ENABLED
+                ? 'This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.'
+                : 'This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this phone. It cannot be undone.'}
             </Text>
             <TextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" style={{ marginTop: 12 }} />
           </Dialog.Content>

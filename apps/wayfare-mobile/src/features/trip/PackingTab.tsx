@@ -29,7 +29,7 @@ import { Meter } from '../../ui/Meter';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { getDestination } from '../../content/destinations';
-import { tripForecast, weatherTip, type WeatherTip } from '../../lib/packingNudges';
+import { packTipQuestion, tripForecast, weatherTip, type WeatherTip } from '../../lib/packingNudges';
 import { fetchForecast } from '../../lib/weather';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
@@ -252,7 +252,7 @@ export function PackingTab({ trip, onChanged }: Props) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.primaryContainer, marginBottom: 12 }}>
           <Icon name={TIP_ICONS[tip.item] ?? 'weather-partly-cloudy'} size={22} color={colors.onPrimaryContainer} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>Add a {tip.item.toLowerCase()}?</Text>
+            <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>{packTipQuestion(tip.item)}</Text>
             <Text style={{ fontSize: 12, color: colors.onPrimaryContainer }}>{tip.why}</Text>
           </View>
           <Button compact mode="contained" onPress={() => void saveLists(updateItems(lists, current.id, addToList(current.items, tip.item)))}>

@@ -28,6 +28,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
+import { featuredYear } from '../../src/lib/yearInTravel';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -276,7 +277,15 @@ export default function JourneysTab() {
   const sheetSpring = useBottomSheetSpringConfigs({ damping: 30, stiffness: 260, mass: 0.8, overshootClamping: true });
 
   // Your year so far (the year in travel recap), beside your name.
-  const yearPill = <Pill icon="party-popper" label={`${new Date().getFullYear()} so far`} onPress={() => router.push('/wrapped')} />;
+  // Through January it shows the year that just ended (the new one is still nearly empty).
+  const shownYear = featuredYear();
+  const yearPill = (
+    <Pill
+      icon="party-popper"
+      label={shownYear.finished ? `Your ${shownYear.year}` : `${shownYear.year} so far`}
+      onPress={() => router.push({ pathname: '/wrapped', params: { year: String(shownYear.year) } } as never)}
+    />
+  );
 
   // The three tiles share the room left under the greeting, less the gaps (a stacked group tile
   // needs a little more room underneath).

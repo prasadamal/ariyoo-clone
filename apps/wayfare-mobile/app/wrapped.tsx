@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Share, View } from 'react-native';
@@ -9,6 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../src/context/AuthContext';
 import { formatKm } from '../src/lib/format';
 import { loadStatsInput } from '../src/lib/useTravelStats';
+import { wrappedYear } from '../src/lib/yearInTravel';
 import { buildWrapped, whereYouWent, type WrappedSummary } from '../src/lib/wrapped';
 import { Icon } from '../src/ui/Icon';
 import { countryName, flagEmoji } from '../src/lib/travelStats';
@@ -31,7 +32,9 @@ function BigStat({ value, label }: { value: string; label: string }) {
 export default function WrappedScreen() {
   const { profile } = useAuth();
   const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
+  // The pill on Journeys opens last year's story through January (see featuredYear).
+  const params = useLocalSearchParams<{ year?: string }>();
+  const [year, setYear] = useState(() => wrappedYear(params.year));
   const [summary, setSummary] = useState<WrappedSummary | null>(null);
   const [sharing, setSharing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -103,7 +106,7 @@ export default function WrappedScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
           <IconButton icon="close" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Close" />
           <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-            {(lastYearHasStory ? [thisYear - 1, thisYear] : [thisYear]).map(y => (
+            {(lastYearHasStory || year === thisYear - 1 ? [thisYear - 1, thisYear] : [thisYear]).map(y => (
               <Pill key={y} label={String(y)} selected={y === year} onPress={() => setYear(y)} color="#fff" background="#ffffff22" />
             ))}
           </View>
