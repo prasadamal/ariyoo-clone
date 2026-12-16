@@ -35,6 +35,18 @@ export function cancelledByPerson(message: string | undefined): boolean {
   return !/\[\d+\]|reauth|developer console|not set up|no credentials|blocked/i.test(m);
 }
 
+/**
+ * On some phones Google's sheet answers "cancelled by the user" even after the person picked their
+ * account (seen Dec 16 on a tester's phone: pick the account, back to the same screen, no error).
+ * That reads exactly like closing the sheet, so the first time stays quiet; a second "cancel" within
+ * a few minutes means the sheet isn't working for this person, and Google opens in the browser.
+ */
+export const REPEAT_CANCEL_MS = 3 * 60 * 1000;
+
+export function repeatCancelGoesToBrowser(lastCancelAt: number | undefined, now: number): boolean {
+  return lastCancelAt !== undefined && now >= lastCancelAt && now - lastCancelAt <= REPEAT_CANCEL_MS;
+}
+
 export function afterSheet(r: NativeGoogleResult): AfterSheet {
   if (r.status === 'cancelled') {
     if (cancelledByPerson(r.message)) return { kind: 'cancelled' };

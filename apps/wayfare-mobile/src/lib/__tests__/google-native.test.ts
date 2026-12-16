@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { afterSheet, afterSupabase, googleRoute, isWebClientId } from '../googleNativeRules';
+import { afterSheet, afterSupabase, googleRoute, isWebClientId, REPEAT_CANCEL_MS, repeatCancelGoesToBrowser } from '../googleNativeRules';
 
 const ID = '123456789012-abcdef0123456789abcdef0123456789.apps.googleusercontent.com';
 
@@ -46,4 +46,13 @@ test('Supabase refusing the token falls back to the browser; no connection is an
   assert.equal(afterSupabase({ status: 422 }), 'browser');
   assert.equal(afterSupabase({ status: 500 }), 'error');
   assert.equal(afterSupabase({}), 'error'); // fetch failed: offline
+});
+
+test('a second "cancel" from Google\'s sheet within a few minutes opens the browser', () => {
+  const t = 1_000_000;
+  assert.equal(repeatCancelGoesToBrowser(undefined, t), false);
+  assert.equal(repeatCancelGoesToBrowser(t, t + 20_000), true);
+  assert.equal(repeatCancelGoesToBrowser(t, t + REPEAT_CANCEL_MS), true);
+  assert.equal(repeatCancelGoesToBrowser(t, t + REPEAT_CANCEL_MS + 1), false);
+  assert.equal(repeatCancelGoesToBrowser(t, t - 1), false);
 });
