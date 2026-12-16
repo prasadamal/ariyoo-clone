@@ -82,6 +82,8 @@ test('the TwoTickets policies are on ariyoo.app and the site notice links to the
   const privacy = read('legal/twotickets/privacy/index.html'), terms = read('legal/twotickets/terms/index.html');
   assert.match(privacy, /Settings → Delete account[\s\S]*18\+/);
   assert.match(terms, /zero tolerance for objectionable content/);
+  assert.match(terms, /Settings → Delete account/);
+  assert.doesNotMatch(terms + privacy, /Profile → Delete account/);
   const notice = read('legal/index.html');
   assert.ok(notice.includes('href="/legal/twotickets/privacy/"') && notice.includes('href="/legal/twotickets/terms/"'));
   assert.doesNotMatch(notice, /onrender\.com/);
