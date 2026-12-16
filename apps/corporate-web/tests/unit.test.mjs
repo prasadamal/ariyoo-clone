@@ -7,8 +7,6 @@ import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 
 const EMAIL = 'support@ariyoo.app';
 const read = p => readFileSync(join(root, p), 'utf8');
-// TwoTickets' policies are still served by its own API; the site notice links to them (a link, nothing loaded).
-const LINKED_POLICIES = ['https://reelmates-api-kshi.onrender.com/privacy', 'https://reelmates-api-kshi.onrender.com/terms'];
 const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
 // Pages the app opens for other people (a shared journey, live location, an invite): small web apps
 // with their own look, so they have their own rules below.
@@ -54,19 +52,20 @@ test('nothing is loaded from other sites, and no scripts at all', () => {
   for (const p of pages) {
     const h = read(p);
     assert.doesNotMatch(h, /<script/i, p);
-    for (const [tag, attr, ref] of h.matchAll(/<(\w+)[^>]*\s(src|href)="(https?:[^"]+)"/g).map(m => [m[1], m[2], m[3]])) {
-      if (tag === 'a' && attr === 'href' && LINKED_POLICIES.includes(ref)) continue;
+    for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
       assert.ok(ref.startsWith('https://ariyoo.app/'), `${p}: outside link in src/href ${ref}`);
     }
   }
 });
 
 test('the home page names all three apps with their timing; only Wayfare has its own page', () => {
+  // TwoTickets has only its policies here (copies of docs/legal in its own repo), under /legal/twotickets/.
+  const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html'];
   const h = read('index.html');
   assert.match(h, /Wayfare[\s\S]*Version 0\.9 · December 2026/);
   assert.match(h, /TwoTickets[\s\S]*Early 2027/);
   assert.match(h, /Ariyoo[\s\S]*2027 · Our flagship/);
-  assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p)));
+  assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p) && !TWOTICKETS_POLICIES.includes(p)));
 });
 
 test('the Wayfare policies say who runs Wayfare and how to reach the Grievance Officer', () => {
@@ -77,6 +76,15 @@ test('the Wayfare policies say who runs Wayfare and how to reach the Grievance O
   }
   assert.match(read('wayfare/privacy/index.html'), /Grievance Officer[\s\S]*Data Protection Board of India/);
   assert.match(read('wayfare/delete-account/index.html'), /Delete account[\s\S]*What is deleted/);
+});
+
+test('the TwoTickets policies are on ariyoo.app and the site notice links to them', () => {
+  const privacy = read('legal/twotickets/privacy/index.html'), terms = read('legal/twotickets/terms/index.html');
+  assert.match(privacy, /Settings → Delete account[\s\S]*18\+/);
+  assert.match(terms, /zero tolerance for objectionable content/);
+  const notice = read('legal/index.html');
+  assert.ok(notice.includes('href="/legal/twotickets/privacy/"') && notice.includes('href="/legal/twotickets/terms/"'));
+  assert.doesNotMatch(notice, /onrender\.com/);
 });
 
 test('old addresses forward to the new pages', () => {
