@@ -2,9 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { isSupabaseConfigured } from '../config';
-import { countPendingSync, hasSyncedJournal } from '../lib/localDb';
+import { countPendingSync, countPhoneOnlyMedia, hasSyncedJournal } from '../lib/localDb';
+import type { PhoneOnly } from '../lib/backupStatus';
 import { readCloudBackup, writeCloudBackup } from '../lib/cloudBackupPref';
 import { hasCloudJournal, syncAll, type SyncResult } from '../lib/sync';
+import { flushStoryStops } from '../lib/shareTrip';
+import { listPendingStops } from '../lib/storyStopQueue';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
 import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
@@ -17,6 +20,8 @@ type Ctx = {
   lastErrors: string[];
   /** Changes waiting to upload; null when they couldn't be counted. */
   pending: number | null;
+  /** Cover photos and video clips kept on this phone only (never backed up); null when not counted. */
+  phoneOnly: PhoneOnly | null;
   syncNow: () => Promise<SyncResult | null>;
   refreshPending: () => Promise<void>;
   /**
@@ -66,12 +71,14 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const inFlight = useRef<{ scope: string; request: number; promise: Promise<SyncResult | null> } | null>(null);
   const sequence = useRef(0);
   const [pending, setPending] = useState<number | null>(null);
+  const [phoneOnly, setPhoneOnly] = useState<PhoneOnly | null>(null);
   const lastAuto = useRef(0);
   // Grows after failed automatic syncs (see nextAutoSyncGap), back to a minute after a clean one.
   const autoGap = useRef(AUTO_SYNC_MIN_GAP_MS);
 
   const refreshPending = useCallback(async () => {
     setPending(await countPendingSync().catch(() => null));
+    setPhoneOnly(await countPhoneOnlyMedia().catch(() => null));
   }, []);
 
   const syncNow = useCallback(async () => {
@@ -141,8 +148,38 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     };
   }, [scope, syncNow, refreshPending]);
 
+  // Trip links turned off while offline are finished here, with or without cloud backup: on sign-in,
+  // when the app comes back to the front, and every half minute while any is still waiting.
+  useEffect(() => {
+    if (!account) return;
+    let running = false;
+    const flush = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const waiting = (await listPendingStops(AsyncStorage)).some(s => s.userId === account);
+        if (waiting) await flushStoryStops(account);
+      } catch {
+        // tried again next time
+      } finally {
+        running = false;
+      }
+    };
+    void flush();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') void flush();
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void flush();
+    }, AUTO_SYNC_CHECK_MS);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [account]);
+
   return (
-    <SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, syncNow, refreshPending, cloudOn, setCloudOn }}>
+    <SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, phoneOnly, syncNow, refreshPending, cloudOn, setCloudOn }}>
       {children}
     </SyncContext.Provider>
   );

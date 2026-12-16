@@ -34,12 +34,26 @@ export async function saveCameraPhotos(photos: { uri: string; fromCamera?: boole
   if (!list.length || !canCopyToGallery()) return 0;
   try {
     if (!(await saveCameraPhotosEnabled())) return 0;
+  } catch {
+    return 0;
+  }
+  return copyFilesToGallery(list.map(p => p.uri));
+}
+
+/**
+ * Adds these files (photos or video clips) to the phone's gallery, whatever the camera setting says:
+ * used when the person asks to keep phone-only covers and clips before removing journals.
+ * Returns how many were copied. Never throws.
+ */
+export async function copyFilesToGallery(uris: string[]): Promise<number> {
+  if (!uris.length || !canCopyToGallery()) return 0;
+  try {
     let n = 0;
     if (Platform.OS === 'android') {
       // Added straight to the shared Pictures (MediaStore): no permission, and nothing of the gallery is read.
       const { Asset } = await import('expo-media-library');
-      for (const p of list) {
-        try { await Asset.create(p.uri); n += 1; } catch { /* skip this one */ }
+      for (const uri of uris) {
+        try { await Asset.create(uri); n += 1; } catch { /* skip this one */ }
       }
       return n;
     }
@@ -47,8 +61,8 @@ export async function saveCameraPhotos(photos: { uri: string; fromCamera?: boole
     // Add-only: Wayfare never asks to read your photo library.
     const perm = await holdLock(() => MediaLibrary.requestPermissionsAsync(true));
     if (!perm.granted) return 0;
-    for (const p of list) {
-      try { await MediaLibrary.saveToLibraryAsync(p.uri); n += 1; } catch { /* skip this one */ }
+    for (const uri of uris) {
+      try { await MediaLibrary.saveToLibraryAsync(uri); n += 1; } catch { /* skip this one */ }
     }
     return n;
   } catch {

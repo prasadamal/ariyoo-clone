@@ -1,0 +1,24 @@
+name: Wayfare fix to installed apps (production)
+
+# Sends the JavaScript on this branch to installed Wayfare store builds (EAS Update, no Play review),
+# through the repo's own checked script: it bundles with eas.json's production settings, refuses a
+# bundle without Wayfare's server, and refuses unless a finished production store build has the same
+# native fingerprint. Run it by hand (Expo dashboard or API); nothing starts it automatically.
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  publish:
+    name: Check and publish
+    steps:
+      - uses: eas/checkout
+      - name: Install dependencies
+        run: npm ci
+      - name: Same checks as every change (typecheck, unit tests)
+        run: npm run verify
+      - name: Publish to the production channel
+        run: |
+          MSG="$(git log -1 --pretty=%s 2>/dev/null || true)"
+          [ -n "$MSG" ] || MSG="Wayfare fix"
+          npm run update:publish -- --channel production --message "$MSG"

@@ -17,7 +17,9 @@ import { useToast } from '../src/context/ToastContext';
 import { timeAgoPhrase } from '../src/lib/format';
 import { stopDeviceActivity } from '../src/lib/deviceActivity';
 import { wipeDevice } from '../src/lib/wipeDevice';
-import { backupLabel, backupState, signOutMessage } from '../src/lib/backupStatus';
+import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../src/lib/backupStatus';
+import { deleteAccountAlert } from '../src/lib/accountDeletion';
+import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner } from '../src/lib/sync';
 import { deleteMyAccount, updateMyProfile } from '../src/social/profiles';
@@ -34,7 +36,7 @@ import { listTrips } from '../src/lib/localDb';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
-import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { canCopyToGallery, copyFilesToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -141,7 +143,7 @@ export default function SettingsScreen() {
   const canConnect = useCanConnect();
   const { mode, setMode } = useWayfareTheme();
   const { enabled: lockEnabled, setEnabled: setLock } = useAppLock();
-  const { syncing, syncNow, pending, lastSyncAt, lastErrors, setCloudOn } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, setCloudOn, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
@@ -201,6 +203,25 @@ export default function SettingsScreen() {
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
 
+  // Covers and video clips live on this phone only. Before journals are removed from it, the person
+  // can copy them to the gallery (they're named in the sign-out box and the remove question).
+  const phoneOnlyText = phoneOnlyWarning(phoneOnly);
+  const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);
+  const savePhoneOnly = async () => {
+    setSavingPhoneOnly(true);
+    try {
+      const uris = await listPhoneOnlyMediaUris();
+      const saved = await copyFilesToGallery(uris);
+      toast(saved === uris.length ? `Saved ${saved} to your gallery` : `Saved ${saved} of ${uris.length} to your gallery`);
+      return saved === uris.length;
+    } catch (e) {
+      toast(userMessage(e, 'Could not save them to your gallery'));
+      return false;
+    } finally {
+      setSavingPhoneOnly(false);
+    }
+  };
+
   const signOutKeep = async () => {
     try { await forgetPushToken(); await signOut(); }
     catch (e) { toast(userMessage(e, 'Could not sign out. Retry.')); }
@@ -212,7 +233,10 @@ export default function SettingsScreen() {
   // option to remove journals from this phone appears) without closing and reopening it.
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
-  const confirmSignOut = () => setSignOutOpen(true);
+  const confirmSignOut = () => {
+    void refreshPending();
+    setSignOutOpen(true);
+  };
   const signOutAndWipe = async () => {
     setSignOutBusy(true);
     try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
@@ -228,6 +252,12 @@ export default function SettingsScreen() {
             {syncing ? <ActivityIndicator size={18} color={colors.primary} /> : <Icon name={backupVerified ? 'cloud-check-outline' : 'cloud-alert-outline'} size={20} color={backupVerified ? colors.success : colors.warning} />}
             <Text style={{ flex: 1, lineHeight: 20 }}>{cloudOn === false ? 'Cloud backup is off, so your journals are only on this phone. Back up first, or keep them here.' : signOutMessage(backup)}</Text>
           </View>
+          {backupVerified && phoneOnlyText ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
+              <Icon name="cellphone-lock" size={20} color={colors.warning} />
+              <Text style={{ flex: 1, lineHeight: 20 }}>{phoneOnlyText}</Text>
+            </View>
+          ) : null}
         </Dialog.Content>
         <View style={{ paddingHorizontal: 24, paddingBottom: 20, gap: 8 }}>
           {!backupVerified ? (
@@ -238,8 +268,13 @@ export default function SettingsScreen() {
           <Button mode={backupVerified ? 'contained' : 'outlined'} disabled={signOutBusy} onPress={() => { setSignOutOpen(false); void signOutKeep(); }}>
             Sign out, keep journals here
           </Button>
+          {backupVerified && phoneOnlyText && canCopyToGallery() ? (
+            <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || signOutBusy} onPress={() => void savePhoneOnly()}>
+              Save them to my gallery
+            </Button>
+          ) : null}
           {backupVerified ? (
-            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy} onPress={signOutAndWipe}>
+            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
               Sign out & remove from phone
             </Button>
           ) : null}
@@ -254,51 +289,74 @@ export default function SettingsScreen() {
     try {
       // iPhone, Sign in with Apple: Apple confirms once so Wayfare's Apple sign-in is revoked too.
       if ((await revokeAppleBeforeDelete(user?.app_metadata?.providers)) === 'cancelled') {
+        setDeleting(false);
         Alert.alert('Account not deleted', 'Confirm with Apple to delete your account. Nothing was deleted.');
         return;
       }
       await forgetPushToken();
       await stopDeviceActivity();
       await deleteMyAccount();
-      await wipeDevice();
-      await setLocalOwner(null);
-      setDeleteOpen(false);
-      Alert.alert('Account deleted', 'Your Wayfare account, its cloud journals, photos and voice notes have been permanently deleted.');
-      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } catch (e) {
-      Alert.alert('Account not deleted yet', userMessage(e, 'Could not delete the account. Check your connection and try again.'));
+      setDeleting(false);
+      Alert.alert(...deleteAccountAlert('cloud', userMessage(e, 'Could not delete the account. Check your connection and try again.')));
+      return;
+    }
+    // The account is gone from here on: a problem now is only about files left on this phone, and
+    // trying again repeats just the phone cleanup, never the account deletion.
+    setDeleteOpen(false);
+    const cleanUp = async (): Promise<void> => {
+      try {
+        await wipeDevice();
+        await setLocalOwner(null);
+        Alert.alert(...deleteAccountAlert('done'));
+      } catch {
+        Alert.alert(...deleteAccountAlert('phone'), [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Try again', onPress: () => void cleanUp() },
+        ]);
+      }
+    };
+    try {
+      await cleanUp();
+      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } finally {
       setDeleting(false);
     }
   };
 
-  const clearDeviceData = () =>
-    Alert.alert('Remove journals from this phone?', backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.', [
+  const removeFromPhone = async () => {
+    try {
+      await stopDeviceActivity();
+      await wipeDevice();
+      toast('Removed from this phone');
+    } catch (e) {
+      toast(userMessage(e, 'Could not remove this device’s journals. Retry.'));
+    } finally {
+      void refreshPending();
+    }
+  };
+  const clearDeviceData = () => {
+    const base = backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.';
+    const offerSave = Boolean(phoneOnlyText) && canCopyToGallery();
+    Alert.alert('Remove journals from this phone?', phoneOnlyText ? `${base}\n\n${phoneOnlyText}` : base, [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await stopDeviceActivity();
-            await wipeDevice();
-            toast('Removed from this phone');
-          } catch (e) {
-            toast(userMessage(e, 'Could not remove this device’s journals. Retry.'));
-          }
-        },
-      },
+      ...(offerSave
+        ? [{ text: 'Save to gallery, then remove', onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
+        : []),
+      { text: 'Remove', style: 'destructive' as const, onPress: () => void removeFromPhone() },
     ]);
+  };
 
   // Top card: who you are and whether the journals are backed up, with the one action that matters.
   const signedIn = Boolean(user) && !guest && !offlineMode;
-  const backupLine = offlineMode
-    ? 'Offline journal mode: everything stays on this phone'
-    : !signedIn
-      ? 'Not backed up: your journals are only on this phone'
-      : cloudOn === false
-        ? 'Cloud backup is off'
-        : `${backupLabel(backup)}${lastSyncAt ? ` · ${timeAgoPhrase(lastSyncAt)}` : ''}`;
+  // Same words as the line on Home (see backupLine).
+  const backupText = backupLine({
+    ...backup,
+    account: offlineMode ? 'offline' : signedIn ? 'signedIn' : 'guest',
+    cloudOn,
+    phoneOnly,
+    ago: lastSyncAt ? timeAgoPhrase(lastSyncAt) : null,
+  });
   const backupGood = signedIn && cloudOn === true && backupVerified;
   const themeOptions: { value: ThemeMode; label: string; icon: string }[] = [
     { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
@@ -322,7 +380,7 @@ export default function SettingsScreen() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ffffff1f', borderRadius: 16, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 }}>
           {syncing ? <ActivityIndicator size={14} color="#fff" /> : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: backupGood ? '#7ee2a8' : colors.secondary }} />}
-          <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{backupLine}</Text>
+          <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{backupText}</Text>
           {offlineMode ? null : !signedIn ? (
             <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => router.push('/login')}>
               Sign in

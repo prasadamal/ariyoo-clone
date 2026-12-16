@@ -17,7 +17,7 @@ import { listTrips, type LocalTrip } from '../../src/lib/localDb';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
-import { backupLabel, backupState } from '../../src/lib/backupStatus';
+import { backupLine } from '../../src/lib/backupStatus';
 import { homeTiles, pinnedFirst, recentFirst } from '../../src/lib/tripList';
 import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
@@ -48,7 +48,7 @@ const TILE_COMFORT = 170;
 export default function JourneysTab() {
   const { colors } = useAppTheme();
   const { user, profile, guest, offlineMode, journalReady } = useAuth();
-  const { syncing, syncNow, pending, lastSyncAt, lastErrors, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   // Every journey's basic details (cheap); the three featured tiles; the full list, a page at a time.
   const [all, setAll] = useState<LocalTrip[]>([]);
@@ -207,15 +207,14 @@ export default function JourneysTab() {
   const firstName = (profile?.display_name ?? '').split(' ')[0];
 
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
-  const syncLine = offlineMode
-    ? 'Offline journal mode'
-    : guest || !user
-      ? 'Saved on this phone only · sign in to back up'
-      : cloudOn === false
-        ? 'Saved on this phone only · tap the cloud to back up'
-        : backupState(backup) === 'verified' && lastSyncAt
-        ? `Backed up ${timeAgoPhrase(lastSyncAt)}`
-        : backupLabel(backup);
+  // Same words as the line at the top of Settings (see backupLine).
+  const syncLine = backupLine({
+    ...backup,
+    account: offlineMode ? 'offline' : guest || !user ? 'guest' : 'signedIn',
+    cloudOn,
+    phoneOnly,
+    ago: lastSyncAt ? timeAgoPhrase(lastSyncAt) : null,
+  });
 
   // As many tiles as the screen fits comfortably (3 on most phones, more on tall ones); journeys are
   // grouped only when they don't all fit.

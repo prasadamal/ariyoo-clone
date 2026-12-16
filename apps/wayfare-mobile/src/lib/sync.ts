@@ -64,6 +64,15 @@ export async function setLocalOwner(userId: string | null) {
   await AsyncStorage.removeItem(TRACK_CURSOR_KEY);
 }
 
+/**
+ * Forgets how far routes were downloaded. Called when the journals on this phone are removed: with
+ * backup on, the next sync brings the journeys back, and their routes must come back with them
+ * (before, the old position was kept, so they returned without their route maps).
+ */
+export async function resetTrackCursor() {
+  await AsyncStorage.removeItem(TRACK_CURSOR_KEY);
+}
+
 export { shouldApplyRemote };
 
 // --- row mappers -------------------------------------------------------------

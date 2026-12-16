@@ -10,7 +10,9 @@ import { useAuth, useCanConnect, useSocial } from '../../src/context/AuthContext
 import { useSync } from '../../src/context/SyncContext';
 import { isTrackedJourney } from '../../src/lib/journeyWrapped';
 import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
-import { shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { flushStoryStops, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import { isStopPending, listPendingStops } from '../../src/lib/storyStopQueue';
 import { sharedMessage, stopMessage } from '../../src/lib/storyLink';
 import { unsavedNotice } from '../../src/lib/unsavedChanges';
 import { clearUnsavedCopy, getUnsavedCopy } from '../../src/lib/unsavedChangesStore';
@@ -102,6 +104,8 @@ export default function TripDetailScreen() {
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
+  // A trip link turned off here that the server hasn't confirmed yet: it may still open.
+  const [stopPending, setStopPending] = useState(false);
   // The journal hands over its "load more"; scrolling near the bottom calls it.
   const loadMoreRef = useRef<(() => void) | null>(null);
   const pageRef = useRef<ScrollView | null>(null);
@@ -122,6 +126,7 @@ export default function TripDetailScreen() {
       setCoverUri(await tripCoverUri(t));
     }
     setUnsaved(await getUnsavedCopy(tripId).catch(() => null));
+    setStopPending(isStopPending(await listPendingStops(AsyncStorage).catch(() => []), tripId));
     setPinnedState((await loadPins(pinOwner).catch(() => [] as string[])).includes(tripId));
     refreshPending();
   }, [tripId, refreshPending, pinOwner]);
@@ -270,7 +275,8 @@ export default function TripDetailScreen() {
   const linkOn = trip.visibility === 'link';
 
   const sendLink = async () => {
-    if (!user || !(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' }))) return;
+    // A guest gets the sign-in question from ensureBackup (it was skipped before, so the sheet just closed).
+    if (!(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' })) || !user) return;
     const go = () =>
       shareTripStory(trip, user.id)
         .then(r => {
@@ -301,11 +307,19 @@ export default function TripDetailScreen() {
           stopTripStory(trip, user.id)
             .then(outcome => {
               load();
-              Alert.alert(outcome === 'stopped' ? 'Trip link turned off' : 'Turning off when online', stopMessage(outcome));
+              Alert.alert(outcome === 'stopped' ? 'Trip link turned off' : 'Still shared until online', stopMessage(outcome));
             })
             .catch(() => toast('Could not turn off the link. Try again.')),
       },
     ]);
+  };
+
+  const retryStop = async () => {
+    if (!user) return;
+    await flushStoryStops(user.id).catch(() => 0);
+    const still = isStopPending(await listPendingStops(AsyncStorage).catch(() => []), trip.id);
+    setStopPending(still);
+    Alert.alert(still ? 'Still shared until online' : 'Trip link turned off', stopMessage(still ? 'pending' : 'stopped'));
   };
 
   // What the Share sheet offers. Each closes the sheet first, then does its thing.
@@ -320,6 +334,9 @@ export default function TripDetailScreen() {
     { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
     ...(social
       ? [{ icon: 'account-multiple-outline', label: 'Post to your feed', hint: 'Friends on Wayfare see it', onPress: () => { setShareOpen(false); router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }); } }]
+      : []),
+    ...(canLink && user && !linkOn && stopPending
+      ? [{ icon: 'link-variant-off', label: 'Old link still shared', hint: 'It stops as soon as Wayfare is online. Tap to try now.', onPress: () => { setShareOpen(false); void retryStop(); } }]
       : []),
     ...(canLink && user && linkOn
       ? [{ icon: 'link-variant-off', label: 'Turn off the trip link', hint: 'The link stops working for everyone', danger: true, onPress: () => { setShareOpen(false); turnOffLink(); } }]
