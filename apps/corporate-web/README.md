@@ -18,7 +18,9 @@ from `main`), with the domain on Cloudflare.
 | `/twotickets/` | `twotickets/` | TwoTickets web version (iPhone Safari, Add to Home Screen, computers): an Expo web build copied from the letterboxd-dating-app repo (`cd mobile && npm run build:web` → `dist-web`, or the "twotickets-web" file of its "TwoTickets web version" workflow run). Talks to the TwoTickets API on Render, which allows ariyoo.app. Linked from the TwoTickets card on the home page, the 404 page and the site notice. Replace the folder whole with each new build (`git add -f apps/corporate-web/twotickets`) |
 | `/kando/` | `kando/index.html` | Old address of the TwoTickets web version: forwards to `/twotickets/` |
 | `/support/` | `support/index.html` | Contact, questions, Grievance Officer |
-| `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms |
+| `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms, and each app's policies |
+| `/legal/twotickets/privacy/` | `legal/twotickets/privacy/index.html` | TwoTickets privacy policy: a copy of `docs/legal/PRIVACY_POLICY.md` in the letterboxd-dating-app repo. Change both together |
+| `/legal/twotickets/terms/` | `legal/twotickets/terms/index.html` | TwoTickets terms of service: a copy of `docs/legal/TERMS_OF_SERVICE.md` there. Change both together |
 | | `404.html` | Not found |
 
 `apps.html`, `company.html`, `careers.html`, `press.html`, `contact.html`, `trust.html` and `legal.html`
