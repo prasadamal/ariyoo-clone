@@ -118,6 +118,16 @@ export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
     const sheet = await signInWithGoogleSheet();
     if (sheet !== 'browser') return sheet;
   }
+  return signInWithGoogleInBrowser();
+}
+
+/**
+ * Google in a browser sheet, skipping Google's account sheet. The login screen offers it after the
+ * account sheet came back without signing in (some older phones answer "cancelled" even after an
+ * account is picked), and signInWithGoogle uses it when the account sheet can't be used.
+ */
+export async function signInWithGoogleInBrowser(): Promise<'signed-in' | 'cancelled'> {
+  if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
   const redirectTo = googleRedirectUrl();
   if (Platform.OS === 'web') {
     const { error } = await oauthClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
