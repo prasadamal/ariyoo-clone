@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { WayfareGoogleCredential } from '../../modules/wayfare-google-credential';
 import { googleWebClientId, supabaseAnonKey, supabaseUrl } from '../config';
 import { parseAuthRedirect } from './authRedirect';
-import { afterSheet, afterSupabase, googleRoute, repeatCancelGoesToBrowser } from './googleNativeRules';
+import { afterSheet, afterSupabase, googleRoute } from './googleNativeRules';
 import { authStorage, OAUTH_STORAGE_KEY, oauthClient, supabase } from './supabase';
 import { reportError } from './telemetry';
 
@@ -76,25 +76,18 @@ async function tradeCode(code: string): Promise<'signed-in' | 'none'> {
  * token goes to Supabase, which checks it and signs in (the same account as the browser way).
  * 'browser' when this phone or build can't, or the setup isn't finished (reported, then the browser).
  */
-/** When Google's sheet last came back "cancelled" (see repeatCancelGoesToBrowser). */
-let lastSheetCancelAt: number | undefined;
-
-async function signInWithGoogleSheet(): Promise<'signed-in' | 'cancelled' | 'browser'> {
+async function signInWithGoogleSheet(): Promise<'signed-in' | 'browser'> {
   if (!supabase || !WayfareGoogleCredential || !googleWebClientId) return 'browser';
   const answer = await WayfareGoogleCredential.signIn(googleWebClientId);
   const step = afterSheet(answer);
+  // Some older phones' sheet answers "cancelled" even after an account is picked, and that can't be
+  // told apart from closing the sheet. So any sheet that ends without signing in goes straight on to
+  // Google in the browser: one tap works on every phone (closing the browser too ends it there).
   if (step.kind === 'cancelled') {
-    const now = Date.now();
-    if (repeatCancelGoesToBrowser(lastSheetCancelAt, now)) {
-      lastSheetCancelAt = undefined;
-      const said = answer.status === 'cancelled' ? answer.message : undefined;
-      void reportError(new Error(`cancelled twice: ${said || '(no message)'}`.slice(0, 300)), 'google-sheet');
-      return 'browser';
-    }
-    lastSheetCancelAt = now;
-    return 'cancelled';
+    const said = answer.status === 'cancelled' ? answer.message : undefined;
+    void reportError(new Error(`cancelled: ${said || '(no message)'}`.slice(0, 300)), 'google-sheet');
+    return 'browser';
   }
-  lastSheetCancelAt = undefined;
   if (step.kind === 'browser') {
     if (step.report) void reportError(new Error(step.report), 'google-sheet');
     return 'browser';
