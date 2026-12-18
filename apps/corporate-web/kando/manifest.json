@@ -4,16 +4,23 @@
   "short_name": "TwoTickets",
   "description": "Rate films, find your film personality and people who love the same films.",
   "lang": "en",
+  "dir": "ltr",
   "start_url": "/kando/",
   "scope": "/kando/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#17151D",
   "theme_color": "#17151D",
-  "categories": ["entertainment", "social"],
+  "categories": ["entertainment", "social", "lifestyle"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "/kando/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/kando/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/kando/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/kando/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today’s films", "short_name": "Today", "url": "/kando/home", "icons": [{ "src": "/kando/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Explore films", "short_name": "Explore", "url": "/kando/taste", "icons": [{ "src": "/kando/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Your taste", "short_name": "You", "url": "/kando/profile", "icons": [{ "src": "/kando/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
