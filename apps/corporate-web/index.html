@@ -3,160 +3,289 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ariyoo · Interesting apps, made with care</title>
-  <meta name="description" content="Ariyoo is a small app studio in Kochi, Kerala. Wayfare, our travel companion, comes to Google Play in December 2026; TwoTickets, movie dating, in early 2027; and Ariyoo, our flagship, in 2027.">
+  <title>Ariyoo · Apps that make everyday life a little easier</title>
+  <meta name="description" content="Ariyoo is a small app studio in Kochi, Kerala: Wayfare, the travel journal; TwoTickets, movie dating; Adukku, save anything; and anyrate, rank anything. No ads, and we never sell your data.">
   <link rel="canonical" href="https://ariyoo.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ariyoo">
-  <meta property="og:title" content="Ariyoo · Interesting apps, made with care">
-  <meta property="og:description" content="Ariyoo is a small app studio in Kochi, Kerala. Wayfare, our travel companion, comes to Google Play in December 2026; TwoTickets, movie dating, in early 2027; and Ariyoo, our flagship, in 2027.">
+  <meta property="og:title" content="Ariyoo · Apps that make everyday life a little easier">
+  <meta property="og:description" content="Ariyoo is a small app studio in Kochi, Kerala: Wayfare, the travel journal; TwoTickets, movie dating; Adukku, save anything; and anyrate, rank anything. No ads, and we never sell your data.">
   <meta property="og:url" content="https://ariyoo.app/">
-  <meta property="og:image" content="https://ariyoo.app/assets/og-image.png">
-  <meta name="theme-color" content="#6a01a3">
+  <meta property="og:image" content="https://ariyoo.app/assets/og/og-ariyoo.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+<!-- chrome:head -->
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0b10" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/png" href="/favicon-48.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/inter-tight-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+<!-- /chrome:head -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Ariyoo","url":"https://ariyoo.app/","logo":"https://ariyoo.app/assets/brand/logo-256.png","email":"support@ariyoo.app","description":"A small app studio in Kochi, Kerala, making Wayfare, TwoTickets, Adukku and anyrate.","address":{"@type":"PostalAddress","addressLocality":"Kochi","addressRegion":"Kerala","addressCountry":"IN"}}</script>
 </head>
 <body>
+<!-- chrome:header -->
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar">
-    <a class="brand" href="/" aria-label="Ariyoo home"><img src="/assets/brand/logo-96.png" alt="" width="34" height="34"><span>Ariyoo</span></a>
-    <nav aria-label="Main"><a href="/wayfare/">Wayfare</a><a href="/support/">Support</a></nav>
+    <a class="brand" href="/" aria-label="Ariyoo home"><img src="/assets/brand/logo-96.png" alt="" width="32" height="32"><span>Ariyoo</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/apps/">Apps</a>
+      <a href="/support/">Help</a>
+      <a href="/trust/">Trust</a>
+      <a href="/company/">Company</a>
+      <a href="/updates/">Updates</a>
+    </nav>
+    <div class="bar-end">
+      <button class="icon-btn" type="button" popovertarget="launcher" aria-label="All Ariyoo apps" title="All Ariyoo apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2.2"/><circle cx="12" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/></svg></button>
+      <a class="btn btn-sm bar-cta" href="/testers/">Join a test</a>
+      <button class="icon-btn menu-btn" type="button" popovertarget="menu" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+  <div id="launcher" class="pop launcher" popover>
+    <div class="pop-head"><p>Ariyoo apps</p><button class="icon-btn" type="button" popovertarget="launcher" popovertargetaction="hide" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <ul class="launcher-grid">
+      <li><a href="/wayfare/"><img src="/assets/brand/wayfare-128.png" alt="" width="52" height="52"><strong>Wayfare</strong><small>Travel journal</small></a></li>
+      <li><a href="/twotickets/"><img src="/assets/brand/twotickets-128.png" alt="" width="52" height="52"><strong>TwoTickets</strong><small>Movie dating</small></a></li>
+      <li><a href="/apps/adukku/"><img src="/assets/brand/adukku-128.png" alt="" width="52" height="52"><strong>Adukku</strong><small>Save anything</small></a></li>
+      <li><a href="/apps/anyrate/"><span class="app-glyph glyph-anyrate" aria-hidden="true"><i></i><i></i><i></i></span><strong>anyrate</strong><small>Rank anything</small></a></li>
+    </ul>
+    <p class="pop-label">Open in your browser</p>
+    <ul class="launcher-web">
+      <li><a href="/kando/">TwoTickets <span>ariyoo.app/kando</span></a></li>
+      <li><a href="/adukku/">Adukku <span>ariyoo.app/adukku</span></a></li>
+      <li><a href="/anyrate/">anyrate <span>ariyoo.app/anyrate</span></a></li>
+    </ul>
+    <a class="pop-foot" href="/apps/">See all apps and what's coming</a>
+  </div>
+  <div id="menu" class="pop menu" popover>
+    <div class="pop-head"><p>Menu</p><button class="icon-btn" type="button" popovertarget="menu" popovertargetaction="hide" aria-label="Close menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <nav aria-label="Menu">
+      <a href="/">Home</a>
+      <a href="/apps/">All apps</a>
+      <a href="/support/">Help center</a>
+      <a href="/testers/">Join a test</a>
+      <a href="/trust/">Trust and privacy</a>
+      <a href="/company/">Company</a>
+      <a href="/updates/">Updates</a>
+      <a href="/press/">Press kit</a>
+    </nav>
   </div>
 </header>
+<!-- /chrome:header -->
 <main id="main">
-<section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <p class="eyebrow">Ariyoo · Kochi, Kerala</p>
-      <h1>Interesting apps, made&nbsp;with&nbsp;care.</h1>
-      <p class="lede">Ariyoo is a small app studio in Kochi. We make simple, useful apps and test every one on real phones. Our first app, <strong>Wayfare</strong>, comes to Google Play this December.</p>
-      <div class="actions">
-        <a class="btn" href="/wayfare/">Meet Wayfare <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a class="btn btn-ghost" href="mailto:support@ariyoo.app?subject=Wayfare%20tester">Become a tester</a>
+<section class="home-hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <a class="hero-pill" href="/updates/"><b>New</b> One home for all our apps <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <h1>Apps that make everyday life a <em>little easier.</em></h1>
+        <p class="lede">Ariyoo is a small app studio in Kochi, Kerala. We make apps for travel, for film lovers, for the things you save and the things you rank, and they all keep one promise: no ads, and we never sell your data.</p>
+        <div class="actions">
+          <a class="btn" href="/apps/">Explore our apps <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn-ghost" href="#try">Try one in your browser</a>
+        </div>
+      </div>
+      <div class="stage" aria-label="Screens from three of our apps" role="group">
+        <div class="phone p1"><img src="/assets/wayfare/journeys.webp" alt="Wayfare: the Journeys home screen with a journey on the road, one coming up and one completed" width="540" height="960" fetchpriority="high" decoding="async"></div>
+        <div class="phone tall p2"><img src="/assets/twotickets/welcome.webp" alt="TwoTickets: the welcome screen, Swipe films. Find your people." width="540" height="1169" decoding="async"></div>
+        <div class="phone tall p3"><img src="/assets/adukku/home.webp" alt="Adukku: saved notes already sorted into Bangalore, Kerala and Kochi folders" width="540" height="1169" decoding="async"></div>
+        <span class="float f1" aria-hidden="true"><img src="/assets/brand/wayfare-128.png" alt="" width="24" height="24"> Works with no signal</span>
+        <span class="float f2" aria-hidden="true"><img src="/assets/brand/twotickets-128.png" alt="" width="24" height="24"> Ten films a day, same for everyone</span>
+        <span class="float f3" aria-hidden="true"><img src="/assets/brand/adukku-128.png" alt="" width="24" height="24"> Encrypted on your device</span>
       </div>
     </div>
-    <div class="hero-art">
-      <div class="phone phone-main"><img src="/assets/wayfare/journeys.webp" alt="Wayfare: the Journeys home screen with a journey on the road, one coming up and one completed" width="540" height="960" loading="eager" decoding="async"></div>
-      <div class="phone phone-back"><img src="/assets/wayfare/journal.webp" alt="Wayfare: a journey page with its budget and the journal" width="540" height="960" loading="eager" decoding="async"></div>
-    </div>
+    <ul class="dock" aria-label="Our apps at a glance">
+      <li><a href="/wayfare/"><img src="/assets/brand/wayfare-128.png" alt="" width="44" height="44"><strong>Wayfare</strong><small>Testing on Google Play</small></a></li>
+      <li><a href="/twotickets/"><img src="/assets/brand/twotickets-128.png" alt="" width="44" height="44"><strong>TwoTickets</strong><small>On the web · Android early 2027</small></a></li>
+      <li><a href="/apps/adukku/"><img src="/assets/brand/adukku-128.png" alt="" width="44" height="44"><strong>Adukku</strong><small>On the web</small></a></li>
+      <li><a href="/apps/anyrate/"><span class="app-glyph" aria-hidden="true"><i></i><i></i><i></i></span><strong>anyrate</strong><small>On the web</small></a></li>
+      <li><a href="/apps/#ariyoo"><img src="/assets/brand/logo-96.png" alt="" width="44" height="44"><strong>Ariyoo</strong><small>Coming in 2027</small></a></li>
+    </ul>
   </div>
 </section>
 
 <section class="section" aria-labelledby="apps-title">
   <div class="wrap">
-    <p class="eyebrow">Our apps</p>
-    <h2 id="apps-title">One app now, two on the way.</h2>
-    <div class="apps">
-      <article class="app app-wayfare">
-        <div class="app-top">
-          <img src="/assets/brand/wayfare-mark-white.png" alt="" width="64" height="36" class="mark">
-          <span class="chip chip-live"><span class="dot"></span>Version 0.9 · December 2026</span>
-        </div>
+    <div class="section-head">
+      <p class="eyebrow">Our apps</p>
+      <h2 id="apps-title">One studio. A family of apps.</h2>
+      <p>Each app does one part of life well. Start with the one you need: they all come from the same small team, with the same care.</p>
+    </div>
+    <div class="bento">
+      <article class="tile theme-wayfare span-7 reveal">
+        <div class="tile-top"><img class="vt-wayfare" src="/assets/brand/wayfare-128.png" alt="" width="56" height="56"><span class="status status-live">Version 0.9 · December 2026</span></div>
         <h3>Wayfare</h3>
-        <p class="app-tag">Your travel companion</p>
-        <p>A private travel journal that works offline: moments, photos and voice notes, day plans, packing lists, trip costs and the route you took.</p>
-        <a class="btn btn-light" href="/wayfare/">See Wayfare <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </article>
-      <article class="app">
-        <div class="app-top">
-          <img src="/assets/brand/twotickets-mark.png" alt="" width="44" height="44" class="mark">
-          <span class="chip"><span class="dot dot-coral"></span>Early 2027</span>
+        <p class="tag">Your travel companion</p>
+        <p>A private travel journal that works with no signal: moments, photos and voice notes, day plans, packing lists, trip costs and the route you took.</p>
+        <div class="tile-links"><a class="btn btn-accent btn-sm" href="/wayfare/">See Wayfare <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn btn-line btn-sm" href="/testers/">Join the test</a></div>
+        <div class="tile-art" aria-hidden="true">
+        <div class="phone"><img src="/assets/wayfare/journal.webp" alt="" width="540" height="960" loading="lazy" decoding="async"></div>
+        <div class="phone"><img src="/assets/wayfare/plan.webp" alt="" width="540" height="960" loading="lazy" decoding="async"></div>
         </div>
+      </article>
+      <article class="tile theme-twotickets span-5 reveal">
+        <div class="tile-top"><img class="vt-twotickets" src="/assets/brand/twotickets-128.png" alt="" width="56" height="56"><span class="status status-web">Web version open · Early 2027</span></div>
         <h3>TwoTickets</h3>
-        <p class="app-tag">One date. Two tickets.</p>
-        <p>A dating app for people who love cinema. Meet through the films you love, not just your photos.</p>
-        <a class="btn btn-ghost" href="/kando/">Try the web version <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </article>
-      <article class="app">
-        <div class="app-top">
-          <img src="/assets/brand/logo-96.png" alt="" width="44" height="44" class="mark">
-          <span class="chip"><span class="dot dot-green"></span>2027 · Our flagship</span>
+        <p class="tag">Good movies. Better company.</p>
+        <p>Rate the same ten films as everyone else each day, find your film personality, and meet people whose taste matches yours.</p>
+        <div class="tile-links"><a class="btn btn-accent btn-sm" href="/twotickets/">See TwoTickets <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn btn-line btn-sm" href="/kando/">Open it</a></div>
+        <div class="tile-art" aria-hidden="true">
+        <div class="phone tall"><img src="/assets/twotickets/welcome.webp" alt="" width="540" height="1169" loading="lazy" decoding="async"></div>
         </div>
+      </article>
+      <article class="tile theme-adukku span-5 reveal">
+        <div class="tile-top"><img class="vt-adukku" src="/assets/brand/adukku-128.png" alt="" width="56" height="56"><span class="status status-web">Web version open</span></div>
+        <h3>Adukku</h3>
+        <p class="tag">Save anything. Find it sorted.</p>
+        <p>Share a reel, a link or a photo from any app. Adukku files it by city and topic, inside an encrypted vault on your device.</p>
+        <div class="tile-links"><a class="btn btn-accent btn-sm" href="/apps/adukku/">See Adukku <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn btn-line btn-sm" href="/adukku/">Open it</a></div>
+        <div class="tile-art" aria-hidden="true">
+        <div class="phone tall"><img src="/assets/adukku/home.webp" alt="" width="540" height="1169" loading="lazy" decoding="async"></div>
+        </div>
+      </article>
+      <article class="tile theme-anyrate span-4 reveal">
+        <div class="tile-top"><span class="app-glyph vt-anyrate" aria-hidden="true"><i></i><i></i><i></i></span><span class="status status-web">Web version open</span></div>
+        <h3>anyrate</h3>
+        <p class="tag">Rank anything</p>
+        <p>Pick a few tags and see a live ranking of everything that fits. Vote things up or down, then share the list.</p>
+        <div class="tile-links"><a class="btn btn-accent btn-sm" href="/apps/anyrate/">See anyrate <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+        <div class="rank-card" role="img" aria-label="An example ranking for the tags kerala and food">
+          <div class="rank-tags"><span>kerala</span><span>food</span></div>
+          <ol><li>Appam and stew<span class="bar-track"><i style="--w:94%"></i></span></li><li>Puttu and kadala<span class="bar-track"><i style="--w:80%"></i></span></li><li>Kerala parotta<span class="bar-track"><i style="--w:66%"></i></span></li></ol>
+        </div>
+      </article>
+      <article class="tile theme-ariyoo span-3 no-art reveal" id="ariyoo-tile">
+        <div class="tile-top"><img src="/assets/brand/logo-96.png" alt="" width="56" height="56"><span class="status status-soon">2027</span></div>
         <h3>Ariyoo</h3>
-        <p class="app-tag">Your best friend</p>
-        <p>The app our studio is named after. We'll share more next year.</p>
+        <p class="tag">Your best friend</p>
+        <p>The app our studio is named after. "Ariyo?" means "do you know?" in Malayalam. We'll share more in 2027.</p>
       </article>
     </div>
   </div>
 </section>
 
-<section class="section section-soft" aria-labelledby="about-title">
-  <div class="wrap about">
+<section class="section section-soft" id="try" aria-labelledby="try-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">No download needed</p>
+      <h2 id="try-title">Try them in your browser, right now.</h2>
+      <p>Three of our apps run on the web. Open one on your phone or computer, and add it to your home screen if you like it.</p>
+    </div>
+    <ul class="cards">
+      <li><a class="web-card theme-twotickets reveal" href="/kando/"><img src="/assets/brand/twotickets-128.png" alt="" width="60" height="60"><h3>TwoTickets</h3><p>Rate today's ten films and find your film personality. Works on iPhone, Android and computers.</p><span class="url">ariyoo.app/kando <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+      <li><a class="web-card theme-adukku reveal" href="/adukku/"><img src="/assets/brand/adukku-128.png" alt="" width="60" height="60"><h3>Adukku</h3><p>Save links and notes, sorted for you. Your vault stays encrypted in your own browser, with no account.</p><span class="url">ariyoo.app/adukku <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+      <li><a class="web-card theme-anyrate reveal" href="/anyrate/"><span class="app-glyph lg" aria-hidden="true"><i></i><i></i><i></i></span><h3>anyrate</h3><p>Type a few tags and see what people rank highest. Reading needs no account.</p><span class="url">ariyoo.app/anyrate <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="promise-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Our promise</p>
+      <h2 id="promise-title">The same rules in every app.</h2>
+      <p>Whichever Ariyoo app you open, these hold.</p>
+    </div>
+    <ul class="cards" style="--cols:4">
+      <li class="promise reveal"><span class="num">01</span><h3>No ads, no selling data</h3><p>None of our apps show ads, and we never sell your personal data to anyone.</p></li>
+      <li class="promise reveal"><span class="num">02</span><h3>Only what's needed</h3><p>Wayfare and Adukku work without an account. Where an app needs one, it asks only for what it needs to work.</p></li>
+      <li class="promise reveal"><span class="num">03</span><h3>Leave any time</h3><p>Apps with accounts let you delete yours from inside the app. Adukku erases its whole vault in one go.</p></li>
+      <li class="promise reveal"><span class="num">04</span><h3>Checked by hand</h3><p>We check every screen by hand, on real phones, before it ships.</p></li>
+    </ul>
+    <p class="actions"><a class="link" href="/trust/">Visit the trust center <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+  </div>
+</section>
+
+<section class="section section-soft" aria-labelledby="next-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">What's next</p>
+      <h2 id="next-title">Where each app is today.</h2>
+    </div>
+    <ol class="timeline">
+      <li class="now reveal"><time datetime="2026-12">December 2026</time><h3>Wayfare 0.9 in testing</h3><p>A closed test on Google Play, open to testers in India.</p></li>
+      <li class="now reveal"><time datetime="2026-12">December 2026</time><h3>Three apps on the web</h3><p>TwoTickets, Adukku and anyrate open at ariyoo.app, on any phone or computer.</p></li>
+      <li class="reveal"><time datetime="2027">Early 2027</time><h3>TwoTickets on Android</h3><p>Movie dating comes to Google Play.</p></li>
+      <li class="reveal"><time datetime="2027">2027</time><h3>Ariyoo</h3><p>Our flagship app. We'll share more next year.</p></li>
+    </ol>
+    <p class="muted" style="margin-top:28px">Adukku and anyrate come to Google Play after that. We'll share dates on our <a href="/updates/">updates page</a> when we have them.</p>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="about-title">
+  <div class="wrap split">
     <div>
       <p class="eyebrow">About us</p>
       <h2 id="about-title">A small studio with a simple rule: make apps people keep.</h2>
+      <p>We're three founders in Kochi, Kerala. We launch one app at a time, write in plain words, and check every screen on real phones before it ships.</p>
+      <p><a class="link" href="/company/">Meet the team <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
     </div>
-    <div class="about-text">
-      <p>We check every screen by hand, on real phones, before it ships. Our apps work without ads and without selling data.</p>
-      <p><a class="link" href="mailto:support@ariyoo.app"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg> support@ariyoo.app</a></p>
-    </div>
-  </div>
-</section>
-
-<section class="section" aria-labelledby="team-title">
-  <div class="wrap">
-    <p class="eyebrow">The team</p>
-    <h2 id="team-title">The people behind Ariyoo.</h2>
     <ul class="team">
-      <li class="person">
-        <img src="/assets/team/amal.webp" alt="Amal Prasad" width="480" height="480" loading="lazy" decoding="async">
-        <h3>Amal Prasad</h3>
-        <p>Co-founder</p>
-      </li>
-      <li class="person">
-        <img src="/assets/team/akshay.webp" alt="Akshay" width="480" height="480" loading="lazy" decoding="async">
-        <h3>Akshay</h3>
-        <p>Co-founder</p>
-      </li>
-      <li class="person">
-        <img src="/assets/team/arif.webp" alt="Arif" width="480" height="480" loading="lazy" decoding="async">
-        <h3>Arif</h3>
-        <p>Co-founder</p>
-      </li>
+      <li class="person"><img src="/assets/team/amal.webp" alt="Amal Prasad" width="480" height="480" loading="lazy" decoding="async"><h3>Amal Prasad</h3><p>Co-founder</p></li>
+      <li class="person"><img src="/assets/team/akshay.webp" alt="Akshay" width="480" height="480" loading="lazy" decoding="async"><h3>Akshay</h3><p>Co-founder</p></li>
+      <li class="person"><img src="/assets/team/arif.webp" alt="Arif" width="480" height="480" loading="lazy" decoding="async"><h3>Arif</h3><p>Co-founder</p></li>
     </ul>
   </div>
 </section>
 
 <section class="section section-soft" aria-labelledby="contact-title">
-  <div class="wrap split">
-    <div>
-      <p class="eyebrow">Get in touch</p>
-      <h2 id="contact-title">One address for everything.</h2>
-      <p>Testing Wayfare, a question about your data, press, or working with us: write to us and a person replies, usually within a day.</p>
-      <a class="btn" href="mailto:support@ariyoo.app"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg> support@ariyoo.app</a>
+  <div class="wrap">
+    <div class="cta-band reveal">
+      <div>
+        <h2 id="contact-title">Questions, ideas, or want to test?</h2>
+        <p>One address for everything. A person reads every email and replies, usually within a day.</p>
+      </div>
+      <div class="actions">
+        <a class="btn btn-light" href="mailto:support@ariyoo.app"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg> support@ariyoo.app</a>
+        <a class="btn btn-outline-light" href="/support/">Help center</a>
+      </div>
     </div>
-    <ul class="link-cards">
-      <li><a href="mailto:support@ariyoo.app?subject=Wayfare%20tester"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><strong>Test Wayfare</strong><small>India, 18+, Android: send your Google Play Gmail</small></a></li>
-      <li><a href="/support/"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><strong>Get help</strong><small>Common questions</small></a></li>
-      <li><a href="mailto:support@ariyoo.app?subject=Press"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><strong>Press</strong><small>Stories and interviews</small></a></li>
-      <li><a href="mailto:support@ariyoo.app?subject=Working%20at%20Ariyoo"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><strong>Work with us</strong><small>Tell us what you'd build</small></a></li>
-    </ul>
   </div>
 </section>
 </main>
+<!-- chrome:footer -->
 <footer class="site-footer">
   <div class="wrap foot">
     <div class="foot-brand">
       <a class="brand" href="/"><img src="/assets/brand/logo-96.png" alt="" width="30" height="30"><span>Ariyoo</span></a>
-      <p>A small app studio in Kochi, Kerala.</p>
-      <p><a href="mailto:support@ariyoo.app">support@ariyoo.app</a></p>
+      <p>Apps that make everyday life a little easier. Made in Kochi, Kerala.</p>
+      <p><a class="foot-mail" href="mailto:support@ariyoo.app">support@ariyoo.app</a></p>
+      <p class="foot-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>This site has no cookies, no trackers and no ads.</p>
     </div>
-    <nav class="foot-links" aria-label="Wayfare">
-      <h2>Wayfare</h2>
-      <a href="/wayfare/">About the app</a>
-      <a href="/wayfare/privacy/">Privacy policy</a>
-      <a href="/wayfare/terms/">Terms of use</a>
-      <a href="/wayfare/delete-account/">Delete your account</a>
+    <nav class="foot-links" aria-label="Apps">
+      <h2>Apps</h2>
+      <a href="/wayfare/">Wayfare</a>
+      <a href="/twotickets/">TwoTickets</a>
+      <a href="/apps/adukku/">Adukku</a>
+      <a href="/apps/anyrate/">anyrate</a>
+      <a href="/apps/">All apps</a>
     </nav>
-    <nav class="foot-links" aria-label="Ariyoo">
-      <h2>Ariyoo</h2>
-      <a href="/support/">Support</a>
+    <nav class="foot-links" aria-label="Help">
+      <h2>Help</h2>
+      <a href="/support/">Help center</a>
+      <a href="/testers/">Join a test</a>
+      <a href="/trust/#delete">Delete an account</a>
+      <a href="/support/#report">Report a problem</a>
+    </nav>
+    <nav class="foot-links" aria-label="Company">
+      <h2>Company</h2>
+      <a href="/company/">About us</a>
+      <a href="/updates/">Updates</a>
+      <a href="/press/">Press kit</a>
+      <a href="/company/#work">Work with us</a>
+    </nav>
+    <nav class="foot-links" aria-label="Trust and legal">
+      <h2>Trust</h2>
+      <a href="/trust/">Trust center</a>
+      <a href="/legal/#policies">App policies</a>
       <a href="/legal/">Site notice</a>
+      <a href="/trust/#security">Security</a>
     </nav>
   </div>
-  <div class="wrap fine">© 2026 Ariyoo, run by Amal Prasad. Ariyoo is a brand, not yet a registered company.</div>
+  <div class="wrap fine"><span>© 2026 Ariyoo, run by Amal Prasad. Ariyoo is a brand, not yet a registered company.</span><span>Made in Kerala, India</span></div>
 </footer>
+<!-- /chrome:footer -->
 </body>
 </html>

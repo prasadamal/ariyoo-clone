@@ -3,79 +3,189 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Support · Ariyoo</title>
-  <meta name="description" content="Help with Wayfare and Ariyoo: joining the test, passwords, deleting your account and reporting content.">
+  <title>Help center · Ariyoo</title>
+  <meta name="description" content="Help with Wayfare, TwoTickets, Adukku and anyrate: joining a test, signing in, deleting your account, reporting content and privacy questions.">
   <link rel="canonical" href="https://ariyoo.app/support/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ariyoo">
-  <meta property="og:title" content="Support · Ariyoo">
-  <meta property="og:description" content="Help with Wayfare and Ariyoo: joining the test, passwords, deleting your account and reporting content.">
+  <meta property="og:title" content="Help center · Ariyoo">
+  <meta property="og:description" content="Help with Wayfare, TwoTickets, Adukku and anyrate: joining a test, signing in, deleting your account, reporting content and privacy questions.">
   <meta property="og:url" content="https://ariyoo.app/support/">
-  <meta property="og:image" content="https://ariyoo.app/assets/og-image.png">
-  <meta name="theme-color" content="#6a01a3">
+  <meta property="og:image" content="https://ariyoo.app/assets/og/og-ariyoo.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+<!-- chrome:head -->
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0b10" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/png" href="/favicon-48.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/inter-tight-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+<!-- /chrome:head -->
 </head>
 <body>
+<!-- chrome:header -->
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar">
-    <a class="brand" href="/" aria-label="Ariyoo home"><img src="/assets/brand/logo-96.png" alt="" width="34" height="34"><span>Ariyoo</span></a>
-    <nav aria-label="Main"><a href="/wayfare/">Wayfare</a><a href="/support/" aria-current="page">Support</a></nav>
+    <a class="brand" href="/" aria-label="Ariyoo home"><img src="/assets/brand/logo-96.png" alt="" width="32" height="32"><span>Ariyoo</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/apps/">Apps</a>
+      <a href="/support/" aria-current="page">Help</a>
+      <a href="/trust/">Trust</a>
+      <a href="/company/">Company</a>
+      <a href="/updates/">Updates</a>
+    </nav>
+    <div class="bar-end">
+      <button class="icon-btn" type="button" popovertarget="launcher" aria-label="All Ariyoo apps" title="All Ariyoo apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2.2"/><circle cx="12" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/></svg></button>
+      <a class="btn btn-sm bar-cta" href="/testers/">Join a test</a>
+      <button class="icon-btn menu-btn" type="button" popovertarget="menu" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+  <div id="launcher" class="pop launcher" popover>
+    <div class="pop-head"><p>Ariyoo apps</p><button class="icon-btn" type="button" popovertarget="launcher" popovertargetaction="hide" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <ul class="launcher-grid">
+      <li><a href="/wayfare/"><img src="/assets/brand/wayfare-128.png" alt="" width="52" height="52"><strong>Wayfare</strong><small>Travel journal</small></a></li>
+      <li><a href="/twotickets/"><img src="/assets/brand/twotickets-128.png" alt="" width="52" height="52"><strong>TwoTickets</strong><small>Movie dating</small></a></li>
+      <li><a href="/apps/adukku/"><img src="/assets/brand/adukku-128.png" alt="" width="52" height="52"><strong>Adukku</strong><small>Save anything</small></a></li>
+      <li><a href="/apps/anyrate/"><span class="app-glyph glyph-anyrate" aria-hidden="true"><i></i><i></i><i></i></span><strong>anyrate</strong><small>Rank anything</small></a></li>
+    </ul>
+    <p class="pop-label">Open in your browser</p>
+    <ul class="launcher-web">
+      <li><a href="/kando/">TwoTickets <span>ariyoo.app/kando</span></a></li>
+      <li><a href="/adukku/">Adukku <span>ariyoo.app/adukku</span></a></li>
+      <li><a href="/anyrate/">anyrate <span>ariyoo.app/anyrate</span></a></li>
+    </ul>
+    <a class="pop-foot" href="/apps/">See all apps and what's coming</a>
+  </div>
+  <div id="menu" class="pop menu" popover>
+    <div class="pop-head"><p>Menu</p><button class="icon-btn" type="button" popovertarget="menu" popovertargetaction="hide" aria-label="Close menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <nav aria-label="Menu">
+      <a href="/">Home</a>
+      <a href="/apps/">All apps</a>
+      <a href="/support/">Help center</a>
+      <a href="/testers/">Join a test</a>
+      <a href="/trust/">Trust and privacy</a>
+      <a href="/company/">Company</a>
+      <a href="/updates/">Updates</a>
+      <a href="/press/">Press kit</a>
+    </nav>
   </div>
 </header>
+<!-- /chrome:header -->
 <main id="main">
 <section class="page-hero">
   <div class="wrap narrow">
-    <p class="eyebrow">Support</p>
+    <p class="eyebrow">Help center</p>
     <h1>How can we help?</h1>
-    <p class="lede">Email us and a person replies, usually within a day.</p>
+    <p class="lede">Answers for every Ariyoo app. Or email us and a person replies, usually within a day.</p>
     <a class="mail-card" href="mailto:support@ariyoo.app?subject=Ariyoo%20support"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span><strong>support@ariyoo.app</strong><small>Support, testing, privacy and grievances</small></span></a>
-    <p class="app-mail">About one app? Email <a href="mailto:support@ariyoo.app?subject=Wayfare%20support">Wayfare support</a> or <a href="mailto:support@ariyoo.app?subject=TwoTickets%20support">TwoTickets support</a>.</p>
+    <p class="app-mail">About one app? Email <a href="mailto:support@ariyoo.app?subject=Wayfare%20support">Wayfare support</a>, <a href="mailto:support@ariyoo.app?subject=TwoTickets%20support">TwoTickets support</a>, <a href="mailto:support@ariyoo.app?subject=Adukku%20support">Adukku support</a> or <a href="mailto:support@ariyoo.app?subject=anyrate%20support">anyrate support</a>.</p>
   </div>
 </section>
-<section class="section">
+<section class="section help">
   <div class="wrap narrow">
-    <h2>Common questions</h2>
-    <div class="faq">
-<details><summary>How do I join the Wayfare test?</summary><p>The test is open to people in India who are 18 or older and have an Android phone. Email <a href="mailto:support@ariyoo.app?subject=Wayfare%20tester">support@ariyoo.app</a> with the Google account (Gmail) address you use on Google Play. We add you to the closed test and send you the install link.</p></details>
-<details><summary>How do I sign in?</summary><p>Tap <strong>Continue with Google</strong> and pick your Google account. It is the same button whether you are new or coming back, and there is no separate Wayfare password to remember. You can also tap <strong>Continue without an account</strong>: everything works and stays on your phone. Cloud backup is your choice: once signed in, tap the cloud icon on Journeys to turn it on.</p></details>
-<details><summary>“This needs a web browser” when I sign in</summary><p>Google sign-in opens in your phone’s browser. If Chrome is turned off, turn it on in <strong>Settings → Apps → Chrome</strong> (or install any browser) and try again.</p></details>
-<details><summary>Does Wayfare work without the internet?</summary><p>Yes. Journeys, moments, plans, packing lists, expenses and route recording all work offline. Backup and story links need a connection, and catch up when you are back online.</p></details>
-<details><summary>How do I delete my account?</summary><p>In the app: <strong>You</strong> → <strong>Settings</strong> → <strong>Delete account</strong>. Without the app, see <a href="/wayfare/delete-account/">Delete your Wayfare account</a>.</p></details>
-<details><summary>How do I report a story page or something unlawful?</summary><p>Use <strong>Report this page</strong> on the story page, or email the link to our Grievance Officer at <a href="mailto:support@ariyoo.app?subject=Report">support@ariyoo.app</a>. We acknowledge reports within 24 hours.</p></details>
-<details><summary>Is Wayfare on iPhone?</summary><p>Not yet. Android comes first, in December 2026; the iPhone version follows.</p></details>
-    </div>
-    <div class="note grievance">
+    <ul class="cards" style="--cols:2;margin-bottom:40px">
+      <li><a class="card" href="/testers/"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5A6.5 6.5 0 0 1 4 15.6L2.6 12a1.5 1.5 0 0 1 2.6-1.5L8 14"/></svg></span><h3>Join a test</h3><p>What's open now and how to join.</p></a></li>
+      <li><a class="card" href="/trust/#delete"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4h6v3"/></svg></span><h3>Delete an account</h3><p>Step by step, for every app.</p></a></li>
+      <li><a class="card" href="#report"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span><h3>Report a problem</h3><p>Content, safety or anything unlawful.</p></a></li>
+      <li><a class="card" href="/trust/"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><h3>Privacy questions</h3><p>What each app keeps, and where.</p></a></li>
+    </ul>
+    <fieldset class="filter">
+      <legend>Show questions about</legend>
+      <input type="radio" name="topic" id="t-all" checked><label for="t-all">Everything</label>
+      <input type="radio" name="topic" id="t-wayfare"><label for="t-wayfare">Wayfare</label>
+      <input type="radio" name="topic" id="t-twotickets"><label for="t-twotickets">TwoTickets</label>
+      <input type="radio" name="topic" id="t-adukku"><label for="t-adukku">Adukku</label>
+      <input type="radio" name="topic" id="t-anyrate"><label for="t-anyrate">anyrate</label>
+      <input type="radio" name="topic" id="t-account"><label for="t-account">Accounts and safety</label>
+    </fieldset>
+    <section class="faq-group" id="wayfare-help" aria-labelledby="wayfare-help-title"><h2 id="wayfare-help-title"><img src="/assets/brand/wayfare-128.png" alt="" width="30" height="30">Wayfare</h2><div class="faq">
+<details data-topic="wayfare"><summary>How do I join the Wayfare test?</summary><p>The test is open to people in India who are 18 or older and have an Android phone. Email <a href="mailto:support@ariyoo.app?subject=Wayfare%20tester">support@ariyoo.app</a> with the Google account (Gmail) address you use on Google Play. We add you to the closed test and send you the install link.</p></details>
+<details data-topic="wayfare account"><summary>How do I sign in to Wayfare?</summary><p>Tap <strong>Continue with Google</strong> and pick your Google account. It is the same button whether you are new or coming back, and there is no separate Wayfare password to remember. You can also tap <strong>Continue without an account</strong>: everything works and stays on your phone. Cloud backup is your choice: once signed in, tap the cloud icon on Journeys to turn it on.</p></details>
+<details data-topic="wayfare"><summary>“This needs a web browser” when I sign in</summary><p>Google sign-in opens in your phone’s browser. If Chrome is turned off, turn it on in <strong>Settings → Apps → Chrome</strong> (or install any browser) and try again.</p></details>
+<details data-topic="wayfare"><summary>Does Wayfare work without the internet?</summary><p>Yes. Journeys, moments, plans, packing lists, expenses and route recording all work offline. Backup and story links need a connection, and catch up when you are back online.</p></details>
+<details data-topic="wayfare account"><summary>How do I delete my Wayfare account?</summary><p>In the app: <strong>You</strong> → <strong>Settings</strong> → <strong>Delete account</strong>. Without the app, see <a href="/wayfare/delete-account/">Delete your Wayfare account</a>.</p></details>
+<details data-topic="wayfare"><summary>Is Wayfare on iPhone?</summary><p>Not yet. Android comes first, in December 2026; the iPhone version follows.</p></details>
+</div></section>
+
+    <section class="faq-group" id="twotickets-help" aria-labelledby="twotickets-help-title"><h2 id="twotickets-help-title"><img src="/assets/brand/twotickets-128.png" alt="" width="30" height="30">TwoTickets</h2><div class="faq">
+<details data-topic="twotickets"><summary>How do I use TwoTickets on iPhone or a computer?</summary><p>Open <a href="/kando/">ariyoo.app/kando</a> in any browser. On iPhone, open it in Safari and tap <strong>Share → Add to Home Screen</strong>, and it opens like an app. The Android app comes to Google Play in early 2027.</p></details>
+<details data-topic="twotickets"><summary>When does dating open?</summary><p>Dating opens country by country, once enough people have joined there. Until then you can play the daily ten, make film friends and compare taste.</p></details>
+<details data-topic="twotickets account"><summary>How do I report or block someone on TwoTickets?</summary><p>On their profile, tap <strong>Report or block</strong>. We have zero tolerance for objectionable content. For anything urgent, email our Grievance Officer (below).</p></details>
+<details data-topic="twotickets account"><summary>How do I delete my TwoTickets account?</summary><p>In the app: <strong>Settings → Delete account</strong>. It permanently erases your profile, photo, ratings, likes, matches and messages. If you can’t open the app, email <a href="mailto:support@ariyoo.app?subject=Delete%20my%20TwoTickets%20account">support@ariyoo.app</a> from your account’s email address.</p></details>
+</div></section>
+
+    <section class="faq-group" id="adukku-help" aria-labelledby="adukku-help-title"><h2 id="adukku-help-title"><img src="/assets/brand/adukku-128.png" alt="" width="30" height="30">Adukku</h2><div class="faq">
+<details data-topic="adukku"><summary>Where is my Adukku data kept?</summary><p>Only on your device, in an encrypted vault (AES-256). There is no account and no server, so we can’t see anything you save. On the web, the vault is kept in that browser on that device.</p></details>
+<details data-topic="adukku"><summary>I forgot my Adukku PIN. Can you reset it?</summary><p>No, and nobody can: there is no “forgot PIN” email, because no one but you can open your vault, not even us.</p></details>
+<details data-topic="adukku"><summary>Will I lose my saves if I clear my browser?</summary><p>Yes, on the web. Clearing the site’s data deletes the vault, so save a backup file from <strong>Settings › Backup</strong> now and then and keep it somewhere safe.</p></details>
+<details data-topic="adukku account"><summary>How do I delete everything in Adukku?</summary><p>Use <strong>Settings › Erase vault</strong> to delete everything at once. Deleting the app also removes its data from your phone. Backup files you exported are yours to delete.</p></details>
+<details data-topic="adukku"><summary>Why can’t Adukku read my Instagram post?</summary><p>Instagram and Facebook don’t show post captions to other apps. When Adukku can’t read a post it tells you, and a word or two, like “Bangalore café”, is enough to file it.</p></details>
+</div></section>
+
+    <section class="faq-group" id="anyrate-help" aria-labelledby="anyrate-help-title"><h2 id="anyrate-help-title"><span class="app-glyph" aria-hidden="true"><i></i><i></i><i></i></span>anyrate</h2><div class="faq">
+<details data-topic="anyrate"><summary>Do I need an account for anyrate?</summary><p>Not to look. Anyone can search tags and read rankings. To vote, add something or report something, you sign in with Google.</p></details>
+<details data-topic="anyrate"><summary>How are rankings worked out?</summary><p>Each thing starts from a rough guess of how popular it is, and every vote moves its score from there: one up vote always lifts it and one down vote always lowers it. Each set of tags has its own votes.</p></details>
+<details data-topic="anyrate account"><summary>How do I delete my anyrate account?</summary><p>In the app, or see <a href="/anyrate/delete-account/">Delete your anyrate account</a>. Your votes go with it.</p></details>
+</div></section>
+
+    <section class="faq-group" id="report" aria-labelledby="report-title"><h2 id="report-title">Accounts, safety and reports</h2><div class="faq">
+<details data-topic="account"><summary>How do I report something unlawful, or a page an app shared?</summary><p>Use <strong>Report</strong> where the app offers it (on a Wayfare story page, <strong>Report this page</strong>), or email the link to our Grievance Officer at <a href="mailto:support@ariyoo.app?subject=Report">support@ariyoo.app</a>. We acknowledge reports within 24 hours.</p></details>
+<details data-topic="account"><summary>How do I ask for a copy of my data, or fix it?</summary><p>Email <a href="mailto:support@ariyoo.app?subject=My%20data">support@ariyoo.app</a> from the address on your account and say which app. Adukku keeps nothing on our side, so there is nothing for us to send.</p></details>
+<details data-topic="account"><summary>Who makes these apps?</summary><p>Ariyoo, a small app studio in Kochi, Kerala, run by Amal Prasad. Ariyoo is a brand, not yet a registered company. See <a href="/company/">About us</a>.</p></details>
+<details data-topic="account"><summary>Can I test an app before it launches?</summary><p>Yes. See <a href="/testers/">Join a test</a> for what is open now and how to join.</p></details>
+</div></section>
+
+    <div style="margin-top:40px"><div class="note grievance" id="grievance">
       <h3>Grievance Officer</h3>
       <p>Amal Prasad, Kochi, Kerala, India · <a href="mailto:support@ariyoo.app?subject=Grievance">support@ariyoo.app</a></p>
       <p>We acknowledge complaints within 24 hours and resolve them within 7 days. Content showing someone's private areas, nudity or a sexual act, or impersonating someone, is removed within 2 hours of a report.</p>
-    </div>
+    </div></div>
   </div>
 </section>
 </main>
+<!-- chrome:footer -->
 <footer class="site-footer">
   <div class="wrap foot">
     <div class="foot-brand">
       <a class="brand" href="/"><img src="/assets/brand/logo-96.png" alt="" width="30" height="30"><span>Ariyoo</span></a>
-      <p>A small app studio in Kochi, Kerala.</p>
-      <p><a href="mailto:support@ariyoo.app">support@ariyoo.app</a></p>
+      <p>Apps that make everyday life a little easier. Made in Kochi, Kerala.</p>
+      <p><a class="foot-mail" href="mailto:support@ariyoo.app">support@ariyoo.app</a></p>
+      <p class="foot-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>This site has no cookies, no trackers and no ads.</p>
     </div>
-    <nav class="foot-links" aria-label="Wayfare">
-      <h2>Wayfare</h2>
-      <a href="/wayfare/">About the app</a>
-      <a href="/wayfare/privacy/">Privacy policy</a>
-      <a href="/wayfare/terms/">Terms of use</a>
-      <a href="/wayfare/delete-account/">Delete your account</a>
+    <nav class="foot-links" aria-label="Apps">
+      <h2>Apps</h2>
+      <a href="/wayfare/">Wayfare</a>
+      <a href="/twotickets/">TwoTickets</a>
+      <a href="/apps/adukku/">Adukku</a>
+      <a href="/apps/anyrate/">anyrate</a>
+      <a href="/apps/">All apps</a>
     </nav>
-    <nav class="foot-links" aria-label="Ariyoo">
-      <h2>Ariyoo</h2>
-      <a href="/support/">Support</a>
+    <nav class="foot-links" aria-label="Help">
+      <h2>Help</h2>
+      <a href="/support/">Help center</a>
+      <a href="/testers/">Join a test</a>
+      <a href="/trust/#delete">Delete an account</a>
+      <a href="/support/#report">Report a problem</a>
+    </nav>
+    <nav class="foot-links" aria-label="Company">
+      <h2>Company</h2>
+      <a href="/company/">About us</a>
+      <a href="/updates/">Updates</a>
+      <a href="/press/">Press kit</a>
+      <a href="/company/#work">Work with us</a>
+    </nav>
+    <nav class="foot-links" aria-label="Trust and legal">
+      <h2>Trust</h2>
+      <a href="/trust/">Trust center</a>
+      <a href="/legal/#policies">App policies</a>
       <a href="/legal/">Site notice</a>
+      <a href="/trust/#security">Security</a>
     </nav>
   </div>
-  <div class="wrap fine">© 2026 Ariyoo, run by Amal Prasad. Ariyoo is a brand, not yet a registered company.</div>
+  <div class="wrap fine"><span>© 2026 Ariyoo, run by Amal Prasad. Ariyoo is a brand, not yet a registered company.</span><span>Made in Kerala, India</span></div>
 </footer>
+<!-- /chrome:footer -->
 </body>
 </html>

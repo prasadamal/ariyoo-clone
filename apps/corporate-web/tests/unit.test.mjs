@@ -1,26 +1,16 @@
 // Checks every page's structure without a browser. Run: node --test tests/unit.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { htmlPages, root, urlOf } from '../tools/pages.mjs';
+import { spawnSync } from 'node:child_process';
+import { htmlPages, infoPages, MOVED, root, urlOf, VIEWERS } from '../tools/pages.mjs';
 
 const EMAIL = 'support@ariyoo.app';
 const read = p => readFileSync(join(root, p), 'utf8');
-const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
-// Pages the app opens for other people (a shared journey, live location, an invite): small web apps
-// with their own look, so they have their own rules below.
-const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html',
-  // The page the Play reviewer's QR code opens: hands the reviewer to the app's email sign-in.
-  'wayfare/review/index.html',
-  // anyrate's web version: an Expo web build (source in the anyrate repo), with its own look and scripts.
-  'anyrate/index.html',
-  // Adukku's web version: an Expo web build (source in the Forward repo, npm run build:web).
-  'adukku/index.html',
-  // TwoTickets' web version at /kando: an Expo web build (source in the letterboxd-dating-app repo,
-  // mobile/: npm run build:web), one copy of its page per screen, plus the Google sign-in return page.
-  ...htmlPages('kando')];
-const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
+// MOVED (old addresses that forward) and VIEWERS (pages the apps open, and the apps' web versions) are listed,
+// with the reason for each, in tools/pages.mjs. Every other page is an information page.
+const pages = infoPages();
 
 test('the pages Google Play needs exist', () => {
   for (const url of ['/', '/wayfare/', '/wayfare/privacy/', '/wayfare/terms/', '/wayfare/delete-account/', '/support/', '/legal/']) {
@@ -48,24 +38,54 @@ test('one contact address everywhere, and no old or placeholder ones', () => {
   }
 });
 
-test('nothing is loaded from other sites, and no scripts at all', () => {
+test('nothing is loaded from other sites, and no scripts (only facts for search engines)', () => {
   for (const p of pages) {
     const h = read(p);
-    assert.doesNotMatch(h, /<script/i, p);
+    // The home page carries a JSON-LD block (who we are, for search engines). It is data, not a script that runs.
+    assert.doesNotMatch(h.replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, ''), /<script/i, p);
     for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
       assert.ok(ref.startsWith('https://ariyoo.app/'), `${p}: outside link in src/href ${ref}`);
     }
   }
 });
 
-test('the home page names all three apps with their timing; only Wayfare has its own page', () => {
-  // TwoTickets has only its policies here (copies of docs/legal in its own repo), under /legal/twotickets/.
-  const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html'];
+test('the home page names every app with its timing, and each app has its own page', () => {
   const h = read('index.html');
   assert.match(h, /Wayfare[\s\S]*Version 0\.9 · December 2026/);
   assert.match(h, /TwoTickets[\s\S]*Early 2027/);
-  assert.match(h, /Ariyoo[\s\S]*2027 · Our flagship/);
-  assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p) && !TWOTICKETS_POLICIES.includes(p)));
+  assert.match(h, /Adukku[\s\S]*anyrate/);
+  assert.match(h, /2027<\/time><h3>Ariyoo<\/h3><p>Our flagship app/);
+  for (const url of ['/apps/', '/wayfare/', '/twotickets/', '/apps/adukku/', '/apps/anyrate/']) {
+    assert.ok(pages.some(p => urlOf(p) === url), `missing ${url}`);
+    assert.ok(h.includes(`href="${url}"`), `home links to ${url}`);
+  }
+});
+
+test('the hub pages exist: help, trust, company, press, updates and testing', () => {
+  for (const url of ['/support/', '/trust/', '/company/', '/press/', '/updates/', '/testers/']) assert.ok(pages.some(p => urlOf(p) === url), `missing ${url}`);
+  assert.match(read('trust/index.html'), /Grievance Officer/);
+  assert.match(read('support/index.html'), /Grievance Officer/);
+  assert.ok(existsSync(join(root, '.well-known/security.txt')), 'security.txt');
+});
+
+test('every page has the same header and footer (node tools/chrome.mjs to update them)', () => {
+  const r = spawnSync(process.execPath, [join(root, 'tools/chrome.mjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('every page in the sitemap exists, and every information page is in it', () => {
+  const urls = [...read('sitemap.xml').matchAll(/<loc>https:\/\/ariyoo\.app(\/[^<]*)<\/loc>/g)].map(m => m[1]);
+  for (const u of urls) assert.ok(htmlPages().some(p => urlOf(p) === u), `sitemap lists missing ${u}`);
+  for (const p of pages) if (p !== '404.html') assert.ok(urls.includes(urlOf(p)), `${urlOf(p)} not in sitemap`);
+});
+
+test('link previews: every page names an image that exists', () => {
+  for (const p of pages) {
+    const m = read(p).match(/<meta property="og:image" content="https:\/\/ariyoo\.app(\/[^"]+)">/);
+    if (p === '404.html') continue;
+    assert.ok(m, `${p}: og:image`);
+    assert.ok(existsSync(join(root, m[1])), `${p}: ${m[1]} exists`);
+  }
 });
 
 test('the Wayfare policies say who runs Wayfare and how to reach the Grievance Officer', () => {
@@ -91,6 +111,9 @@ test('the TwoTickets policies are on ariyoo.app and the site notice links to the
 
 test('old addresses forward to the new pages', () => {
   for (const p of MOVED) assert.match(read(p), /<meta http-equiv="refresh" content="0; url=\/[a-z/-]*">/, p);
+  assert.match(read('apps.html'), /url=\/apps\//);
+  assert.match(read('trust.html'), /url=\/trust\//);
+  assert.match(read('contact.html'), /url=\/support\//);
 });
 
 test('the site does not talk about how the apps are made (no AI wording)', () => {
