@@ -14,6 +14,8 @@ type Props = {
   instant?: boolean;
   /** Called as each picture loads or fails (to know when a captured picture is complete). */
   onSettled?: () => void;
+  /** For a tall space (the 9:16 story picture): the same shapes turned on their side, so tiles stay wide. */
+  vertical?: boolean;
 };
 
 /**
@@ -21,9 +23,12 @@ type Props = {
  * 2 side by side, 3 one big and two stacked, 4 a 2 x 2 grid, 5 one big and four small.
  * Fills its parent (absolute), so it can sit behind a cover's words.
  */
-export function CoverCollage({ uris, gap = 2, style, imageKey, instant, onSettled }: Props) {
+export function CoverCollage({ uris, gap = 2, style, imageKey, instant, onSettled, vertical }: Props) {
   const shown = uris.slice(0, MAX_COLLAGE);
-  const grid = collageGrid(shown.length);
+  const flat = collageGrid(shown.length);
+  const grid = vertical
+    ? { cols: flat.rows, rows: flat.cols, cells: flat.cells.map(c => ({ col: c.row, row: c.col, colSpan: c.rowSpan, rowSpan: c.colSpan })) }
+    : flat;
   const half = gap / 2;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1b1218' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -189,7 +189,7 @@ export default function TripRecapScreen() {
             (the outer view); the captured picture itself is square-cornered. */}
         <View style={{ width: W, height: (W * 16) / 9, borderRadius: 22 * s, overflow: 'hidden' }}>
           <View ref={frame} collapsable={false} style={{ width: W, height: (W * 16) / 9, backgroundColor: '#1b1218' }}>
-            {cover.length >= 2 ? <CoverCollage uris={cover} gap={3 * s} /> : <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />}
+            {cover.length >= 2 ? <CoverCollage uris={cover} gap={3 * s} vertical /> : <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />}
             {/* Dark fades top and bottom keep the white words readable on any photo. */}
             <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130 * s }} />
             <LinearGradient
