@@ -2650,63 +2650,67 @@
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
         },
         {
-          "line": 50,
-          "text": "const [appleShown, setAppleShown] = useState(false);"
-        },
-        {
           "line": 51,
-          "text": "const [appleBusy, setAppleBusy] = useState(false);"
+          "text": "const [offerBrowser, setOfferBrowser] = useState(false);"
         },
         {
           "line": 53,
-          "text": "const [error, setError] = useState('');"
+          "text": "const [appleShown, setAppleShown] = useState(false);"
+        },
+        {
+          "line": 54,
+          "text": "const [appleBusy, setAppleBusy] = useState(false);"
         },
         {
           "line": 56,
-          "text": "const [displayName, setDisplayName] = useState('');"
-        },
-        {
-          "line": 57,
-          "text": "const [email, setEmail] = useState('');"
-        },
-        {
-          "line": 58,
-          "text": "const [password, setPassword] = useState('');"
+          "text": "const [error, setError] = useState('');"
         },
         {
           "line": 59,
-          "text": "const [showPassword, setShowPassword] = useState(false);"
+          "text": "const [displayName, setDisplayName] = useState('');"
         },
         {
           "line": 60,
-          "text": "const [username, setUsername] = useState('');"
+          "text": "const [email, setEmail] = useState('');"
         },
         {
           "line": 61,
-          "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
+          "text": "const [password, setPassword] = useState('');"
         },
         {
           "line": 62,
-          "text": "const [editingUsername, setEditingUsername] = useState(false);"
+          "text": "const [showPassword, setShowPassword] = useState(false);"
+        },
+        {
+          "line": 63,
+          "text": "const [username, setUsername] = useState('');"
         },
         {
           "line": 64,
-          "text": "const [adult, setAdult] = useState(false);"
+          "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
         },
         {
           "line": 65,
+          "text": "const [editingUsername, setEditingUsername] = useState(false);"
+        },
+        {
+          "line": 67,
+          "text": "const [adult, setAdult] = useState(false);"
+        },
+        {
+          "line": 68,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 66,
+          "line": 69,
           "text": "const [confirmEmail, setConfirmEmail] = useState<string | null>(null);"
         },
         {
-          "line": 90,
+          "line": 93,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 311,
+          "line": 316,
           "text": "<Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />"
         }
       ]
@@ -3165,11 +3169,11 @@
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 388,
+          "line": 391,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 496,
+          "line": 499,
           "text": "autoStop.current = setTimeout(() => {"
         }
       ]
@@ -3736,15 +3740,15 @@
       "path": "apps/wayfare-mobile/src/lib/googleNativeRules.ts",
       "evidence": [
         {
-          "line": 51,
+          "line": 39,
           "text": "if (r.status === 'cancelled') {"
         },
         {
-          "line": 55,
+          "line": 43,
           "text": "if (r.status === 'signed-in') {"
         },
         {
-          "line": 70,
+          "line": 58,
           "text": "return typeof error.status === 'number' && error.status >= 400 && error.status < 500 ? 'browser' : 'error';"
         }
       ]
@@ -3753,7 +3757,7 @@
       "path": "apps/wayfare-mobile/src/lib/googleSignIn.ts",
       "evidence": [
         {
-          "line": 90,
+          "line": 87,
           "text": "const said = answer.status === 'cancelled' ? answer.message : undefined;"
         }
       ]
