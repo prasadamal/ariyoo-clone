@@ -20,6 +20,15 @@ name: Delete the run's account (Settings)
 - tapOn: "Delete account"
 - tapOn: "Type \"DELETE\" to confirm"
 - inputText: "DELETE"
+# The emulator's keyboard sometimes changes the word (one run got "DELETES", so the button stayed
+# off and every later check ran on the wrong account): type it again until the box holds DELETE.
+- repeat:
+    times: 3
+    while:
+      notVisible: "DELETE\\s*"
+    commands:
+      - eraseText: 20
+      - inputText: "DELETE"
 - tapOn: "Delete forever"
 - extendedWaitUntil:
     visible: "Account deleted|Account not deleted yet"

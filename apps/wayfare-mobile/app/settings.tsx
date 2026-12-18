@@ -550,7 +550,7 @@ export default function SettingsScreen() {
                 ? 'This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.'
                 : 'This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this phone. It cannot be undone.'}
             </Text>
-            <TextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" style={{ marginTop: 12 }} />
+            <TextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" style={{ marginTop: 12 }} />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDeleteOpen(false)} disabled={deleting}>
