@@ -7,7 +7,9 @@ import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 
 const EMAIL = 'support@ariyoo.app';
 const read = p => readFileSync(join(root, p), 'utf8');
-const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html'];
+const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'contact.html', 'trust.html', 'legal.html',
+  // TwoTickets' web version was at /kando for a day; that address forwards to /twotickets/.
+  'kando/index.html'];
 // Pages the app opens for other people (a shared journey, live location, an invite): small web apps
 // with their own look, so they have their own rules below.
 const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html',
@@ -17,9 +19,9 @@ const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare
   'anyrate/index.html',
   // Adukku's web version: an Expo web build (source in the Forward repo, npm run build:web).
   'adukku/index.html',
-  // TwoTickets' web version at /kando: an Expo web build (source in the letterboxd-dating-app repo,
+  // TwoTickets' web version at /twotickets: an Expo web build (source in the letterboxd-dating-app repo,
   // mobile/: npm run build:web), one copy of its page per screen, plus the Google sign-in return page.
-  ...htmlPages('kando')];
+  ...htmlPages('twotickets')];
 const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
 
 test('the pages Google Play needs exist', () => {
@@ -101,7 +103,7 @@ test('the pages the app shares load everything from ariyoo.app', () => {
   for (const p of VIEWERS) {
     const h = read(p);
     assert.match(h, /<title>[^<]{5,}<\/title>/, p);
-    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : p.startsWith('adukku/') ? '/adukku/' : p.startsWith('kando/') ? '/kando/' : '/wayfare/web/'), `${p}: script ${src}`);
+    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : p.startsWith('adukku/') ? '/adukku/' : p.startsWith('twotickets/') ? '/twotickets/' : '/wayfare/web/'), `${p}: script ${src}`);
     for (const [, href] of h.matchAll(/<link[^>]*\shref="([^"]+)"/g)) assert.ok(href.startsWith('/'), `${p}: loads ${href}`);
     for (const [, src] of h.matchAll(/\ssrc="(https?:[^"]+)"/g)) assert.fail(`${p}: loads ${src}`);
   }
