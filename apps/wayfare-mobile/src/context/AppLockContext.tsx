@@ -6,6 +6,7 @@ import { ActivityIndicator, Button, Portal, Text } from 'react-native-paper';
 import { getBiometricLockEnabled, setBiometricLockEnabled } from '../lib/settings';
 import { useAppTheme } from '../theme';
 import { Icon } from '../ui/Icon';
+import { WayfarePrivacy } from '../../modules/wayfare-privacy';
 
 type Ctx = { enabled: boolean; setEnabled: (v: boolean) => Promise<boolean> };
 
@@ -78,6 +79,20 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   // and not after a few seconds in a share sheet or the UPI app.
   const [covered, setCovered] = useState(false);
   const leftAt = useRef<{ at: number; held: boolean } | null>(null);
+
+  // Android 13+ also keeps the app switcher's picture blank while the lock is on: the system takes
+  // it as the app leaves, sometimes before the cover above is drawn. Re-applied on every return,
+  // since Android can rebuild the screen while the app is away.
+  useEffect(() => {
+    const apply = () => void WayfarePrivacy?.setRecentsPreviewHidden(enabled).catch(() => undefined);
+    apply();
+    if (!enabled) return;
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active') apply();
+    });
+    return () => sub.remove();
+  }, [enabled]);
+
   useEffect(() => {
     if (!enabled) return;
     const sub = AppState.addEventListener('change', s => {

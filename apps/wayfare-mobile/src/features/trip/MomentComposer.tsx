@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { typedAmount } from '../../lib/amountInput';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
 import { Button, Chip, IconButton, Menu, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
@@ -156,17 +156,28 @@ export function MomentComposer(p: Props) {
 
   const openMoney = () => setMoneyOpen(true);
 
-  const tool = (icon: string, label: string, onPress: () => void, active = false, disabled = false) => (
-    <IconButton
-      icon={icon}
-      size={22}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityLabel={label}
-      iconColor={active ? colors.primary : colors.onSurfaceVariant}
-      style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
-    />
+  // Each tool has a one-word name under its icon, so ₹ (money spent) and the clock are easy to find.
+  const named = (name: string, button: ReactNode) => (
+    <View style={styles.toolCol}>
+      {button}
+      <Text style={[styles.toolName, { color: colors.onSurfaceVariant }]} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+        {name}
+      </Text>
+    </View>
   );
+  const tool = (icon: string, label: string, onPress: () => void, active = false, disabled = false, name = '') =>
+    named(
+      name,
+      <IconButton
+        icon={icon}
+        size={22}
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityLabel={label}
+        iconColor={active ? colors.primary : colors.onSurfaceVariant}
+        style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
+      />
+    );
 
   return (
     // While you type, the box outline turns the brand colour so it's clear where the words go.
@@ -222,7 +233,7 @@ export function MomentComposer(p: Props) {
           {p.place ? (
             <TrayPill
               icon={p.place.verified ? 'map-marker-check' : 'map-marker'}
-              label={`${p.place.name ?? 'Place'}${p.place.verified ? ' · verified' : ''}`}
+              label={p.place.name ?? 'Place'}
               onPress={openPlaceSheet}
               onRemove={() => p.onPlace?.(null)}
               removeLabel="Remove place"
@@ -283,7 +294,8 @@ export function MomentComposer(p: Props) {
         <Menu
           visible={moodOpen}
           onDismiss={() => setMoodOpen(false)}
-          anchor={
+          anchor={named(
+            'Mood',
             moodEmoji ? (
               <Pressable
                 onPress={() => setMoodOpen(true)}
@@ -295,9 +307,17 @@ export function MomentComposer(p: Props) {
                 <Text style={{ fontSize: 22 }}>{moodEmoji}</Text>
               </Pressable>
             ) : (
-              tool('emoticon-happy-outline', 'Add a mood', () => setMoodOpen(true), false, p.recording)
+              <IconButton
+                icon="emoticon-happy-outline"
+                size={22}
+                onPress={() => setMoodOpen(true)}
+                disabled={p.recording}
+                accessibilityLabel="Add a mood"
+                iconColor={colors.onSurfaceVariant}
+                style={{ margin: 0 }}
+              />
             )
-          }
+          )}
         >
           {p.mood ? <Menu.Item key="none" title="No mood" leadingIcon="close" onPress={() => { p.onMood(''); setMoodOpen(false); }} /> : null}
           {MOODS.map(m => (
@@ -312,16 +332,18 @@ export function MomentComposer(p: Props) {
           ))}
         </Menu>
         {/* Photos and money show in the tray above, so their buttons stay plain. */}
-        {tool('camera-outline', 'Add photos', p.onAddPhotos, false, p.recording || Boolean(p.addingPhotos) || p.savedPhotos != null)}
+        {tool('camera-outline', 'Add photos', p.onAddPhotos, false, p.recording || Boolean(p.addingPhotos) || p.savedPhotos != null, 'Photo')}
         {tool(
           p.recording ? 'stop-circle' : 'microphone-outline',
           p.recording ? 'Stop recording' : p.voiceFull ? 'This moment holds all the voice notes it can' : 'Record a voice note',
           p.onToggleVoice,
           p.recording,
-          p.voiceBusy || (!p.recording && Boolean(p.voiceFull))
+          p.voiceBusy || (!p.recording && Boolean(p.voiceFull)),
+          p.recording ? 'Stop' : 'Voice'
         )}
         {/* The pin: tap for where you are now (verified), long-press to type a place. */}
-        {p.onPlace ? (
+        {p.onPlace ? named(
+          'Place',
           <IconButton
             icon="map-marker-outline"
             size={22}
@@ -335,8 +357,8 @@ export function MomentComposer(p: Props) {
             style={{ margin: 0 }}
           />
         ) : null}
-        {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, false, p.recording)}
-        {p.onWhen ? tool('calendar-clock', p.when ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(p.when), p.recording) : null}
+        {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, false, p.recording, 'Money')}
+        {p.onWhen ? tool('calendar-clock', p.when ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(p.when), p.recording, 'When') : null}
         <View style={{ flex: 1 }} />
         <IconButton
           icon="send"
@@ -348,12 +370,13 @@ export function MomentComposer(p: Props) {
           loading={p.saving}
           disabled={!p.canSave || p.saving || p.recording || Boolean(p.addingPhotos)}
           accessibilityLabel="Save moment"
-          style={{ margin: 0 }}
+          // Level with the tool icons, which sit above their names.
+          style={{ margin: 0, marginBottom: 14 }}
         />
       </View>
 
       {/* Place and money slide up from the bottom; typing lifts them above the keyboard. */}
-      <Sheet visible={placeOpen} onDismiss={() => setPlaceOpen(false)} title="Where was this?" subtitle="Type the place and pick it from the list to add it to Places visited. Tap the pin instead to use where you are (verified).">
+      <Sheet visible={placeOpen} onDismiss={() => setPlaceOpen(false)} title="Where was this?" subtitle="Type the place and pick it from the list to add it to Places visited. Tap the pin instead to use where you are.">
         <PlaceField
           label="Place"
           inSheet
@@ -433,5 +456,7 @@ const styles = StyleSheet.create({
   busy: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   remove: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   input: { backgroundColor: 'transparent', minHeight: 64, maxHeight: 180 },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingTop: 2 },
+  tools: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingTop: 2 },
+  toolCol: { alignItems: 'center', flexShrink: 1, minWidth: 34 },
+  toolName: { fontSize: 10.5, fontWeight: '600', marginTop: -2, marginBottom: 2 },
 });

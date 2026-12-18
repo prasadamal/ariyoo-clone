@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isVerifiedPlace, trustedFix } from '../fixTrust';
+import { PIN_SLACK_MS, isVerifiedPlace, pinFitsMoment, trustedFix } from '../fixTrust';
 
 const now = 1_800_000_000_000;
 
@@ -21,4 +21,14 @@ test('a moment is verified when it kept its point', () => {
   assert.equal(isVerifiedPlace({ latitude: 9.96, longitude: 76.24 }), true);
   assert.equal(isVerifiedPlace({ latitude: null, longitude: null }), false);
   assert.equal(isVerifiedPlace({}), false);
+});
+
+test('the pin vouches only for a moment set near the time of the reading', () => {
+  const fixedAt = Date.parse('2026-03-10T09:00:00Z');
+  assert.equal(pinFitsMoment(fixedAt, '2026-03-10T09:00:00Z'), true, 'now');
+  assert.equal(pinFitsMoment(fixedAt, new Date(fixedAt + PIN_SLACK_MS).toISOString()), true, 'within the half hour');
+  assert.equal(pinFitsMoment(fixedAt, '2026-03-08T18:00:00Z'), false, 'a moment back-dated two days');
+  assert.equal(pinFitsMoment(fixedAt, new Date(fixedAt + PIN_SLACK_MS + 60_000).toISOString()), false);
+  assert.equal(pinFitsMoment(null, '2026-03-10T09:00:00Z'), false, 'no reading');
+  assert.equal(pinFitsMoment(fixedAt, 'not a date'), false);
 });

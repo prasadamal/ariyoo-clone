@@ -1,8 +1,10 @@
 appId: app.ariyoo.wayfare
-name: Pack - tick, add with Enter, remove, unpack all
+name: Pack (in Notes) - tick, add with Enter, remove, unpack all
 ---
 - runFlow: sub/open-test-trip.yaml
-- tapOn: "Pack"
+# The packing list is a card in the Notes tab (Notes took the Pack tab's place).
+- tapOn: "Notes"
+- tapOn: "Packing list.*"
 - extendedWaitUntil:
     visible: "Phone charger"
     timeout: 10000

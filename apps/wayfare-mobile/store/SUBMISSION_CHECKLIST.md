@@ -16,7 +16,7 @@ row** before it can apply for production. So: closed test now, production after 
 | Privacy policy URL | https://ariyoo.app/wayfare/privacy/ |
 | Account deletion URL | https://ariyoo.app/wayfare/delete-account/ |
 | Data safety answers | `DATA_SAFETY_AND_PRIVACY.md` |
-| Reviewer notes and demo account | `APP_REVIEW_NOTES.md` (password: give it in Play Console only) |
+| Reviewer notes (sign in with any Google account; no username or password) | `APP_REVIEW_NOTES.md` |
 | Foreground-service (location) video | `fgs-location-video.mp4` in the `device-results` download of every APK build |
 
 ## Steps
@@ -60,7 +60,9 @@ Paste from `play-store-listing.md`; upload the icon, feature graphic and the 8 s
 Category **Travel & Local**; email support@ariyoo.app; website https://ariyoo.app/wayfare/.
 
 ### 6. Closed test (Test and release → Testing → Closed testing)
-1. Create a track (for example "Friends"), choose **India** (and any other countries your testers are in).
+1. Use the ready-made **Closed testing** track (Play calls it "Alpha"; `eas submit` uploads there), choose
+   **India** (and any other countries your testers are in). Internal testing does not count toward the
+   12 testers for 14 days, so don't use it for this.
 2. Testers → create an email list with at least 12 Gmail addresses (yours can be one of them).
 3. Create a release → upload the `.aab` → release notes "Wayfare 0.9, first test" → **Send for review**.
 4. Review usually takes a few days for a new app. When it is approved, copy the **opt-in link**

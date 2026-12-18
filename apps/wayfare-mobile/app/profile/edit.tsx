@@ -1,7 +1,7 @@
 import { capitalizeWords } from '../../src/lib/names';
 import * as ImagePicker from 'expo-image-picker';
 import { holdLock } from '../../src/lib/lockHold';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, HelperText, Text } from 'react-native-paper';
@@ -19,6 +19,7 @@ import { ChipSelect } from '../../src/ui/ChipSelect';
 import { Screen } from '../../src/ui/Screen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../../src/ui/Icon';
+import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { SOCIAL_ENABLED } from '../../src/lib/features';
 import { userMessage } from '../../src/lib/userMessage';
 
@@ -36,6 +37,11 @@ export default function EditProfileScreen() {
   const [languages, setLanguages] = useState((profile?.languages ?? []).join(', '));
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [avatarSize, setAvatarSize] = useState<{ width?: number; height?: number } | undefined>();
+  // The photo will be taken off on Save.
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  // From the pencil on the You tab: open with the photo choices showing.
+  const { photo } = useLocalSearchParams<{ photo?: string }>();
+  const [photoSheet, setPhotoSheet] = useState(photo === '1');
   const [busy, setBusy] = useState(false);
 
   // Opened before the profile had loaded (a deep link or a cold start): fill the form once it arrives,
@@ -79,12 +85,28 @@ export default function EditProfileScreen() {
 
   if (!profile) return null;
 
-  const pickAvatar = async () => {
-    const res = await holdLock(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 }));
+  const applyPicked = (res: ImagePicker.ImagePickerResult) => {
     if (res.canceled || !res.assets[0]) return;
     setAvatarUri(res.assets[0].uri);
     setAvatarSize({ width: res.assets[0].width, height: res.assets[0].height });
+    setRemoveAvatar(false);
   };
+  const pickAvatar = async () => {
+    applyPicked(await holdLock(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 })));
+  };
+  const takeAvatar = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return toast('Camera access is off. Turn it on in Settings → Wayfare to take a photo.');
+    applyPicked(await holdLock(() => ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.9, cameraType: ImagePicker.CameraType.front })));
+  };
+  const hasPhoto = !removeAvatar && Boolean(avatarUri || profile.avatar_path);
+  const photoActions: SheetAction[] = [
+    { icon: 'camera-outline', label: 'Take a photo', onPress: () => { setPhotoSheet(false); void takeAvatar().catch(e => toast(userMessage(e, 'Could not open the camera'))); } },
+    { icon: 'image-outline', label: 'Choose from gallery', onPress: () => { setPhotoSheet(false); void pickAvatar().catch(e => toast(userMessage(e, 'Could not open your photos'))); } },
+    ...(hasPhoto
+      ? [{ icon: 'delete-outline', label: 'Remove photo', hint: 'Your initials show instead', danger: true, onPress: () => { setPhotoSheet(false); setAvatarUri(null); setRemoveAvatar(true); } }]
+      : []),
+  ];
 
   const bioCheck = screenText(`${name} ${bio}`);
 
@@ -93,7 +115,10 @@ export default function EditProfileScreen() {
     setBusy(true);
     try {
       let avatar_path = profile.avatar_path;
-      if (avatarUri) {
+      if (removeAvatar && profile.avatar_path) {
+        await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
+        avatar_path = null;
+      } else if (avatarUri) {
         avatar_path = await uploadAvatar(avatarUri, avatarSize);
         if (profile.avatar_path) await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
       }
@@ -136,16 +161,20 @@ export default function EditProfileScreen() {
       />
       <LinearGradient colors={['#1c1917', '#57534e']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 110 }} />
       <Pressable
-        onPress={pickAvatar}
+        onPress={() => setPhotoSheet(true)}
         style={{ marginTop: -46, marginLeft: 16, alignSelf: 'flex-start', borderRadius: 50, borderWidth: 4, borderColor: colors.background }}
         accessibilityRole="button"
         accessibilityLabel="Change profile photo"
       >
-        <Avatar id={profile.id} name={displayName(profile)} path={profile.avatar_path} uri={avatarUri} size={88} />
-        <View style={{ position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, backgroundColor: colors.onSurface, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="camera-outline" size={16} color={colors.background} />
+        <Avatar id={profile.id} name={displayName(profile)} path={removeAvatar ? null : profile.avatar_path} uri={avatarUri} size={88} />
+        {/* A small pencil on the photo's edge, like other apps. */}
+        <View style={{ position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: colors.background, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="pencil" size={14} color={colors.onPrimary} />
         </View>
       </Pressable>
+      <Sheet visible={photoSheet} onDismiss={() => setPhotoSheet(false)} title="Profile photo">
+        <SheetActions actions={photoActions} />
+      </Sheet>
       <View style={{ gap: 10, padding: 16 }}>
         <TextInput mode="outlined" label="Name" value={name} onChangeText={t => setName(capitalizeWords(t))} maxLength={60} />
         <TextInput

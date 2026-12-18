@@ -1,3 +1,5 @@
+import { maybeAskForReview } from '../../../src/lib/askForReview';
+import { JourneyGone } from '../../../src/ui/JourneyGone';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -59,12 +61,14 @@ export default function JourneyWrappedScreen() {
   const [sharing, setSharing] = useState(false);
   const [linking, setLinking] = useState(false);
   const [burst, setBurst] = useState(0);
+  // Set when the journey isn't on this phone ('missing') or couldn't be read ('failed').
+  const [gone, setGone] = useState<'missing' | 'failed' | null>(null);
   const cardRef = useRef<View>(null);
 
   useEffect(() => {
     (async () => {
       const t = await getTrip(String(id));
-      if (!t) return;
+      if (!t) return setGone('missing');
       setTrip(t);
       const [entries, points, media] = await Promise.all([listEntries(t.id), listTrackPoints(t.id), listTripMedia(t.id)]);
       setW(
@@ -77,8 +81,16 @@ export default function JourneyWrappedScreen() {
         })
       );
       if (celebrate === '1') setBurst(1);
-    })().catch(() => undefined);
+    })().catch(() => setGone('failed'));
   }, [id, celebrate]);
+
+  // After the celebration of a journey just completed, Play's own rating card (once per install).
+  const loaded = Boolean(trip);
+  useEffect(() => {
+    if (celebrate !== '1' || !loaded) return;
+    const timer = setTimeout(() => void maybeAskForReview(), 4000);
+    return () => clearTimeout(timer);
+  }, [celebrate, loaded]);
 
   const linkUrl = trip?.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;
   const canLink = Boolean(trip) && !offlineMode && tripRole(trip!) === 'owner';
@@ -131,6 +143,7 @@ export default function JourneyWrappedScreen() {
     );
   };
 
+  if (gone) return <JourneyGone failed={gone === 'failed'} />;
   if (!trip || !w || !highlights) {
     return (
       <LinearGradient colors={['#1c1917', '#2a0045', '#3f0263']} style={{ flex: 1, justifyContent: 'center' }}>

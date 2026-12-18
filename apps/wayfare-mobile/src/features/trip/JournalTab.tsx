@@ -12,7 +12,7 @@ import { useCanConnect, useSocial } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDay, toDayString } from '../../lib/format';
 import { defaultMomentTime } from '../../lib/momentTime';
-import { countEntries, deleteEntry, listEntries, listEntriesOnDay, listEntriesPage, listEntryTimes, listExpenses, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
+import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay, listEntriesPage, listEntryTimes, listExpenses, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
@@ -34,6 +34,7 @@ import { TripGalleryCard } from './TripGalleryCard';
 import { galleryAvailable } from '../../lib/galleryPhotos';
 import { PhotoGrid } from './PhotoGrid';
 import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
+import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
@@ -56,6 +57,10 @@ type Props = {
   viewRequest?: { grid: boolean; at: number };
   /** From a shortcut or widget: open the moment box ready to type, or start a voice note. */
   startRequest?: { kind: 'compose' | 'record'; at: number };
+  /** False while another tab of the journey is open (the journal stays mounted, hidden). */
+  active?: boolean;
+  /** Tells the page whether a moment is being written and not yet saved. */
+  onDraftChange?: (hasDraft: boolean) => void;
 };
 
 /** A journey's moments load this many at a time as you scroll. */
@@ -73,7 +78,7 @@ async function currentFix() {
   return pos.coords;
 }
 
-export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest }: Props) {
+export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const canConnect = useCanConnect();
@@ -104,7 +109,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     try {
       const here = await placeHere();
       setTypedPlace(here);
-      toast(here.verified ? `Added ${here.name ?? 'this place'} · verified` : `Added ${here.name ?? 'this place'} (the reading couldn\u2019t be verified)`);
+      toast(`Added ${here.name ?? 'this place'}`);
     } catch (e) {
       toast(userMessage(e, 'Couldn\u2019t find where you are'));
     } finally {
@@ -124,10 +129,19 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const [chosenWhen, setChosenWhen] = useState<string | null>(null);
   // A journey that's over (added later or written up at home), or an earlier day picked above: a
   // new moment goes on that day, not today. Shown in the box, so it's never a surprise.
-  const defaultWhen = everyday ? null : defaultMomentTime({ day: dayFilter, startsOn: trip.starts_on, endsOn: trip.ends_on });
+  // "Use now" (or the time pill's x) wins over the journey's default day, until the moment is saved
+  // or another day is picked.
+  const [useNow, setUseNow] = useState(false);
+  useEffect(() => setUseNow(false), [dayFilter]);
+  const pickWhen = (w: string | null) => {
+    setChosenWhen(w);
+    setUseNow(w == null);
+  };
+  const defaultWhen = everyday || useNow ? null : defaultMomentTime({ day: dayFilter, startsOn: trip.starts_on, endsOn: trip.ends_on });
   const [saving, setSaving] = useState(false);
   // A second tap on Save while the first is still running does nothing (checked before any await).
   const saveLock = useRef(false);
+  const saveAttempt = useRef<{ entryId: string; expenseId: string | null } | null>(null);
   const voiceLock = useRef(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -189,6 +203,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       focused.current = true;
     }, [])
   );
+  // Back from another tab (Budget may have changed or removed money on a moment): show it as it is now.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      loadRef.current();
+      setMediaKey(k => k + 1);
+    }
+    wasActive.current = active;
+  }, [active]);
 
   const hasMore = !everyday && !dayFilter && entries.length < total;
   const loadMore = useCallback(() => {
@@ -245,9 +268,19 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   /** The money typed into the composer becomes an expense tied to this moment. */
   const attachMoney = async (entryId: string, at: string) => {
-    if (!money) return;
+    const attempt = saveAttempt.current;
+    if (!money) {
+      // Money was on an earlier try that failed, then taken off the moment: it goes too.
+      if (attempt?.expenseId) {
+        await deleteExpense(attempt.expenseId);
+        attempt.expenseId = null;
+      }
+      return;
+    }
+    const expenseId = attempt?.expenseId ?? uuid();
+    if (attempt) attempt.expenseId = expenseId;
     await upsertExpense({
-      id: uuid(),
+      id: expenseId,
       trip_id: trip.id,
       category: money.category,
       amount: money.amount,
@@ -286,13 +319,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         // offline / no fix — the entry still saves
       }
     }
-    // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified.
-    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified ? typedPlace : null;
+    // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified,
+    // but only on a moment dated around when it was read (not one put on an earlier day).
+    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, now) ? typedPlace : null;
     if (!coords && here?.latitude != null && here.longitude != null) {
       coords = { latitude: here.latitude, longitude: here.longitude, altitude: here.altitude, accuracy: null, altitudeAccuracy: null, heading: null, speed: null };
     }
     const entry: LocalEntry = {
-      id: uuid(),
+      // Tapping Save again after a failed try updates the same moment instead of writing a second one.
+      id: saveAttempt.current?.entryId ?? uuid(),
       trip_id: trip.id,
       recorded_at: now,
       body,
@@ -312,8 +347,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     return entry;
   };
 
+  const hasDraft = Boolean(text.trim() || photos.length || money || voices.length || typedPlace || recording);
+  useEffect(() => {
+    onDraftChange?.(hasDraft);
+  }, [hasDraft, onDraftChange]);
+  useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
+
   const save = async () => {
     if (saveLock.current || addingPhotos) return;
+    // Kept across a failed try (photo or voice note not stored): the next Save reuses its ids.
+    if (!saveAttempt.current) saveAttempt.current = { entryId: uuid(), expenseId: null };
     // A place on its own is a moment too: tap the pin and Save to check in ("I was in Mumbai").
     if (recording || (!text.trim() && !photos.length && !money && !voices.length && !typedPlace)) return;
     saveLock.current = true;
@@ -322,7 +365,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen);
       if (photos.length) {
         setSavedPhotos(0);
-        await attachPhotos(entry.id, photos, setSavedPhotos);
+        let stored = 0;
+        try {
+          await attachPhotos(entry.id, photos, n => {
+            stored = n;
+            setSavedPhotos(n);
+          });
+        } finally {
+          // Photos already stored are in the moment now: a retry adds only the rest.
+          if (stored && stored < photos.length) setPhotos(prev => prev.slice(stored));
+        }
         void saveCameraPhotos(photos);
       }
       for (const v of voices) {
@@ -337,6 +389,9 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
           updated_at: new Date().toISOString(),
         });
       }
+      saveAttempt.current = null;
+      // The photo grid (if open) shows the new moment's photos.
+      if (photos.length) setMediaKey(k => k + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setText('');
       void track('moment_added');
@@ -347,6 +402,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setTypedPlace(null);
       setUsePhotoTime(true);
       setChosenWhen(null);
+      setUseNow(false);
       // The keyboard steps aside so the moment just saved can be seen.
       Keyboard.dismiss();
       // A new moment is the latest, so it sits at the end: show everything down to it.
@@ -481,7 +537,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await deleteEntry(e.id);
+          try {
+            await deleteEntry(e.id);
+          } catch (err) {
+            toast(userMessage(err, 'Could not delete the moment. Try again.'));
+            return;
+          }
+          setMediaKey(k => k + 1);
           await load();
           onChanged();
         },
@@ -599,7 +661,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onAddPhotos={addPhotosToDraft}
         money={money}
         onMoney={setMoney}
-        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace ? typedPlace.verified : false } : null}
+        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, chosenWhen ?? photoTime ?? defaultWhen ?? new Date().toISOString()) } : null}
         onPlace={setTypedPlace}
         onPlaceHere={addPlaceHere}
         placeBusy={placeBusy}
@@ -614,7 +676,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         savedPhotos={savedPhotos}
         photoTime={photoTime}
         when={chosenWhen ?? (photoTime ? null : defaultWhen)}
-        onWhen={everyday ? undefined : setChosenWhen}
+        onWhen={everyday ? undefined : pickWhen}
         startsOn={everyday ? null : trip.starts_on}
         endsOn={everyday ? null : trip.ends_on}
         saving={saving}
@@ -627,7 +689,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
       {/* Gallery photos taken during this journey, offered once it has started. */}
       {galleryAvailable && canEdit && !everyday && trip.starts_on && trip.starts_on <= toDayString(new Date()) ? (
-        <TripGalleryCard trip={trip} onAdded={() => { void load(); onChanged(); }} />
+        <TripGalleryCard trip={trip} onAdded={() => { setMediaKey(k => k + 1); void load(); onChanged(); }} />
       ) : null}
 
       {!groups.length ? (

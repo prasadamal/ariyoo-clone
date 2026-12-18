@@ -10,6 +10,8 @@ export type HerePlace = FoundPlace & {
   altitude: number | null;
   /** A fresh, accurate reading from the phone's own location (not a fake-GPS app): the moment is verified. */
   verified: boolean;
+  /** When the reading was taken (ms). */
+  fixedAt: number;
 };
 
 /**
@@ -36,5 +38,6 @@ export async function placeHere(): Promise<HerePlace> {
     longitude: verified ? fix.coords.longitude : null,
     altitude: verified ? fix.coords.altitude ?? null : null,
     verified,
+    fixedAt: fix.timestamp,
   };
 }

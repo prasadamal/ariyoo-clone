@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Share, View } from 'react-native';
@@ -9,8 +9,8 @@ import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../src/context/AuthContext';
 import { formatKm } from '../src/lib/format';
 import { loadStatsInput } from '../src/lib/useTravelStats';
+import { wrappedYear } from '../src/lib/yearInTravel';
 import { buildWrapped, whereYouWent, type WrappedSummary } from '../src/lib/wrapped';
-import { explainVerified } from '../src/ui/Verified';
 import { Icon } from '../src/ui/Icon';
 import { countryName, flagEmoji } from '../src/lib/travelStats';
 import { Image } from 'expo-image';
@@ -32,15 +32,30 @@ function BigStat({ value, label }: { value: string; label: string }) {
 export default function WrappedScreen() {
   const { profile } = useAuth();
   const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
+  // The pill on Journeys opens last year's story through January (see featuredYear).
+  const params = useLocalSearchParams<{ year?: string }>();
+  const [year, setYear] = useState(() => wrappedYear(params.year));
   const [summary, setSummary] = useState<WrappedSummary | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const cardRef = useRef<View>(null);
 
   useEffect(() => {
+    let live = true;
     setSummary(null);
-    loadStatsInput().then(({ input, media }) => setSummary(buildWrapped(year, input, media)));
-  }, [year]);
+    setLoadFailed(false);
+    loadStatsInput()
+      .then(({ input, media }) => {
+        if (live) setSummary(buildWrapped(year, input, media));
+      })
+      .catch(() => {
+        if (live) setLoadFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [year, attempt]);
   // Last year's tab only when last year has journeys or writing to show.
   const [lastYearHasStory, setLastYearHasStory] = useState(false);
   useEffect(() => {
@@ -91,13 +106,20 @@ export default function WrappedScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
           <IconButton icon="close" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Close" />
           <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-            {(lastYearHasStory ? [thisYear - 1, thisYear] : [thisYear]).map(y => (
+            {(lastYearHasStory || year === thisYear - 1 ? [thisYear - 1, thisYear] : [thisYear]).map(y => (
               <Pill key={y} label={String(y)} selected={y === year} onPress={() => setYear(y)} color="#fff" background="#ffffff22" />
             ))}
           </View>
           <View style={{ width: 48 }} />
         </View>
-        {!summary ? (
+        {loadFailed ? (
+          <View style={{ alignItems: 'center', marginTop: 60, paddingHorizontal: 24, gap: 12 }}>
+            <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center' }}>Your year in travel didn’t load.</Text>
+            <Button mode="contained" buttonColor="#fff" textColor="#3f0263" onPress={() => setAttempt(a => a + 1)}>
+              Try again
+            </Button>
+          </View>
+        ) : !summary ? (
           <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
@@ -134,15 +156,9 @@ export default function WrappedScreen() {
                       </Text>
                     ) : (
                       <Text style={{ color: '#ffffffe6', fontSize: 15, lineHeight: 24, marginTop: 6 }}>
-                        {went.items.map(i => `${i.name}${i.verified ? ' \u2713' : ''}`.replace(/ /g, '\u00a0')).join('   ')}
+                        {went.items.map(i => i.name.replace(/ /g, '\u00a0')).join('   ')}
                       </Text>
                     )}
-                    {/* Honest on a shared card: how much of it the phone's GPS saw. */}
-                    {went.verified ? (
-                      <Text onPress={explainVerified} style={{ color: '#ffffffb3', fontSize: 12, marginTop: 6 }}>
-                        {'\u2713'} {went.verified === went.count ? `All verified with GPS` : `${went.verified} of ${went.count} verified with GPS`}
-                      </Text>
-                    ) : null}
                   </View>
                 ) : null}
 

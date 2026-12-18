@@ -94,22 +94,35 @@ export function tripDays(trip: StatsTrip, entries: StatsEntry[]) {
 }
 
 /**
- * A journey you've actually set off on: its start date has come, or it has no dates but you wrote in
- * it. A planned journey doesn't put its destination in places visited or count as a journey taken.
+ * A journey you've actually set off on: a route recorded on it, its start date has come, or it has no
+ * dates but you wrote in it. A planned journey doesn't put its destination (or the places of
+ * its pre-trip notes) in places visited, or count as a journey taken.
  */
-export function journeyTaken(t: StatsTrip, entries: StatsEntry[], today = toDayString(new Date())) {
+export function journeyTaken(
+  t: StatsTrip,
+  entries: StatsEntry[],
+  today = toDayString(new Date()),
+  trackPointsByTrip: Record<string, TrackPoint[]> = {}
+) {
+  const recorded = (trackPointsByTrip[t.id] ?? []).filter(p => toDayString(new Date(p.recorded_at)) <= today);
+  if (recorded.length >= 2) return true;
   if (t.starts_on) return t.starts_on.slice(0, 10) <= today;
   return entries.some(e => e.trip_id === t.id);
 }
 
 export function computeTravelStats(input: StatsInput, today = toDayString(new Date())): TravelStats {
-  const trips = input.trips.filter(t => journeyTaken(t, input.entries, today));
+  const trips = input.trips.filter(t => journeyTaken(t, input.entries, today, input.trackPointsByTrip));
+  const takenIds = new Set(trips.map(t => t.id));
+  const listedIds = new Set(input.trips.map(t => t.id));
+  // Places, proof and distance come from journeys taken (not a planned journey's pre-trip notes).
+  // Moments outside the journeys listed (the everyday journal) count as before.
+  const takenEntries = input.entries.filter(e => takenIds.has(e.trip_id) || !listedIds.has(e.trip_id));
   let km = 0;
   let maxAlt = 0;
   let gain = 0;
   const routeKmByTrip: Record<string, number> = {};
   for (const [tripId, points] of Object.entries(input.trackPointsByTrip)) {
-    if (points.length < 2) continue;
+    if (points.length < 2 || (listedIds.has(tripId) && !takenIds.has(tripId))) continue;
     const tripKm = trackDistanceKm(points);
     routeKmByTrip[tripId] = tripKm;
     km += tripKm;
@@ -152,7 +165,7 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
       addPlace(d.countryCode, region, d.name);
     }
   }
-  for (const e of input.entries) {
+  for (const e of takenEntries) {
     if (e.country_code) countries.add(e.country_code.toUpperCase());
     const region = canonicalState(e.region);
     if (region) {
@@ -163,7 +176,7 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
   }
   // Path between a journey's located moments, in time order (jumps under 50 m are GPS noise).
   const momentKmByTrip: Record<string, number> = {};
-  const located = input.entries
+  const located = takenEntries
     .filter(e => e.latitude != null && e.longitude != null)
     .sort((a, b) => a.recorded_at.localeCompare(b.recorded_at));
   const lastByTrip: Record<string, { latitude: number; longitude: number }> = {};
@@ -181,7 +194,7 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
     kmTravelled += Math.max(routeKmByTrip[tripId] ?? 0, momentKmByTrip[tripId] ?? 0);
   }
 
-  const evidence = travelEvidence({ trips, entries: input.entries, trackPointsByTrip: input.trackPointsByTrip });
+  const evidence = travelEvidence({ trips, entries: takenEntries, trackPointsByTrip: input.trackPointsByTrip });
 
   let early = 0;
   let night = 0;

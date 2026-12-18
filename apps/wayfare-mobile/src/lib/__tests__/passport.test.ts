@@ -30,3 +30,17 @@ test('stamp month and tilt are stable', () => {
   assert.equal(stampTilt('IN'), stampTilt('IN'));
   assert.ok(Math.abs(stampTilt('LK')) <= 4);
 });
+
+test('a note planned in a journey that has not started is an upcoming stamp, not a visit', () => {
+  const paris = { id: 'p', title: 'Paris', destination: 'Paris', place_key: null, starts_on: '2026-12-20', ends_on: null, status: 'active' };
+  const note = { trip_id: 'p', recorded_at: '2026-12-01T10:00:00', mood: null, place_name: 'Hotel', weather: null, region: 'Île-de-France', country_code: 'FR' };
+  const before = passportStamps([paris], [note], '2026-12-06');
+  assert.deepEqual(before.map(s => [s.code, s.upcoming, s.firstDay, s.states]), [['FR', true, '2026-12-20', 0]]);
+  const after = passportStamps([paris], [note, { ...note, recorded_at: '2026-12-21T10:00:00' }], '2026-12-22');
+  assert.equal(after[0].upcoming, false, 'once the journey has started, it is a real stamp');
+  const tracked = passportStamps([paris], [note], '2026-12-06', { p: [
+    { recorded_at: '2026-12-06T08:00:00Z', latitude: 48.85, longitude: 2.35 },
+    { recorded_at: '2026-12-06T08:01:00Z', latitude: 48.86, longitude: 2.35 },
+  ] });
+  assert.equal(tracked[0].upcoming, false, 'a route recorded there means it has been taken');
+});

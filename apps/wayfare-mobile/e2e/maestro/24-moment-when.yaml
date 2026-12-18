@@ -10,9 +10,14 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     visible: "When did it happen?"
     timeout: 10000
 # A minute past midnight today: always in the past.
-- tapOn: "Time, 24-hour"
-- eraseText: 6
-- inputText: "0001"
+# The emulator's fast typing sometimes drops a digit ("00:1"): type it again until it reads right.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Time, 24-hour"
+      - eraseText: 6
+      - inputText: "0001"
+      - assertVisible: "00:01"
 - hideKeyboard
 - tapOn: "Set time"
 - extendedWaitUntil:
@@ -37,9 +42,14 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     visible: "Edit moment"
     timeout: 10000
 - tapOn: "When: .*"
-- tapOn: "Time, 24-hour"
-- eraseText: 6
-- inputText: "0002"
+# The emulator's fast typing sometimes drops a digit ("00:1"): type it again until it reads right.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Time, 24-hour"
+      - eraseText: 6
+      - inputText: "0002"
+      - assertVisible: "00:02"
 - hideKeyboard
 - tapOn: "Set time"
 - extendedWaitUntil:

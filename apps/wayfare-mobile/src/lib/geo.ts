@@ -68,15 +68,32 @@ export type ElevationStats = {
 
 const median3 = (a: number, b: number, c: number) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
 
+/**
+ * GPS height jumps on its own now and then (one reading 900 m too high): a median of each reading
+ * and its neighbours drops a lone jump. The first and last readings have one neighbour only, so each
+ * is checked against that neighbour and the slope of the next two (a jump on the very first or last
+ * reading is dropped, while a steady climb keeps its real start and end).
+ */
+export function smoothAltitudes(alts: number[]): number[] {
+  const n = alts.length;
+  if (n < 3) return alts.slice();
+  return alts.map((a, i) => {
+    if (i === 0) return median3(a, alts[1], 2 * alts[1] - alts[2]);
+    if (i === n - 1) return median3(a, alts[n - 2], 2 * alts[n - 2] - alts[n - 3]);
+    return median3(alts[i - 1], a, alts[i + 1]);
+  });
+}
+
+const saneAltitude = (a: unknown): a is number => typeof a === 'number' && a > -500 && a < 9000;
+
 /** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted. */
 export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationStats {
-  let alts = cleanTrack(points)
+  const raw = cleanTrack(points)
     .map(p => p.altitude_m)
-    .filter((a): a is number => typeof a === 'number' && a > -500 && a < 9000);
-  if (!alts.length) return { gainM: 0, lossM: 0, minM: null, maxM: null };
-  // GPS height jumps on its own now and then (one reading 900 m too high): a median of each reading
-  // and its neighbours drops a lone jump, so it can't become the "highest point" or count as a climb.
-  if (alts.length >= 3) alts = alts.map((a, i) => median3(alts[i - 1] ?? a, a, alts[i + 1] ?? a));
+    .filter(saneAltitude);
+  if (!raw.length) return { gainM: 0, lossM: 0, minM: null, maxM: null };
+  // A lone jump can't become the "highest point" or count as a climb.
+  const alts = smoothAltitudes(raw);
   let gain = 0;
   let loss = 0;
   let anchor = alts[0];
@@ -95,12 +112,14 @@ export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationS
 
 /** Cumulative-distance vs altitude series for an elevation chart. */
 export function elevationProfile(points: TrackPoint[], maxSamples = 120) {
-  const clean = cleanTrack(points).filter(p => typeof p.altitude_m === 'number');
+  const clean = cleanTrack(points).filter(p => saneAltitude(p.altitude_m));
+  // The same smoothing as the stats, so the chart never shows a spike the "highest point" left out.
+  const alts = smoothAltitudes(clean.map(p => p.altitude_m as number));
   const series: { km: number; alt: number }[] = [];
   let meters = 0;
   for (let i = 0; i < clean.length; i++) {
     if (i > 0) meters += haversineM(clean[i - 1], clean[i]);
-    series.push({ km: meters / 1000, alt: clean[i].altitude_m as number });
+    series.push({ km: meters / 1000, alt: alts[i] });
   }
   return downsample(series, maxSamples);
 }

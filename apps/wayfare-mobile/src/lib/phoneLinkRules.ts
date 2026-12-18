@@ -18,3 +18,14 @@ export function calendarEventFor(trip: CalendarTrip) {
     notes: trip.ends_on ? 'Planned in Wayfare' : 'Planned in Wayfare (no end date yet)',
   };
 }
+
+/**
+ * Whether the phone must grant calendar access before Wayfare can show its "new event" form.
+ * iOS 17 and later show the form outside the app with no access; iOS 16 needs it. Android opens
+ * the calendar app, which needs nothing.
+ */
+export function calendarFormNeedsAccess(os: string, version: string | number): boolean {
+  if (os !== 'ios') return false;
+  const major = Number.parseInt(String(version), 10);
+  return !Number.isFinite(major) || major < 17;
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { typedAmount } from '../../lib/amountInput';
 import { amountProblem, parseAmount } from '../../lib/momentMoney';
 import { track } from '../../lib/telemetry';
-import { Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
@@ -18,8 +18,6 @@ import { Notice } from '../../ui/Notice';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { Meter } from '../../ui/Meter';
 import { capitalizeName, firstName } from '../../lib/names';
-import { cleanUpiId, isValidUpiId, upiKey, upiPayLink, upiRequestMessage } from '../../lib/upi';
-import { getUpiIds, MY_UPI, setUpiId } from '../../lib/upiIds';
 import { useToast } from '../../context/ToastContext';
 import { CREW_ENABLED } from '../../lib/features';
 import { categoryIcon, categoryLabel, EXPENSE_CATEGORIES, noteAfterCategoryPick } from '../../lib/expenseCategories';
@@ -66,41 +64,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   const [budgetText, setBudgetText] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [showSettle, setShowSettle] = useState(false);
-  // UPI: IDs remembered on this phone, and the pay / request sheet for one Settle up payment.
-  const [upiIds, setUpiIds] = useState<Record<string, string>>({});
-  const [upiSheet, setUpiSheet] = useState<{ kind: 'pay' | 'request'; who: string; t: { from: string; to: string; amount: number } } | null>(null);
-  const [upiText, setUpiText] = useState('');
-  const [upiOpened, setUpiOpened] = useState(false);
-  const upiToast = useToast();
-  useEffect(() => {
-    getUpiIds().then(setUpiIds).catch(() => undefined);
-  }, []);
-  /** Opens the sheet for paying (you owe) or requesting (you're owed) one payment, with the ID filled in if known. */
-  const openUpi = (kind: 'pay' | 'request', t: { from: string; to: string; amount: number }) => {
-    const who = kind === 'pay' ? t.to : t.from;
-    setUpiText(upiIds[upiKey(kind === 'pay' ? who : MY_UPI)] ?? '');
-    setUpiOpened(false);
-    setUpiSheet({ kind, who, t });
-  };
-  const sendUpi = async () => {
-    const sheet = upiSheet;
-    if (!sheet || !isValidUpiId(upiText)) return;
-    const id = cleanUpiId(upiText);
-    setUpiIds(await setUpiId(sheet.kind === 'pay' ? sheet.who : MY_UPI, id));
-    if (sheet.kind === 'pay') {
-      const link = upiPayLink({ upiId: id, name: firstName(sheet.who), amount: sheet.t.amount, note: trip.title });
-      try {
-        await Linking.openURL(link);
-        setUpiOpened(true); // back from the UPI app: "Mark as paid" is the next step
-      } catch {
-        upiToast('No UPI app found on this phone');
-      }
-    } else {
-      const link = upiPayLink({ upiId: id, name: 'Wayfare', amount: sheet.t.amount, note: trip.title });
-      setUpiSheet(null);
-      void Share.share({ message: upiRequestMessage({ to: firstName(sheet.who), amount: formatMoney(sheet.t.amount, 'INR'), trip: trip.title, myUpiId: id, link }) });
-    }
-  };
+  const budgetToast = useToast();
   // The expense list is open by default; the arrow folds it away.
   const [showExpenses, setShowExpenses] = useState(true);
   const [note, setNote] = useState('');
@@ -183,7 +147,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       if (!editing) void track('expense_added');
       setEditing(null);
     } catch (e) {
-      upiToast(userMessage(e, 'Could not save the expense. Try again.'));
+      budgetToast(userMessage(e, 'Could not save the expense. Try again.'));
       return;
     } finally {
       adding.current = false;
@@ -255,7 +219,12 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
         onPress: async () => {
           setFormOpen(false);
           setEditing(null);
-          await deleteExpense(e.id);
+          try {
+            await deleteExpense(e.id);
+          } catch (err) {
+            budgetToast(userMessage(err, 'Could not delete the expense. Try again.'));
+            return;
+          }
           await load();
           onChanged();
         },
@@ -282,7 +251,12 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   const saveBudget = async () => {
     if (amountProblem(budgetText)) return;
     const value = Number(typedAmount(budgetText));
-    await updateTrip(trip.id, { budget_total: value > 0 ? Math.round(value) : null });
+    try {
+      await updateTrip(trip.id, { budget_total: value > 0 ? Math.round(value) : null });
+    } catch (err) {
+      budgetToast(userMessage(err, 'Could not save the budget. Try again.'));
+      return;
+    }
     setBudgetOpen(false);
     onChanged();
   };
@@ -396,31 +370,13 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
                   <Icon name="arrow-right" size={16} color={colors.muted} />
                   <Text style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>{personLabel(t.to)}</Text>
                   <Text style={{ fontWeight: '800', color: colors.secondary }}>{formatMoney(t.amount, s.currency)}</Text>
-                  {/* Between two other people (or not in rupees): just "Paid", on the same line. */}
-                  {readOnly || (s.currency === 'INR' && (t.from === ME || t.to === ME)) ? null : (
+                  {/* "Paid" records that this payment was settled outside Wayfare. */}
+                  {readOnly ? null : (
                     <Button compact mode="outlined" onPress={() => markPaid(t, s.currency)} accessibilityLabel={`Mark ${personLabel(t.from)} paid ${personLabel(t.to)}`}>
                       Paid
                     </Button>
                   )}
                 </View>
-                {readOnly || !(s.currency === 'INR' && (t.from === ME || t.to === ME)) ? null : (
-                  // UPI for rupees: "Pay" when you owe, "Request" when you're owed. "Paid" records it.
-                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                    {s.currency === 'INR' && t.from === ME ? (
-                      <Button compact mode="contained" icon="cellphone-arrow-down" onPress={() => openUpi('pay', t)} accessibilityLabel={`Pay ${personLabel(t.to)} with UPI`}>
-                        Pay with UPI
-                      </Button>
-                    ) : null}
-                    {s.currency === 'INR' && t.to === ME ? (
-                      <Button compact mode="contained-tonal" icon="send-outline" onPress={() => openUpi('request', t)} accessibilityLabel={`Ask ${personLabel(t.from)} to pay with UPI`}>
-                        Request
-                      </Button>
-                    ) : null}
-                    <Button compact mode="outlined" onPress={() => markPaid(t, s.currency)} accessibilityLabel={`Mark ${personLabel(t.from)} paid ${personLabel(t.to)}`}>
-                      Paid
-                    </Button>
-                  </View>
-                )}
               </View>
             ))
           )}
@@ -482,71 +438,11 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
           ) : null}
         </View>
       ) : null}
-      {/* Pay or request one Settle up payment over UPI: the amount, the UPI ID, then the UPI app. */}
-      <Sheet
-        visible={!!upiSheet}
-        onDismiss={() => setUpiSheet(null)}
-        title={upiSheet?.kind === 'pay' ? `Pay ${firstName(personLabel(upiSheet.who))}` : `Ask ${upiSheet ? firstName(personLabel(upiSheet.who)) : ''} to pay`}
-      >
-        {upiSheet ? (
-          <View>
-            <Text style={{ fontSize: 36, fontWeight: '900', color: colors.secondary }} accessibilityLabel={`Amount ${formatMoney(upiSheet.t.amount, 'INR')}`}>
-              {formatMoney(upiSheet.t.amount, 'INR')}
-            </Text>
-            <Text style={{ color: colors.muted, marginBottom: 14 }}>{trip.title}</Text>
-            <SheetTextInput
-              mode="outlined"
-              label={upiSheet.kind === 'pay' ? `${firstName(personLabel(upiSheet.who))}\u2019s UPI ID` : 'Your UPI ID'}
-              placeholder="name@okaxis"
-              value={upiText}
-              onChangeText={setUpiText}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              error={!!upiText.trim() && !isValidUpiId(upiText)}
-            />
-            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>
-              {`${upiSheet.kind === 'pay' ? 'Saved on this phone for next time.' : 'Your friend pays this ID from the link you send.'} It\u2019s shown in GPay, PhonePe or Paytm under your profile.`}
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
-              {upiSheet.kind === 'pay'
-                ? 'Wayfare never handles money. Your UPI app gets the ID, amount and the journey\u2019s name as the note, and you confirm the payment there.'
-                : 'Wayfare never handles money. The link carries your UPI ID, the amount and the journey\u2019s name as the note.'}
-            </Text>
-            <Button
-              mode={upiOpened ? 'outlined' : 'contained'}
-              icon={upiSheet.kind === 'pay' ? 'cellphone-arrow-down' : 'send-outline'}
-              disabled={!isValidUpiId(upiText)}
-              onPress={sendUpi}
-              style={{ marginTop: 16 }}
-              contentStyle={{ height: 48 }}
-            >
-              {upiSheet.kind === 'pay' ? (upiOpened ? 'Open UPI app again' : 'Open UPI app') : 'Send request'}
-            </Button>
-            <Button
-              mode={upiOpened ? 'contained' : 'text'}
-              icon="check"
-              onPress={() => {
-                const t = upiSheet.t;
-                setUpiSheet(null);
-                markPaid(t, 'INR');
-              }}
-              style={{ marginTop: 8 }}
-              contentStyle={{ height: 44 }}
-            >
-              {upiSheet.kind === 'pay' ? 'I\u2019ve paid, mark as paid' : 'They\u2019ve paid, mark as paid'}
-            </Button>
-            {upiSheet.kind === 'pay' ? (
-              <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 }}>Your UPI app asks for your PIN. Wayfare never sees or handles the payment.</Text>
-            ) : null}
-          </View>
-        ) : null}
-      </Sheet>
       {/* Add expense: slides up with the amount ready to type; the panel rises with the keyboard. */}
       <Sheet visible={formOpen} onDismiss={() => { setFormOpen(false); setEditing(null); }} title={editing ? 'Edit expense' : 'Add expense'}>
         <SheetTextInput
           mode="outlined"
-          label={`Amount (${tripCurrency})`}
+          label={`Amount (${editing?.currency ?? tripCurrency})`}
           value={amount}
           onChangeText={t => setAmount(typedAmount(t))}
           keyboardType="decimal-pad"

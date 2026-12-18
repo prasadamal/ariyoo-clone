@@ -45,7 +45,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     slug: 'wayfare',
     owner: 'prasadaamals-team',
     // Shown on Google Play as the version name. The build number (versionCode) is counted by EAS.
-    version: '0.9.0',
+    version: '1.0.0',
     // Fixes without a store review (EAS Update; `npm run update:publish`, README "Shipping a fix").
     // The runtime version is a fingerprint of everything native: an update only reaches store builds
     // with exactly the same native code, so a fix can never call native code a phone doesn't have.
@@ -66,7 +66,11 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     ios: {
       bundleIdentifier: BUNDLE_ID,
       buildNumber: '4',
-      supportsTablet: true,
+      // iPhone only for the first release: iPad would need its own screenshots, layouts and review.
+      // (iPads can still run the iPhone app.)
+      supportsTablet: false,
+      // "Continue with Apple" (src/lib/appleSignIn.ts): required beside Google sign-in (guideline 4.8).
+      usesAppleSignIn: true,
       config: {
         usesNonExemptEncryption: false,
       },
@@ -80,6 +84,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           'Wayfare records a journey route or a live-location link only after you start it, and stops when you stop it.',
         // The plugins below set these too; every copy says the same, so the order never matters.
         NSPhotoLibraryUsageDescription: 'Wayfare uses the photos you choose so you can add them to journal moments and trip covers. Photos stay on your phone unless you add them.',
+        NSPhotoLibraryAddUsageDescription:
+          'Wayfare saves the photos you take with its camera to your photo library, if "Save photos I take to my gallery" is on in Settings.',
         NSCameraUsageDescription: 'Wayfare uses the camera to take photos for your journal moments and trip covers.',
         NSMicrophoneUsageDescription: 'Wayfare records voice notes for your journal when you tap the microphone.',
         NSFaceIDUsageDescription: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.',
@@ -135,6 +141,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ],
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
+        // Android 13+ themed icons: the mark alone, which the phone tints to match the wallpaper.
+        monochromeImage: './assets/adaptive-icon-monochrome.png',
         backgroundColor: BG,
       },
     },
@@ -197,6 +205,15 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           enableBackgroundPlayback: false,
         },
       ],
+      // "Add to calendar" shows the phone's own new-event form. iOS 17+ needs no access for that;
+      // iOS 16 asks once. Wayfare never reads calendars or reminders; iOS needs the strings anyway.
+      [
+        'expo-calendar',
+        {
+          calendarPermission: 'Wayfare adds a journey to your calendar when you tap "Add to calendar". It never reads your events.',
+          remindersPermission: 'Wayfare never reads or changes your reminders.',
+        },
+      ],
       ['expo-local-authentication', { faceIDPermission: 'Wayfare uses Face ID to lock your private travel journal, if you switch the lock on.' }],
       // Video clips in moments (kept on this phone only).
       'expo-video',
@@ -223,6 +240,28 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           },
         },
       ],
+      // iPhone: the journey widget (Home Screen and Lock Screen) and the Live Activity on the Lock Screen
+      // and in the Dynamic Island while a route records or a live link is on (src/ios/). Android's
+      // widgets are the next plugin; package.json keeps this module out of Android builds (@expo/ui stays: expo-router loads it on Android).
+      [
+        'expo-widgets',
+        {
+          bundleIdentifier: `${BUNDLE_ID}.widgets`,
+          groupIdentifier: `group.${BUNDLE_ID}`,
+          widgets: [
+            {
+              name: 'WayfareTrip',
+              displayName: 'Wayfare journey',
+              description: "The journey you're on, or the countdown to the next",
+              ios: {
+                supportedFamilies: ['systemSmall', 'systemMedium', 'accessoryRectangular', 'accessoryInline'],
+                initialLayout: './src/ios/TripWidget.tsx',
+              },
+              android: null,
+            },
+          ],
+        },
+      ],
       // Home-screen widgets (Android): the journey you're on or the countdown; four quick buttons.
       [
         'react-native-android-widget',
@@ -243,7 +282,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
             {
               name: 'WayfareActions',
               label: 'Wayfare quick actions',
-              description: process.env.EXPO_PUBLIC_WAYFARE_NOTES === '1' ? 'Add moment, Moments, Notes and Record for the journey you are on' : 'Add moment, Moments, Pack and Record for the journey you are on',
+              description: 'Add moment, Moments, Notes and Record for the journey you are on',
               minWidth: '250dp',
               minHeight: '110dp',
               targetCellWidth: 4,

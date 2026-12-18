@@ -21,3 +21,7 @@ test('a story with uploads still waiting says so', () => {
   assert.match(sharedMessage(1) ?? '', /1 moment or photo is still uploading/);
   assert.match(sharedMessage(3) ?? '', /3 moments or photos are/);
 });
+
+test('a pending stop says it finishes once online, even with backup off', () => {
+  assert.match(stopMessage('pending'), /even with cloud backup off/);
+});

@@ -13,6 +13,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as QuickActions from 'expo-quick-actions';
 import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
 import { AppLockProvider } from '../src/context/AppLockContext';
@@ -23,8 +24,10 @@ import { ThemeProvider, useWayfareTheme } from '../src/context/ThemeContext';
 import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
-import { NOTES_ENABLED, isHiddenSocialRoute } from '../src/lib/features';
+import { isHiddenSocialRoute } from '../src/lib/features';
+import { appShortcuts } from '../src/lib/quickActions';
 import { countNotBackedUp, tidyMediaFilesSoon } from '../src/lib/localDb';
+import { clearShareLeftovers } from '../src/lib/mediaWipe';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
 
@@ -82,6 +85,7 @@ function MediaTidy() {
     if (started.current || loading || !journalReady || ownerConflict || Platform.OS === 'web') return;
     started.current = true;
     tidyMediaFilesSoon();
+    void clearShareLeftovers(FileSystem, FileSystem.cacheDirectory);
   }, [loading, journalReady, ownerConflict]);
   return null;
 }
@@ -90,13 +94,9 @@ function MediaTidy() {
 function AppShortcuts() {
   useQuickActionRouting();
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    void QuickActions.setItems<RouterAction>([
-      { id: 'moment', title: 'New moment', icon: 'shortcut_moment', params: { href: '/quick/moment' } },
-      { id: 'journey', title: 'Start a journey', icon: 'shortcut_journey', params: { href: '/quick/journey' } },
-      { id: 'record', title: 'Record a voice note', icon: 'shortcut_record', params: { href: '/quick/record' } },
-      { id: 'notes', title: NOTES_ENABLED ? 'Trip notes' : 'Packing list', icon: 'shortcut_notes', params: { href: '/quick/notes' } },
-    ]).catch(() => undefined);
+    const items = appShortcuts(Platform.OS);
+    if (!items.length) return;
+    void QuickActions.setItems<RouterAction>(items).catch(() => undefined);
   }, []);
   return null;
 }

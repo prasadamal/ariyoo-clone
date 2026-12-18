@@ -851,6 +851,22 @@ export async function countAllMedia() {
   return { photos: row?.photos ?? 0, voice: row?.voice ?? 0 };
 }
 
+/**
+ * After a photo's upload: records where it went (and that it is backed up, unless it was changed
+ * meanwhile). Only updates a row that still exists, so a photo deleted during its upload is not
+ * brought back. False when the row is gone.
+ */
+export async function markEntryMediaUploaded(id: string, storagePath: string, synced: boolean, updatedAt: string) {
+  const database = await getDb();
+  const done = await database.runAsync(
+    `UPDATE entry_media SET storage_path = ?,
+       sync_status = CASE WHEN ? = 1 AND updated_at = ? THEN 'synced' ELSE sync_status END
+     WHERE id = ?`,
+    [storagePath, synced ? 1 : 0, updatedAt, id]
+  );
+  return done.changes > 0;
+}
+
 export async function upsertEntryMedia(media: LocalEntryMedia) {
   const database = await getDb();
   await database.runAsync(
@@ -896,11 +912,13 @@ export async function listPending<T>(table: SyncedTable): Promise<T[]> {
   return database.getAllAsync<T>(`SELECT * FROM ${table} WHERE sync_status = 'pending'`);
 }
 
-export async function listPendingTrackPoints(limit = 500) {
+/** Route points waiting to upload, oldest first, leaving out journeys whose upload failed this sync. */
+export async function listPendingTrackPoints(limit = 500, skipTripIds: string[] = []) {
   const database = await getDb();
+  const skip = skipTripIds.length ? ` AND trip_id NOT IN (${skipTripIds.map(() => '?').join(', ')})` : '';
   return database.getAllAsync<LocalTrackPoint>(
-    `SELECT * FROM track_points WHERE sync_status = 'pending' ORDER BY recorded_at ASC LIMIT ?`,
-    [limit]
+    `SELECT * FROM track_points WHERE sync_status = 'pending'${skip} ORDER BY recorded_at ASC LIMIT ?`,
+    [...skipTripIds, limit]
   );
 }
 
@@ -1036,6 +1054,31 @@ export async function countNotBackedUp() {
             (SELECT COUNT(*) FROM entries WHERE sync_status != 'synced') as moments`
   );
   return { trips: row?.trips ?? 0, moments: row?.moments ?? 0, changes: await countPendingSync() };
+}
+
+/**
+ * Files that only ever live on this phone and are never backed up: journey cover photos you chose,
+ * and video clips. Removing journals from the phone deletes them for good, so they're named first.
+ */
+export async function countPhoneOnlyMedia(): Promise<{ covers: number; clips: number }> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ covers: number; clips: number }>(
+    `SELECT (SELECT COUNT(*) FROM trips WHERE cover_uri IS NOT NULL AND cover_uri <> '') as covers,
+            (SELECT COUNT(*) FROM entry_media WHERE local_uri IS NOT NULL AND local_uri <> ''
+               AND (sync_status = 'local' OR mime_type LIKE 'video%')) as clips`
+  );
+  return { covers: row?.covers ?? 0, clips: row?.clips ?? 0 };
+}
+
+/** Their files on this phone, to copy to the gallery before they're removed. */
+export async function listPhoneOnlyMediaUris(): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ uri: string }>(
+    `SELECT cover_uri AS uri FROM trips WHERE cover_uri IS NOT NULL AND cover_uri <> ''
+     UNION SELECT local_uri AS uri FROM entry_media WHERE local_uri IS NOT NULL AND local_uri <> ''
+       AND (sync_status = 'local' OR mime_type LIKE 'video%')`
+  );
+  return rows.map(r => r.uri);
 }
 
 /** True when this phone holds journeys or moments that came from (or went to) the cloud. */

@@ -3,14 +3,16 @@ import * as Clipboard from 'expo-clipboard';
 import { Image as ExpoImage } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
-import { ActivityIndicator, Button, Menu, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { tripTypeIcon } from '../../src/components/TripCard';
 import { getDestination } from '../../src/content/destinations';
 import { useAuth, useCanConnect, useSocial } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
 import { isTrackedJourney } from '../../src/lib/journeyWrapped';
 import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
-import { shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { flushStoryStops, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import { isStopPending, listPendingStops } from '../../src/lib/storyStopQueue';
 import { sharedMessage, stopMessage } from '../../src/lib/storyLink';
 import { unsavedNotice } from '../../src/lib/unsavedChanges';
 import { clearUnsavedCopy, getUnsavedCopy } from '../../src/lib/unsavedChangesStore';
@@ -25,7 +27,7 @@ import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
 import { tripCoverUri } from '../../src/lib/tripCover';
 import { JournalTab } from '../../src/features/trip/JournalTab';
-import { PackingTab } from '../../src/features/trip/PackingTab';
+import { NotesTab } from '../../src/features/trip/NotesTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
@@ -38,13 +40,14 @@ import { TripCover } from '../../src/ui/TripCover';
 import { coverArtFor } from '../../src/ui/coverArt';
 import { getActiveTrackingTripId, stopTripTracking } from '../../src/lib/locationTask';
 import { pushTripNow } from '../../src/lib/sync';
-import { exportTripJournalPdf } from '../../src/lib/tripPdf';
 import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
 import { explainVerified } from '../../src/ui/Verified';
 import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
+import { useDiscardGuard } from '../../src/ui/useDiscardGuard';
 import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
+import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { TabStrip, type TabItem } from '../../src/ui/TabStrip';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { BudgetBar } from '../../src/ui/BudgetBar';
@@ -58,7 +61,8 @@ const ALL_TABS: TabItem<Tab>[] = [
   { value: 'journal', label: 'Journal', icon: 'notebook-outline' },
   { value: 'route', label: 'Route', icon: 'map-marker-path' },
   { value: 'budget', label: 'Budget', icon: 'wallet-outline' },
-  { value: 'pack', label: 'Pack', icon: 'bag-checked' },
+  // Notes took Pack's place; the packing list is a card inside it (the value stays 'pack' for old links).
+  { value: 'pack', label: 'Notes', icon: 'note-text-outline' },
   { value: 'plan', label: 'Plan', icon: 'calendar-text-outline' },
   { value: 'crew', label: 'Crew', icon: 'account-group-outline' },
 ];
@@ -76,7 +80,7 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
 }
 
 export default function TripDetailScreen() {
-  const params = useLocalSearchParams<{ id: string; tab?: string; start?: string }>();
+  const params = useLocalSearchParams<{ id: string; tab?: string; start?: string; open?: string }>();
   // From a shortcut or widget: open ready to write a moment, or recording a voice note.
   const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));
   const tripId = String(params.id);
@@ -95,10 +99,13 @@ export default function TripDetailScreen() {
   const [stats, setStats] = useState<TripStats | null>(null);
   const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');
   const [menu, setMenu] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [crew, setCrew] = useState<CrewPerson[]>([]);
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
+  // A trip link turned off here that the server hasn't confirmed yet: it may still open.
+  const [stopPending, setStopPending] = useState(false);
   // The journal hands over its "load more"; scrolling near the bottom calls it.
   const loadMoreRef = useRef<(() => void) | null>(null);
   const pageRef = useRef<ScrollView | null>(null);
@@ -119,6 +126,7 @@ export default function TripDetailScreen() {
       setCoverUri(await tripCoverUri(t));
     }
     setUnsaved(await getUnsavedCopy(tripId).catch(() => null));
+    setStopPending(isStopPending(await listPendingStops(AsyncStorage).catch(() => []), tripId));
     setPinnedState((await loadPins(pinOwner).catch(() => [] as string[])).includes(tripId));
     refreshPending();
   }, [tripId, refreshPending, pinOwner]);
@@ -160,6 +168,14 @@ export default function TripDetailScreen() {
     }, [load])
   );
 
+  // A moment still being written (words, photos, voice notes or money not yet saved): leaving the
+  // journey asks first, as Edit moment does. Switching tabs keeps it (the journal stays mounted).
+  const [journalDraft, setJournalDraft] = useState(false);
+  const leaveScreen = useDiscardGuard(journalDraft);
+  // "Complete & see recap": one tap at a time (a quick second tap opened the recap twice).
+  const [completing, setCompleting] = useState(false);
+  const completingRef = useRef(false);
+
   if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!trip) {
     return (
@@ -176,6 +192,7 @@ export default function TripDetailScreen() {
   const everyday = isEverydayTrip(trip);
   // Members only look, so no route recording; the everyday journal is never shared.
   const tabs = ALL_TABS.filter(t => !(t.value === 'route' && !canEdit) && !(t.value === 'crew' && (everyday || !CREW_ENABLED)));
+  const journalShown = tab === 'journal' || !tabs.some(t => t.value === tab);
   const crewNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, p.username ? `@${p.username}` : personName(p)]));
   // Budget: crew members by name, and every name that means the viewer.
   const authorNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, personName(p)]));
@@ -200,11 +217,21 @@ export default function TripDetailScreen() {
     // Ending an open-ended journey fixes its last day as today.
     const today = toDayString(new Date());
     const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: today < trip.starts_on ? trip.starts_on : today } : {};
-    await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
+    try {
+      await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
+    } catch (e) {
+      toast(userMessage(e, done ? 'Could not complete the journey' : 'Could not reopen the journey'));
+      return;
+    }
     if (done && (await getActiveTrackingTripId().catch(() => null)) === trip.id) await stopTripTracking().catch(() => undefined);
     await load();
-    if (done && social) {
+    if (!done) {
+      toast('Journey reopened');
+    } else if (social) {
       toast('Journey complete! 🎉', { label: 'Share it', onPress: () => router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }) });
+    } else {
+      const recap = tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`;
+      toast('Journey complete! 🎉', { label: 'See recap', onPress: () => router.push(recap as never) });
     }
   };
 
@@ -215,9 +242,13 @@ export default function TripDetailScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
-          await deleteTrip(trip.id);
-          router.replace('/(tabs)');
+          try {
+            if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
+            await deleteTrip(trip.id);
+            leaveScreen(() => router.replace('/(tabs)'));
+          } catch (e) {
+            toast(userMessage(e, 'Could not delete the journey'));
+          }
         },
       },
     ]);
@@ -231,7 +262,7 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if (user) await leaveTrip(trip.id, user.id);
-            router.replace('/(tabs)');
+            leaveScreen(() => router.replace('/(tabs)'));
           } catch (e) {
             toast(userMessage(e, 'Could not leave the journey'));
           }
@@ -239,14 +270,124 @@ export default function TripDetailScreen() {
       },
     ]);
 
-  const exportPdf = async () => {
-    try {
-      toast('Making your journal PDF…');
-      await exportTripJournalPdf(trip);
-    } catch (e) {
-      toast(userMessage(e, 'Could not make the journal PDF'));
-    }
+  // Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first.
+  const canLink = role === 'owner' && !everyday && !offlineMode;
+  const linkOn = trip.visibility === 'link';
+
+  const sendLink = async () => {
+    // A guest gets the sign-in question from ensureBackup (it was skipped before, so the sheet just closed).
+    if (!(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' })) || !user) return;
+    const go = () =>
+      shareTripStory(trip, user.id)
+        .then(r => {
+          const note = sharedMessage(r.pendingUploads);
+          if (note) toast(note);
+          load();
+        })
+        .catch(e => {
+          load();
+          Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
+        });
+    if (linkOn) return void go();
+    Alert.alert(
+      'Make a trip link?',
+      'Anyone with the link can read this journey\u2019s moments, photos, moods and place names, day by day, without the app. They can read it, not change it. Money, routes, weather and voice notes stay private. You can turn the link off any time; turning it on again makes a new link.',
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Make link', onPress: () => void go() }]
+    );
   };
+
+  const turnOffLink = () => {
+    if (!user) return;
+    Alert.alert('Turn off the trip link?', 'The link stops working for everyone who has it. You can make a new one later.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off',
+        style: 'destructive',
+        onPress: () =>
+          stopTripStory(trip, user.id)
+            .then(outcome => {
+              load();
+              Alert.alert(outcome === 'stopped' ? 'Trip link turned off' : 'Still shared until online', stopMessage(outcome));
+            })
+            .catch(() => toast('Could not turn off the link. Try again.')),
+      },
+    ]);
+  };
+
+  const retryStop = async () => {
+    if (!user) return;
+    await flushStoryStops(user.id).catch(() => 0);
+    const still = isStopPending(await listPendingStops(AsyncStorage).catch(() => []), trip.id);
+    setStopPending(still);
+    Alert.alert(still ? 'Still shared until online' : 'Trip link turned off', stopMessage(still ? 'pending' : 'stopped'));
+  };
+
+  // What the Share sheet offers. Each closes the sheet first, then does its thing.
+  const shareActions: SheetAction[] = [
+    ...(canLink
+      ? [
+          linkOn
+            ? { icon: 'link-variant', label: 'Send the trip link', hint: 'The link is on. Family and friends read it in a browser.', onPress: () => { setShareOpen(false); void sendLink(); } }
+            : { icon: 'link-variant', label: 'Make a trip link', hint: 'Family and friends read it in a browser. Money stays private.', onPress: () => { setShareOpen(false); void sendLink(); } },
+        ]
+      : []),
+    { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
+    ...(social
+      ? [{ icon: 'account-multiple-outline', label: 'Post to your feed', hint: 'Friends on Wayfare see it', onPress: () => { setShareOpen(false); router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }); } }]
+      : []),
+    ...(canLink && user && !linkOn && stopPending
+      ? [{ icon: 'link-variant-off', label: 'Old link still shared', hint: 'It stops as soon as Wayfare is online. Tap to try now.', onPress: () => { setShareOpen(false); void retryStop(); } }]
+      : []),
+    ...(canLink && user && linkOn
+      ? [{ icon: 'link-variant-off', label: 'Turn off the trip link', hint: 'The link stops working for everyone', danger: true, onPress: () => { setShareOpen(false); turnOffLink(); } }]
+      : []),
+  ];
+
+  // Where the journey stands, in words: on the cover (in capitals) and at the top of the options sheet.
+  const statusLabel =
+    trip.status === 'completed'
+      ? 'Completed'
+      : isCollectionJourney(trip) && phase !== 'past'
+        ? 'Collection'
+        : phase === 'upcoming' && until != null
+          ? `In ${until} day${until === 1 ? '' : 's'}`
+          : phase === 'ongoing'
+            ? 'On the road'
+            : phase === 'past'
+              ? 'Past'
+              : 'Planning';
+
+  // The ⋯ sheet: three big buttons for what people do most, a short list for the rest, then delete.
+  const closeMenuThen = (fn: () => void) => () => { setMenu(false); fn(); };
+  const menuTiles = [
+    { icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },
+    ...(canEdit ? [{ icon: 'pencil-outline', label: 'Edit', onPress: closeMenuThen(() => router.push(`/trip/edit/${trip.id}`)) }] : []),
+    { icon: pinned ? 'pin-off-outline' : 'pin-outline', label: pinned ? 'Unpin' : 'Pin', onPress: closeMenuThen(() => void togglePin()) },
+  ];
+  const menuRows: SheetAction[] = [
+    ...(tracked ? [{ icon: 'creation-outline', label: 'Journey wrapped', hint: 'Your journey as a story', onPress: closeMenuThen(() => router.push(`/trip/wrapped/${trip.id}` as never)) }] : []),
+    // Only for a journey still to come: a past one has no use in the calendar.
+    ...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')
+      ? [{
+          icon: 'calendar-plus',
+          label: 'Add to calendar',
+          onPress: closeMenuThen(() => {
+            addTripToCalendar(trip)
+              .then(opened => { if (!opened) toast('Calendar access is off. Turn it on in Settings → Wayfare to add journeys.'); })
+              .catch(() => toast('Could not open your calendar app'));
+          }),
+        }]
+      : []),
+    { icon: 'image-edit-outline', label: trip.cover_uri ? 'Change cover photo' : 'Add cover photo', onPress: closeMenuThen(() => void changeCover()) },
+    ...(canEdit
+      ? [trip.status === 'completed'
+          ? { icon: 'restore', label: 'Reopen journey', hint: 'Add more moments', onPress: closeMenuThen(() => markComplete(false)) }
+          : { icon: 'flag-checkered', label: trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete', onPress: closeMenuThen(() => markComplete(true)) }]
+      : []),
+  ];
+  const menuEnd: SheetAction = role === 'owner'
+    ? { icon: 'delete-outline', label: 'Delete journey', danger: true, onPress: closeMenuThen(remove) }
+    : { icon: 'exit-run', label: 'Leave journey', danger: true, onPress: closeMenuThen(leave) };
 
   const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };
 
@@ -265,17 +406,7 @@ export default function TripDetailScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name={tripTypeIcon(trip.trip_type)} size={16} color="#ffffffcc" />
               <Text style={{ color: '#ffffffcc', fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>
-                {trip.status === 'completed'
-                  ? 'COMPLETED'
-                  : isCollectionJourney(trip) && phase !== 'past'
-                    ? 'COLLECTION'
-                  : phase === 'upcoming' && until != null
-                    ? `IN ${until} DAY${until === 1 ? '' : 'S'}`
-                    : phase === 'ongoing'
-                      ? 'ON THE ROAD'
-                      : phase === 'past'
-                        ? 'PAST'
-                        : 'PLANNING'}
+                {statusLabel.toUpperCase()}
               </Text>
             </View>
             <Text variant="headlineSmall" style={{ color: '#fff', fontWeight: '900', marginTop: 6 }} numberOfLines={2}>
@@ -303,100 +434,7 @@ export default function TripDetailScreen() {
               onPress={() => setTab('crew')}
             />
           )}
-          <Menu
-            visible={menu}
-            onDismiss={() => setMenu(false)}
-            anchor={<CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />}
-          >
-            {canEdit ? (
-              <Menu.Item leadingIcon="pencil-outline" title="Edit details" onPress={() => { setMenu(false); router.push(`/trip/edit/${trip.id}`); }} />
-            ) : null}
-            <Menu.Item leadingIcon={pinned ? 'pin-off-outline' : 'pin-outline'} title={pinned ? 'Unpin from the top' : 'Pin to the top'} onPress={() => { setMenu(false); void togglePin(); }} />
-            <Menu.Item leadingIcon="image-edit-outline" title={trip.cover_uri ? 'Change cover photo' : 'Add cover photo'} onPress={() => { setMenu(false); void changeCover(); }} />
-            {social ? (
-              <Menu.Item
-                leadingIcon="share-variant-outline"
-                title="Share to feed"
-                onPress={() => {
-                  setMenu(false);
-                  router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } });
-                }}
-              />
-            ) : null}
-            {/* Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first. */}
-            {role === 'owner' && !everyday && !offlineMode ? (
-              <Menu.Item
-                leadingIcon="link-variant"
-                title={trip.visibility === 'link' ? 'Share trip link again' : 'Share trip link'}
-                onPress={async () => {
-                  setMenu(false);
-                  if (!user || !(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' }))) return;
-                  const go = () =>
-                    shareTripStory(trip, user.id)
-                      .then(r => {
-                        const note = sharedMessage(r.pendingUploads);
-                        if (note) toast(note);
-                        load();
-                      })
-                      .catch(e => {
-                        load();
-                        Alert.alert('Story not shared', userMessage(e, 'Could not share the story'));
-                      });
-                  if (trip.visibility === 'link') return void go();
-                  Alert.alert(
-                    'Share a trip link?',
-                    'Anyone with the link can read this journey\u2019s moments, photos, moods and place names, day by day, without the app. They can read it, not change it. Money, routes, weather and voice notes stay private. You can stop sharing any time; sharing again makes a new link.',
-                    [{ text: 'Cancel', style: 'cancel' }, { text: 'Share link', onPress: () => void go() }]
-                  );
-                }}
-              />
-            ) : null}
-            {role === 'owner' && user && trip.visibility === 'link' ? (
-              <Menu.Item
-                leadingIcon="link-variant-off"
-                title="Stop sharing trip link"
-                onPress={() => {
-                  setMenu(false);
-                  stopTripStory(trip, user.id)
-                    .then(outcome => {
-                      load();
-                      Alert.alert(outcome === 'stopped' ? 'Story link stopped' : 'Stopping when online', stopMessage(outcome));
-                    })
-                    .catch(() => toast('Could not stop sharing. Try again.'));
-                }}
-              />
-            ) : null}
-            {!everyday && trip.starts_on && Platform.OS === 'android' ? (
-              <Menu.Item
-                leadingIcon="calendar-plus"
-                title="Add to calendar"
-                onPress={() => {
-                  setMenu(false);
-                  addTripToCalendar(trip).catch(() => toast('Could not open your calendar app'));
-                }}
-              />
-            ) : null}
-            {tracked ? (
-              <Menu.Item leadingIcon="creation-outline" title="Journey wrapped" onPress={() => { setMenu(false); router.push(`/trip/wrapped/${trip.id}` as never); }} />
-            ) : null}
-            <Menu.Item leadingIcon="image-outline" title="Share recap" onPress={() => { setMenu(false); router.push(`/trip/recap/${trip.id}` as never); }} />
-            <Menu.Item leadingIcon="file-pdf-box" title="Journal as PDF (with photos)" onPress={() => { setMenu(false); exportPdf(); }} />
-            {canEdit ? (
-              <Menu.Item
-                leadingIcon={trip.status === 'completed' ? 'restore' : 'flag-checkered'}
-                title={trip.status === 'completed' ? 'Reopen journey' : trip.starts_on && !trip.ends_on ? 'End journey (back home)' : 'Mark complete'}
-                onPress={() => {
-                  setMenu(false);
-                  markComplete(trip.status !== 'completed');
-                }}
-              />
-            ) : null}
-            {role === 'owner' ? (
-              <Menu.Item leadingIcon="delete-outline" title="Delete journey" onPress={() => { setMenu(false); remove(); }} />
-            ) : (
-              <Menu.Item leadingIcon="exit-run" title="Leave journey" onPress={() => { setMenu(false); leave(); }} />
-            )}
-          </Menu>
+          <CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />
           </View>
         </View>
         {stats ? (
@@ -450,14 +488,26 @@ export default function TripDetailScreen() {
             <Button
               mode="contained"
               compact
+              disabled={completing}
+              loading={completing}
               onPress={async () => {
-                const next = await updateTrip(trip.id, { status: 'completed' });
-                if (next) setTrip(next);
-                // Same as "Mark complete" in the menu: a finished journey stops recording its route.
-                if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking().catch(() => undefined);
-                refreshPending();
-                // A journey tracked with the app gets its wrapped story; others the recap picture.
-                router.push((tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`) as never);
+                if (completingRef.current) return;
+                completingRef.current = true;
+                setCompleting(true);
+                try {
+                  const next = await updateTrip(trip.id, { status: 'completed' });
+                  if (next) setTrip(next);
+                  // Same as "Mark complete" in the menu: a finished journey stops recording its route.
+                  if ((await getActiveTrackingTripId().catch(() => null)) === trip.id) await stopTripTracking().catch(() => undefined);
+                  refreshPending();
+                  // A journey tracked with the app gets its wrapped story; others the recap picture.
+                  router.push((tracked ? `/trip/wrapped/${trip.id}?celebrate=1` : `/trip/recap/${trip.id}?celebrate=1`) as never);
+                } catch (e) {
+                  toast(userMessage(e, 'Could not complete the journey. Try again.'));
+                } finally {
+                  completingRef.current = false;
+                  setCompleting(false);
+                }
               }}
             >
               {tracked ? 'Complete & see wrapped' : 'Complete & see recap'}
@@ -504,9 +554,18 @@ export default function TripDetailScreen() {
         <TabStrip tabs={tabs.filter(t => t.value !== 'crew' || tab === 'crew')} value={tabs.some(t => t.value === tab) ? tab : 'journal'} onChange={setTab} />
       </View>
 
-      {tab === 'journal' || !tabs.some(t => t.value === tab) ? <View onLayout={e => (journalY.current = e.nativeEvent.layout.y)}>
+      {/* The journal stays mounted while another tab is open (only hidden), so a moment being written
+          (its words, photos, voice notes and money) is still there when you come back. */}
+      <View
+        style={journalShown ? undefined : { display: 'none' }}
+        onLayout={e => {
+          if (journalShown) journalY.current = e.nativeEvent.layout.y;
+        }}
+      >
           <JournalTab
             trip={trip}
+            active={journalShown}
+            onDraftChange={setJournalDraft}
             onChanged={load}
             viewRequest={journalView}
             startRequest={startRequest}
@@ -514,9 +573,9 @@ export default function TripDetailScreen() {
             registerLoadMore={registerLoadMore}
             onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8), animated: true })}
           />
-        </View> : null}
+      </View>
       {tab === 'plan' ? <PlanTab trip={trip} onChanged={load} readOnly={!canEdit} /> : null}
-      {tab === 'pack' ? <PackingTab trip={trip} onChanged={load} /> : null}
+      {tab === 'pack' ? <NotesTab trip={trip} onChanged={load} openPacking={params.open === 'packing'} packed={stats?.packingDone ?? 0} packTotal={stats?.packingTotal ?? 0} /> : null}
       {tab === 'budget' ? <BudgetTab trip={trip} onChanged={load} readOnly={!canEdit} authorNames={authorNames} myNames={myNames} /> : null}
       {tab === 'route' && canEdit ? <RouteTab trip={trip} onChanged={load} /> : null}
       {tab === 'crew' && !everyday && CREW_ENABLED ? (
@@ -525,6 +584,52 @@ export default function TripDetailScreen() {
           {SOCIAL_ENABLED ? <CrewTab trip={trip} onChanged={load} /> : null}
         </>
       ) : null}
+      <Sheet visible={menu} onDismiss={() => setMenu(false)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          {coverUri ? (
+            <ExpoImage source={{ uri: coverUri }} style={{ width: 48, height: 48, borderRadius: 14 }} contentFit="cover" />
+          ) : (
+            <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: colors.heroStart, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={tripTypeIcon(trip.trip_type)} size={22} color="#ffffff" />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: '800' }} numberOfLines={1} accessibilityRole="header">{trip.title}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
+              {[statusLabel, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
+          {menuTiles.map(t => (
+            <Pressable
+              key={t.label}
+              onPress={t.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={t.label === 'Pin' ? 'Pin to the top' : t.label}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 72,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: colors.primaryContainer,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Icon name={t.icon} size={22} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <SheetActions actions={menuRows} />
+        <View style={{ height: 1, backgroundColor: colors.outlineVariant, marginVertical: 6 }} />
+        <SheetActions actions={[menuEnd]} />
+      </Sheet>
+      <Sheet visible={shareOpen} onDismiss={() => setShareOpen(false)} title="Share this journey">
+        <SheetActions actions={shareActions} />
+      </Sheet>
     </Screen>
   );
 }

@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { registerPushToken, removePushToken } from '../social/notifications';
+import { CREW_ENABLED, SOCIAL_ENABLED } from './features';
 
 const PUSH_PREF_KEY = 'wayfare_push_pref_v1';
 const PUSH_TOKEN_KEY = 'wayfare_push_token_v1';
@@ -26,13 +27,19 @@ export function configureNotifications() {
     }),
   });
   if (Platform.OS === 'android') {
-    Notifications.setNotificationChannelAsync('messages', {
-      name: 'Messages',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 200, 120, 200],
-    }).catch(() => undefined);
+    // Chat only exists with crew or social on; otherwise no "Messages" category in Android's settings
+    // (and an older install's empty one is removed).
+    if (CREW_ENABLED || SOCIAL_ENABLED) {
+      Notifications.setNotificationChannelAsync('messages', {
+        name: 'Messages',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 200, 120, 200],
+      }).catch(() => undefined);
+    } else {
+      Notifications.deleteNotificationChannelAsync('messages').catch(() => undefined);
+    }
     Notifications.setNotificationChannelAsync('social', {
-      name: 'Follows, likes & trip matches',
+      name: 'Reminders', // packing nudges and the diary reminder (social is off); Android lets a channel be renamed
       importance: Notifications.AndroidImportance.DEFAULT,
     }).catch(() => undefined);
     Notifications.setNotificationChannelAsync('safety', {

@@ -1,16 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Alert } from 'react-native';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useSync } from '../../../src/context/SyncContext';
 import { useToast } from '../../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../../src/features/trip/TripForm';
-import { getTrip, setTripCover, updateTrip } from '../../../src/lib/localDb';
+import { getTrip, listExpenses, setTripCover, updateTrip } from '../../../src/lib/localDb';
+import { getRates } from '../../../src/lib/currency';
+import { convert, formatMoney } from '../../../src/lib/currencyMath';
 import { matchDestination, placeKeyFor } from '../../../src/lib/places';
 import { pushTripNow } from '../../../src/lib/sync';
 import { Screen } from '../../../src/ui/Screen';
 import { userMessage } from '../../../src/lib/userMessage';
-import { Text } from 'react-native-paper';
+import { JourneyGone } from '../../../src/ui/JourneyGone';
 import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
 
 export default function EditTripScreen() {
@@ -21,6 +23,9 @@ export default function EditTripScreen() {
   const toast = useToast();
   // undefined while loading; null when the journey isn't on this phone (deleted, or left).
   const [initial, setInitial] = useState<TripFormValues | null | undefined>(undefined);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // The currency and budget as saved, to notice a currency change (the budget number would silently change meaning).
+  const [saved, setSaved] = useState<{ currency: string; budget: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const leave = useDiscardGuard(dirty && !busy);
@@ -28,6 +33,7 @@ export default function EditTripScreen() {
   useEffect(() => {
     getTrip(tripId).then(t => {
       if (!t) return setInitial(null);
+      setSaved({ currency: t.currency || 'INR', budget: t.budget_total ?? null });
       setInitial(
         emptyTripForm({
           title: t.title,
@@ -44,10 +50,46 @@ export default function EditTripScreen() {
           coverUri: t.cover_uri ?? null,
         })
       );
-    });
+    }).catch(() => setLoadFailed(true));
   }, [tripId]);
 
+  /**
+   * Changing the currency after a budget or expenses exist: say what happens and offer to convert the
+   * budget at today's rate. Resolves to the budget to save, or undefined when the person cancels.
+   */
+  const confirmCurrencyChange = async (v: TripFormValues): Promise<number | null | undefined> => {
+    const budget = v.budget ? Number(v.budget) : null;
+    if (!saved || saved.currency === v.currency) return budget;
+    const expenses = await listExpenses(tripId).catch(() => []);
+    const hasExpenses = expenses.length > 0;
+    const budgetUnchanged = budget != null && budget === saved.budget;
+    if (!budgetUnchanged && !hasExpenses) return budget;
+    const expenseLine = hasExpenses ? ` Expenses you already added stay in ${saved.currency} and are converted when totals are shown.` : '';
+    const rates = budgetUnchanged ? await getRates().catch(() => null) : null;
+    const converted = budgetUnchanged && rates ? convert(budget, saved.currency, v.currency, rates.rates) : null;
+    return new Promise(resolve => {
+      const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve(undefined) };
+      if (budgetUnchanged && converted != null) {
+        const rounded = Math.round(converted);
+        Alert.alert(
+          `Change currency to ${v.currency}?`,
+          `Your budget is ${formatMoney(budget, saved.currency)}. At today's rate that's about ${formatMoney(rounded, v.currency)}.${expenseLine}`,
+          [cancel, { text: 'Keep the number', onPress: () => resolve(budget) }, { text: 'Convert budget', onPress: () => resolve(rounded) }],
+          { cancelable: true, onDismiss: () => resolve(undefined) }
+        );
+      } else {
+        const budgetLine = budgetUnchanged ? ` Your budget stays ${budget} but in ${v.currency}; exchange rates aren't on this phone yet to convert it.` : '';
+        Alert.alert(`Change currency to ${v.currency}?`, `${budgetLine}${expenseLine}`.trim(), [cancel, { text: 'Change', onPress: () => resolve(budget) }], {
+          cancelable: true,
+          onDismiss: () => resolve(undefined),
+        });
+      }
+    });
+  };
+
   const save = async (v: TripFormValues) => {
+    const budgetTotal = await confirmCurrencyChange(v);
+    if (budgetTotal === undefined) return;
     setBusy(true);
     try {
       const d = v.destinationMatch;
@@ -62,7 +104,7 @@ export default function EditTripScreen() {
         place_key: d?.key ?? placeKeyFor(v.destination),
         open_to_meet: v.openToMeet && user ? 1 : 0,
         currency: v.currency,
-        budget_total: v.budget ? Number(v.budget) : null,
+        budget_total: budgetTotal,
         dest_lat: d?.lat ?? null,
         dest_lng: d?.lng ?? null,
       });
@@ -77,8 +119,9 @@ export default function EditTripScreen() {
     }
   };
 
+  if (loadFailed) return <JourneyGone failed />;
   if (initial === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
-  if (!initial) return <Text style={{ padding: 16 }}>This journey is no longer on this device.</Text>;
+  if (!initial) return <JourneyGone />;
   return (
     <Screen>
       <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} coverSeed={id} onDirty={setDirty} />

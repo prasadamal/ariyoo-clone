@@ -15,8 +15,18 @@ export default function LiveViewerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useAppTheme();
   const [data, setData] = useState<LiveShareView | null | undefined>(undefined);
+  // A failed refresh (no signal) keeps the last position on screen instead of saying the link ended.
+  const [offline, setOffline] = useState(false);
 
-  const load = useCallback(async () => setData(await fetchLiveShare(String(id))), [id]);
+  const load = useCallback(async () => {
+    try {
+      const next = await fetchLiveShare(String(id));
+      setData(next);
+      setOffline(false);
+    } catch {
+      setOffline(true);
+    }
+  }, [id]);
 
   useEffect(() => {
     load();
@@ -24,6 +34,16 @@ export default function LiveViewerScreen() {
     return () => clearInterval(t);
   }, [load]);
 
+  if (data === undefined && offline) {
+    return (
+      <Screen>
+        <EmptyState icon="wifi-off" title="Couldn't load the live location" body="Check your connection and try again." />
+        <Button icon="refresh" onPress={load} style={{ marginTop: 6 }}>
+          Try again
+        </Button>
+      </Screen>
+    );
+  }
   if (data === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!data) return <EmptyState icon="map-marker-off-outline" title="Link expired" body="This live location is no longer shared." />;
 
@@ -36,6 +56,7 @@ export default function LiveViewerScreen() {
         {data.display_name}
       </Text>
       {data.label ? <Text style={{ color: colors.muted }}>{data.label}</Text> : null}
+      {offline ? <Notice tone="warning" icon="wifi-off" text="Couldn't refresh just now. This is the last position we got." /> : null}
       {data.active ? (
         <Notice tone="success" icon="broadcast" text={`Live · updated ${timeAgo(data.updated_at)} · until ${new Date(data.expires_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}`} />
       ) : (

@@ -8,4 +8,11 @@ name: Before deleting the account, live location on (route recording too where i
     optional: true
 - launchApp:
     stopApp: false
+# The route step can stop at "Already recording a route" (another journey is recording):
+# answer it so it doesn't cover the Safety screen.
+- runFlow:
+    when:
+      visible: "RECORD HERE|Record here"
+    commands:
+      - tapOn: "RECORD HERE|Record here"
 - runFlow: sub/live-on.yaml

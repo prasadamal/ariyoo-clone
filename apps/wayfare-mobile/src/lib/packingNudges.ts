@@ -41,7 +41,26 @@ export function weatherTip(days: ForecastDay[]): WeatherTip | null {
 export function nudgeContent(kind: NudgeKind, title: string, left: number | null, tip: WeatherTip | null) {
   const when = kind === 'three-days' ? 'in 3 days' : 'tomorrow';
   const packing = left == null ? 'Time to start packing.' : left === 0 ? 'Everything is packed. Nice.' : `${left} ${left === 1 ? 'thing' : 'things'} left to pack.`;
-  return { title: `${title} ${when}`, body: tip ? `${packing} ${tip.why.replace(/\.$/, '')}: pack a ${tip.item.toLowerCase()}.` : packing };
+  return { title: `${title} ${when}`, body: tip ? `${packing} ${tip.why.replace(/\.$/, '')}: pack ${packPhrase(tip.item)}.` : packing };
+}
+
+// "a rain jacket" but "warm gloves" and "sunscreen": "pack a warm gloves" read wrong.
+const PACK_PHRASES: Record<string, string> = {
+  'rain jacket': 'a rain jacket',
+  'warm gloves': 'warm gloves',
+  'warm layer': 'a warm layer',
+  sunscreen: 'sunscreen',
+};
+
+/** The tip's item as it reads after "pack": "a rain jacket", "warm gloves", "sunscreen". */
+export function packPhrase(item: string): string {
+  const key = item.trim().toLowerCase();
+  return PACK_PHRASES[key] ?? key;
+}
+
+/** The question on the packing list's tip card: "Pack warm gloves?" */
+export function packTipQuestion(item: string): string {
+  return `Pack ${packPhrase(item)}?`;
 }
 
 /** The forecast days that fall inside the trip, Day 1 first. */

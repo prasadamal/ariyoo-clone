@@ -87,3 +87,13 @@ export function splitSpend(byCurrency: Record<string, number>, target: string, r
 export function formatPendingMoney(pending: MoneyAmount[], opts: { compact?: boolean } = {}) {
   return pending.map(p => formatMoney(p.amount, p.currency, opts)).join(' + ');
 }
+
+/**
+ * Spending as one line in the journey's currency, the way the cover's bar shows it: "₹4.2k", or
+ * "₹4.2k + $50" when some amounts have no exchange rate yet. Empty when nothing was spent.
+ */
+export function formatSpendLine(total: number, currency: string, pending: MoneyAmount[] = []): string {
+  const extra = formatPendingMoney(pending, { compact: true });
+  if (total > 0) return extra ? `${formatMoney(total, currency, { compact: true })} + ${extra}` : formatMoney(total, currency, { compact: true });
+  return extra;
+}

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
-import { TextInput } from '../../ui/TextInput';
 import { typedAmount } from '../../lib/amountInput';
 import { EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
 import { amountProblem, parseAmount } from '../../lib/momentMoney';
@@ -37,14 +36,15 @@ export function MoneySheet({ visible, onDismiss, currencySymbol, initial, onDone
   }, [visible, initial]);
 
   return (
-    <Sheet visible={visible} onDismiss={onDismiss} title="Money spent here" subtitle="It is added to this journey's budget and total.">
+    <Sheet visible={visible} onDismiss={onDismiss} title="Money spent here" subtitle="It goes into this journey's budget when you save the moment.">
+      {/* Built like the Budget tab's amount box, which works on every phone tried: the currency sits in
+          the label. (A tester saw nothing appear when typing in the old box, which had a ₹ prefix inside it.) */}
       <SheetTextInput
         mode="outlined"
-        label="Amount"
+        label={`Amount (${currencySymbol})`}
         value={amountText}
         onChangeText={t => setAmountText(typedAmount(t))}
         keyboardType="decimal-pad"
-        left={<TextInput.Affix text={currencySymbol} />}
         autoFocus
         maxLength={14}
         error={amountText.length > 0 && amount === null}

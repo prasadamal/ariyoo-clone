@@ -9,9 +9,9 @@ empty and say so in the instructions (below).
 
 - **Reviewers and testers:** their own Google account (closed testers already need one to install
   from Google Play). A new account starts with an empty journal.
-- **Automated phone checks only:** email accounts, through a link the app never shows
-  (`wayfare://login?email=1`). The demo account `demo.traveller@example.com` (fifteen journeys with
-  photos, voice notes, plans, expenses and routes) stays for screenshots and our own checks.
+- **Not for reviewers:** the email sign-in used by our automated phone checks is hidden in the app
+  (`wayfare://login?email=1`), and the demo account `demo.traveller@example.com` is only for our
+  screenshots and checks. Don't give either to the reviewer: the one instruction is "any Google account".
 
 ## Notes for the reviewer
 
@@ -26,12 +26,12 @@ the Cloud backup switch in Settings) and confirm to back up.
 1. **Journal:** Journeys → + → name a journey (for example "Test trip") → Create. In its Journal:
    write a moment, add a photo
    (system photo picker), record a voice note. Swipe the moments sideways to change day.
-2. **Plan / Pack / Budget:** the tabs beside Journal. All work offline.
+2. **Plan / Notes / Budget:** the tabs beside Journal (the packing list is inside Notes). All work offline.
 3. **Route recording (foreground service, location):** Route tab → Start recording → allow
    location *While using the app* (the only location access Wayfare asks for). A notification
    shows while recording, with the screen off too. Tap Stop recording to end.
-4. **Sharing:** the journey's ⋯ menu → Share trip link (asks to confirm first; never includes
-   money, routes or voice notes) and Stop sharing trip link.
+4. **Sharing:** the journey's ⋯ menu → Share… → Make a trip link (asks to confirm first; never
+   includes money, routes or voice notes). The same sheet has Turn off the trip link.
 5. **Account deletion:** You tab → gear (Settings) → Delete account → type DELETE. Deletes the
    account and its cloud data at once. Web: https://ariyoo.app/wayfare/delete-account/
 6. **Safety:** Journeys → shield icon: SOS opens the SMS app pre-filled for the user's own

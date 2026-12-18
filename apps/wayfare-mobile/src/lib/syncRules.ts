@@ -1,6 +1,11 @@
 /** Last-writer-wins rule for pulls (pure). */
 
-/** Remote wins only when strictly newer and the local copy has no unsynced edits. */
+/**
+ * Whether a pulled row replaces this phone's copy. Unsynced edits here always stay (they are pushed
+ * next). A copy that is already backed up follows the cloud whenever the two differ, older or newer:
+ * the cloud holds whichever phone pushed last, and following only "newer" left two phones showing
+ * different words for good after an offline edit or a phone clock that was off.
+ */
 export function shouldApplyRemote(
   local: { sync_status: string; updated_at: string } | null,
   remoteUpdatedAt: string | null | undefined
@@ -8,7 +13,10 @@ export function shouldApplyRemote(
   if (!local) return true;
   if (local.sync_status === 'pending') return false;
   if (!remoteUpdatedAt) return false;
-  return new Date(remoteUpdatedAt).getTime() > new Date(local.updated_at).getTime();
+  const remote = new Date(remoteUpdatedAt).getTime();
+  const mine = new Date(local.updated_at).getTime();
+  if (Number.isNaN(remote)) return false;
+  return Number.isNaN(mine) || remote !== mine;
 }
 
 /**

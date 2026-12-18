@@ -1,12 +1,13 @@
+import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
 import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
-import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Children, useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
-import { PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
+import { PLAY_STORE_URL, PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
 import { useAppLock } from '../src/context/AppLockContext';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
 import { useSync } from '../src/context/SyncContext';
@@ -16,37 +17,90 @@ import { useToast } from '../src/context/ToastContext';
 import { timeAgoPhrase } from '../src/lib/format';
 import { stopDeviceActivity } from '../src/lib/deviceActivity';
 import { wipeDevice } from '../src/lib/wipeDevice';
-import { backupLabel, backupState, signOutMessage } from '../src/lib/backupStatus';
+import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../src/lib/backupStatus';
+import { deleteAccountAlert } from '../src/lib/accountDeletion';
+import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner } from '../src/lib/sync';
 import { deleteMyAccount, updateMyProfile } from '../src/social/profiles';
+import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Notice } from '../src/ui/Notice';
 import { Screen } from '../src/ui/Screen';
 import { SectionHeader } from '../src/ui/SectionHeader';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../src/lib/features';
-import { cleanUpiId, isValidUpiId } from '../src/lib/upi';
-import { getUpiIds, MY_UPI, setUpiId } from '../src/lib/upiIds';
 import { packingNudgesActive, setPackingNudgesEnabled } from '../src/lib/packingReminders';
 import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
-import { saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { canCopyToGallery, copyFilesToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
-function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: string; title: string; body: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+/** A rounded card holding a group of rows, with a thin line between rows. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const { colors } = useAppTheme();
+  const rows = Children.toArray(children).filter(Boolean);
+  if (!rows.length) return null;
+  return (
+    <View style={{ marginTop: 20 }}>
+      <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13, marginLeft: 8, marginBottom: 8 }}>{title}</Text>
+      <View style={{ backgroundColor: colors.surfaceVariant, borderRadius: 22, overflow: 'hidden' }}>
+        {rows.map((row, i) => (
+          <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: colors.background } : undefined}>
+            {row}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function RowIcon({ icon, danger }: { icon: string; danger?: boolean }) {
   const { colors } = useAppTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-      <Icon name={icon} size={22} color={colors.onSurfaceVariant} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '600' }}>{title}</Text>
-        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>{body}</Text>
-      </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
+    <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? colors.errorContainer : colors.primaryContainer }}>
+      <Icon name={icon} size={20} color={danger ? colors.error : colors.primary} />
     </View>
+  );
+}
+
+function RowText({ title, body, danger }: { title: string; body?: string; danger?: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ flex: 1 }}>
+      <Text style={{ fontWeight: '600', fontSize: 15, color: danger ? colors.error : colors.onSurface }}>{title}</Text>
+      {body ? <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 1 }}>{body}</Text> : null}
+    </View>
+  );
+}
+
+function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: string; title: string; body: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={() => !disabled && onChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      accessibilityLabel={title}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64, opacity: disabled ? 0.5 : 1 }}
+    >
+      <RowIcon icon={icon} />
+      <RowText title={title} body={body} />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityElementsHidden importantForAccessibility="no" />
+    </Pressable>
+  );
+}
+
+function LinkRow({ icon, title, body, onPress, danger }: { icon: string; title: string; body?: string; onPress: () => void; danger?: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} android_ripple={{ color: colors.primaryContainer }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, minHeight: 60 }}>
+      <RowIcon icon={icon} danger={danger} />
+      <RowText title={title} body={body} danger={danger} />
+      <Icon name="chevron-right" size={20} color={colors.muted} />
+    </Pressable>
   );
 }
 
@@ -54,19 +108,20 @@ export default function SettingsScreen() {
   const { colors } = useAppTheme();
   const toast = useToast();
   const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });
-  const [myUpi, setMyUpi] = useState('');
   // On only when reminders will really arrive (switched on and notifications allowed); turning it
   // on asks for the permission.
   const [packNudges, setPackNudges] = useState(false);
   const [galleryCopy, setGalleryCopy] = useState(true);
-  useEffect(() => { void saveCameraPhotosEnabled().then(setGalleryCopy); }, []);
+  // A flip made before the saved choice has loaded wins over it.
+  const galleryTouched = useRef(false);
+  useEffect(() => { void saveCameraPhotosEnabled().then(v => { if (!galleryTouched.current) setGalleryCopy(v); }); }, []);
+  const toggleGalleryCopy = (v: boolean) => {
+    galleryTouched.current = true;
+    setGalleryCopy(v);
+    setSaveCameraPhotosEnabled(v).catch(() => { setGalleryCopy(!v); toast('Couldn\u2019t save that setting. Try again.'); });
+  };
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
-  }, []);
-  const [upiOpen, setUpiOpen] = useState(false);
-  const [upiDraft, setUpiDraft] = useState('');
-  useEffect(() => {
-    getUpiIds().then(ids => setMyUpi(ids[MY_UPI] ?? '')).catch(() => undefined);
   }, []);
   const [telemetryOn, setTelemetryOn] = useState(true);
   useEffect(() => {
@@ -88,12 +143,17 @@ export default function SettingsScreen() {
   const canConnect = useCanConnect();
   const { mode, setMode } = useWayfareTheme();
   const { enabled: lockEnabled, setEnabled: setLock } = useAppLock();
-  const { syncing, syncNow, pending, lastSyncAt, lastErrors, setCloudOn } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, setCloudOn, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
     const off = await ask('Turn off cloud backup?', 'New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.', 'Turn off', 'Keep on');
-    if (off) await setCloudOn(false);
+    if (!off) return;
+    try {
+      await setCloudOn(false);
+    } catch (e) {
+      toast(userMessage(e, 'Could not turn off backup'));
+    }
   };
   const [push, setPush] = useState<PushPreference>('unset');
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -101,7 +161,7 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    getPushPreference().then(setPush);
+    getPushPreference().then(setPush).catch(() => undefined);
   }, []);
 
   const updatePrivacy = async (patch: Parameters<typeof updateMyProfile>[0]) => {
@@ -119,18 +179,48 @@ export default function SettingsScreen() {
       toast(r.message);
       setPush(r.ok ? 'on' : 'off');
     } else {
-      await disablePush();
-      setPush('off');
+      try {
+        await disablePush();
+        setPush('off');
+      } catch (e) {
+        toast(userMessage(e, 'Could not turn off'));
+      }
     }
   };
 
   const toggleLock = async (on: boolean) => {
-    const ok = await setLock(on);
-    if (on && !ok) toast('Set a screen lock (PIN, pattern, fingerprint or face) on this phone first.');
+    try {
+      const ok = await setLock(on);
+      if (ok || !on) return;
+      // Not switched on: either the phone has no screen lock at all, or the person cancelled the check.
+      const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
+      if (level === LocalAuthentication.SecurityLevel.NONE) toast('Set a screen lock (PIN, pattern, fingerprint or face) on this phone first.');
+    } catch (e) {
+      toast(userMessage(e, 'Could not change the lock'));
+    }
   };
 
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
+
+  // Covers and video clips live on this phone only. Before journals are removed from it, the person
+  // can copy them to the gallery (they're named in the sign-out box and the remove question).
+  const phoneOnlyText = phoneOnlyWarning(phoneOnly);
+  const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);
+  const savePhoneOnly = async () => {
+    setSavingPhoneOnly(true);
+    try {
+      const uris = await listPhoneOnlyMediaUris();
+      const saved = await copyFilesToGallery(uris);
+      toast(saved === uris.length ? `Saved ${saved} to your gallery` : `Saved ${saved} of ${uris.length} to your gallery`);
+      return saved === uris.length;
+    } catch (e) {
+      toast(userMessage(e, 'Could not save them to your gallery'));
+      return false;
+    } finally {
+      setSavingPhoneOnly(false);
+    }
+  };
 
   const signOutKeep = async () => {
     try { await forgetPushToken(); await signOut(); }
@@ -143,7 +233,10 @@ export default function SettingsScreen() {
   // option to remove journals from this phone appears) without closing and reopening it.
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
-  const confirmSignOut = () => setSignOutOpen(true);
+  const confirmSignOut = () => {
+    void refreshPending();
+    setSignOutOpen(true);
+  };
   const signOutAndWipe = async () => {
     setSignOutBusy(true);
     try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
@@ -159,6 +252,12 @@ export default function SettingsScreen() {
             {syncing ? <ActivityIndicator size={18} color={colors.primary} /> : <Icon name={backupVerified ? 'cloud-check-outline' : 'cloud-alert-outline'} size={20} color={backupVerified ? colors.success : colors.warning} />}
             <Text style={{ flex: 1, lineHeight: 20 }}>{cloudOn === false ? 'Cloud backup is off, so your journals are only on this phone. Back up first, or keep them here.' : signOutMessage(backup)}</Text>
           </View>
+          {backupVerified && phoneOnlyText ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
+              <Icon name="cellphone-lock" size={20} color={colors.warning} />
+              <Text style={{ flex: 1, lineHeight: 20 }}>{phoneOnlyText}</Text>
+            </View>
+          ) : null}
         </Dialog.Content>
         <View style={{ paddingHorizontal: 24, paddingBottom: 20, gap: 8 }}>
           {!backupVerified ? (
@@ -169,8 +268,13 @@ export default function SettingsScreen() {
           <Button mode={backupVerified ? 'contained' : 'outlined'} disabled={signOutBusy} onPress={() => { setSignOutOpen(false); void signOutKeep(); }}>
             Sign out, keep journals here
           </Button>
+          {backupVerified && phoneOnlyText && canCopyToGallery() ? (
+            <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || signOutBusy} onPress={() => void savePhoneOnly()}>
+              Save them to my gallery
+            </Button>
+          ) : null}
           {backupVerified ? (
-            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy} onPress={signOutAndWipe}>
+            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
               Sign out & remove from phone
             </Button>
           ) : null}
@@ -183,71 +287,200 @@ export default function SettingsScreen() {
   const deleteAccount = async () => {
     setDeleting(true);
     try {
+      // iPhone, Sign in with Apple: Apple confirms once so Wayfare's Apple sign-in is revoked too.
+      if ((await revokeAppleBeforeDelete(user?.app_metadata?.providers)) === 'cancelled') {
+        setDeleting(false);
+        Alert.alert('Account not deleted', 'Confirm with Apple to delete your account. Nothing was deleted.');
+        return;
+      }
       await forgetPushToken();
       await stopDeviceActivity();
       await deleteMyAccount();
-      await wipeDevice();
-      await setLocalOwner(null);
-      setDeleteOpen(false);
-      Alert.alert('Account deleted', 'Your Wayfare account, its cloud journals, photos and voice notes have been permanently deleted.');
-      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } catch (e) {
-      Alert.alert('Account not deleted yet', userMessage(e, 'Could not delete the account. Check your connection and try again.'));
+      setDeleting(false);
+      Alert.alert(...deleteAccountAlert('cloud', userMessage(e, 'Could not delete the account. Check your connection and try again.')));
+      return;
+    }
+    // The account is gone from here on: a problem now is only about files left on this phone, and
+    // trying again repeats just the phone cleanup, never the account deletion.
+    setDeleteOpen(false);
+    const cleanUp = async (): Promise<void> => {
+      try {
+        await wipeDevice();
+        await setLocalOwner(null);
+        Alert.alert(...deleteAccountAlert('done'));
+      } catch {
+        Alert.alert(...deleteAccountAlert('phone'), [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Try again', onPress: () => void cleanUp() },
+        ]);
+      }
+    };
+    try {
+      await cleanUp();
+      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } finally {
       setDeleting(false);
     }
   };
 
-  const clearDeviceData = () =>
-    Alert.alert('Remove journals from this phone?', backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.', [
+  const removeFromPhone = async () => {
+    try {
+      await stopDeviceActivity();
+      await wipeDevice();
+      toast('Removed from this phone');
+    } catch (e) {
+      toast(userMessage(e, 'Could not remove this device’s journals. Retry.'));
+    } finally {
+      void refreshPending();
+    }
+  };
+  const clearDeviceData = () => {
+    const base = backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.';
+    const offerSave = Boolean(phoneOnlyText) && canCopyToGallery();
+    Alert.alert('Remove journals from this phone?', phoneOnlyText ? `${base}\n\n${phoneOnlyText}` : base, [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await stopDeviceActivity();
-            await wipeDevice();
-            toast('Removed from this phone');
-          } catch (e) {
-            toast(userMessage(e, 'Could not remove this device’s journals. Retry.'));
-          }
-        },
-      },
+      ...(offerSave
+        ? [{ text: 'Save to gallery, then remove', onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
+        : []),
+      { text: 'Remove', style: 'destructive' as const, onPress: () => void removeFromPhone() },
     ]);
+  };
+
+  // Top card: who you are and whether the journals are backed up, with the one action that matters.
+  const signedIn = Boolean(user) && !guest && !offlineMode;
+  // Same words as the line on Home (see backupLine).
+  const backupText = backupLine({
+    ...backup,
+    account: offlineMode ? 'offline' : signedIn ? 'signedIn' : 'guest',
+    cloudOn,
+    phoneOnly,
+    ago: lastSyncAt ? timeAgoPhrase(lastSyncAt) : null,
+  });
+  const backupGood = signedIn && cloudOn === true && backupVerified;
+  const themeOptions: { value: ThemeMode; label: string; icon: string }[] = [
+    { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
+    { value: 'dark', label: 'Dark', icon: 'weather-night' },
+    { value: 'system', label: 'Phone', icon: 'cellphone' },
+  ];
 
   return (
     <Screen>
-      <SectionHeader title="Appearance" style={{ marginTop: 0 }} />
-      <SegmentedButtons
-        value={mode}
-        onValueChange={v => setMode(v as ThemeMode)}
-        buttons={[
-          { value: 'system', label: 'Auto', icon: 'theme-light-dark' },
-          { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
-          { value: 'dark', label: 'Dark', icon: 'weather-night' },
-        ]}
-      />
+      <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: colors.primary }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffffff26', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={signedIn ? 'account' : 'account-outline'} size={26} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }} numberOfLines={1}>
+              {signedIn ? profile?.display_name || user?.email || 'Your account' : 'Using Wayfare without an account'}
+            </Text>
+            {signedIn && user?.email ? <Text style={{ color: '#ffffffcc', fontSize: 13 }} numberOfLines={1}>{user.email}</Text> : null}
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ffffff1f', borderRadius: 16, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 }}>
+          {syncing ? <ActivityIndicator size={14} color="#fff" /> : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: backupGood ? '#7ee2a8' : colors.secondary }} />}
+          <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{backupText}</Text>
+          {offlineMode ? null : !signedIn ? (
+            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => router.push('/login')}>
+              Sign in
+            </Button>
+          ) : cloudOn ? (
+            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
+              Sync now
+            </Button>
+          ) : null}
+        </View>
+      </View>
+      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /></View> : null}
 
-      <SectionHeader title="Photos" />
-      <ToggleRow
-        icon="image-move"
-        title="Save photos I take to my gallery"
-        body="Photos you take in Wayfare are copied to your phone's gallery when you save the moment. Photos you remove first are not."
-        value={galleryCopy}
-        onChange={v => { setGalleryCopy(v); void setSaveCameraPhotosEnabled(v); }}
-      />
+      <Group title="Journal">
+        <ToggleRow
+          icon="notebook-edit-outline"
+          title="Daily reminder"
+          body={reminder.on ? `Every day at ${hourLabel(reminder.hour)}, a nudge to write today's page.` : "A gentle nudge each evening to write today's page."}
+          value={reminder.on}
+          onChange={on => changeReminder({ ...reminder, on })}
+        />
+        {reminder.on ? (
+          <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+            <ChipSelect
+              options={REMINDER_HOURS.map(h => ({ value: String(h), label: hourLabel(h) }))}
+              value={String(reminder.hour)}
+              onChange={h => changeReminder({ ...reminder, hour: Number(h) })}
+            />
+          </View>
+        ) : null}
+        <ToggleRow
+          icon="bag-checked"
+          title="Packing reminders"
+          body="3 days before a journey and the evening before: what's left to pack."
+          value={packNudges}
+          onChange={async on => {
+            try {
+              await setPackingNudgesEnabled(on, journeysOnly(await listTrips()));
+              setPackNudges(on);
+            } catch (e) {
+              toast(userMessage(e, 'Could not change packing reminders'));
+            }
+          }}
+        />
+        {/* Android 10 and older would need storage access for this, which Wayfare doesn't ask for. */}
+        {canCopyToGallery() ? (
+          <ToggleRow
+            icon="image-move"
+            title="Save photos to gallery"
+            body="Photos you take in Wayfare are copied to your gallery when you save the moment."
+            value={galleryCopy}
+            onChange={toggleGalleryCopy}
+          />
+        ) : null}
+      </Group>
 
-      <SectionHeader title="Security" />
-      <ToggleRow icon="fingerprint" title="App lock" body="Ask for your fingerprint, face or phone PIN to open your journal." value={lockEnabled} onChange={toggleLock} />
-      <ToggleRow
-        icon="bell-outline"
-        title="Push notifications"
-        body={CREW_ENABLED ? 'Reminders, check-in timer alerts and crew updates.' : 'Reminders and check-in timer alerts.'}
-        value={push === 'on'}
-        onChange={togglePush}
-        disabled={!canConnect}
-      />
+      <View style={{ marginTop: 20 }}>
+        <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13, marginLeft: 8, marginBottom: 8 }}>Appearance</Text>
+        <View style={{ flexDirection: 'row', gap: 6, padding: 6, borderRadius: 22, backgroundColor: colors.surfaceVariant }} accessibilityRole="radiogroup">
+          {themeOptions.map(o => {
+            const on = mode === o.value;
+            return (
+              <Pressable
+                key={o.value}
+                onPress={() => void setMode(o.value)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 16, backgroundColor: on ? colors.primaryContainer : 'transparent' }}
+              >
+                <Icon name={o.icon} size={20} color={on ? colors.primary : colors.onSurfaceVariant} />
+                <Text style={{ fontSize: 13, fontWeight: on ? '700' : '400', color: on ? colors.primary : colors.onSurfaceVariant }}>{o.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <Group title="Privacy and security">
+        <ToggleRow icon="fingerprint" title="App lock" body="Fingerprint, face or phone PIN to open your journal." value={lockEnabled} onChange={toggleLock} />
+        {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
+            crew and social updates, so the switch shows only when one of them is on. */}
+        {CREW_ENABLED || SOCIAL_ENABLED ? (
+          <ToggleRow icon="bell-outline" title="Push notifications" body="Crew and travel-friend updates." value={push === 'on'} onChange={togglePush} disabled={!canConnect} />
+        ) : null}
+        <ToggleRow
+          icon="chart-box-outline"
+          title="Usage and crash reports"
+          body="Counts and error reports for this install, never your words, photos or places."
+          value={telemetryOn}
+          onChange={async on => {
+            setTelemetryOn(on);
+            try {
+              await setTelemetryEnabled(on);
+            } catch (e) {
+              setTelemetryOn(!on);
+              toast(userMessage(e, 'Could not save'));
+            }
+          }}
+        />
+      </Group>
 
       {canConnect && profile && SOCIAL_ENABLED ? (
         <>
@@ -278,135 +511,32 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <SectionHeader title="Backup & sync" />
-      {offlineMode ? (
-        <Notice tone="info" text="This build runs in offline journal mode (cloud not configured). Everything stays on this phone." />
-      ) : guest || !user ? (
-        <>
-          <Notice tone="warning" text="Your journeys and diary live only on this phone. Sign in with Google to back them up and use them on another phone." />
-          <Button mode="contained" onPress={() => router.push('/login')}>
-            Sign in
-          </Button>
-        </>
-      ) : (
-        <>
+      <Group title="Help">
+        <LinkRow icon="message-text-outline" title="Send feedback" onPress={() => router.push('/feedback' as never)} />
+        <LinkRow icon="star-outline" title="Rate Wayfare" onPress={() => openLink(PLAY_STORE_URL)} />
+        <LinkRow icon="email-outline" title="Contact support" body={SUPPORT_EMAIL} onPress={() => openLink(`mailto:${SUPPORT_EMAIL}?subject=Wayfare%20support`)} />
+        <LinkRow icon="file-document-outline" title="Privacy policy" onPress={() => openLink(PRIVACY_URL)} />
+        <LinkRow icon="scale-balance" title="Terms of use" onPress={() => openLink(TERMS_URL)} />
+      </Group>
+
+      <Group title="Account and data">
+        {signedIn ? (
           <ToggleRow
             icon={cloudOn ? 'cloud-check-outline' : 'cloud-off-outline'}
             title="Cloud backup"
-            body={cloudOn ? 'Your journals back up to your account by themselves, privately.' : 'Off: everything stays on this phone only. Turn on to keep a private copy in your account.'}
+            body={cloudOn ? 'A private copy of your journals in your account.' : 'Off: everything stays on this phone only.'}
             value={cloudOn === true}
             onChange={v => void toggleBackup(v)}
             disabled={cloudOn === null}
           />
-          {cloudOn ? (
-            <>
-              <Text style={{ color: colors.onSurfaceVariant }}>
-                {backupLabel(backup)}
-                {lastSyncAt ? ` · last sync ${timeAgoPhrase(lastSyncAt)}` : ''}
-              </Text>
-              {lastErrors.length ? <Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /> : null}
-              <Button mode="outlined" icon="cloud-sync-outline" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
-                Sync now
-              </Button>
-            </>
-          ) : null}
-        </>
-      )}
-      <Button icon="cellphone-remove" textColor={colors.muted} style={{ alignSelf: 'flex-start', marginTop: 4 }} onPress={clearDeviceData}>
-        Remove journals from this phone
-      </Button>
-
-      <SectionHeader title="Reminders" />
-      <ToggleRow
-        icon="notebook-edit-outline"
-        title="Daily reminder"
-        body={reminder.on ? `Every day at ${hourLabel(reminder.hour)}, a nudge to write today's page.` : 'A gentle nudge each evening to write today\'s page.'}
-        value={reminder.on}
-        onChange={on => changeReminder({ ...reminder, on })}
-      />
-      {reminder.on ? (
-        <ChipSelect
-          options={REMINDER_HOURS.map(h => ({ value: String(h), label: hourLabel(h) }))}
-          value={String(reminder.hour)}
-          onChange={h => changeReminder({ ...reminder, hour: Number(h) })}
-        />
-      ) : null}
-      <ToggleRow
-        icon="bag-checked"
-        title="Packing reminders"
-        body="3 days before a journey and the evening before: what's left to pack, with a tip from the forecast."
-        value={packNudges}
-        onChange={async on => {
-          try {
-            await setPackingNudgesEnabled(on, journeysOnly(await listTrips()));
-            setPackNudges(on);
-          } catch (e) {
-            toast(userMessage(e, 'Could not change packing reminders'));
-          }
-        }}
-      />
-
-      {CREW_ENABLED ? (<>
-      <SectionHeader title="Payments" />
-      {/* Your UPI ID: used by "Request" in a journey's Settle up (crew). Saved on this phone only. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Icon name="cellphone-arrow-down" size={22} color={colors.onSurfaceVariant} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '600' }}>Your UPI ID</Text>
-          <Text style={{ color: colors.muted, fontSize: 12 }}>{myUpi || 'Add it so friends can pay you back from a link.'}</Text>
-        </View>
-        <Button compact onPress={() => { setUpiDraft(myUpi); setUpiOpen(true); }}>{myUpi ? 'Change' : 'Add'}</Button>
-      </View>
-      <Portal>
-        <Dialog visible={upiOpen} onDismiss={() => setUpiOpen(false)}>
-          <Dialog.Title>Your UPI ID</Dialog.Title>
-          <Dialog.Content>
-            <TextInput mode="outlined" label="UPI ID" placeholder="name@okaxis" value={upiDraft} onChangeText={setUpiDraft} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" error={!!upiDraft.trim() && !isValidUpiId(upiDraft)} />
-          </Dialog.Content>
-          <Dialog.Actions>
-            {myUpi ? <Button textColor={colors.danger} onPress={async () => { await setUpiId(MY_UPI, null); setMyUpi(''); setUpiOpen(false); }}>Remove</Button> : null}
-            <Button onPress={() => setUpiOpen(false)}>Cancel</Button>
-            <Button mode="contained" disabled={!isValidUpiId(upiDraft)} onPress={async () => { const id = cleanUpiId(upiDraft); await setUpiId(MY_UPI, id); setMyUpi(id); setUpiOpen(false); }}>Save</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-      </>) : null}
-
-      <SectionHeader title="Help us improve" />
-      <ToggleRow
-        icon="chart-box-outline"
-        title="Share usage & crash reports"
-        body="Counts (like “a moment was added”) and error reports, linked to a random ID for this install, not your account. Never your words, photos or places."
-        value={telemetryOn}
-        onChange={async on => { setTelemetryOn(on); await setTelemetryEnabled(on); }}
-      />
-      <Button icon="message-text-outline" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/feedback' as never)}>
-        Send feedback
-      </Button>
-
-      <SectionHeader title="About" />
-      <Button icon="file-document-outline" style={{ alignSelf: 'flex-start' }} onPress={() => openLink(PRIVACY_URL)}>
-        Privacy policy
-      </Button>
-      <Button icon="scale-balance" style={{ alignSelf: 'flex-start' }} onPress={() => openLink(TERMS_URL)}>
-        Terms of use
-      </Button>
-      <Button icon="email-outline" style={{ alignSelf: 'flex-start' }} onPress={() => openLink(`mailto:${SUPPORT_EMAIL}?subject=Wayfare%20support`)}>
-        Contact support
-      </Button>
-
-      {user ? (
-        <>
-          <SectionHeader title="Account" />
-          <Text style={{ color: colors.muted }}>{user.email}</Text>
-          <Button mode="outlined" icon="logout" style={{ marginTop: 10 }} onPress={confirmSignOut}>
-            Sign out
-          </Button>
-          <Button textColor={colors.error} icon="account-remove-outline" style={{ marginTop: 6 }} onPress={() => setDeleteOpen(true)}>
-            Delete account
-          </Button>
-        </>
-      ) : null}
+        ) : null}
+        {user ? <LinkRow icon="logout" title="Sign out" onPress={confirmSignOut} /> : null}
+        {/* Signed in, "Sign out & remove from phone" does this safely; without an account it's the only way. */}
+        {!user ? (
+          <LinkRow icon="cellphone-remove" title="Remove journals from this phone" body="Deletes everything on this phone" onPress={clearDeviceData} danger />
+        ) : null}
+        {user ? <LinkRow icon="account-remove-outline" title="Delete account" body="Removes your account and its backup" onPress={() => setDeleteOpen(true)} danger /> : null}
+      </Group>
 
       <FromAriyoo style={{ marginTop: 24 }} />
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {RUNNING_VERSION} · app.ariyoo.wayfare</Text>
@@ -416,7 +546,9 @@ export default function SettingsScreen() {
           <Dialog.Title>Delete your account?</Dialog.Title>
           <Dialog.Content>
             <Text style={{ lineHeight: 21 }}>
-              This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.
+              {SOCIAL_ENABLED
+                ? 'This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.'
+                : 'This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this phone. It cannot be undone.'}
             </Text>
             <TextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" style={{ marginTop: 12 }} />
           </Dialog.Content>

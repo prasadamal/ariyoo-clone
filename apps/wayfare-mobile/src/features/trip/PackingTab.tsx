@@ -28,10 +28,8 @@ import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Meter } from '../../ui/Meter';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
-import { TripNotes } from './TripNotes';
-import { NOTES_ENABLED } from '../../lib/features';
 import { getDestination } from '../../content/destinations';
-import { tripForecast, weatherTip, type WeatherTip } from '../../lib/packingNudges';
+import { packTipQuestion, tripForecast, weatherTip, type WeatherTip } from '../../lib/packingNudges';
 import { fetchForecast } from '../../lib/weather';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
@@ -205,7 +203,6 @@ export function PackingTab({ trip, onChanged }: Props) {
 
   return (
     <View>
-      {NOTES_ENABLED ? <TripNotes trip={trip} onChanged={onChanged} /> : null}
       {/* How much is packed, and which checklist this journey uses. */}
       <View style={{ padding: 14, borderRadius: 18, backgroundColor: colors.surfaceVariant, marginBottom: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 }} accessible accessibilityLabel={`${packed} of ${all.length} packed`}>
@@ -255,7 +252,7 @@ export function PackingTab({ trip, onChanged }: Props) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.primaryContainer, marginBottom: 12 }}>
           <Icon name={TIP_ICONS[tip.item] ?? 'weather-partly-cloudy'} size={22} color={colors.onPrimaryContainer} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>Add a {tip.item.toLowerCase()}?</Text>
+            <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>{packTipQuestion(tip.item)}</Text>
             <Text style={{ fontSize: 12, color: colors.onPrimaryContainer }}>{tip.why}</Text>
           </View>
           <Button compact mode="contained" onPress={() => void saveLists(updateItems(lists, current.id, addToList(current.items, tip.item)))}>

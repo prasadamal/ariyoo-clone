@@ -43,6 +43,16 @@ done
 say "- Cold start (ms, 3 launches):$times"
 crashlog cold-start
 
+# The release build is shrunk (unused code and resources removed): the two home-screen widgets and
+# the long-press shortcuts (set when the app opens) must still be there.
+adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' > "$OUT/appwidget.txt"
+PKG_RE=$(printf '%s' "$PKG" | sed 's/\./\\./g')
+nw=$(grep -oE "$PKG_RE/$PKG_RE\.widget\.Wayfare(Trip|Actions)" "$OUT/appwidget.txt" | sort -u | wc -l | tr -d ' ')
+if [ "$nw" = 2 ]; then say "- Home-screen widgets offered (2): PASS"; else say "- Home-screen widgets offered: FAIL (found $nw of 2)"; fi
+adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' > "$OUT/shortcuts.txt"
+ns=$(awk -v pkg="Package: $PKG" '/Package: / { inpkg = (index($0, pkg " ") > 0 || substr($0, length($0) - length(pkg) + 1) == pkg) } inpkg && /ShortcutInfo \{/ { n++ } END { print n + 0 }' "$OUT/shortcuts.txt")
+if [ "$ns" -ge 4 ]; then say "- Long-press shortcuts set ($ns): PASS"; else say "- Long-press shortcuts set: FAIL (found $ns, wanted 4)"; fi
+
 texts() {  # what is on screen now, for the log when a step fails
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
   adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -

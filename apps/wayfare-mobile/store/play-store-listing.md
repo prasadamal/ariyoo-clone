@@ -41,7 +41,7 @@ up so you can restore it on a new phone.
 • Moments with photos, voice notes (optionally written out as text), mood, weather and a place name
 • Swipe between days; a pre-trip page for the plans and photos before you leave
 • An everyday diary with a mood calendar, for the days between trips
-• Recap, a PDF journal with your photos and your year in travel when a journey ends
+• A recap picture and a read-only link to share the whole journey, and your year in travel
 
 **Plan, pack and track spending**
 • Day plans with forecasts, packing lists and packing reminders
@@ -91,5 +91,5 @@ https://ariyoo.app/wayfare/delete-account/
 See `DATA_SAFETY_AND_PRIVACY.md`.
 
 ## Screenshots (phone, at least 2, 1080 × 1920 or larger)
-Journeys home · a journey's Journal with photos · Plan / Pack · Budget · Route · Safety.
+Journeys home · a journey's Journal with photos · Plan / Notes · Budget · Route · Safety.
 Ready-made 1080 × 1920 shots are in `store/screenshots/`. Use the demo account. Don't show other people's real names or numbers.

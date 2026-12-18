@@ -17,7 +17,7 @@ import { listTrips, type LocalTrip } from '../../src/lib/localDb';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
-import { backupLabel, backupState } from '../../src/lib/backupStatus';
+import { backupLine } from '../../src/lib/backupStatus';
 import { homeTiles, pinnedFirst, recentFirst } from '../../src/lib/tripList';
 import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
@@ -28,6 +28,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Pill } from '../../src/ui/Pill';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
+import { featuredYear } from '../../src/lib/yearInTravel';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -48,7 +49,7 @@ const TILE_COMFORT = 170;
 export default function JourneysTab() {
   const { colors } = useAppTheme();
   const { user, profile, guest, offlineMode, journalReady } = useAuth();
-  const { syncing, syncNow, pending, lastSyncAt, lastErrors, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   // Every journey's basic details (cheap); the three featured tiles; the full list, a page at a time.
   const [all, setAll] = useState<LocalTrip[]>([]);
@@ -97,7 +98,7 @@ export default function JourneysTab() {
     shown.current = count;
     setPins(pinned);
     setAll(list);
-    // Home-screen widgets read a small copy of the journeys (Android).
+    // Home-screen widgets read a small copy of the journeys (Android; iPhone gets a week of entries).
     void refreshWidgets(list, pinned).catch(() => undefined);
     // Packing nudges follow packing and date changes; re-planned at most every 10 minutes.
     if (Date.now() - nudgedAt.current > 10 * 60 * 1000) {
@@ -207,15 +208,14 @@ export default function JourneysTab() {
   const firstName = (profile?.display_name ?? '').split(' ')[0];
 
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
-  const syncLine = offlineMode
-    ? 'Offline journal mode'
-    : guest || !user
-      ? 'Saved on this phone only · sign in to back up'
-      : cloudOn === false
-        ? 'Saved on this phone only · tap the cloud to back up'
-        : backupState(backup) === 'verified' && lastSyncAt
-        ? `Backed up ${timeAgoPhrase(lastSyncAt)}`
-        : backupLabel(backup);
+  // Same words as the line at the top of Settings (see backupLine).
+  const syncLine = backupLine({
+    ...backup,
+    account: offlineMode ? 'offline' : guest || !user ? 'guest' : 'signedIn',
+    cloudOn,
+    phoneOnly,
+    ago: lastSyncAt ? timeAgoPhrase(lastSyncAt) : null,
+  });
 
   // As many tiles as the screen fits comfortably (3 on most phones, more on tall ones); journeys are
   // grouped only when they don't all fit.
@@ -277,7 +277,15 @@ export default function JourneysTab() {
   const sheetSpring = useBottomSheetSpringConfigs({ damping: 30, stiffness: 260, mass: 0.8, overshootClamping: true });
 
   // Your year so far (the year in travel recap), beside your name.
-  const yearPill = <Pill icon="party-popper" label={`${new Date().getFullYear()} so far`} onPress={() => router.push('/wrapped')} />;
+  // Through January it shows the year that just ended (the new one is still nearly empty).
+  const shownYear = featuredYear();
+  const yearPill = (
+    <Pill
+      icon="party-popper"
+      label={shownYear.finished ? `Your ${shownYear.year}` : `${shownYear.year} so far`}
+      onPress={() => router.push({ pathname: '/wrapped', params: { year: String(shownYear.year) } } as never)}
+    />
+  );
 
   // The three tiles share the room left under the greeting, less the gaps (a stacked group tile
   // needs a little more room underneath).
