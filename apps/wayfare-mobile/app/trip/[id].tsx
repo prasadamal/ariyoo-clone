@@ -25,7 +25,8 @@ import { TripCrew } from '../../src/features/trip/TripCrew';
 import { cachedCrew, canEditTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
 import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
-import { tripCoverUri } from '../../src/lib/tripCover';
+import { tripCoverPictures } from '../../src/lib/tripCover';
+import { useStoryCardMaker } from '../../src/features/trip/useStoryCardMaker';
 import { JournalTab } from '../../src/features/trip/JournalTab';
 import { NotesTab } from '../../src/features/trip/NotesTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
@@ -102,6 +103,8 @@ export default function TripDetailScreen() {
   const [shareOpen, setShareOpen] = useState(false);
   const [crew, setCrew] = useState<CrewPerson[]>([]);
   const [coverUri, setCoverUri] = useState<string | null>(null);
+  // The cover's pictures when it is a collage.
+  const [coverUris, setCoverUris] = useState<string[] | null>(null);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
   // A trip link turned off here that the server hasn't confirmed yet: it may still open.
@@ -123,7 +126,9 @@ export default function TripDetailScreen() {
     setTrip(t);
     if (t) {
       setStats(await computeTripStats(tripId, t));
-      setCoverUri(await tripCoverUri(t));
+      const pictures = await tripCoverPictures(t).catch(() => null);
+      setCoverUri(pictures?.uris[0] ?? null);
+      setCoverUris(pictures && pictures.uris.length >= 2 ? pictures.uris : null);
     }
     setUnsaved(await getUnsavedCopy(tripId).catch(() => null));
     setStopPending(isStopPending(await listPendingStops(AsyncStorage).catch(() => []), tripId));
@@ -175,6 +180,15 @@ export default function TripDetailScreen() {
   // "Complete & see recap": one tap at a time (a quick second tap opened the recap twice).
   const [completing, setCompleting] = useState(false);
   const completingRef = useRef(false);
+  // The wide card chats show for the trip link: kept in step with the cover, title and photos, by
+  // the owner's phone, while the link is on (it only redraws when something on it changed).
+  const { maker: cardMaker, makeCard } = useStoryCardMaker();
+  const photoCount = stats?.photoCount;
+  useEffect(() => {
+    if (!trip || !user || offlineMode || trip.visibility !== 'link' || !trip.share_id || trip.owner_id) return;
+    void makeCard(trip);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip?.share_id, trip?.visibility, trip?.updated_at, trip?.cover_uri, trip?.cover_layout, photoCount, user?.id, offlineMode, makeCard]);
 
   if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!trip) {
@@ -278,7 +292,7 @@ export default function TripDetailScreen() {
     // A guest gets the sign-in question from ensureBackup (it was skipped before, so the sheet just closed).
     if (!(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' })) || !user) return;
     const go = () =>
-      shareTripStory(trip, user.id)
+      shareTripStory(trip, user.id, { beforeShare: makeCard })
         .then(r => {
           const note = sharedMessage(r.pendingUploads);
           if (note) toast(note);
@@ -378,7 +392,9 @@ export default function TripDetailScreen() {
           }),
         }]
       : []),
-    { icon: 'image-edit-outline', label: trip.cover_uri ? 'Change cover photo' : 'Add cover photo', onPress: closeMenuThen(() => void changeCover()) },
+    canEdit
+      ? { icon: 'image-edit-outline', label: 'Cover picture', hint: 'One photo or a collage', onPress: closeMenuThen(() => router.push(`/trip/cover/${trip.id}`)) }
+      : { icon: 'image-edit-outline', label: trip.cover_uri ? 'Change cover photo' : 'Add cover photo', onPress: closeMenuThen(() => void changeCover()) },
     ...(canEdit
       ? [trip.status === 'completed'
           ? { icon: 'restore', label: 'Reopen journey', hint: 'Add more moments', onPress: closeMenuThen(() => markComplete(false)) }
@@ -397,6 +413,7 @@ export default function TripDetailScreen() {
       <TripCover
         glass
         uri={coverUri}
+        uris={coverUris}
         art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
         style={{ borderRadius: 22, padding: 16, paddingRight: 6, minHeight: coverUri ? 210 : undefined }}
@@ -630,6 +647,7 @@ export default function TripDetailScreen() {
       <Sheet visible={shareOpen} onDismiss={() => setShareOpen(false)} title="Share this journey">
         <SheetActions actions={shareActions} />
       </Sheet>
+      {cardMaker}
     </Screen>
   );
 }

@@ -21,6 +21,7 @@ import { getTrip, listEntries, listTrackPoints, listTripMedia, type LocalTrip } 
 import { isAudio, isPhoto } from '../../../src/lib/media';
 import { sketchPath } from '../../../src/lib/routeSketch';
 import { shareTripStory } from '../../../src/lib/shareTrip';
+import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
 import { sharedMessage } from '../../../src/lib/storyLink';
 import { track } from '../../../src/lib/telemetry';
 import { userMessage } from '../../../src/lib/userMessage';
@@ -59,6 +60,8 @@ export default function JourneyWrappedScreen() {
   const [trip, setTrip] = useState<LocalTrip | null>(null);
   const [w, setW] = useState<JourneyWrapped | null>(null);
   const [sharing, setSharing] = useState(false);
+  // The wide card chats show for the trip link.
+  const { maker, makeCard } = useStoryCardMaker();
   const [linking, setLinking] = useState(false);
   const [burst, setBurst] = useState(0);
   // Set when the journey isn't on this phone ('missing') or couldn't be read ('failed').
@@ -119,6 +122,9 @@ export default function JourneyWrappedScreen() {
   const shareLink = async () => {
     if (!trip || linking) return;
     if (linkUrl) {
+      setLinking(true);
+      await makeCard(trip);
+      setLinking(false);
       await Share.share({ message: `${trip.title} on Wayfare: follow along, day by day.\n${linkUrl}`, title: trip.title }).catch(() => undefined);
       return;
     }
@@ -126,7 +132,7 @@ export default function JourneyWrappedScreen() {
     const go = async () => {
       setLinking(true);
       try {
-        const r = await shareTripStory(trip, user.id);
+        const r = await shareTripStory(trip, user.id, { beforeShare: makeCard });
         const note = sharedMessage(r.pendingUploads);
         if (note) toast(note);
         setTrip((await getTrip(trip.id)) ?? trip);
@@ -254,6 +260,7 @@ export default function JourneyWrappedScreen() {
             </View>
           ) : null}
         </ScrollView>
+        {maker}
       </SafeAreaView>
       <Confetti burst={burst} />
     </LinearGradient>

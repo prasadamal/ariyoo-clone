@@ -1,3 +1,4 @@
+import { parseCoverLayout, resolveCover, type CoverPhoto } from './coverLayout';
 import { getDb, type LocalEntryMedia, type LocalTrip } from './localDb';
 import { resolveMediaUri } from './media';
 
@@ -17,4 +18,68 @@ export async function tripCoverUri(trip: Pick<LocalTrip, 'id' | 'cover_uri'>): P
     if (uri) return uri;
   }
   return null;
+}
+
+export type TripPhoto = LocalEntryMedia & { recorded_at: string };
+
+/** Every photo in a journey's moments (no voice notes or videos), oldest moment first. */
+export async function listTripPhotos(tripId: string): Promise<TripPhoto[]> {
+  const db = await getDb();
+  return db.getAllAsync<TripPhoto>(
+    `SELECT m.*, e.recorded_at AS recorded_at FROM entry_media m JOIN entries e ON e.id = m.entry_id
+     WHERE m.trip_id = ? AND (m.mime_type IS NULL OR (m.mime_type NOT LIKE 'audio%' AND m.mime_type NOT LIKE 'video%'))
+     ORDER BY e.recorded_at ASC, m.updated_at ASC`,
+    [tripId]
+  );
+}
+
+export const asCoverPhotos = (photos: TripPhoto[]): CoverPhoto[] =>
+  photos.map(p => ({ id: p.id, recordedAt: p.recorded_at || '', addedAt: p.updated_at || '' }));
+
+export type CoverPictures = {
+  /** 'collage' when uris has 2 or more pictures. */
+  style: 'photo' | 'collage';
+  /** Pictures to draw, in order (files on this phone or signed links). Empty: no photo yet. */
+  uris: string[];
+  /** The photos' ids, in the same order (empty for a photo chosen from the phone's gallery). */
+  ids: string[];
+  /** How many photos the journey has. */
+  total: number;
+};
+
+/** Each photo's picture, in order; photos that can't be shown are skipped. */
+export async function photoUris(ids: string[], photos: TripPhoto[]): Promise<{ ids: string[]; uris: string[] }> {
+  const byId = new Map(photos.map(p => [p.id, p]));
+  const out = { ids: [] as string[], uris: [] as string[] };
+  for (const id of ids) {
+    const photo = byId.get(id);
+    const uri = photo ? await resolveMediaUri(photo).catch(() => null) : null;
+    if (uri) {
+      out.ids.push(id);
+      out.uris.push(uri);
+    }
+  }
+  return out;
+}
+
+/**
+ * The cover's pictures. In the app ('app'), a journey whose cover was never chosen keeps the look it
+ * always had: the gallery photo you set, or its first photo. For the shared picture and the link card
+ * ('share'), a cover never chosen is a collage when there are 2 or more photos, like the story page
+ * (a gallery photo you set still wins there, as it always has on the shared picture).
+ */
+export async function tripCoverPictures(
+  trip: Pick<LocalTrip, 'id' | 'cover_uri' | 'cover_layout'>,
+  use: 'app' | 'share' = 'app'
+): Promise<CoverPictures> {
+  const layout = parseCoverLayout(trip.cover_layout);
+  if (layout.style === 'auto' && (use === 'app' || trip.cover_uri)) {
+    const uri = await tripCoverUri(trip).catch(() => null);
+    const total = use === 'share' ? (await listTripPhotos(trip.id)).length : 0;
+    return { style: 'photo', uris: uri ? [uri] : [], ids: [], total };
+  }
+  const photos = await listTripPhotos(trip.id);
+  const resolved = resolveCover(layout, asCoverPhotos(photos));
+  const found = await photoUris(resolved.ids, photos);
+  return { style: found.uris.length >= 2 ? 'collage' : 'photo', ...found, total: photos.length };
 }

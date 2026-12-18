@@ -5,7 +5,7 @@ import { uuid } from './id';
 import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
 
 /** Bump when adding a migration step in `migrate()`. */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 export type LocalTrip = {
   id: string;
@@ -29,6 +29,11 @@ export type LocalTrip = {
   updated_at: string;
   /** Cover photo, kept on this phone only (never overwritten by a sync). */
   cover_uri?: string | null;
+  /**
+   * The journey's cover from its own photos: one photo or a collage (JSON, see coverLayout.ts).
+   * Synced, so the story page and the link card show it too. Null: never set (picked for you).
+   */
+  cover_layout?: string | null;
   /** Crew (shared journeys). Null owner_id: you started it. Set by sync, never by local edits. */
   owner_id?: string | null;
   owner_name?: string | null;
@@ -296,6 +301,9 @@ async function migrate(database: SQLite.SQLiteDatabase) {
     await addColumnIfMissing(database, table, 'author_id', 'TEXT');
   }
 
+  // v6: the cover from the journey's own photos (one photo or a collage), synced.
+  await addColumnIfMissing(database, 'trips', 'cover_layout', 'TEXT');
+
   await database.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -319,15 +327,16 @@ export async function upsertTrip(trip: LocalTrip) {
   const database = await getDb();
   await database.runAsync(
     `INSERT INTO trips (id, title, trip_type, destination, starts_on, ends_on, visibility, companions, status, notes,
-       share_id, place_key, open_to_meet, currency, budget_total, dest_lat, dest_lng, sync_status, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       share_id, place_key, open_to_meet, currency, budget_total, dest_lat, dest_lng, sync_status, updated_at, cover_layout)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        title=excluded.title, trip_type=excluded.trip_type, destination=excluded.destination,
        starts_on=excluded.starts_on, ends_on=excluded.ends_on, visibility=excluded.visibility,
        companions=excluded.companions, status=excluded.status, notes=excluded.notes,
        share_id=excluded.share_id, place_key=excluded.place_key, open_to_meet=excluded.open_to_meet,
        currency=excluded.currency, budget_total=excluded.budget_total, dest_lat=excluded.dest_lat,
-       dest_lng=excluded.dest_lng, sync_status=excluded.sync_status, updated_at=excluded.updated_at`,
+       dest_lng=excluded.dest_lng, sync_status=excluded.sync_status, updated_at=excluded.updated_at,
+       cover_layout=COALESCE(excluded.cover_layout, trips.cover_layout)`,
     [
       trip.id,
       trip.title,
@@ -348,6 +357,8 @@ export async function upsertTrip(trip: LocalTrip) {
       trip.dest_lng ?? null,
       trip.sync_status,
       trip.updated_at,
+      // Null keeps the saved cover: a copy from an app or cloud that doesn't know covers never erases it.
+      trip.cover_layout ?? null,
     ]
   );
 }

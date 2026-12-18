@@ -60,6 +60,8 @@ type Props = {
   synopsis: string;
   tracking?: boolean;
   coverUri?: string | null;
+  /** The cover's pictures when it is a collage (defaults to the row's own, from prepareTripRows). */
+  coverUris?: string[] | null;
   showUpload?: boolean;
   /** Featured tiles on top of Journeys are a little taller. */
   large?: boolean;
@@ -81,8 +83,9 @@ type Props = {
  * A journey tile: its cover photo (or an illustration for its type) with a status chip, the title
  * and a line or two of details; upcoming and ongoing journeys show the day count on the right.
  */
-export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true, large = false, groupCount, onPress, height, pinned, onLongPress, imageKey }: Props) {
+export function TripCard({ trip, synopsis, tracking, coverUri, coverUris, showUpload = true, large = false, groupCount, onPress, height, pinned, onLongPress, imageKey }: Props) {
   const cover = coverUri === undefined ? trip.cover_uri : coverUri;
+  const collage = coverUris === undefined ? (trip as { covers?: string[] | null }).covers ?? null : coverUris;
   const { colors } = useAppTheme();
   const status = tripStatus(trip);
   // A group tile stands for several journeys, so it keeps their shared status.
@@ -107,7 +110,7 @@ export function TripCard({ trip, synopsis, tracking, coverUri, showUpload = true
       accessibilityLabel={`${trip.title}, ${STATUS[chip].label}${pinned ? ', pinned' : ''}${stacked ? `, one of ${groupCount}` : ''}`}
       accessibilityHint={onLongPress ? (pinned ? 'Long-press to unpin' : 'Long-press to pin to the top') : undefined}
     >
-      <TripCover uri={cover} imageKey={imageKey} art={coverArtFor(trip.trip_type, trip.id)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
+      <TripCover uri={cover} uris={collage} imageKey={imageKey} art={coverArtFor(trip.trip_type, trip.id)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StatusChip status={chip} count={groupCount} />
           {pinned ? (
