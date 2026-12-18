@@ -62,7 +62,7 @@ test('the home page names all three apps with their timing; only Wayfare has its
   // TwoTickets has only its policies here (copies of docs/legal in its own repo), under /legal/twotickets/.
   const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html'];
   const h = read('index.html');
-  assert.match(h, /Wayfare[\s\S]*Version 0\.9 · December 2026/);
+  assert.match(h, /Wayfare[\s\S]*Closed test · Google Play/);
   assert.match(h, /TwoTickets[\s\S]*Early 2027/);
   assert.match(h, /Ariyoo[\s\S]*2027 · Our flagship/);
   assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p) && !TWOTICKETS_POLICIES.includes(p)));
