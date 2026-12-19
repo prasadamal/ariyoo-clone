@@ -18,6 +18,8 @@ type Props = {
   onEndReached?: () => void;
   /** Lets the page scroll itself (e.g. jump to a day). */
   scrollRef?: React.RefObject<ScrollView | null>;
+  /** How far the page has scrolled, in points (for a header that changes as the page moves). */
+  onScrollY?: (y: number) => void;
 };
 
 /** Gap kept between the box you are typing in (or its cursor) and the top of the keyboard. */
@@ -29,7 +31,7 @@ const KEYBOARD_GAP = 24;
  * cursor in a long note, to just above the keyboard as it slides in, on Android and iOS alike, also
  * when you move to another box while the keyboard stays open.
  */
-export function Screen({ children, scroll = true, padded = true, refreshing, onRefresh, contentStyle, footer, bottomSpace = 0, onEndReached, scrollRef: outerRef }: Props) {
+export function Screen({ children, scroll = true, padded = true, refreshing, onRefresh, contentStyle, footer, bottomSpace = 0, onEndReached, scrollRef: outerRef, onScrollY }: Props) {
   const { colors } = useAppTheme();
   const innerRef = useRef<ScrollView | null>(null);
   const scrollRef = outerRef ?? innerRef;
@@ -52,7 +54,9 @@ export function Screen({ children, scroll = true, padded = true, refreshing, onR
         bottomOffset={KEYBOARD_GAP}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        scrollEventThrottle={onScrollY ? 32 : undefined}
         onScroll={e => {
+          onScrollY?.(e.nativeEvent.contentOffset.y);
           if (!onEndReached) return;
           const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
           if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 400) onEndReached();

@@ -1,5 +1,26 @@
 # What's left — Wayfare
 
+## Now (19 Dec 2026)
+
+- **On Play:** build 10 (1.0.0) in closed testing, from `claude/wayfare-apk-build`; updates since then
+  went out over the air to builds 9 and 10. `main` is behind: merge after the phone checks pass, then
+  build only from `main`.
+- **Done:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google consent
+  screen in production (15 Dec); 12 testers opted in (18 Dec, 14-day test running); story-covers
+  database change live (19 Dec).
+- **On `claude/wayfare-story-covers`, not live:** trip cover as one photo or a collage, wide link
+  card, Send link button; the moment-overwrite and delete-account fixes from
+  `claude/nice-faraday-itoijz`; five journey tabs fit at 390 pt; journey title only in the cover
+  until it scrolls away; Google sign-in skips the settings request for a day after a yes; dev build
+  profile has the Google web client ID.
+- **Still open:** phone checks (delete account, Stop live location online and offline); crash
+  reporting (on hold); Cancel on Google's sheet opens the browser on purpose for older phones;
+  visual glitches and store screenshots; Cloudflare link-preview worker (`services/story-preview`);
+  `CI_SIGNUP_SECRET` and sign-up function deploy; leaked-password protection and backups; 4 test
+  accounts on the live database; iOS submit IDs (only for an iOS launch).
+
+## Earlier (4 Dec 2026)
+
 Last updated: 4 Dec 2026. **Merged to `main`** (commit `44c9060`). `main` now has everything: this
 branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) and the other session's
 (one PDF journal, pages on ariyoo.app, Expo SDK 57 bug-fix updates).

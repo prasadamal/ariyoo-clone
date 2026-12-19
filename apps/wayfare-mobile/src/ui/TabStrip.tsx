@@ -5,9 +5,10 @@ export type TabItem<T extends string> = { value: T; label: string; icon?: string
 
 /** Horizontally scrolling pill tabs (fits 5–7 sections on small phones). */
 export function TabStrip<T extends string>({ tabs, value, onChange }: { tabs: TabItem<T>[]; value: T; onChange: (v: T) => void }) {
-  // Narrow phones (under ~380 pt) drop the icons so every tab fits without scrolling.
+  // Narrower phones drop the icons so every tab fits without scrolling: five tabs with icons need
+  // about 420 pt (at 390 pt the fifth, Plan, was cut off).
   const { width } = useWindowDimensions();
-  const compact = width < 380;
+  const compact = width < (tabs.length >= 5 ? 420 : 380);
   return (
     // A fixed height keeps the sideways row from stretching inside the page on Android.
     <View style={{ height: 34 }}>

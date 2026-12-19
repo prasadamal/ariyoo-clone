@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
@@ -26,14 +27,25 @@ export async function googleSignInAvailable(): Promise<boolean> {
 /** Whether this Wayfare server has a sign-in provider switched on (Google, Apple). Throws offline. */
 export async function signInProviderAvailable(provider: 'google' | 'apple'): Promise<boolean> {
   if (!supabaseUrl) return false;
+  // A "yes" from the last day is kept, so sign-in doesn't wait on this request every time (and a
+  // weak signal doesn't stop it). A "no" is always asked again.
+  const key = `wayfare.signInProvider.${provider}`;
+  const saved = await AsyncStorage.getItem(key).catch(() => null);
+  const savedAt = saved ? Number(saved) : 0;
+  if (savedAt && Date.now() - savedAt < 24 * 60 * 60 * 1000) return true;
   let body: { external?: Record<string, boolean | undefined> } | null;
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } });
     body = await res.json();
   } catch {
+    // Offline: an earlier yes (even an older one) still lets sign-in try.
+    if (savedAt) return true;
     throw new Error('Network request failed');
   }
-  return body?.external?.[provider] === true;
+  const on = body?.external?.[provider] === true;
+  if (on) await AsyncStorage.setItem(key, String(Date.now())).catch(() => undefined);
+  else await AsyncStorage.removeItem(key).catch(() => undefined);
+  return on;
 }
 
 /**

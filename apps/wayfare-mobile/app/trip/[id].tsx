@@ -105,6 +105,7 @@ export default function TripDetailScreen() {
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // The cover's pictures when it is a collage.
   const [coverUris, setCoverUris] = useState<string[] | null>(null);
+  const [titleInHeader, setTitleInHeader] = useState(false);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
   // A trip link turned off here that the server hasn't confirmed yet: it may still open.
@@ -408,8 +409,9 @@ export default function TripDetailScreen() {
   const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };
 
   return (
-    <Screen scrollRef={pageRef} onEndReached={() => (tab === 'journal' ? loadMoreRef.current?.() : undefined)}>
-      <Stack.Screen options={{ title: trip.title }} />
+    <Screen scrollRef={pageRef} onScrollY={y => setTitleInHeader(y > 170)} onEndReached={() => (tab === 'journal' ? loadMoreRef.current?.() : undefined)}>
+      {/* The cover shows the name; the header takes it over once the cover scrolls away. */}
+      <Stack.Screen options={{ title: titleInHeader ? trip.title : '' }} />
       <TripCover
         glass
         uri={coverUri}
