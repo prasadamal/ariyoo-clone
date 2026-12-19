@@ -44,6 +44,22 @@ export function consentFromStored(raw: string | null | undefined): UsageConsent 
   return raw === 'on' ? 'on' : raw === 'off' ? 'off' : null;
 }
 
+/**
+ * Crash reports are on unless the person turned them off. Before Dec 2026 one question covered usage
+ * counts and crash reports together, so someone who said "No thanks" to that keeps crash reports off
+ * until they switch them on in Settings.
+ */
+export function crashReportsOn(crashStored: string | null | undefined, usageStored: string | null | undefined): boolean {
+  if (crashStored === 'on') return true;
+  if (crashStored === 'off') return false;
+  return usageStored !== 'off';
+}
+
+/** Which waiting reports may be sent now: errors need crash reports on, counts need a yes to usage counts. */
+export function sendable(queue: QueuedEvent[], usageOn: boolean, crashOn: boolean): QueuedEvent[] {
+  return queue.filter(q => (q.kind === 'error' ? crashOn : usageOn));
+}
+
 /** The server refused because an install or the whole app sent too much (see the ingest limits). */
 export function isRateLimited(message: string | null | undefined): boolean {
   return /rate limit/i.test(message ?? '');
