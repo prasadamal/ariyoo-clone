@@ -1,7 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
-import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
+import { crashReportsEnabled, setCrashReportsEnabled, setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
 import { Children, useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Pressable, View } from 'react-native';
@@ -125,7 +125,9 @@ export default function SettingsScreen() {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
   const [telemetryOn, setTelemetryOn] = useState(true);
+  const [crashOn, setCrashOn] = useState(true);
   useEffect(() => {
+    crashReportsEnabled().then(setCrashOn).catch(() => undefined);
     getDiaryReminder().then(setReminder).catch(() => undefined);
     telemetryEnabled().then(setTelemetryOn).catch(() => undefined);
   }, []);
@@ -468,8 +470,8 @@ export default function SettingsScreen() {
         ) : null}
         <ToggleRow
           icon="chart-box-outline"
-          title="Usage and crash reports"
-          body="Counts and error reports for this install, never your words, photos or places."
+          title="Usage counts"
+          body="Counts like “a moment was added” for this install, never your words, photos or places."
           value={telemetryOn}
           onChange={async on => {
             setTelemetryOn(on);
@@ -477,6 +479,21 @@ export default function SettingsScreen() {
               await setTelemetryEnabled(on);
             } catch (e) {
               setTelemetryOn(!on);
+              toast(userMessage(e, 'Could not save'));
+            }
+          }}
+        />
+        <ToggleRow
+          icon="bug-outline"
+          title="Crash reports"
+          body="Error messages with personal details removed, so we can fix what breaks."
+          value={crashOn}
+          onChange={async on => {
+            setCrashOn(on);
+            try {
+              await setCrashReportsEnabled(on);
+            } catch (e) {
+              setCrashOn(!on);
               toast(userMessage(e, 'Could not save'));
             }
           }}
