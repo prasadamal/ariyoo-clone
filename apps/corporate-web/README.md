@@ -20,6 +20,7 @@ from `main`), with the domain on Cloudflare.
 | `/support/` | `support/index.html` | Contact, questions, Grievance Officer |
 | `/legal/` | `legal/index.html` | Site notice: who runs the site, site privacy and terms, and each app's policies |
 | `/legal/twotickets/privacy/` | `legal/twotickets/privacy/index.html` | TwoTickets privacy policy: a copy of `docs/legal/PRIVACY_POLICY.md` in the letterboxd-dating-app repo. Change both together |
+| `/legal/twotickets/delete-account/` | `legal/twotickets/delete-account/index.html` | TwoTickets account deletion (the URL given to Google Play) |
 | `/legal/twotickets/terms/` | `legal/twotickets/terms/index.html` | TwoTickets terms of service: a copy of `docs/legal/TERMS_OF_SERVICE.md` there. Change both together |
 | | `404.html` | Not found |
 

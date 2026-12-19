@@ -241,3 +241,8 @@ strong { font-weight: 700; }
   .actions .btn { width: 100%; }
   .shots figure { flex-basis: 180px; }
 }
+/* Three header links leave no room for the name on small phones: the logo alone links home. */
+@media (max-width: 440px) {
+  .brand span { display: none; }
+  .site-header nav a { padding: 8px 9px; }
+}
