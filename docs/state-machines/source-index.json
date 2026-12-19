@@ -1652,47 +1652,47 @@
           "text": "import { Children, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 110,
+          "line": 111,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 113,
+          "line": 114,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 114,
+          "line": 115,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 126,
+          "line": 127,
           "text": "const [telemetryOn, setTelemetryOn] = useState(true);"
         },
         {
-          "line": 158,
+          "line": 159,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 159,
+          "line": 160,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 160,
+          "line": 161,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 161,
+          "line": 162,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 209,
+          "line": 210,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 234,
+          "line": 235,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 235,
+          "line": 236,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -1820,83 +1820,87 @@
           "text": "const [coverUris, setCoverUris] = useState<string[] | null>(null);"
         },
         {
-          "line": 109,
+          "line": 108,
+          "text": "const [titleInHeader, setTitleInHeader] = useState(false);"
+        },
+        {
+          "line": 110,
           "text": "const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);"
         },
         {
-          "line": 111,
+          "line": 112,
           "text": "const [stopPending, setStopPending] = useState(false);"
         },
         {
-          "line": 117,
+          "line": 118,
           "text": "const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);"
         },
         {
-          "line": 118,
+          "line": 119,
           "text": "const [pinned, setPinnedState] = useState(false);"
         },
         {
-          "line": 143,
+          "line": 144,
           "text": "setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8), animated: true }), 60);"
         },
         {
-          "line": 178,
+          "line": 179,
           "text": "const [journalDraft, setJournalDraft] = useState(false);"
         },
         {
-          "line": 181,
+          "line": 182,
           "text": "const [completing, setCompleting] = useState(false);"
         },
         {
-          "line": 215,
+          "line": 216,
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 235,
+          "line": 236,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 289,
+          "line": 290,
           "text": "const linkOn = trip.visibility === 'link';"
         },
         {
-          "line": 362,
+          "line": 363,
           "text": "trip.status === 'completed'"
         },
         {
-          "line": 366,
+          "line": 367,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 368,
+          "line": 369,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 370,
+          "line": 371,
           "text": ": phase === 'past'"
         },
         {
-          "line": 377,
+          "line": 378,
           "text": "{ icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },"
         },
         {
-          "line": 384,
+          "line": 385,
           "text": "...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')"
         },
         {
-          "line": 399,
+          "line": 400,
           "text": "? [trip.status === 'completed'"
         },
         {
-          "line": 408,
+          "line": 409,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 515,
+          "line": 517,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         },
         {
-          "line": 584,
+          "line": 586,
           "text": "active={journalShown}"
         }
       ]
@@ -3835,7 +3839,7 @@
       "path": "apps/wayfare-mobile/src/lib/googleSignIn.ts",
       "evidence": [
         {
-          "line": 87,
+          "line": 99,
           "text": "const said = answer.status === 'cancelled' ? answer.message : undefined;"
         }
       ]
