@@ -5655,6 +5655,39 @@
           "text": "email text primary key check (email ~ '^ci-[0-9]{10,16}@example\\.com$'),"
         }
       ]
+    },
+    {
+      "path": "supabase/migrations/20261218090000_story_covers.sql",
+      "evidence": [
+        {
+          "line": 11,
+          "text": "alter table public.trips add constraint trips_cover_layout_shape check ("
+        },
+        {
+          "line": 123,
+          "text": "and t.visibility = 'link'"
+        },
+        {
+          "line": 160,
+          "text": "and t.visibility = 'link'"
+        },
+        {
+          "line": 178,
+          "text": "with check ("
+        },
+        {
+          "line": 183,
+          "text": "and t.visibility = 'link'"
+        },
+        {
+          "line": 195,
+          "text": "with check ("
+        },
+        {
+          "line": 199,
+          "text": "where t.user_id = (select auth.uid()) and t.visibility = 'link' and storage.objects.name = t.share_id || '.jpg'"
+        }
+      ]
     }
   ]
 }

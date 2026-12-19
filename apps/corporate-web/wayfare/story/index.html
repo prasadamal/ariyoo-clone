@@ -8,6 +8,16 @@
   <link rel="apple-touch-icon" href="/wayfare/web/wayfare-touch-icon.png" />
   <meta name="description" content="A travel journey shared from Wayfare." />
   <meta name="robots" content="noindex" />
+  <!-- What chats show for a story link. ariyoo.app's link-preview program (cloudflare/story-preview)
+       swaps these for the journey's own name and wide cover card; these are what show without it. -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Wayfare" />
+  <meta property="og:title" content="A Wayfare journey" />
+  <meta property="og:description" content="A travel journey shared from Wayfare, day by day." />
+  <meta property="og:image" content="https://ariyoo.app/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <!-- Only this site, Supabase and Google Fonts: no other scripts, images or connections. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <style>
@@ -20,6 +30,9 @@
       background: linear-gradient(135deg, #7a14b8, #3f0263) center / cover no-repeat; }
     .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.6)); }
     .hero > * { position: relative; z-index: 1; max-width: 42rem; margin-left: auto; margin-right: auto; width: 100%; }
+    /* The journey's cover: one photo, or a collage of 2 to 5 (the shapes the app and the link card use). */
+    .hero > .cover { position: absolute; inset: 0; z-index: 0; max-width: none; margin: 0; display: grid; gap: 3px; background: #1b1218; }
+    .cover div { background: center / cover no-repeat; }
     /* The mark keeps its own size: the hero's children are full width, an image inside a box is not. */
     .brand img { display: block; width: 56px; height: auto; margin-bottom: .6rem; }
     .eyebrow { font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .9; }
@@ -148,8 +161,33 @@
       };
       const urls = (paths.length && (await sign())) || {};
       let signedAt = Date.now();
-      const cover = paths.map(p => urls[p]).find(Boolean);
-      if (cover) $('hero').style.backgroundImage = 'url("' + cover.replace(/"/g, '%22') + '")';
+      // The cover chosen in the app (one photo or a collage), else the first photo.
+      const coverPaths = ((data.cover && data.cover.photos) || []).filter(p => urls[p]).slice(0, 5);
+      const bg = u => 'url("' + u.replace(/"/g, '%22') + '")';
+      if (coverPaths.length >= 2) {
+        // Grid cells per count: [column, row, columns spanned, rows spanned], on a cols x rows grid.
+        const GRIDS = {
+          2: [2, 1, [[1, 1, 1, 1], [2, 1, 1, 1]]],
+          3: [3, 2, [[1, 1, 2, 2], [3, 1, 1, 1], [3, 2, 1, 1]]],
+          4: [2, 2, [[1, 1, 1, 1], [2, 1, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]]],
+          5: [4, 2, [[1, 1, 2, 2], [3, 1, 1, 1], [4, 1, 1, 1], [3, 2, 1, 1], [4, 2, 1, 1]]],
+        };
+        const [cols, rows, cells] = GRIDS[coverPaths.length];
+        const box = el('div', { class: 'cover', 'aria-hidden': 'true' });
+        box.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+        box.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+        coverPaths.forEach((p, i) => {
+          const [c, r, cs, rs] = cells[i];
+          const tile = el('div', { 'data-path': p });
+          tile.style.gridArea = r + ' / ' + c + ' / span ' + rs + ' / span ' + cs;
+          tile.style.backgroundImage = bg(urls[p]);
+          box.append(tile);
+        });
+        $('hero').prepend(box);
+      } else {
+        const cover = coverPaths.length ? urls[coverPaths[0]] : paths.map(p => urls[p]).find(Boolean);
+        if (cover) $('hero').style.backgroundImage = bg(cover);
+      }
 
       if (!moments.length) return story.replaceChildren(el('p', { class: 'note', text: 'No moments yet. Check back soon.' }));
 
@@ -199,6 +237,7 @@
         Object.assign(urls, fresh);
         signedAt = Date.now();
         story.querySelectorAll('img[data-path]').forEach(img => { const u = urls[img.dataset.path]; if (u && img.src !== u) img.src = u; });
+        document.querySelectorAll('.cover div[data-path]').forEach(d => { const u = urls[d.dataset.path]; if (u) d.style.backgroundImage = bg(u); });
         if (!viewer.hidden && urls[all[at]]) big.src = urls[all[at]];
       };
       story.addEventListener('error', e => { if (e.target.tagName === 'IMG') refresh(); }, true);
