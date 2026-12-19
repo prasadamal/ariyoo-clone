@@ -29,6 +29,8 @@ name: Delete the run's account (Settings)
     commands:
       - eraseText: 20
       - inputText: "DELETE"
+# Close the keyboard first: a tap on a button behind it would type a letter instead (the "DELETES" failure).
+- hideKeyboard
 - tapOn: "Delete forever"
 - extendedWaitUntil:
     visible: "Account deleted|Account not deleted yet"
