@@ -216,7 +216,7 @@ expect "Live link still on after route stopped" "$(liveview "$LIVE_ID")" "active
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 flow live-stop-offline-stops-here 16-live-stop-offline.yaml
 waitnet
-expect "Live link not reported ended while offline" "$(liveview "$LIVE_ID")" "active lat=set"
+expect "Live link after the offline stop (still on, or already ended by the retry)" "$(liveview "$LIVE_ID")" "active lat=set|ended lat=null"
 flow live-stop-online 17-live-stop-online.yaml
 # The phone stops at once; the link page may say "ended" a little later when the server answers
 # a background retry (the network was just switched back on). Give it up to 2 minutes.
