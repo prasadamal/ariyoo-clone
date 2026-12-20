@@ -214,7 +214,7 @@ flow route-off-live-stays 15-route-off-live-stays.yaml
 expect "Location service still running for live only" "$(locsvc running)" running
 expect "Live link still on after route stopped" "$(liveview "$LIVE_ID")" "active lat=set"
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
-flow live-stop-offline-fails-visibly 16-live-stop-offline.yaml
+flow live-stop-offline-stops-here 16-live-stop-offline.yaml
 waitnet
 expect "Live link not reported ended while offline" "$(liveview "$LIVE_ID")" "active lat=set"
 flow live-stop-online 17-live-stop-online.yaml
