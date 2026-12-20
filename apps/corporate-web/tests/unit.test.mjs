@@ -50,9 +50,13 @@ test('one contact address everywhere, and no old or placeholder ones', () => {
   }
 });
 
+// The one script on the site's own pages: the not-found page hands TwoTickets screen addresses
+// (/twotickets/chat/<id>) to the app (open-link.js, from the TwoTickets web build).
+const NOT_FOUND_SCRIPT = '<script src="/twotickets/open-link.js" data-not-found></script>';
+
 test('nothing is loaded from other sites, and no scripts at all', () => {
   for (const p of pages) {
-    const h = read(p);
+    const h = p === '404.html' ? read(p).replace(NOT_FOUND_SCRIPT, '') : read(p);
     assert.doesNotMatch(h, /<script/i, p);
     for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
       assert.ok(ref.startsWith('https://ariyoo.app/'), `${p}: outside link in src/href ${ref}`);
@@ -91,6 +95,12 @@ test('the TwoTickets policies are on ariyoo.app and the site notice links to the
   const notice = read('legal/index.html');
   assert.ok(notice.includes('href="/legal/twotickets/privacy/"') && notice.includes('href="/legal/twotickets/terms/"'));
   assert.doesNotMatch(notice, /onrender\.com/);
+});
+
+test('the not-found page hands TwoTickets screen addresses to the app', () => {
+  assert.ok(read('404.html').includes(NOT_FOUND_SCRIPT));
+  assert.match(read('twotickets/open-link.js'), /data-not-found[\s\S]*\?go=/);
+  assert.ok(read('twotickets/index.html').includes('<script src="/twotickets/open-link.js" defer></script>'));
 });
 
 test('old addresses forward to the new pages', () => {
