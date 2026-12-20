@@ -218,6 +218,9 @@ flow live-stop-offline-fails-visibly 16-live-stop-offline.yaml
 waitnet
 expect "Live link not reported ended while offline" "$(liveview "$LIVE_ID")" "active lat=set"
 flow live-stop-online 17-live-stop-online.yaml
+# The phone stops at once; the link page may say "ended" a little later when the server answers
+# a background retry (the network was just switched back on). Give it up to 2 minutes.
+for i in $(seq 1 24); do liveview "$LIVE_ID" | grep -q "ended lat=null" && break; sleep 5; done
 expect "Ended live link hides the position" "$(liveview "$LIVE_ID")" "ended lat=null"
 sleep 3
 expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
