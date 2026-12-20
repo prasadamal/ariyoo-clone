@@ -1,5 +1,7 @@
 import { createJournalGate } from './journalGate';
-import { revokeLiveShare, acknowledgeLivePush } from './liveShareLifecycle';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
+import { revokeLiveShare, acknowledgeLivePush, retryPendingEnd, stopLiveHere } from './liveShareLifecycle';
 import { getLiveShareBaseUrl } from '../config';
 import { getLiveShareState, setLiveShareState, type LiveShareState } from './locationState';
 import { supabase } from './supabase';
@@ -82,21 +84,88 @@ async function pushLiveLocationLocked(loc: { latitude: number; longitude: number
   if (!error && data) await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
 }
 
+/** Marks the link ended on the server, so it shows "sharing ended" instead of a position. */
+async function expireOnServer(id: string) {
+  if (!supabase) throw new Error('Reconnect to Wayfare to end this live link.');
+  const limit = timeLimit();
+  const { data, error } = await supabase.from('live_shares')
+    .update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle()
+    .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
+  limit.done();
+  if (error || !data) throw new Error('Could not confirm that sharing ended. Reconnect with the account that created this link and retry.');
+}
+
 /** Ends sharing now: the link shows "sharing ended" instead of a position. */
 async function endLiveShareLocked() {
-  await revokeLiveShare({
-    read: getLiveShareState,
-    write: setLiveShareState,
-    expire: async id => {
-      if (!supabase) throw new Error('Reconnect to Wayfare to end this live link.');
-      const limit = timeLimit();
-      const { data, error } = await supabase.from('live_shares')
-        .update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle()
-        .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
-      limit.done();
-      if (error || !data) throw new Error('Could not confirm that sharing ended. Reconnect with the account that created this link and retry.');
-    },
-  });
+  await revokeLiveShare({ read: getLiveShareState, write: setLiveShareState, expire: expireOnServer });
+}
+
+// A link stopped on this phone that the server hasn't confirmed as ended yet.
+const PENDING_END_KEY = 'wayfare_live_end_pending_v1';
+const RETRY_EVERY_MS = 15_000;
+const RETRY_FOR_MS = 30 * 60_000;
+const STOP_WAIT_MS = 6_000;
+const readPending = () => AsyncStorage.getItem(PENDING_END_KEY).catch(() => null);
+const markPending = (id: string) => AsyncStorage.setItem(PENDING_END_KEY, id);
+const clearPending = async (id: string) => {
+  if ((await readPending()) === id) await AsyncStorage.removeItem(PENDING_END_KEY).catch(() => undefined);
+};
+
+let retryTimer: ReturnType<typeof setInterval> | null = null;
+let retryUntil = 0;
+let watchingAppState = false;
+
+/** Retries ending a stopped link on the server: now, every 15 s for 30 min, and whenever the app comes back. */
+export function keepEndingStoppedLink() {
+  const tryOnce = () =>
+    withLiveShareLock(() => retryPendingEnd({ readPending, clearPending, expire: expireOnServer })).then(
+      done => {
+        if (done && retryTimer) {
+          clearInterval(retryTimer);
+          retryTimer = null;
+        }
+      },
+      () => undefined
+    );
+  if (!watchingAppState) {
+    watchingAppState = true;
+    AppState.addEventListener('change', s => {
+      if (s === 'active') {
+        void readPending().then(id => id && keepEndingStoppedLink());
+      }
+    });
+  }
+  retryUntil = Date.now() + RETRY_FOR_MS;
+  if (!retryTimer) {
+    retryTimer = setInterval(() => {
+      if (Date.now() > retryUntil && retryTimer) {
+        clearInterval(retryTimer);
+        retryTimer = null;
+        return;
+      }
+      void tryOnce();
+    }, RETRY_EVERY_MS);
+  }
+  void tryOnce();
+}
+
+/**
+ * "Stop sharing": stops on this phone at once (no new position is sent), then tells the server.
+ * 'pending' means the link will show "ended" once the server is reached; retries run by themselves.
+ */
+export async function stopLiveShareHere(stopLocal: () => Promise<void>): Promise<'ended' | 'pending' | 'none'> {
+  // Wait at most a few seconds for the server: the phone has already stopped; a slow answer that
+  // arrives later still clears the "still to end" note, and the retries cover a lost one.
+  const expireSoon = (id: string) =>
+    Promise.race([
+      expireOnServer(id).then(() => clearPending(id)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), STOP_WAIT_MS)),
+    ]);
+  const result = await withLiveShareLock(() =>
+    stopLiveHere({ read: getLiveShareState, write: setLiveShareState, markPending, clearPending, stopLocal, expire: expireSoon })
+  );
+  if (result === 'pending') keepEndingStoppedLink();
+  return result;
 }
 
 export type LiveShareView = {

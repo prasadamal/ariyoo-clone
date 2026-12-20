@@ -151,9 +151,13 @@ export default function SafetyScreen() {
     setBusy('live');
     try {
       if (live) {
-        await stopLiveSharing();
+        const result = await stopLiveSharing();
         setLive(null);
-        toast('Live location stopped');
+        toast(
+          result === 'pending'
+            ? 'Live location stopped on this phone. The link will show "sharing ended" once you are back online.'
+            : 'Live location stopped'
+        );
       } else {
         const state = await startLiveSharing(liveHours, tripTitle);
         setLive(state);

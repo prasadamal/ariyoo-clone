@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { uuid } from './id';
-import { createLiveShare, endLiveShare, pushLiveLocation } from './liveShare';
+import { createLiveShare, endLiveShare, keepEndingStoppedLink, pushLiveLocation, stopLiveShareHere } from './liveShare';
 import { refreshJourneyActivity, syncJourneyActivity } from './journeyActivity';
 import { getTrip, insertTrackPoint } from './localDb';
 import {
@@ -157,9 +157,9 @@ async function startLiveSharingLocked(hours: number, label: string | null) {
   return state;
 }
 
+/** Stops at once on this phone; 'pending' = the link shows "ended" once the server is reached. */
 async function stopLiveSharingLocked() {
-  await endLiveShare();
-  await refreshLocationUpdatesLocked();
+  return stopLiveShareHere(refreshLocationUpdatesLocked);
 }
 
 export { getLiveShareState, getTrackingMode, setTrackingMode };
@@ -192,8 +192,12 @@ export const stopAllLocationUpdates = () => withLocationLock(() => stopAllLocati
 }));
 
 /** On app start: restart the phone's location service if route recording or a live link was on. */
-export const resumeLocationUpdates = () => withLocationLock(() => resumeLocationOnLaunch({
+export const resumeLocationUpdates = () => {
+  // A link stopped here whose end the server hadn't confirmed: keep trying.
+  keepEndingStoppedLink();
+  return withLocationLock(() => resumeLocationOnLaunch({
   intent: async () => ({ tripId: await getActiveTripId(), live: !!(await getLiveShareState()) }),
   refresh: refreshLocationUpdatesLocked,
   clearTrip: () => setActiveTripId(null),
 }));
+};

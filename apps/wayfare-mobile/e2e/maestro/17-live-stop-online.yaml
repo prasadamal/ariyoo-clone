@@ -1,15 +1,22 @@
 appId: app.ariyoo.wayfare
-name: Stop live location online
+name: Live location stays stopped once back online
 ---
+# Sharing was stopped offline in the step before; back online, the app tells the server by itself
+# (device-checks.sh then waits for the link to show "ended"). If it is still on for any reason,
+# stop it here.
 # No restart: that would stop the location service this check is about.
 - launchApp:
     stopApp: false
 - openLink: "wayfare://safety"
 - scrollUntilVisible:
-    element: "Stop sharing"
+    element: "Share live for.*|Stop sharing"
     direction: DOWN
     timeout: 20000
-- tapOn: "Stop sharing"
+- runFlow:
+    when:
+      visible: "Stop sharing"
+    commands:
+      - tapOn: "Stop sharing"
 - extendedWaitUntil:
     visible: "Share live for.*"
     timeout: 45000

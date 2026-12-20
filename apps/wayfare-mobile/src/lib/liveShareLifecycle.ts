@@ -18,3 +18,48 @@ export async function acknowledgeLivePush<T extends { id: string; lastPushAt?: s
   const current = await deps.read();
   if (current?.id === id) await deps.write({ ...current, lastPushAt: at });
 }
+
+/**
+ * "Stop sharing" stops on this phone first, whatever the network does: the link is forgotten here
+ * and remembered as "still to end on the server", the phone's location service is updated (so no
+ * new position is ever sent), then the server is told. If that fails (weak or just-returned signal),
+ * the app keeps retrying in the background until the link shows "sharing ended".
+ */
+export async function stopLiveHere<T extends { id: string }>(deps: {
+  read: () => Promise<T | null>;
+  write: (state: T | null) => Promise<void>;
+  markPending: (id: string) => Promise<void>;
+  clearPending: (id: string) => Promise<void>;
+  stopLocal: () => Promise<void>;
+  expire: (id: string) => Promise<void>;
+}): Promise<'ended' | 'pending' | 'none'> {
+  const state = await deps.read();
+  if (!state) return 'none';
+  await deps.markPending(state.id);
+  await deps.write(null);
+  await deps.stopLocal();
+  try {
+    await deps.expire(state.id);
+  } catch {
+    return 'pending';
+  }
+  await deps.clearPending(state.id);
+  return 'ended';
+}
+
+/** One retry of a link still to end on the server; true when nothing is left to end. */
+export async function retryPendingEnd(deps: {
+  readPending: () => Promise<string | null>;
+  clearPending: (id: string) => Promise<void>;
+  expire: (id: string) => Promise<void>;
+}): Promise<boolean> {
+  const id = await deps.readPending();
+  if (!id) return true;
+  try {
+    await deps.expire(id);
+  } catch {
+    return false;
+  }
+  await deps.clearPending(id);
+  return true;
+}
