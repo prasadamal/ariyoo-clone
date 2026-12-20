@@ -28,7 +28,7 @@ matching) are switched off in this release, so they are not declared.
 | App activity → App interactions | Yes | Optional (asked once; nothing sent until the user says yes; switch in Settings) | Analytics | Anonymous usage counts ("app opened", "moment added"), not linked to the account |
 | App info and performance → Crash logs, Diagnostics | Yes | **Required** | Analytics, App functionality | Wayfare's own crash reports with personal details removed: only after the user says yes (same question and switch as usage counts). Required because of Expo's update service: if a downloaded fix fails to start, the next update check sends that fix's ID and its error message (Expo deletes the message after 3 days) |
 | Device or other IDs | Yes | **Required** | App functionality, Analytics | Random install ID that every update check sends to Expo's update service (always); push token (if notifications are on); a separate random install ID for usage counts (only after the user says yes) |
-| Financial info | No | | | Expenses are notes the user types, not payment data; UPI payments happen in the user's own UPI app |
+| Financial info | No | | | Expenses are notes the user types, not payment data. Wayfare has no payments or UPI. |
 | Contacts, Messages, Calendar, Web history, Health | No | | | "Add to calendar" hands the journey to the calendar app; Wayfare has no calendar access |
 
 For every row: **collected, not shared; processed ephemerally: No; data is encrypted in transit: Yes.**
@@ -72,8 +72,7 @@ and crash reports are still asked for first; say so in the row's description if 
 - News app: No. Government app: No.
 - **Financial features declaration:** answer "My app doesn't provide any financial features".
   Wayfare never moves money, holds balances, or reads bank or card data. Expenses are notes the
-  user types. (Settle up with UPI hand-off is built but switched off with crew in this version;
-  if it comes back, it only opens the user's own UPI app through a standard `upi://pay` link.)
+  user types. (Settle up only records "Paid"; Wayfare has no UPI or payment links.)
 - **Health apps declaration:** the Safety screen shows fixed, general altitude-sickness
   guidance, marked "General guidance, not medical advice". No health data is collected, nothing
   is measured, and nothing is personalised. Answer that the app has no health features; if the

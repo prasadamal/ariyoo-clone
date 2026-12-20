@@ -349,6 +349,9 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const hasDraft = Boolean(text.trim() || photos.length || money || voices.length || typedPlace || recording);
   useEffect(() => {
+    // An emptied box starts a new moment. Without this, a Save that failed earlier left its ids
+    // behind, and the next moment written here replaced that half-saved one (and took its photos).
+    if (!hasDraft) saveAttempt.current = null;
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
   useEffect(() => () => onDraftChange?.(false), [onDraftChange]);

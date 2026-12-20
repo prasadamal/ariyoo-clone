@@ -91,5 +91,5 @@ https://ariyoo.app/wayfare/delete-account/
 See `DATA_SAFETY_AND_PRIVACY.md`.
 
 ## Screenshots (phone, at least 2, 1080 × 1920 or larger)
-Journeys home · a journey's Journal with photos · Plan / Pack · Budget · Route · Safety.
+Journeys home · a journey's Journal with photos · Plan / Notes · Budget · Route · Safety.
 Ready-made 1080 × 1920 shots are in `store/screenshots/`. Use the demo account. Don't show other people's real names or numbers.

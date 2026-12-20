@@ -3,7 +3,8 @@ import { requireOptionalNativeModule } from 'expo';
 /** What the native "Continue with Google" sheet answered (android/…/GoogleCredentialModule.kt). */
 export type NativeGoogleResult =
   | { status: 'signed-in'; idToken: string; rawNonce: string }
-  | { status: 'cancelled' }
+  /** message: Google's reason; some setup problems arrive as a cancel (googleNativeRules.ts). */
+  | { status: 'cancelled'; message?: string }
   | { status: 'failed'; code: string; message: string };
 
 type GoogleCredentialModule = { signIn(webClientId: string): Promise<NativeGoogleResult> };

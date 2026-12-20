@@ -26,7 +26,7 @@ the Cloud backup switch in Settings) and confirm to back up.
 1. **Journal:** Journeys → + → name a journey (for example "Test trip") → Create. In its Journal:
    write a moment, add a photo
    (system photo picker), record a voice note. Swipe the moments sideways to change day.
-2. **Plan / Pack / Budget:** the tabs beside Journal. All work offline.
+2. **Plan / Notes / Budget:** the tabs beside Journal (the packing list is inside Notes). All work offline.
 3. **Route recording (foreground service, location):** Route tab → Start recording → allow
    location *While using the app* (the only location access Wayfare asks for). A notification
    shows while recording, with the screen off too. Tap Stop recording to end.

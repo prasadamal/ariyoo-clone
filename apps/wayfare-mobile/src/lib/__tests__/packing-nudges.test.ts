@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nudgeContent, nudgePlan, tripForecast, weatherTip } from '../packingNudges';
+import { nudgeContent, nudgePlan, packPhrase, packTipQuestion, tripForecast, weatherTip } from '../packingNudges';
 
 const day = (date: string, o: Partial<{ code: number; maxC: number; minC: number; precipChance: number }> = {}) => ({
   date, code: o.code ?? 1, maxC: o.maxC ?? 26, minC: o.minC ?? 16, precipChance: o.precipChance ?? 0, sunrise: null, sunset: null,
@@ -38,4 +38,15 @@ test('forecast is trimmed to the trip days', () => {
   const f = [day('2026-12-14'), day('2026-12-16'), day('2026-12-15'), day('2026-12-23')];
   assert.deepEqual(tripForecast(f, '2026-12-15', '2026-12-22').map(d => d.date), ['2026-12-15', '2026-12-16']);
   assert.deepEqual(tripForecast(f, '2026-12-15', null).map(d => d.date), ['2026-12-15']);
+});
+
+test('the tip reads right for every item: a rain jacket, warm gloves, a warm layer, sunscreen', () => {
+  assert.equal(packTipQuestion('Rain jacket'), 'Pack a rain jacket?');
+  assert.equal(packTipQuestion('Warm gloves'), 'Pack warm gloves?');
+  assert.equal(packTipQuestion('Warm layer'), 'Pack a warm layer?');
+  assert.equal(packTipQuestion('Sunscreen'), 'Pack sunscreen?');
+  assert.equal(packPhrase('Umbrella'), 'umbrella', 'an unknown item keeps its own words');
+  const snow = weatherTip([day('2026-12-15', { code: 73 })]);
+  assert.ok(snow);
+  assert.equal(nudgeContent('evening-before', 'Spiti', 2, snow).body, '2 things left to pack. Snow is forecast on Day 1: pack warm gloves.');
 });

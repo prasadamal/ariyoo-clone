@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, SegmentedButtons, Text } from 'react-native-paper';
 import { PRIVACY_URL, TERMS_URL } from '../../config';
 import { useAuth } from '../../context/AuthContext';
 import { appleSignInSupported, signInWithApple } from '../../lib/appleSignIn';
-import { signInWithGoogle } from '../../lib/googleSignIn';
+import { signInWithGoogle, signInWithGoogleInBrowser } from '../../lib/googleSignIn';
 import { useGuestBackupNotice } from '../../lib/guestJournal';
 import { capitalizeWords, suggestUsername } from '../../lib/names';
 import { normalizeUsername, usernameAvailable } from '../../social/profiles';
@@ -46,6 +46,9 @@ export function AuthScreen({ initial }: { initial: Mode }) {
   const useEmail = emailParam === '1';
   const [mode, setMode] = useState<Mode>(initial);
   const [googleBusy, setGoogleBusy] = useState(false);
+  // Android: after Google's account sheet closes without signing in, offer Google in the browser.
+  // Some older phones answer "cancelled" even after an account is picked, with nothing on screen.
+  const [offerBrowser, setOfferBrowser] = useState(false);
   // iPhone: "Continue with Apple" sits above Google (App Store guideline 4.8). One sign-in at a time.
   const [appleShown, setAppleShown] = useState(false);
   const [appleBusy, setAppleBusy] = useState(false);
@@ -106,15 +109,17 @@ export function AuthScreen({ initial }: { initial: Mode }) {
     };
   }, []);
 
-  const google = async () => {
+  const google = async (inBrowser = false) => {
     if (signingIn.current) return;
     signingIn.current = true;
     setGoogleBusy(true);
     setError('');
     try {
-      await signInWithGoogle();
+      const result = inBrowser ? await signInWithGoogleInBrowser() : await signInWithGoogle();
+      if (result === 'cancelled' && Platform.OS === 'android') setOfferBrowser(true);
     } catch (e: unknown) {
       setError(userMessage(e, 'Google sign-in did not finish. Try again.'));
+      if (Platform.OS === 'android') setOfferBrowser(true);
     } finally {
       signingIn.current = false;
       setGoogleBusy(false);
@@ -344,7 +349,12 @@ export function AuthScreen({ initial }: { initial: Mode }) {
       <View style={{ gap: 12, marginTop: useEmail ? 32 : 8 }}>
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
         {appleShown ? <AppleButton onPress={apple} busy={appleBusy} /> : null}
-        <GoogleButton onPress={google} busy={googleBusy} />
+        <GoogleButton onPress={() => google()} busy={googleBusy} />
+        {offerBrowser ? (
+          <Button compact icon="open-in-new" onPress={() => google(true)} disabled={googleBusy} style={{ alignSelf: 'center' }}>
+            Sign in with Google in the browser
+          </Button>
+        ) : null}
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
           {appleShown ? 'New or returning, use the same button each time.' : "New or returning, it's the same button."} By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
         </Text>

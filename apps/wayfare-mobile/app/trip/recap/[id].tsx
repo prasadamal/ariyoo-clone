@@ -1,3 +1,5 @@
+import { maybeAskForReview } from '../../../src/lib/askForReview';
+import { JourneyGone } from '../../../src/ui/JourneyGone';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,7 +22,9 @@ import { dayCount, formatDateRange, formatKm } from '../../../src/lib/format';
 import { getTrip, type LocalTrip } from '../../../src/lib/localDb';
 import { recapCaption, recapFacts } from '../../../src/lib/recapRules';
 import { track } from '../../../src/lib/telemetry';
-import { tripCoverUri } from '../../../src/lib/tripCover';
+import { tripCoverPictures } from '../../../src/lib/tripCover';
+import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
+import { CoverCollage } from '../../../src/ui/CoverCollage';
 import { computeTripStats, type TripStats } from '../../../src/lib/tripStats';
 import { useAppTheme } from '../../../src/theme';
 import { Confetti } from '../../../src/ui/Confetti';
@@ -43,27 +47,41 @@ export default function TripRecapScreen() {
   const frame = useRef<View>(null);
   const [trip, setTrip] = useState<LocalTrip | null>(null);
   const [stats, setStats] = useState<TripStats | null>(null);
-  const [cover, setCover] = useState<string | null>(null);
+  // The cover: one photo, or a collage (2 to 5 pictures).
+  const [cover, setCover] = useState<string[]>([]);
   const [sharing, setSharing] = useState(false);
   const [linking, setLinking] = useState(false);
   // Whether the trip link goes with the picture. On by default once the journey has a link.
   const [withLink, setWithLink] = useState(false);
   const [burst, setBurst] = useState(0);
+  // Set when the journey isn't on this phone ('missing') or couldn't be read ('failed').
+  const [gone, setGone] = useState<'missing' | 'failed' | null>(null);
   const { user, offlineMode } = useAuth();
   const { ensureBackup } = useCloudBackup();
   const toast = useToast();
+  // The wide card chats show for the trip link.
+  const { maker, makeCard } = useStoryCardMaker();
+  const [sendingLink, setSendingLink] = useState(false);
 
   useEffect(() => {
     (async () => {
       const t = await getTrip(id);
-      if (!t) return;
+      if (!t) return setGone('missing');
       setTrip(t);
       setWithLink(t.visibility === 'link' && Boolean(t.share_id));
       setStats(await computeTripStats(t.id, t));
       if (celebrate === '1') setBurst(1);
-      setCover(await tripCoverUri(t).catch(() => null));
-    })().catch(() => undefined);
+      setCover((await tripCoverPictures(t, 'share').catch(() => null))?.uris ?? []);
+    })().catch(() => setGone('failed'));
   }, [id, celebrate]);
+
+  // After the celebration of a journey just completed, Play's own rating card (once per install).
+  const loaded = Boolean(trip);
+  useEffect(() => {
+    if (celebrate !== '1' || !loaded) return;
+    const timer = setTimeout(() => void maybeAskForReview(), 4000);
+    return () => clearTimeout(timer);
+  }, [celebrate, loaded]);
 
   const linkUrl = trip && trip.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;
 
@@ -129,6 +147,25 @@ export default function TripRecapScreen() {
     }
   };
 
+  /**
+   * The link alone, so chats show it as a wide card (a picture sent with it hides the card).
+   * The card is made first, so the first chat already gets it.
+   */
+  const sendLink = async () => {
+    if (!trip || !linkUrl) return;
+    setSendingLink(true);
+    try {
+      await makeCard(trip);
+      await Share.share({ message: `${trip.title} on Wayfare: the full journey, day by day.\n${linkUrl}`, title: trip.title });
+      void track('recap_shared');
+    } catch {
+      // Closing the share sheet is fine.
+    } finally {
+      setSendingLink(false);
+    }
+  };
+
+  if (gone) return <JourneyGone failed={gone === 'failed'} />;
   if (!trip || !stats) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.primary} />;
   // Only the owner can make the link; it asks to sign in or back up first (the page reads the cloud copy).
   const canLink = !offlineMode && Boolean(user) && tripRole(trip) === 'owner' && !isEverydayTrip(trip);
@@ -141,7 +178,7 @@ export default function TripRecapScreen() {
   // The preview is drawn at screen size; everything inside scales with its width.
   const W = Math.min(screenWidth - 96, 320);
   const s = W / 360;
-  const picture = cover ? { uri: cover } : coverArtFor(trip.trip_type, trip.id);
+  const picture = cover[0] ? { uri: cover[0] } : coverArtFor(trip.trip_type, trip.id);
   const place = [trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ');
 
   return (
@@ -152,7 +189,7 @@ export default function TripRecapScreen() {
             (the outer view); the captured picture itself is square-cornered. */}
         <View style={{ width: W, height: (W * 16) / 9, borderRadius: 22 * s, overflow: 'hidden' }}>
           <View ref={frame} collapsable={false} style={{ width: W, height: (W * 16) / 9, backgroundColor: '#1b1218' }}>
-            <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />
+            {cover.length >= 2 ? <CoverCollage uris={cover} gap={3 * s} vertical /> : <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />}
             {/* Dark fades top and bottom keep the white words readable on any photo. */}
             <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130 * s }} />
             <LinearGradient
@@ -199,14 +236,29 @@ export default function TripRecapScreen() {
             {linking ? <ActivityIndicator color={colors.primary} /> : <Switch value={withLink} onValueChange={v => void toggleLink(v)} accessibilityLabel="Add a link to the full journey" />}
           </View>
         ) : null}
-        <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
-          Share
-        </Button>
+        {withLink && linkUrl ? (
+          <>
+            <Button mode="contained" icon="link-variant" onPress={() => void sendLink()} loading={sendingLink} disabled={sendingLink || sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+              Send link
+            </Button>
+            <Button mode="outlined" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking || sendingLink} style={{ marginTop: 8, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+              Share story picture
+            </Button>
+            <Text style={{ color: colors.muted, fontSize: 13, marginTop: 8, textAlign: 'center' }}>
+              Send link shows a wide card with your cover in chats. The story picture is for WhatsApp Status and Instagram stories.
+            </Text>
+          </>
+        ) : (
+          <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+            Share
+          </Button>
+        )}
         <Button onPress={() => router.back()} style={{ marginTop: 6 }}>
           Done
         </Button>
       </ScrollView>
       <Confetti burst={burst} />
+      {maker}
     </View>
   );
 }

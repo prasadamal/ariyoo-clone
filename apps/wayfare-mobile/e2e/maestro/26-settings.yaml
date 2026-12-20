@@ -14,9 +14,9 @@ name: Settings - open it, switch to dark and back
 - tapOn: "Dark"
 - takeScreenshot: 26-settings-dark
 - tapOn: "Light"
-- tapOn: "Auto"
+- tapOn: "Phone"
 - scrollUntilVisible:
-    element: "Save photos I take to my gallery"
+    element: "Save photos to gallery"
     direction: DOWN
     timeout: 20000
 - takeScreenshot: 26-settings-gallery

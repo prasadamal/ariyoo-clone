@@ -20,6 +20,8 @@ type Props = {
   /** Packed so far and in all, for the packing list card. */
   packed: number;
   packTotal: number;
+  /** Start on the packing list (a packing reminder was tapped). */
+  openPacking?: boolean;
 };
 
 /**
@@ -27,12 +29,12 @@ type Props = {
  * the journey's notes, such as a Wi-Fi password, the hotel's address or check-in details. Tap a note
  * to copy it. Notes live in the journey's own notes text (src/lib/tripNotes.ts).
  */
-export function NotesTab({ trip, onChanged, packed, packTotal }: Props) {
+export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = false }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const canEdit = canEditTrip(trip);
   const notes = parseNotes(trip.notes);
-  const [packing, setPacking] = useState(false);
+  const [packing, setPacking] = useState(openPacking);
   // The note being added (original null) or changed (the note as it was read); the sheet is open while set.
   const [sheet, setSheet] = useState<{ original: TripNote | null } | null>(null);
   const [title, setTitle] = useState('');
