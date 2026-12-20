@@ -10,6 +10,17 @@ name: Stop live location online
     direction: DOWN
     timeout: 20000
 - tapOn: "Stop sharing"
+# The network was switched back on just before this: the first try can still fail ("Could not
+# update live location", sharing stays on). Try once more, as a person would.
+- extendedWaitUntil:
+    visible: "Share live for.*"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      visible: "Stop sharing"
+    commands:
+      - tapOn: "Stop sharing"
 - extendedWaitUntil:
     visible: "Share live for.*"
     timeout: 45000
