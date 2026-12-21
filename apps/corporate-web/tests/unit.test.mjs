@@ -38,7 +38,8 @@ test('every page has a title, description, canonical address, one h1, the header
     assert.equal((h.match(/<h1[\s>]/g) || []).length, 1, `${p}: one h1`);
     assert.match(h, /<header class="site-header">/, p);
     assert.match(h, /<footer class="site-footer">/, p);
-    if (p !== '404.html') assert.ok(h.includes(`<link rel="canonical" href="https://ariyoo.app${urlOf(p)}">`), `${p}: canonical`);
+    if (p === '404.html') assert.doesNotMatch(h, /rel="canonical"/, '404: no canonical address');
+    else assert.ok(h.includes(`<link rel="canonical" href="https://ariyoo.app${urlOf(p)}">`), `${p}: canonical`);
   }
 });
 

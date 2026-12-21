@@ -8,7 +8,7 @@ from `main`), with the domain on Cloudflare.
 
 | Address | File | What it is |
 | --- | --- | --- |
-| `/` | `index.html` | Ariyoo: Wayfare (closed test on Google Play), TwoTickets (early 2027), Ariyoo (2027), about us |
+| `/` | `index.html` | Ariyoo: Wayfare (closed test on Google Play), TwoTickets (closed test on Google Play), Ariyoo (2027), about us |
 | `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
 | `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |

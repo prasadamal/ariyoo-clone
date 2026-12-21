@@ -81,12 +81,13 @@
         badge.className = d.active ? 'live' : 'ended';
         badge.textContent = d.active ? '● Live' : 'Sharing ended';
         status.append(badge, document.createTextNode(' · updated ' + ago(d.updated_at)));
-        if (d.latitude == null || d.longitude == null) { clearPosition(); return; }
+        const lat = Number(d.latitude), lng = Number(d.longitude);
+        if (d.latitude == null || d.longitude == null || !Number.isFinite(lat) || !Number.isFinite(lng)) { clearPosition(); return; }
         document.getElementById('gmaps').hidden = false;
         // The maps link must work even if the map library fails to load.
-        document.getElementById('gmaps').href = 'https://maps.google.com/?q=' + d.latitude.toFixed(5) + ',' + d.longitude.toFixed(5);
+        document.getElementById('gmaps').href = 'https://maps.google.com/?q=' + lat.toFixed(5) + ',' + lng.toFixed(5);
         if (!window.L) return;
-        const pos = [d.latitude, d.longitude];
+        const pos = [lat, lng];
         if (!map) {
           map = L.map('map').setView(pos, 14);
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
