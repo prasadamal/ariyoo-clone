@@ -1610,7 +1610,7 @@
           "text": "const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), 8000));"
         },
         {
-          "line": 158,
+          "line": 162,
           "text": "const state = await startLiveSharing(liveHours, tripTitle);"
         }
       ]
@@ -3870,31 +3870,39 @@
       "path": "apps/wayfare-mobile/src/lib/liveShare.ts",
       "evidence": [
         {
-          "line": 17,
+          "line": 19,
           "text": "const timer = setTimeout(() => controller.abort(), REQUEST_LIMIT_MS);"
         },
         {
-          "line": 52,
+          "line": 54,
           "text": "expires_at: expiresAt,"
         },
         {
-          "line": 60,
+          "line": 62,
           "text": "const state: LiveShareState = {"
         },
         {
-          "line": 72,
+          "line": 74,
           "text": "const state = await getLiveShareState();"
         },
         {
-          "line": 94,
+          "line": 92,
           "text": ".update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle()"
         },
         {
-          "line": 109,
+          "line": 140,
+          "text": "retryTimer = setInterval(() => {"
+        },
+        {
+          "line": 162,
+          "text": "new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), STOP_WAIT_MS)),"
+        },
+        {
+          "line": 178,
           "text": "expires_at: string;"
         },
         {
-          "line": 110,
+          "line": 179,
           "text": "active: boolean;"
         }
       ]
@@ -3913,6 +3921,14 @@
         {
           "line": 16,
           "text": "write: (state: T) => Promise<void>;"
+        },
+        {
+          "line": 30,
+          "text": "write: (state: T | null) => Promise<void>;"
+        },
+        {
+          "line": 36,
+          "text": "const state = await deps.read();"
         }
       ]
     },

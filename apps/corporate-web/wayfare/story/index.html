@@ -21,7 +21,7 @@
   <!-- Only this site, Supabase and Google Fonts: no other scripts, images or connections. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <style>
-    :root { --ink: #1c1917; --muted: #71717a; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --soft: #f6effb; }
+    :root { --ink: #1c1917; --muted: #52525b; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --soft: #f6effb; }
     @media (prefers-color-scheme: dark) { :root { --ink: #f3eef8; --muted: #a89fb5; --bg: #110d16; --card: #1b1622; --line: #33124a; --accent: #c77dff; --soft: #241a2e; } }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); line-height: 1.55; }
@@ -81,8 +81,9 @@
     <div class="cta">
       <strong>Journaled on Wayfare</strong>
       <small>A travel journal for moments, photos and voice notes, even offline.</small>
-      <!-- The Play listing opens for everyone once Wayfare is live in production (launch). -->
-      <a href="https://play.google.com/store/apps/details?id=app.ariyoo.wayfare" rel="noopener">Get Wayfare on Google Play</a>
+      <!-- Wayfare is in a closed test, so the Play listing is not open to everyone yet. At launch, link
+           https://play.google.com/store/apps/details?id=app.ariyoo.wayfare here instead. -->
+      <a href="/wayfare/">See Wayfare and how to join the test</a>
     </div>
     <p class="report">
       Something here shouldn’t be public, or is about you without your consent?
