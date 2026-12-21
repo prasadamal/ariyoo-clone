@@ -1,7 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
-import { setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
+import { crashReportsEnabled, setCrashReportsEnabled, setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
 import { Children, useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Pressable, View } from 'react-native';
@@ -23,7 +23,7 @@ import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner } from '../src/lib/sync';
-import { deleteMyAccount, updateMyProfile } from '../src/social/profiles';
+import { clearDeletedAccountSession, deleteMyAccount, updateMyProfile } from '../src/social/profiles';
 import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
@@ -124,8 +124,10 @@ export default function SettingsScreen() {
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
-  const [telemetryOn, setTelemetryOn] = useState(true);
+  const [telemetryOn, setTelemetryOn] = useState(false);
+  const [crashOn, setCrashOn] = useState(true);
   useEffect(() => {
+    crashReportsEnabled().then(setCrashOn).catch(() => undefined);
     getDiaryReminder().then(setReminder).catch(() => undefined);
     telemetryEnabled().then(setTelemetryOn).catch(() => undefined);
   }, []);
@@ -319,9 +321,11 @@ export default function SettingsScreen() {
     };
     try {
       await cleanUp();
-      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } finally {
       setDeleting(false);
+      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in. It comes after the
+      // phone cleanup so this screen isn't taken away halfway through it.
+      await clearDeletedAccountSession();
     }
   };
 
@@ -468,8 +472,8 @@ export default function SettingsScreen() {
         ) : null}
         <ToggleRow
           icon="chart-box-outline"
-          title="Usage and crash reports"
-          body="Counts and error reports for this install, never your words, photos or places."
+          title="Usage counts"
+          body="Counts like “a moment was added” for this install, never your words, photos or places."
           value={telemetryOn}
           onChange={async on => {
             setTelemetryOn(on);
@@ -477,6 +481,21 @@ export default function SettingsScreen() {
               await setTelemetryEnabled(on);
             } catch (e) {
               setTelemetryOn(!on);
+              toast(userMessage(e, 'Could not save'));
+            }
+          }}
+        />
+        <ToggleRow
+          icon="bug-outline"
+          title="Crash reports"
+          body="Error messages with personal details removed, so we can fix what breaks."
+          value={crashOn}
+          onChange={async on => {
+            setCrashOn(on);
+            try {
+              await setCrashReportsEnabled(on);
+            } catch (e) {
+              setCrashOn(!on);
               toast(userMessage(e, 'Could not save'));
             }
           }}

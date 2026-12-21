@@ -148,6 +148,8 @@ function OwnerConflictDialog() {
 function UsageTracker() {
   useEffect(() => {
     void track('app_open');
+    // Reports saved before the app last closed (a crash, or no signal) go out now.
+    void flushTelemetry();
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') {
         void track('app_open');

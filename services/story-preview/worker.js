@@ -58,7 +58,9 @@ async function storyMeta(share, ctx) {
   if (!res.ok) return null;
   const meta = await res.json();
   // A few minutes, so a new cover or a stopped link shows soon; chats keep their own copy anyway.
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } })));
+  // A link with no story yet (still uploading when the chat looks) is kept only briefly.
+  const maxAge = meta ? 300 : 30;
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + maxAge } })));
   return meta;
 }
 

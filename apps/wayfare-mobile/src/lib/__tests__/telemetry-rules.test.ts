@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { consentFromStored, enqueue, isRateLimited, MAX_QUEUE, scrubDetail, shouldCount, type QueuedEvent } from '../telemetryRules';
+import { consentFromStored, crashReportsOn, enqueue, sendable, isRateLimited, MAX_QUEUE, scrubDetail, shouldCount, type QueuedEvent } from '../telemetryRules';
 
 test('error text leaves no personal details', () => {
   const s = scrubDetail('Failed for amal@example.com at file:///data/user/0/x/photo.jpg id 9876543210 https://x.co/a?token=abc eyJhbGc.eyJzdWIi.sig')!;
@@ -36,4 +36,19 @@ test('a refusal for sending too much is recognised', () => {
   assert.equal(isRateLimited('Rate limit: the daily feedback limit is reached'), true);
   assert.equal(isRateLimited('permission denied for table app_events'), false);
   assert.equal(isRateLimited(null), false);
+});
+
+test('crash reports are on unless turned off; an old "No thanks" keeps them off', () => {
+  assert.equal(crashReportsOn(null, null), true);
+  assert.equal(crashReportsOn(null, 'on'), true);
+  assert.equal(crashReportsOn(null, 'off'), false);
+  assert.equal(crashReportsOn('on', 'off'), true);
+  assert.equal(crashReportsOn('off', 'on'), false);
+});
+
+test('only allowed kinds are sent', () => {
+  const q: QueuedEvent[] = [{ kind: 'event', name: 'a', detail: null, at: '' }, { kind: 'error', name: 'b', detail: null, at: '' }];
+  assert.deepEqual(sendable(q, false, true).map(x => x.name), ['b']);
+  assert.deepEqual(sendable(q, true, false).map(x => x.name), ['a']);
+  assert.equal(sendable(q, false, false).length, 0);
 });
