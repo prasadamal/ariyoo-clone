@@ -23,7 +23,7 @@ import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner } from '../src/lib/sync';
-import { deleteMyAccount, updateMyProfile } from '../src/social/profiles';
+import { clearDeletedAccountSession, deleteMyAccount, updateMyProfile } from '../src/social/profiles';
 import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
@@ -124,7 +124,7 @@ export default function SettingsScreen() {
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
-  const [telemetryOn, setTelemetryOn] = useState(true);
+  const [telemetryOn, setTelemetryOn] = useState(false);
   const [crashOn, setCrashOn] = useState(true);
   useEffect(() => {
     crashReportsEnabled().then(setCrashOn).catch(() => undefined);
@@ -321,9 +321,11 @@ export default function SettingsScreen() {
     };
     try {
       await cleanUp();
-      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in.
     } finally {
       setDeleting(false);
+      // Signing out rebuilds the screens; AuthRouteGuard then shows sign-in. It comes after the
+      // phone cleanup so this screen isn't taken away halfway through it.
+      await clearDeletedAccountSession();
     }
   };
 

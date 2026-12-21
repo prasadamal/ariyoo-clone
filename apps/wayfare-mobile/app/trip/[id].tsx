@@ -12,6 +12,7 @@ import { isTrackedJourney } from '../../src/lib/journeyWrapped';
 import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { flushStoryStops, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import { deleteStoryCard } from '../../src/lib/storyCard';
 import { isStopPending, listPendingStops } from '../../src/lib/storyStopQueue';
 import { sharedMessage, stopMessage } from '../../src/lib/storyLink';
 import { unsavedNotice } from '../../src/lib/unsavedChanges';
@@ -259,6 +260,8 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
+            // The link card is a public picture; it can only be removed while the journey still exists.
+            if (!trip.owner_id) await deleteStoryCard(trip.share_id);
             await deleteTrip(trip.id);
             leaveScreen(() => router.replace('/(tabs)'));
           } catch (e) {

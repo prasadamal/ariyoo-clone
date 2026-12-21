@@ -104,7 +104,13 @@ export async function shareTripStory(
   const sync = await syncAll(userId).catch(() => null);
   const check = await supabase.rpc('get_trip_story', { p_share_id: shareId }).then(r => r, () => ({ data: null, error: true }));
   if (!sync || check.error || !check.data) {
-    if (!wasLive) await updateTrip(trip.id, { share_id: trip.share_id, visibility: trip.visibility });
+    if (!wasLive) {
+      await updateTrip(trip.id, { share_id: trip.share_id, visibility: trip.visibility });
+      // The upload may have reached the server even though the check failed, so the new link is
+      // also turned off there, now or on a later open (a link that never arrived just drops out).
+      await addPendingStop(AsyncStorage, { userId, tripId: trip.id, shareId });
+      await flushStoryStops(userId).catch(() => undefined);
+    }
     throw new Error('Couldn\u2019t publish the story. Check your connection and try again.');
   }
   const pendingUploads = await countTripPendingUploads(trip.id);

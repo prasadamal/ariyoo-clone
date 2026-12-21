@@ -8,6 +8,7 @@ import { refreshPackingNudges } from './packingReminders';
 import { clearSafetyData } from './safety';
 import { clearAllUnsavedCopies } from './unsavedChangesStore';
 import { clearUpiIds } from './upiIds';
+import { clearStoryCardNotes } from './storyCard';
 import { resetTrackCursor } from './sync';
 
 /**
@@ -25,6 +26,7 @@ export async function wipeDevice() {
   await clearWidgets().catch(() => undefined);
   await clearSafetyData().catch(() => undefined);
   await clearUpiIds().catch(() => undefined);
+  await clearStoryCardNotes().catch(() => undefined);
   await clearAllUnsavedCopies().catch(() => undefined);
   await refreshPackingNudges([]);
   const failed = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);

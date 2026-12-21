@@ -33,3 +33,9 @@ export async function deleteStoryCard(shareId: string | null | undefined): Promi
   if (!supabase) return;
   await supabase.storage.from(STORY_CARD_BUCKET).remove([cardPath(shareId)]).then(() => undefined, () => undefined);
 }
+
+/** Forgets which link cards this phone uploaded (when the journals are removed from the phone). */
+export async function clearStoryCardNotes(): Promise<void> {
+  const keys = (await AsyncStorage.getAllKeys()).filter(k => k.startsWith('wayfare.storyCard.'));
+  if (keys.length) await AsyncStorage.multiRemove(keys);
+}
