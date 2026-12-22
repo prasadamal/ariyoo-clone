@@ -68,7 +68,7 @@ test('nothing is loaded from other sites, and no scripts at all', () => {
 test('the home page names all three apps with their timing; only Wayfare has its own page', () => {
   // TwoTickets has only its policies here (copies of docs/legal in its own repo) and the account deletion page
   // Google Play links to, under /legal/twotickets/.
-  const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html', 'legal/twotickets/delete-account/index.html'];
+  const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html', 'legal/twotickets/delete-account/index.html', 'legal/twotickets/child-safety/index.html'];
   const h = read('index.html');
   assert.match(h, /Wayfare[\s\S]*Closed test · Google Play/);
   assert.match(h, /TwoTickets<\/h3>[\s\S]*Join the Android test/);
