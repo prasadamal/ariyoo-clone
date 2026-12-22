@@ -3,7 +3,8 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, Share, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Button, Dialog, IconButton, Menu, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { uuid } from '../../src/lib/id';
@@ -305,7 +306,8 @@ function Chat({ id }: { id: string }) {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+    // automaticOffset measures the header above, so the message box ends exactly at the keyboard on both phones.
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding" automaticOffset>
       <Stack.Screen
         options={{
           title,

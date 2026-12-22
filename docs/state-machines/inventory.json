@@ -100,7 +100,7 @@
     {
       "id": "W13",
       "flow": "Trip privacy / link sharing",
-      "sources": "`src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `docs/wayfare-share/index.html`, share-link migrations",
+      "sources": "`src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `apps/corporate-web/wayfare/share/index.html`, share-link migrations",
       "transitions": "private ↔ link/public; link created → shared → disabled/unavailable",
       "decision": "Keep private default and server link authorization. No publication is implied by exporting a file.",
       "inventory": "WAYFARE.md"
@@ -148,7 +148,7 @@
     {
       "id": "W19",
       "flow": "Live link lifecycle",
-      "sources": "`src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `docs/wayfare-live/index.html`",
+      "sources": "`src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html`",
       "transitions": "creating → active → expired/ended; location → throttled push → updated / retry",
       "decision": "Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards.",
       "inventory": "WAYFARE.md"

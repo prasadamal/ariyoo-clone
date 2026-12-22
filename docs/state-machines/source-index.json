@@ -9,10 +9,23 @@
     "services/api/src",
     "services/api/prisma",
     "supabase",
-    "docs/wayfare-live",
-    "docs/wayfare-share"
+    "apps/corporate-web/wayfare/live",
+    "apps/corporate-web/wayfare/share"
   ],
   "files": [
+    {
+      "path": "apps/corporate-web/wayfare/live/index.html",
+      "evidence": [
+        {
+          "line": 58,
+          "text": "const status = document.getElementById('status');"
+        },
+        {
+          "line": 139,
+          "text": "timer = setInterval(refresh, 30000);"
+        }
+      ]
+    },
     {
       "path": "apps/mobile/app/(tabs)/home.tsx",
       "evidence": [
@@ -948,63 +961,63 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [uri, setUri] = useState<string | null>(message.local_uri ?? null);"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [open, setOpen] = useState(false);"
         },
         {
-          "line": 69,
+          "line": 70,
           "text": "const [conv, setConv] = useState<ConversationView | null | undefined>(undefined);"
         },
         {
-          "line": 70,
+          "line": 71,
           "text": "const [members, setMembers] = useState<Record<string, ConversationMember>>({});"
         },
         {
-          "line": 71,
+          "line": 72,
           "text": "const [messages, setMessages] = useState<ChatMessage[]>([]);"
         },
         {
-          "line": 72,
+          "line": 73,
           "text": "const [loadingOlder, setLoadingOlder] = useState(false);"
         },
         {
-          "line": 73,
+          "line": 74,
           "text": "const [noMore, setNoMore] = useState(false);"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const [draft, setDraft] = useState('');"
         },
         {
-          "line": 75,
+          "line": 76,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 76,
+          "line": 77,
           "text": "const [showMembers, setShowMembers] = useState(false);"
         },
         {
-          "line": 77,
+          "line": 78,
           "text": "const [reporting, setReporting] = useState<{ type: 'message' | 'conversation'; id: string } | null>(null);"
         },
         {
-          "line": 85,
+          "line": 86,
           "text": "readTimer.current = setTimeout(async () => {"
         },
         {
-          "line": 159,
+          "line": 160,
           "text": "pending: true,"
         },
         {
-          "line": 169,
+          "line": 170,
           "text": "setMessages(prev => prev.map(x => (x.id === m.id ? { ...x, pending: false, failed: true } : x)));"
         },
         {
-          "line": 213,
+          "line": 214,
           "text": "const fresh = { ...m, pending: true, failed: false };"
         }
       ]
@@ -1366,23 +1379,23 @@
           "text": "import { useCallback, useEffect, useState } from 'react';"
         },
         {
-          "line": 24,
+          "line": 25,
           "text": "const [post, setPost] = useState<FeedPost | null | undefined>(undefined);"
         },
         {
-          "line": 25,
+          "line": 26,
           "text": "const [comments, setComments] = useState<PostComment[]>([]);"
         },
         {
-          "line": 26,
+          "line": 27,
           "text": "const [draft, setDraft] = useState('');"
         },
         {
-          "line": 27,
+          "line": 28,
           "text": "const [sending, setSending] = useState(false);"
         },
         {
-          "line": 28,
+          "line": 29,
           "text": "const [reporting, setReporting] = useState<string | null>(null);"
         }
       ]
@@ -4838,12 +4851,28 @@
       "path": "apps/wayfare-mobile/src/ui/Sheet.tsx",
       "evidence": [
         {
+          "line": 8,
+          "text": "import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';"
+        },
+        {
           "line": 19,
           "text": "const state = RNTextInput.State as unknown as { currentlyFocusedInput?: () => unknown; currentlyFocusedField?: () => unknown };"
         },
         {
-          "line": 51,
-          "text": "const t = setTimeout(() => shown.current && ref.current?.present(), 220);"
+          "line": 47,
+          "text": "const [turn, setTurn] = useState(visible ? 1 : 0);"
+        },
+        {
+          "line": 48,
+          "text": "const [wasVisible, setWasVisible] = useState(visible);"
+        },
+        {
+          "line": 70,
+          "text": "const [Frame] = useState(() => function SheetFrame({ children: panel }: { children?: ReactNode }) {"
+        },
+        {
+          "line": 89,
+          "text": "const t = setTimeout(present, 220);"
         }
       ]
     },
@@ -5024,19 +5053,6 @@
         {
           "line": 15,
           "text": "private userMode = new BehaviorSubject<string>('seeker');"
-        }
-      ]
-    },
-    {
-      "path": "docs/wayfare-live/index.html",
-      "evidence": [
-        {
-          "line": 57,
-          "text": "const status = document.getElementById('status');"
-        },
-        {
-          "line": 118,
-          "text": "timer = setInterval(refresh, 30000);"
         }
       ]
     },
@@ -5884,6 +5900,15 @@
         {
           "line": 199,
           "text": "where t.user_id = (select auth.uid()) and t.visibility = 'link' and storage.objects.name = t.share_id || '.jpg'"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql",
+      "evidence": [
+        {
+          "line": 31,
+          "text": "update public.live_shares set expires_at = expires_at where expires_at <= now() and latitude is not null;"
         }
       ]
     }
