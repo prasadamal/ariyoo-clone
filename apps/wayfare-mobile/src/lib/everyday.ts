@@ -1,11 +1,16 @@
 import { EVERYDAY_TRIP_TYPE } from './everydayMemories';
 import { uuid } from './id';
 import { withJournalLock } from './journalGate';
-import { getDb, upsertTrip, type LocalTrip } from './localDb';
+import { getDb, removingJournals, upsertTrip, type LocalTrip } from './localDb';
 
 export { EVERYDAY_TRIP_TYPE, isEverydayTrip, journeysOnly } from './everydayMemories';
 
 let creating: Promise<LocalTrip> | null = null;
+
+async function everydayTrips() {
+  const database = await getDb();
+  return database.getAllAsync<LocalTrip>('SELECT * FROM trips WHERE trip_type = ? ORDER BY id ASC', [EVERYDAY_TRIP_TYPE]);
+}
 
 /**
  * The private journal for ordinary days, created the first time it is opened.
@@ -14,11 +19,15 @@ let creating: Promise<LocalTrip> | null = null;
  * but every journey list, stat and matching query leaves it out. If two phones each created one
  * before syncing, the one with the lowest id wins on every phone and the other's entries move into it.
  */
-export function ensureEverydayTrip(): Promise<LocalTrip> {
+export async function ensureEverydayTrip(): Promise<LocalTrip> {
+  // Nearly always there already, so no turn to wait for: a running backup holds the journal until its
+  // last photo is up, and the diary stayed empty behind it.
+  const known = await everydayTrips();
+  if (known.length === 1 && !removingJournals()) return known[0];
   // A double tap or two screens opening at once must not create two journals.
   creating ??= withJournalLock(async () => {
     const database = await getDb();
-    const existing = await database.getAllAsync<LocalTrip>('SELECT * FROM trips WHERE trip_type = ? ORDER BY id ASC', [EVERYDAY_TRIP_TYPE]);
+    const existing = await everydayTrips();
     if (existing.length) {
       const [keep, ...extra] = existing;
       for (const dup of extra) {

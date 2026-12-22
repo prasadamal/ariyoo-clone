@@ -1011,63 +1011,63 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [uri, setUri] = useState<string | null>(message.local_uri ?? null);"
         },
         {
-          "line": 50,
+          "line": 51,
           "text": "const [open, setOpen] = useState(false);"
         },
         {
-          "line": 70,
+          "line": 71,
           "text": "const [conv, setConv] = useState<ConversationView | null | undefined>(undefined);"
         },
         {
-          "line": 71,
+          "line": 72,
           "text": "const [members, setMembers] = useState<Record<string, ConversationMember>>({});"
         },
         {
-          "line": 72,
+          "line": 73,
           "text": "const [messages, setMessages] = useState<ChatMessage[]>([]);"
         },
         {
-          "line": 73,
+          "line": 74,
           "text": "const [loadingOlder, setLoadingOlder] = useState(false);"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const [noMore, setNoMore] = useState(false);"
         },
         {
-          "line": 75,
+          "line": 76,
           "text": "const [draft, setDraft] = useState('');"
         },
         {
-          "line": 76,
+          "line": 77,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 77,
+          "line": 78,
           "text": "const [showMembers, setShowMembers] = useState(false);"
         },
         {
-          "line": 78,
+          "line": 79,
           "text": "const [reporting, setReporting] = useState<{ type: 'message' | 'conversation'; id: string } | null>(null);"
         },
         {
-          "line": 86,
+          "line": 87,
           "text": "readTimer.current = setTimeout(async () => {"
         },
         {
-          "line": 160,
+          "line": 161,
           "text": "pending: true,"
         },
         {
-          "line": 170,
+          "line": 171,
           "text": "setMessages(prev => prev.map(x => (x.id === m.id ? { ...x, pending: false, failed: true } : x)));"
         },
         {
-          "line": 214,
+          "line": 215,
           "text": "const fresh = { ...m, pending: true, failed: false };"
         }
       ]
@@ -1751,15 +1751,15 @@
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 212,
+          "line": 214,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 237,
+          "line": 239,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 238,
+          "line": 240,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -2909,35 +2909,35 @@
           "text": "import { useCallback, useEffect, useState } from 'react';"
         },
         {
-          "line": 43,
+          "line": 44,
           "text": "const [presence, setPresenceState] = useState<MyPresence | null | undefined>(undefined);"
         },
         {
-          "line": 44,
+          "line": 45,
           "text": "const [hours, setHours] = useState(4);"
         },
         {
-          "line": 45,
+          "line": 46,
           "text": "const [status, setStatus] = useState('');"
         },
         {
-          "line": 46,
+          "line": 47,
           "text": "const [radius, setRadius] = useState(25);"
         },
         {
-          "line": 47,
+          "line": 48,
           "text": "const [people, setPeople] = useState<NearbyTraveller[]>([]);"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 50,
+          "line": 51,
           "text": "const [error, setError] = useState<string | null>(null);"
         }
       ]
@@ -3837,19 +3837,19 @@
       "path": "apps/wayfare-mobile/src/lib/everyday.ts",
       "evidence": [
         {
-          "line": 26,
+          "line": 35,
           "text": "\"UPDATE entries SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE trip_id = ?\","
         },
         {
-          "line": 39,
+          "line": 48,
           "text": "visibility: 'private',"
         },
         {
-          "line": 41,
+          "line": 50,
           "text": "status: 'active',"
         },
         {
-          "line": 50,
+          "line": 59,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -3906,7 +3906,7 @@
       "path": "apps/wayfare-mobile/src/lib/googleSignIn.ts",
       "evidence": [
         {
-          "line": 99,
+          "line": 100,
           "text": "const said = answer.status === 'cancelled' ? answer.message : undefined;"
         }
       ]
@@ -4003,219 +4003,219 @@
       "path": "apps/wayfare-mobile/src/lib/localDb.ts",
       "evidence": [
         {
-          "line": 17,
+          "line": 20,
           "text": "visibility: string;"
         },
         {
-          "line": 19,
+          "line": 22,
           "text": "status: string;"
         },
         {
-          "line": 28,
+          "line": 31,
           "text": "sync_status: string;"
         },
         {
-          "line": 63,
+          "line": 66,
           "text": "sync_status: string;"
         },
         {
-          "line": 81,
+          "line": 84,
           "text": "sync_status: string;"
         },
         {
-          "line": 91,
+          "line": 94,
           "text": "sync_status: string;"
         },
         {
-          "line": 105,
+          "line": 108,
           "text": "sync_status: string;"
         },
         {
-          "line": 117,
+          "line": 120,
           "text": "sync_status: string;"
         },
         {
-          "line": 127,
+          "line": 130,
           "text": "sync_status: string;"
         },
         {
-          "line": 283,
+          "line": 300,
           "text": "await database.runAsync(\"UPDATE packing_items SET id = ?, sync_status = 'pending' WHERE id = ?\", [uuid(), p.id]);"
         },
         {
-          "line": 334,
+          "line": 351,
           "text": "starts_on=excluded.starts_on, ends_on=excluded.ends_on, visibility=excluded.visibility,"
         },
         {
-          "line": 335,
+          "line": 352,
           "text": "companions=excluded.companions, status=excluded.status, notes=excluded.notes,"
         },
         {
-          "line": 338,
+          "line": 355,
           "text": "dest_lng=excluded.dest_lng, sync_status=excluded.sync_status, updated_at=excluded.updated_at,"
         },
         {
-          "line": 370,
+          "line": 387,
           "text": "const next: LocalTrip = { ...trip, ...patch, id, sync_status: 'pending', updated_at: now() };"
         },
         {
-          "line": 422,
+          "line": 439,
           "text": "setTimeout(() => void sweepUnusedMediaOnce(mediaUrisInUse), delayMs);"
         },
         {
-          "line": 485,
+          "line": 502,
           "text": "sync_status=excluded.sync_status, updated_at=excluded.updated_at`,"
         },
         {
-          "line": 519,
+          "line": 536,
           "text": "`UPDATE entries SET place_name = COALESCE(place_name, ?), region = ?, country_code = ?, sync_status = 'pending', updated_at = ? WHERE id = ?`,"
         },
         {
-          "line": 530,
+          "line": 547,
           "text": "\"UPDATE expenses SET entry_id = NULL, sync_status = 'pending', updated_at = ? WHERE entry_id = ?\","
         },
         {
-          "line": 569,
+          "line": 586,
           "text": "sync_status=excluded.sync_status, updated_at=excluded.updated_at`,"
         },
         {
-          "line": 620,
+          "line": 637,
           "text": "\"SELECT body, recorded_at FROM entries WHERE trip_id = ? AND sync_status = 'pending'\","
         },
         {
-          "line": 624,
+          "line": 641,
           "text": "\"SELECT category, amount, currency, note FROM expenses WHERE trip_id = ? AND sync_status = 'pending'\","
         },
         {
-          "line": 628,
+          "line": 645,
           "text": "\"SELECT title, notes FROM itinerary_items WHERE trip_id = ? AND sync_status = 'pending'\","
         },
         {
-          "line": 631,
+          "line": 648,
           "text": "const media = await database.getFirstAsync<{ n: number }>(\"SELECT COUNT(*) AS n FROM entry_media WHERE trip_id = ? AND sync_status = 'pending'\", [tripId]);"
         },
         {
-          "line": 632,
+          "line": 649,
           "text": "const trip = await database.getFirstAsync<{ n: number }>(\"SELECT COUNT(*) AS n FROM trips WHERE id = ? AND sync_status = 'pending'\", [tripId]);"
         },
         {
-          "line": 638,
+          "line": 655,
           "text": "await database.runAsync(\"UPDATE trips SET sync_status = 'synced', updated_at = '1970-01-01T00:00:00.000Z' WHERE id = ? AND sync_status = 'pending'\", [tripId]);"
         },
         {
-          "line": 641,
+          "line": 658,
           "text": "`UPDATE ${table} SET sync_status = 'synced', updated_at = '1970-01-01T00:00:00.000Z' WHERE trip_id = ? AND sync_status = 'pending'`,"
         },
         {
-          "line": 671,
-          "text": "sync_status=excluded.sync_status, updated_at=excluded.updated_at`,"
-        },
-        {
           "line": 688,
-          "text": "sync_status: 'pending',"
-        },
-        {
-          "line": 708,
-          "text": "sync_status: 'pending',"
-        },
-        {
-          "line": 737,
-          "text": "sync_status: 'pending',"
-        },
-        {
-          "line": 766,
           "text": "sync_status=excluded.sync_status, updated_at=excluded.updated_at`,"
         },
         {
-          "line": 874,
+          "line": 705,
+          "text": "sync_status: 'pending',"
+        },
+        {
+          "line": 725,
+          "text": "sync_status: 'pending',"
+        },
+        {
+          "line": 754,
+          "text": "sync_status: 'pending',"
+        },
+        {
+          "line": 783,
+          "text": "sync_status=excluded.sync_status, updated_at=excluded.updated_at`,"
+        },
+        {
+          "line": 891,
           "text": "sync_status = CASE WHEN ? = 1 AND updated_at = ? THEN 'synced' ELSE sync_status END"
         },
         {
-          "line": 888,
+          "line": 905,
           "text": "author_id=COALESCE(excluded.author_id, author_id), sync_status=excluded.sync_status, updated_at=excluded.updated_at`,"
         },
         {
-          "line": 907,
+          "line": 924,
           "text": "if (media?.sync_status === 'local') {"
         },
         {
-          "line": 923,
+          "line": 940,
           "text": "return database.getAllAsync<T>(`SELECT * FROM ${table} WHERE sync_status = 'pending'`);"
         },
         {
-          "line": 931,
+          "line": 948,
           "text": "`SELECT * FROM track_points WHERE sync_status = 'pending'${skip} ORDER BY recorded_at ASC LIMIT ?`,"
         },
         {
-          "line": 940,
+          "line": 957,
           "text": "await database.runAsync(`UPDATE ${table} SET sync_status = 'synced' WHERE id = ? AND updated_at = ?`, ["
         },
         {
-          "line": 945,
+          "line": 962,
           "text": "await database.runAsync(`UPDATE ${table} SET sync_status = 'synced' WHERE id = ?`, [id]);"
         },
         {
-          "line": 953,
+          "line": 970,
           "text": "await database.runAsync(`UPDATE track_points SET sync_status = 'synced' WHERE id IN (${placeholders})`, ids);"
         },
         {
-          "line": 976,
+          "line": 993,
           "text": "return database.getFirstAsync<{ sync_status: string; updated_at: string }>("
         },
         {
-          "line": 985,
+          "line": 1002,
           "text": "const rows = await database.getAllAsync<{ id: string }>(`SELECT id FROM ${table} WHERE sync_status = 'synced'`);"
         },
         {
-          "line": 1015,
+          "line": 1032,
           "text": "\"SELECT id FROM trips WHERE sync_status = 'synced' OR owner_id IS NOT NULL\""
         },
         {
-          "line": 1031,
+          "line": 1048,
           "text": "(SELECT COUNT(*) FROM entries WHERE trip_id = ? AND sync_status = 'pending') +"
         },
         {
-          "line": 1032,
+          "line": 1049,
           "text": "(SELECT COUNT(*) FROM entry_media WHERE trip_id = ? AND sync_status = 'pending')"
         },
         {
-          "line": 1043,
+          "line": 1060,
           "text": "(SELECT COUNT(*) FROM trips WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1044,
+          "line": 1061,
           "text": "(SELECT COUNT(*) FROM entries WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1045,
+          "line": 1062,
           "text": "(SELECT COUNT(*) FROM expenses WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1046,
+          "line": 1063,
           "text": "(SELECT COUNT(*) FROM packing_items WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1047,
+          "line": 1064,
           "text": "(SELECT COUNT(*) FROM itinerary_items WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1048,
+          "line": 1065,
           "text": "(SELECT COUNT(*) FROM track_points WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1049,
+          "line": 1066,
           "text": "(SELECT COUNT(*) FROM entry_media WHERE sync_status = 'pending') +"
         },
         {
-          "line": 1079,
+          "line": 1096,
           "text": "AND (sync_status = 'local' OR mime_type LIKE 'video%')) as clips`"
         },
         {
-          "line": 1090,
+          "line": 1107,
           "text": "AND (sync_status = 'local' OR mime_type LIKE 'video%')`"
         },
         {
-          "line": 1099,
+          "line": 1116,
           "text": "`SELECT EXISTS(SELECT 1 FROM trips WHERE sync_status = 'synced') OR EXISTS(SELECT 1 FROM entries WHERE sync_status = 'synced') as c`"
         }
       ]
@@ -4241,11 +4241,11 @@
       "path": "apps/wayfare-mobile/src/lib/locationTask.ts",
       "evidence": [
         {
-          "line": 24,
+          "line": 25,
           "text": "TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {"
         },
         {
-          "line": 136,
+          "line": 137,
           "text": "const state = await createLiveShare({"
         }
       ]
@@ -4466,15 +4466,15 @@
           "text": "sync_status: 'synced',"
         },
         {
-          "line": 271,
+          "line": 279,
           "text": "const pending = all.filter(r => !foreignOwner(table, r as Record<string, any>));"
         },
         {
-          "line": 548,
+          "line": 570,
           "text": "const pending = await listPending<LocalEntryMedia>('entry_media');"
         },
         {
-          "line": 611,
+          "line": 642,
           "text": "sync_status: 'synced',"
         }
       ]
@@ -4551,6 +4551,19 @@
         {
           "line": 209,
           "text": "setTimeout(carryOn, 1000);"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/lib/timeLimit.ts",
+      "evidence": [
+        {
+          "line": 26,
+          "text": "const timer = setTimeout(() => {"
+        },
+        {
+          "line": 47,
+          "text": "const timer = setTimeout(() => resolve(null), ms);"
         }
       ]
     },
@@ -4670,7 +4683,7 @@
       "path": "apps/wayfare-mobile/src/lib/wipeDevice.ts",
       "evidence": [
         {
-          "line": 32,
+          "line": 35,
           "text": "const failed = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);"
         }
       ]

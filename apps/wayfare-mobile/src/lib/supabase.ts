@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
+import { withTimeLimit } from './timeLimit';
 
 export const authStorage = {
   getItem: async (key: string) => {
@@ -25,9 +26,13 @@ export const authStorage = {
   },
 };
 
+/** Every request to the server gives up after a minute instead of waiting for ever. */
+const requests = { fetch: withTimeLimit((input, init) => fetch(input, init)) };
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: { storage: authStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+      global: requests,
     })
   : null;
 
@@ -42,5 +47,6 @@ export const OAUTH_STORAGE_KEY = 'wayfare-oauth';
 export const oauthClient = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: { storage: authStorage, storageKey: OAUTH_STORAGE_KEY, flowType: 'pkce', autoRefreshToken: false, persistSession: true, detectSessionInUrl: false },
+      global: requests,
     })
   : null;

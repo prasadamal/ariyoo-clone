@@ -1,8 +1,11 @@
 import { labelsToCopy } from './packing';
 import { withJournalLock } from './journalGate';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 import { uuid } from './id';
 import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
+import { addressAfterMove } from './movedFolder';
 
 /** Bump when adding a migration step in `migrate()`. */
 const SCHEMA_VERSION = 6;
@@ -144,6 +147,7 @@ export function getDb() {
     dbPromise = (async () => {
       const database = await SQLite.openDatabaseAsync('wayfare.db');
       await migrate(database);
+      await followMovedFiles(database).catch(() => undefined);
       return database;
     })().catch(e => {
       dbPromise = null;
@@ -151,6 +155,19 @@ export function getDb() {
     });
   }
   return dbPromise;
+}
+
+/** iPhone: photos, voice notes and covers saved before the app's folder moved get today's address. */
+async function followMovedFiles(database: SQLite.SQLiteDatabase) {
+  if (Platform.OS !== 'ios') return;
+  for (const [table, column] of [['entry_media', 'local_uri'], ['trips', 'cover_uri']] as const) {
+    const rows = await database.getAllAsync<{ id: string; uri: string }>(`SELECT id, ${column} AS uri FROM ${table} WHERE ${column} LIKE 'file:%'`);
+    const moved = rows.map(r => ({ id: r.id, to: addressAfterMove(r.uri, FileSystem.documentDirectory) })).filter(r => r.to);
+    if (!moved.length) continue;
+    await database.withTransactionAsync(async () => {
+      for (const r of moved) await database.runAsync(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [r.to, r.id]);
+    });
+  }
 }
 
 async function addColumnIfMissing(database: SQLite.SQLiteDatabase, table: string, column: string, ddl: string) {
@@ -1101,9 +1118,18 @@ export async function hasSyncedJournal() {
   return Boolean(row?.c);
 }
 
+let removals = 0;
+/** True from the moment a removal is asked for (it may wait for a running backup) until it is done. */
+export const removingJournals = () => removals > 0;
+
 /** Wipes the on-device journal (used when another account takes over this device). */
-export function wipeLocalData() {
-  return withJournalLock(wipeLocalDataLocked);
+export async function wipeLocalData() {
+  removals += 1;
+  try {
+    await withJournalLock(wipeLocalDataLocked);
+  } finally {
+    removals -= 1;
+  }
 }
 async function wipeLocalDataLocked() {
   const database = await getDb();

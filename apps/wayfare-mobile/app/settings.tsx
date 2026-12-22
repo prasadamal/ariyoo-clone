@@ -205,6 +205,8 @@ export default function SettingsScreen() {
 
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
+  // In plain words: the sync's own notes name tables and error codes.
+  const backupProblems = [...new Set(lastErrors.map(e => userMessage(e, 'Some changes aren’t backed up yet. They are safe on this phone, and Wayfare tries again by itself.')))].slice(0, 2).join(' ');
 
   // Covers and video clips live on this phone only. Before journals are removed from it, the person
   // can copy them to the gallery (they're named in the sign-out box and the remove question).
@@ -397,7 +399,7 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </View>
-      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /></View> : null}
+      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
 
       <Group title="Journal">
         <ToggleRow

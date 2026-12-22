@@ -42,6 +42,7 @@ import { Avatar } from '../../src/ui/Avatar';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Icon } from '../../src/ui/Icon';
 import { PhotoViewer } from '../../src/ui/PhotoGrid';
+import { freshPosition } from '../../src/lib/position';
 import { userMessage } from '../../src/lib/userMessage';
 import { openLink } from '../../src/lib/openLink';
 
@@ -200,7 +201,7 @@ function Chat({ id }: { id: string }) {
           try {
             const perm = await Location.requestForegroundPermissionsAsync();
             if (!perm.granted) throw new Error('Location permission is needed.');
-            const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+            const pos = await freshPosition(Location.Accuracy.High);
             const m = optimistic({ kind: 'location', latitude: pos.coords.latitude, longitude: pos.coords.longitude });
             deliver(m, () => sendLocation(id, m.id, pos.coords.latitude, pos.coords.longitude));
           } catch (e) {

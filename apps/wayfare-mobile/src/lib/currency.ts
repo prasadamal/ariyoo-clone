@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Rates } from './currencyMath';
+import { EXTRA_LIMIT_MS, withTimeLimit } from './timeLimit';
 
 const CACHE_KEY = 'wayfare_fx_rates_v1';
 const MAX_AGE_MS = 12 * 3600_000;
@@ -20,10 +21,12 @@ async function readCache(): Promise<RatesSnapshot | null> {
   }
 }
 
+const quickFetch = withTimeLimit((input, init) => fetch(input, init), EXTRA_LIMIT_MS);
+
 async function fetchFresh(): Promise<RatesSnapshot | null> {
   // Primary: open.er-api.com (≈160 currencies incl. NPR, LKR, VND). Fallback: ECB via Frankfurter.
   try {
-    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    const res = await quickFetch('https://open.er-api.com/v6/latest/USD');
     if (res.ok) {
       const json = await res.json();
       if (json?.result === 'success' && json.rates) {
@@ -34,7 +37,7 @@ async function fetchFresh(): Promise<RatesSnapshot | null> {
     // try fallback
   }
   try {
-    const res = await fetch('https://api.frankfurter.app/latest?from=USD');
+    const res = await quickFetch('https://api.frankfurter.app/latest?from=USD');
     if (res.ok) {
       const json = await res.json();
       if (json?.rates) {

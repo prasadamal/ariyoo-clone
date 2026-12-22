@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { Image } from 'expo-image';
 import { wipeLocalData } from './localDb';
 import { PARTIAL_WIPE_MESSAGE, removeMediaFolders } from './mediaWipe';
 import { clearPackingLists } from './packingListsStore';
@@ -29,6 +30,8 @@ export async function wipeDevice() {
   await clearStoryCardNotes().catch(() => undefined);
   await clearAllUnsavedCopies().catch(() => undefined);
   await refreshPackingNudges([]);
+  // Copies of photos seen from the cloud, kept so they open faster.
+  await Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]).catch(() => undefined);
   const failed = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);
   if (failed.length) throw new Error(PARTIAL_WIPE_MESSAGE);
 }
