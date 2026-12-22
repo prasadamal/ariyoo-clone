@@ -1,23 +1,46 @@
 # What's left — Wayfare
 
-## Now (19 Dec 2026)
+## Now (22 Dec 2026)
 
-- **On Play:** build 10 (1.0.0) in closed testing, from `claude/wayfare-apk-build`; updates since then
-  went out over the air to builds 9 and 10. `main` is behind: merge after the phone checks pass, then
-  build only from `main`.
-- **Done:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google consent
-  screen in production (15 Dec); 12 testers opted in (18 Dec, 14-day test running); story-covers
-  database change live (19 Dec).
-- **On `claude/wayfare-story-covers`, not live:** trip cover as one photo or a collage, wide link
-  card, Send link button; the moment-overwrite and delete-account fixes from
-  `claude/nice-faraday-itoijz`; five journey tabs fit at 390 pt; journey title only in the cover
-  until it scrolls away; Google sign-in skips the settings request for a day after a yes; dev build
-  profile has the Google web client ID.
-- **Still open:** phone checks (delete account, Stop live location online and offline); crash
-  reporting (on hold); Cancel on Google's sheet opens the browser on purpose for older phones;
-  visual glitches and store screenshots; Cloudflare link-preview worker (`services/story-preview`);
-  `CI_SIGNUP_SECRET` and sign-up function deploy; leaked-password protection and backups; 4 test
-  accounts on the live database; iOS submit IDs (only for an iOS launch).
+- **In `main`:** everything up to 21 December: builds 7 to 11, the trip cover as one photo or a
+  collage, the wide link card, live location that stops on the phone at once even offline, crash
+  reports on unless turned off, and the launch-audit fixes. Build only from `main`.
+- **On phones:** builds 8 to 11 (version 1.0.0) all take fixes over the air. The last one went out on
+  21 December with Expo's workflow (`apps/wayfare-mobile/README.md` says how).
+- **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:** panels open every time; a dead
+  connection no longer freezes the backup, the diary and signing out; a live link that has ended keeps
+  no position; the GitHub route for sending or undoing a fix works again. All of it fits the builds
+  already on phones, so no store build is needed. The Android checks pass:
+  https://github.com/prasadamal/ariyoo-clone/actions/runs/51120370935
+- **To put it live, in this order:**
+  1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
+     database (the new privacy page promises what it does).
+  2. Merge to `main`. The website goes live by itself.
+  3. Send the app fix to phones, from `apps/wayfare-mobile`:
+     `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
+- **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
+  consent screen in production (15 Dec); 12 testers opted in on 18 December, so the 14-day test runs
+  until about 1 January.
+- **Still open:** a look on a real phone (delete account, live location, voice notes, TalkBack);
+  store screenshots; the Cloudflare worker for link previews (`services/story-preview`);
+  `CI_SIGNUP_SECRET` with the sign-up function; leaked-password protection and backups (both need
+  Supabase's paid plan); old test accounts on the live database; iOS submit IDs (only for an iOS
+  launch). Cancel on Google's sheet opens the browser on purpose, for older phones.
+- **`claude/wayfare-story-short-links`:** its new trip link address has to work before that branch
+  goes to phones. Until then every new trip link would open a page that isn't there.
+
+### For the next store build (can't be sent over the air)
+
+All three are in the library that receives shares (`expo-share-intent` 8.0.1). Adukku has the same
+library with these repaired: see `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward`.
+Don't add a patch before the next store build: it would change the native code, and fixes over the
+air would stop fitting the builds that are on phones now.
+
+- Something shared into Wayfare just after Android closed it in the background doesn't arrive.
+  Sharing it again works.
+- Opening Wayfare from the recent apps after Android closed it can show the last "Save to Wayfare"
+  page again.
+- Two different photos with the same file name, shared together, are both saved as the second one.
 
 ## Earlier (4 Dec 2026)
 
