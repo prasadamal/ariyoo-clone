@@ -9,8 +9,8 @@
   <link rel="apple-touch-icon" href="/wayfare/web/wayfare-touch-icon.png" />
   <meta name="description" content="A travel journey shared from Wayfare." />
   <style>
-    :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #6a01a3; --teal: #0f766e; }
-    @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #c77dff; --teal: #2dd4bf; } }
+    :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #6a01a3; --teal: #0f766e; --bad: #b91c1c; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #c77dff; --teal: #2dd4bf; --bad: #fca5a5; } }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; color: var(--ink); background: var(--bg); line-height: 1.55; }
     main { max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
@@ -24,9 +24,10 @@
     .entry time { font-size: .78rem; color: var(--muted); }
     .place { color: var(--teal); font-weight: 650; }
     .meta { color: var(--muted); font-size: .85rem; }
-    .error { color: #b91c1c; }
+    .error { color: var(--bad); }
     footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; text-align: center; }
     a { color: var(--ember); }
+    footer a { display: inline-block; padding: .35rem .6rem; }
   </style>
 </head>
 <body>
