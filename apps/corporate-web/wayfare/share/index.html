@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
   <title>Wayfare journey</title>
   <link rel="icon" type="image/png" href="/wayfare/web/wayfare-favicon.png" />
   <link rel="apple-touch-icon" href="/wayfare/web/wayfare-touch-icon.png" />
   <meta name="description" content="A travel journey shared from Wayfare." />
-  <link rel="stylesheet" href="/wayfare/web/leaflet/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <style>
     :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #6a01a3; --teal: #0f766e; }
     @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #c77dff; --teal: #2dd4bf; } }
@@ -43,7 +43,7 @@
     <section id="entries" aria-label="Journal entries"></section>
     <footer>
       Shared read-only from <strong>Wayfare</strong>.<br />
-      <a id="open-app" href="#">Open in the app</a>
+      <a href="/wayfare/">About Wayfare</a>
     </footer>
     <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
       <span aria-hidden="true">from</span>
@@ -52,7 +52,6 @@
     </p>
   </main>
   <script src="/wayfare/web/wayfare-config.js"></script>
-  <script src="/wayfare/web/leaflet/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     (function () {
       const shareId = new URLSearchParams(location.search).get('id');

@@ -25,6 +25,12 @@ test('the sheet\'s answer: token, cancelled, or the browser with the reason logg
   assert.deepEqual(afterSheet({ status: 'signed-in', idToken: 'jwt', rawNonce: 'n' }), { kind: 'token', idToken: 'jwt', rawNonce: 'n' });
   // Closing Google's sheet means "not now": no browser opens behind it.
   assert.deepEqual(afterSheet({ status: 'cancelled' }), { kind: 'cancelled' });
+  assert.deepEqual(afterSheet({ status: 'cancelled', message: 'activity is cancelled by the user.' }), { kind: 'cancelled' });
+  // Google refusing (signing key not registered) also arrives as a cancel: the browser, reason logged.
+  const reauth = afterSheet({ status: 'cancelled', message: '[16] Account reauth failed.' });
+  assert.equal(reauth.kind, 'browser');
+  assert.match((reauth as { report: string }).report, /\[16\]/);
+  assert.equal(afterSheet({ status: 'cancelled', message: 'Caller has been temporarily blocked due to too many canceled sign-in prompts.' }).kind, 'browser');
   // A setup problem (signing key not registered with Google): still get in, through the browser.
   const dev = afterSheet({ status: 'failed', code: 'android.credentials.GetCredentialException.TYPE_UNKNOWN', message: '[28444] Developer console is not set up correctly.' });
   assert.equal(dev.kind, 'browser');

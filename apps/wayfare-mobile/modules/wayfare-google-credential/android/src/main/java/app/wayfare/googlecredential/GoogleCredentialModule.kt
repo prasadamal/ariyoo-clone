@@ -25,7 +25,7 @@ import java.security.SecureRandom
  *
  * Never throws to JavaScript: the answer is one of
  *   { status: "signed-in", idToken, rawNonce }   Google answered; hand both to Supabase
- *   { status: "cancelled" }                      the person closed the sheet
+ *   { status: "cancelled", message }             the sheet closed (by the person, or Google refused)
  *   { status: "failed", code, message }          anything else; the app opens Google in a browser
  *
  * The nonce: Google puts SHA-256(rawNonce) in the token; Supabase is given rawNonce and checks they
@@ -51,7 +51,9 @@ class GoogleCredentialModule : Module() {
       val credential: Credential = try {
         withContext(Dispatchers.Main) { manager.getCredential(activity, request).credential }
       } catch (e: GetCredentialCancellationException) {
-        return@Coroutine mapOf("status" to "cancelled")
+        // Google also reports some setup problems this way ("[16] Account reauth failed" when this
+        // copy's signing key isn't registered with Google): pass the reason on so the app can tell.
+        return@Coroutine mapOf("status" to "cancelled", "message" to (e.errorMessage?.toString() ?: "").take(300))
       } catch (e: GetCredentialException) {
         // For example no Google Play services, or this app's signing key isn't registered with
         // Google ("developer console is not set up correctly").

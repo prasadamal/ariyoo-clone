@@ -2,6 +2,7 @@ import { withJournalLock } from './journalGate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSupabaseConfigured } from '../config';
 import { ENTRY_MEDIA_BUCKET, uploadEntryMedia } from './media';
+import { coverLayoutToRemote } from './coverLayout';
 import { supabase } from './supabase';
 import { mayReconcile, shouldApplyRemote } from './syncRules';
 import { createSyncFlight } from './syncState';
@@ -64,6 +65,15 @@ export async function setLocalOwner(userId: string | null) {
   await AsyncStorage.removeItem(TRACK_CURSOR_KEY);
 }
 
+/**
+ * Forgets how far routes were downloaded. Called when the journals on this phone are removed: with
+ * backup on, the next sync brings the journeys back, and their routes must come back with them
+ * (before, the old position was kept, so they returned without their route maps).
+ */
+export async function resetTrackCursor() {
+  await AsyncStorage.removeItem(TRACK_CURSOR_KEY);
+}
+
 export { shouldApplyRemote };
 
 // --- row mappers -------------------------------------------------------------
@@ -88,6 +98,8 @@ const tripToRemote = (t: LocalTrip, userId: string) => ({
   dest_lat: t.dest_lat,
   dest_lng: t.dest_lng,
   updated_at: t.updated_at,
+  // Only once the cover was set on a phone, so this never clears one set elsewhere.
+  ...(t.cover_layout ? { cover_layout: coverLayoutToRemote(t.cover_layout) } : {}),
 });
 
 const tripFromRemote = (r: Record<string, any>): LocalTrip => ({
@@ -110,6 +122,7 @@ const tripFromRemote = (r: Record<string, any>): LocalTrip => ({
   dest_lng: r.dest_lng ?? null,
   sync_status: 'synced',
   updated_at: r.updated_at,
+  cover_layout: r.cover_layout ? JSON.stringify(r.cover_layout) : null,
 });
 
 const entryToRemote = (e: LocalEntry, userId: string) => ({

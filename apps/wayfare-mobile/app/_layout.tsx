@@ -148,6 +148,8 @@ function OwnerConflictDialog() {
 function UsageTracker() {
   useEffect(() => {
     void track('app_open');
+    // Reports saved before the app last closed (a crash, or no signal) go out now.
+    void flushTelemetry();
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') {
         void track('app_open');
@@ -222,6 +224,7 @@ function RootStack() {
       <Stack.Screen name="find" options={{ title: 'Search' }} />
       <Stack.Screen name="invite/[token]" options={{ title: 'Journey invite' }} />
       <Stack.Screen name="trip/recap/[id]" options={{ title: 'Journey recap', presentation: 'modal' }} />
+      <Stack.Screen name="trip/cover/[id]" options={{ title: 'Cover picture' }} />
       <Stack.Screen name="trip/wrapped/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       <Stack.Screen name="guidelines" options={{ title: 'Community guidelines', presentation: 'modal' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

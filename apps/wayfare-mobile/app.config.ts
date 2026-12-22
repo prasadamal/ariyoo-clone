@@ -45,7 +45,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     slug: 'wayfare',
     owner: 'prasadaamals-team',
     // Shown on Google Play as the version name. The build number (versionCode) is counted by EAS.
-    version: '0.9.0',
+    version: '1.0.0',
     // Fixes without a store review (EAS Update; `npm run update:publish`, README "Shipping a fix").
     // The runtime version is a fingerprint of everything native: an update only reaches store builds
     // with exactly the same native code, so a fix can never call native code a phone doesn't have.
@@ -141,6 +141,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ],
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
+        // Android 13+ themed icons: the mark alone, which the phone tints to match the wallpaper.
+        monochromeImage: './assets/adaptive-icon-monochrome.png',
         backgroundColor: BG,
       },
     },

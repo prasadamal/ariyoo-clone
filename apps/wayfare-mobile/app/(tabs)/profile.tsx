@@ -22,6 +22,7 @@ import { Icon } from '../../src/ui/Icon';
 import { VerifiedLegend, VerifiedMark } from '../../src/ui/Verified';
 import { Screen } from '../../src/ui/Screen';
 import { TAB_BAR_SPACE } from '../../src/ui/GlassTabBar';
+import { featuredYear } from '../../src/lib/yearInTravel';
 
 const BADGES_SEEN_KEY = 'wayfare_badge_levels_seen_v1';
 
@@ -57,7 +58,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 /** The year in travel: a softly moving brand gradient with the year in the middle; tap to open. */
-function YearTile({ year }: { year: number }) {
+function YearTile({ year, finished }: { year: number; finished: boolean }) {
   const { colors } = useAppTheme();
   const shift = useRef(new Animated.Value(0)).current;
   const [width, setWidth] = useState(0);
@@ -74,9 +75,9 @@ function YearTile({ year }: { year: number }) {
   const translateX = shift.interpolate({ inputRange: [0, 1], outputRange: [0, -width * 2] });
   return (
     <Pressable
-      onPress={() => router.push('/wrapped')}
+      onPress={() => router.push({ pathname: '/wrapped', params: { year: String(year) } } as never)}
       accessibilityRole="button"
-      accessibilityLabel={`Your ${year} year so far`}
+      accessibilityLabel={finished ? `Your ${year} in travel` : `Your ${year} year so far`}
       style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
       <View
@@ -92,7 +93,7 @@ function YearTile({ year }: { year: number }) {
           />
         </Animated.View>
         <Text style={{ fontSize: 34, fontWeight: '900', letterSpacing: 1, color: colors.onSurface, lineHeight: 38 }}>{year}</Text>
-        <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1.5, color: colors.onSurface, opacity: 0.75 }}>YEAR SO FAR</Text>
+        <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1.5, color: colors.onSurface, opacity: 0.75 }}>{finished ? 'YEAR IN TRAVEL' : 'YEAR SO FAR'}</Text>
       </View>
     </Pressable>
   );
@@ -107,7 +108,7 @@ export default function ProfileTab() {
   const [stats, setStats] = useState<TravelStats | null>(null);
   const [openCountry, setOpenCountry] = useState<string | null>(null);
   const [memberNo, setMemberNo] = useState<number | null>(null);
-  const year = new Date().getFullYear();
+  const shownYear = featuredYear();
 
   const load = useCallback(async () => {
     const compute = async () => setStats(computeTravelStats((await loadStatsInput()).input));
@@ -243,7 +244,7 @@ export default function ProfileTab() {
           <Stat value={formatKm(km)} label="Travelled" />
         </View>
 
-        <YearTile year={year} />
+        <YearTile year={shownYear.year} finished={shownYear.finished} />
 
         <Tile title="Places visited" action={<Pill icon="passport" label="Passport" onPress={() => router.push('/passport' as never)} />}>
           {countries.length ? (

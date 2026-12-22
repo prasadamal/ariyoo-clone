@@ -1,3 +1,5 @@
+import { maybeAskForReview } from '../../../src/lib/askForReview';
+import { JourneyGone } from '../../../src/ui/JourneyGone';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,6 +21,7 @@ import { getTrip, listEntries, listTrackPoints, listTripMedia, type LocalTrip } 
 import { isAudio, isPhoto } from '../../../src/lib/media';
 import { sketchPath } from '../../../src/lib/routeSketch';
 import { shareTripStory } from '../../../src/lib/shareTrip';
+import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
 import { sharedMessage } from '../../../src/lib/storyLink';
 import { track } from '../../../src/lib/telemetry';
 import { userMessage } from '../../../src/lib/userMessage';
@@ -57,14 +60,18 @@ export default function JourneyWrappedScreen() {
   const [trip, setTrip] = useState<LocalTrip | null>(null);
   const [w, setW] = useState<JourneyWrapped | null>(null);
   const [sharing, setSharing] = useState(false);
+  // The wide card chats show for the trip link.
+  const { maker, makeCard } = useStoryCardMaker();
   const [linking, setLinking] = useState(false);
   const [burst, setBurst] = useState(0);
+  // Set when the journey isn't on this phone ('missing') or couldn't be read ('failed').
+  const [gone, setGone] = useState<'missing' | 'failed' | null>(null);
   const cardRef = useRef<View>(null);
 
   useEffect(() => {
     (async () => {
       const t = await getTrip(String(id));
-      if (!t) return;
+      if (!t) return setGone('missing');
       setTrip(t);
       const [entries, points, media] = await Promise.all([listEntries(t.id), listTrackPoints(t.id), listTripMedia(t.id)]);
       setW(
@@ -77,8 +84,16 @@ export default function JourneyWrappedScreen() {
         })
       );
       if (celebrate === '1') setBurst(1);
-    })().catch(() => undefined);
+    })().catch(() => setGone('failed'));
   }, [id, celebrate]);
+
+  // After the celebration of a journey just completed, Play's own rating card (once per install).
+  const loaded = Boolean(trip);
+  useEffect(() => {
+    if (celebrate !== '1' || !loaded) return;
+    const timer = setTimeout(() => void maybeAskForReview(), 4000);
+    return () => clearTimeout(timer);
+  }, [celebrate, loaded]);
 
   const linkUrl = trip?.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;
   const canLink = Boolean(trip) && !offlineMode && tripRole(trip!) === 'owner';
@@ -107,6 +122,9 @@ export default function JourneyWrappedScreen() {
   const shareLink = async () => {
     if (!trip || linking) return;
     if (linkUrl) {
+      setLinking(true);
+      await makeCard(trip);
+      setLinking(false);
       await Share.share({ message: `${trip.title} on Wayfare: follow along, day by day.\n${linkUrl}`, title: trip.title }).catch(() => undefined);
       return;
     }
@@ -114,7 +132,7 @@ export default function JourneyWrappedScreen() {
     const go = async () => {
       setLinking(true);
       try {
-        const r = await shareTripStory(trip, user.id);
+        const r = await shareTripStory(trip, user.id, { beforeShare: makeCard });
         const note = sharedMessage(r.pendingUploads);
         if (note) toast(note);
         setTrip((await getTrip(trip.id)) ?? trip);
@@ -131,6 +149,7 @@ export default function JourneyWrappedScreen() {
     );
   };
 
+  if (gone) return <JourneyGone failed={gone === 'failed'} />;
   if (!trip || !w || !highlights) {
     return (
       <LinearGradient colors={['#1c1917', '#2a0045', '#3f0263']} style={{ flex: 1, justifyContent: 'center' }}>
@@ -241,6 +260,7 @@ export default function JourneyWrappedScreen() {
             </View>
           ) : null}
         </ScrollView>
+        {maker}
       </SafeAreaView>
       <Confetti burst={burst} />
     </LinearGradient>

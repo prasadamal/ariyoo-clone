@@ -8,6 +8,8 @@ import { refreshPackingNudges } from './packingReminders';
 import { clearSafetyData } from './safety';
 import { clearAllUnsavedCopies } from './unsavedChangesStore';
 import { clearUpiIds } from './upiIds';
+import { clearStoryCardNotes } from './storyCard';
+import { resetTrackCursor } from './sync';
 
 /**
  * Removes every journal from this phone: database rows, then the photo / cover / voice files,
@@ -17,11 +19,14 @@ import { clearUpiIds } from './upiIds';
  */
 export async function wipeDevice() {
   await wipeLocalData();
+  // Routes download again with the journeys on the next sync (they came back without route maps).
+  await resetTrackCursor();
   await clearPackingLists().catch(() => undefined);
   await clearPins().catch(() => undefined);
   await clearWidgets().catch(() => undefined);
   await clearSafetyData().catch(() => undefined);
   await clearUpiIds().catch(() => undefined);
+  await clearStoryCardNotes().catch(() => undefined);
   await clearAllUnsavedCopies().catch(() => undefined);
   await refreshPackingNudges([]);
   const failed = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);

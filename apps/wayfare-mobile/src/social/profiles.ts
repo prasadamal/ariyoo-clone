@@ -172,9 +172,32 @@ export async function deleteMyAccount() {
     if (left === 0) break;
     if (attempt === 1) throw new CommunityError('Some of your files could not be deleted yet. Try again in a minute; your account stays until they are gone.');
   }
+  await removeMyStoryCards(me);
   await rpc('delete_my_account');
-  // The account no longer exists server-side, so only clear the local session.
-  await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+}
+
+/**
+ * After deleteMyAccount: the account no longer exists server-side, so only the local session is
+ * cleared. Called once the phone cleanup has run, because signing out rebuilds the screens.
+ */
+export async function clearDeletedAccountSession() {
+  await db().auth.signOut({ scope: 'local' }).catch(() => undefined);
+}
+
+/**
+ * Link cards (story-cards/<share id>.jpg) are public pictures named by the link, not filed under the
+ * person's folder, so they are found through the journeys. Only the owner can remove them, and only
+ * while the journey row still exists, so this runs before the account (and its journeys) go.
+ */
+async function removeMyStoryCards(me: string) {
+  const client = db();
+  const { data, error } = await client.from('trips').select('share_id').eq('user_id', me).not('share_id', 'is', null);
+  if (error) throw new CommunityError('Could not check your shared journeys. Check your connection and try again; nothing was deleted.');
+  const names = (data ?? []).map(r => `${(r as { share_id: string }).share_id}.jpg`);
+  for (let i = 0; i < names.length; i += 100) {
+    const { error: removeError } = await client.storage.from('story-cards').remove(names.slice(i, i + 100));
+    if (removeError) throw new CommunityError('Could not delete your journey link pictures. Check your connection and try again; nothing else was deleted.');
+  }
 }
 
 /** Every file under a folder, all pages and subfolders. A listing error stops deletion (throws). */

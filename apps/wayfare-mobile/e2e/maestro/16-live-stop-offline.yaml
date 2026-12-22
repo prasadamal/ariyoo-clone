@@ -1,5 +1,5 @@
 appId: app.ariyoo.wayfare
-name: Stop live location with no network - the failure shows and the link stays listed
+name: Stop live location with no network - the phone stops at once and says the link ends once online
 ---
 # device-checks.sh switches the network off before this flow and on after it.
 # No restart: that would stop the location service this check is about.
@@ -11,10 +11,12 @@ name: Stop live location with no network - the failure shows and the link stays 
     direction: DOWN
     timeout: 20000
 - tapOn: "Stop sharing"
+# The phone stops straight away (the button goes back to "Share live for …") and says the link
+# will show "sharing ended" once back online; the server is told by a background retry.
 - extendedWaitUntil:
-    visible: ".*Could not.*|.*Couldn.t.*|.*Reconnect.*"
-    timeout: 45000
+    visible: ".*stopped on this phone.*|.*back online.*"
+    timeout: 30000
 - takeScreenshot: 26-live-stop-offline
 - extendedWaitUntil:
-    visible: "Stop sharing"
+    visible: "Share live for.*"
     timeout: 15000

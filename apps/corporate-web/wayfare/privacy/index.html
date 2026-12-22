@@ -12,6 +12,7 @@
   <meta property="og:description" content="What the Wayfare app collects, why, where it is stored, and your rights.">
   <meta property="og:url" content="https://ariyoo.app/wayfare/privacy/">
   <meta property="og:image" content="https://ariyoo.app/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#6a01a3">
   <link rel="icon" type="image/png" href="/favicon-48.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -22,7 +23,7 @@
 <header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="Ariyoo home"><img src="/assets/brand/logo-96.png" alt="" width="34" height="34"><span>Ariyoo</span></a>
-    <nav aria-label="Main"><a href="/wayfare/" aria-current="page">Wayfare</a><a href="/support/">Support</a></nav>
+    <nav aria-label="Main"><a href="/wayfare/" aria-current="page">Wayfare</a><a href="/twotickets/">TwoTickets</a><a href="/support/">Support</a></nav>
   </div>
 </header>
 <main id="main">
@@ -49,13 +50,13 @@
   <div class="table"><table>
     <tr><th>Data</th><th>Details</th><th>Who can see it</th></tr>
     <tr><td>Account</td><td>Email address, password (stored only as a secure hash by our authentication provider), your name and username, and your confirmation that you are 18 or older. If you continue with Google, Google tells us your name and email address instead of you typing them (no password is stored).</td><td>Email: only you. Name and username: only you (sharing a journey with other people is switched off in this version).</td></tr>
-    <tr><td>Profile</td><td>Optional photo, bio and home region; travel stats worked out from your journal (journeys, countries, distance); when you last used the app.</td><td>You, and people you share journeys with.</td></tr>
-    <tr><td>Journal backup</td><td>Journeys (title, destination, dates, budget), moments (text, mood, time, place name, the location if you added one, weather), photos, voice notes and their written-out words, day plans, packing lists, expenses and recorded routes. Journey cover photos and video clips stay on your phone and are not backed up.</td><td>Only you.</td></tr>
+    <tr><td>Profile</td><td>Optional photo, bio and home region; travel stats worked out from your journal (journeys, countries, distance); when you last used the app.</td><td>Only you. (Sharing a journey with fellow travellers is not in this version of Wayfare.)</td></tr>
+    <tr><td>Journal backup</td><td>Journeys (title, destination, dates, budget), moments (text, mood, time, place name, the location if you added one, weather), photos, voice notes (and any written-out words saved by older versions), day plans, packing lists, expenses and recorded routes. Journey cover photos and video clips stay on your phone and are not backed up.</td><td>Only you.</td></tr>
     <tr><td>Shared journeys</td><td>Switched off in this version: you can't add other people to a journey, so nothing is collected for it.</td><td>Nobody.</td></tr>
     <tr><td>Story link (optional)</td><td>If you turn on a journey's story link: its title, destination, dates, your first name, and its moments' text, moods, place names and photos. Never money, GPS points, routes, weather, companions or voice notes, and never your everyday diary.</td><td>Anyone you give the link to, until you turn it off. Its photos are shown only through that link; they can't be listed or opened any other way.</td></tr>
     <tr><td>Live location link (optional)</td><td>Your precise position, updated about once a minute, while a link you created is on (at most 72 hours).</td><td>Anyone you send the link to.</td></tr>
     <tr><td>Notifications</td><td>A push token for your phone, if you allow notifications.</td><td>Used only to deliver notifications.</td></tr>
-    <tr><td>Usage counts and crash reports</td><td>Event names (for example &quot;app opened&quot;, &quot;moment added&quot;), the app version, phone type, a random ID for this install, and error messages with personal details removed. Never your words, photos, places or contacts, and never linked to your account. Wayfare asks once (&quot;Help improve Wayfare?&quot;) and sends nothing until you say yes, with or without an account. Change your answer any time in Settings → &quot;Share usage &amp; crash reports&quot;. (Separate from the check for app fixes below.)</td><td>Only us, to fix problems and see whether people keep using the app.</td></tr>
+    <tr><td>Usage counts and crash reports</td><td>Event names (for example &quot;app opened&quot;, &quot;moment added&quot;), the app version, phone type, a random ID for this install, and error messages with personal details removed. Never your words, photos, places or contacts, and never linked to your account. Usage counts: Wayfare asks once (&quot;Help improve Wayfare?&quot;) and sends none until you say yes, with or without an account. Crash reports: sent unless you turn them off, so we can fix what breaks (if you said &quot;No thanks&quot; to the earlier question that covered both, they stay off). Change either any time in Settings → &quot;Usage counts&quot; and &quot;Crash reports&quot;. (Separate from the check for app fixes below.)</td><td>Only us, to fix problems and see whether people keep using the app.</td></tr>
     <tr><td>App fixes</td><td>When Wayfare starts, it asks Expo whether a fix is ready, so we can repair problems without waiting for a store update. The check carries a random ID for this install (a different one from usage counts, and not linked to you or your account), the app version and which fix it is running. If a fix that was downloaded ever fails to start, the next check also says which fix failed and its error message, so we can withdraw it. This happens with or without an account and whatever your answer about usage reports, because it keeps the app working.</td><td>Expo, on our behalf (section 6). We see how many phones have each fix and whether it started.</td></tr>
     <tr><td>Feedback</td><td>What you write in Settings → Send feedback, and an email to reply to if you add one.</td><td>Only us.</td></tr>
   </table></div>
@@ -141,6 +142,13 @@
       <a href="/wayfare/privacy/">Privacy policy</a>
       <a href="/wayfare/terms/">Terms of use</a>
       <a href="/wayfare/delete-account/">Delete your account</a>
+    </nav>
+    <nav class="foot-links" aria-label="TwoTickets">
+      <h2>TwoTickets</h2>
+      <a href="/twotickets/">Web version</a>
+      <a href="/legal/twotickets/privacy/">Privacy policy</a>
+      <a href="/legal/twotickets/terms/">Terms of service</a>
+      <a href="/legal/twotickets/delete-account/">Delete your account</a>
     </nav>
     <nav class="foot-links" aria-label="Ariyoo">
       <h2>Ariyoo</h2>

@@ -24,6 +24,7 @@
     .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .8rem; }
     .btn { display: inline-block; padding: .6rem 1rem; border-radius: 999px; background: #6a01a3; color: #fff; text-decoration: none; font-weight: 650; }
     .btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    .btn[hidden] { display: none; }
     .muted { color: var(--muted); font-size: .85rem; }
     .error { color: #b91c1c; }
   </style>
@@ -64,6 +65,14 @@
         return Math.round(s / 3600) + ' h ago';
       };
 
+      // Once sharing ends the last position is no longer shown, even in a tab that stayed open.
+      function clearPosition() {
+        if (map) { map.remove(); map = marker = circle = undefined; }
+        const gmaps = document.getElementById('gmaps');
+        gmaps.href = '#';
+        gmaps.hidden = true;
+      }
+
       function render(d) {
         document.getElementById('name').textContent = d.display_name;
         document.getElementById('label').textContent = d.label || '';
@@ -72,11 +81,13 @@
         badge.className = d.active ? 'live' : 'ended';
         badge.textContent = d.active ? '● Live' : 'Sharing ended';
         status.append(badge, document.createTextNode(' · updated ' + ago(d.updated_at)));
-        if (d.latitude == null || d.longitude == null) return;
+        const lat = Number(d.latitude), lng = Number(d.longitude);
+        if (d.latitude == null || d.longitude == null || !Number.isFinite(lat) || !Number.isFinite(lng)) { clearPosition(); return; }
+        document.getElementById('gmaps').hidden = false;
         // The maps link must work even if the map library fails to load.
-        document.getElementById('gmaps').href = 'https://maps.google.com/?q=' + d.latitude.toFixed(5) + ',' + d.longitude.toFixed(5);
+        document.getElementById('gmaps').href = 'https://maps.google.com/?q=' + lat.toFixed(5) + ',' + lng.toFixed(5);
         if (!window.L) return;
-        const pos = [d.latitude, d.longitude];
+        const pos = [lat, lng];
         if (!map) {
           map = L.map('map').setView(pos, 14);
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -98,6 +109,7 @@
           if (!d) {
             document.getElementById('name').textContent = 'Link expired';
             status.textContent = 'This live location is no longer shared.';
+            clearPosition();
             clearInterval(timer);
             return;
           }

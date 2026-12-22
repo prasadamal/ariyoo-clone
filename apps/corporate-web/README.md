@@ -8,7 +8,7 @@ from `main`), with the domain on Cloudflare.
 
 | Address | File | What it is |
 | --- | --- | --- |
-| `/` | `index.html` | Ariyoo: Wayfare (closed test on Google Play), TwoTickets (early 2027), Ariyoo (2027), about us |
+| `/` | `index.html` | Ariyoo: Wayfare (closed test on Google Play), TwoTickets (closed test on Google Play), Ariyoo (2027), about us |
 | `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
 | `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
@@ -22,7 +22,7 @@ from `main`), with the domain on Cloudflare.
 | `/legal/twotickets/privacy/` | `legal/twotickets/privacy/index.html` | TwoTickets privacy policy: a copy of `docs/legal/PRIVACY_POLICY.md` in the letterboxd-dating-app repo. Change both together |
 | `/legal/twotickets/delete-account/` | `legal/twotickets/delete-account/index.html` | TwoTickets account deletion (the URL given to Google Play) |
 | `/legal/twotickets/terms/` | `legal/twotickets/terms/index.html` | TwoTickets terms of service: a copy of `docs/legal/TERMS_OF_SERVICE.md` there. Change both together |
-| | `404.html` | Not found |
+| | `404.html` | Not found. Its one script, `/twotickets/open-link.js` (from the TwoTickets web build), opens TwoTickets screen addresses like `/twotickets/chat/<id>` in the app, so ariyoo.app needs no rewrite rule for them |
 
 `apps.html`, `company.html`, `careers.html`, `press.html`, `contact.html`, `trust.html` and `legal.html`
 only forward old links to the new pages. The old Wayfare policy pages on `ariyoo-docs.onrender.com`
