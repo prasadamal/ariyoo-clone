@@ -28,3 +28,18 @@ node --test services/story-preview/worker.test.mjs
 
 WhatsApp keeps its own copy of a link's preview for a while; a link sent for the first time after
 the setup shows the new card.
+
+## Without Cloudflare: Vercel function + Render rewrite
+
+`vercel/` is the same preview logic as a free Vercel function (project `wayfare-story-preview`,
+https://wayfare-story-preview.vercel.app/s/<share id>). It answers with the journey's preview tags
+and sends people on to `/wayfare/story/?s=<share id>`. Trip links use `/wayfare/s/<share id>`
+(apps/wayfare-mobile/src/config.ts), a path with no file on the site, so a Render rule can apply:
+
+- Render > ariyoo-website > Redirects/Rewrites > Add rule: Source `/wayfare/s/:id`,
+  Destination `https://wayfare-story-preview.vercel.app/s/:id`, Action **Rewrite**.
+  If Render doesn't fetch an outside address for a Rewrite, use Action **Redirect** instead
+  (chats follow it; people pass through vercel.app back to the story page).
+
+Older links (`/wayfare/story/?s=`) keep working, without a card: Render doesn't apply rules where a
+file exists, and that page is a file.

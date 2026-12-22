@@ -31,9 +31,13 @@ export function getLiveShareBaseUrl() {
   return envValue(process.env.EXPO_PUBLIC_WAYFARE_LIVE_BASE) ?? `${PAGES_BASE}/live/`;
 }
 
-/** A journey's story page for family and friends (no app needed). */
+/**
+ * A journey's trip link for family and friends (no app needed). /wayfare/s/<id> gives chats like
+ * WhatsApp the journey's own name and wide cover card (services/story-preview/vercel), then opens the
+ * story page, /wayfare/story/?s=<id>, which older links still open directly.
+ */
 export function storyLinkUrl(shareId: string) {
-  return `${PAGES_BASE}/story/?s=${encodeURIComponent(shareId)}`;
+  return `${PAGES_BASE}/s/${encodeURIComponent(shareId)}`;
 }
 
 /** Page a crew invite link opens; it hands the invite to the app (wayfare://invite/<token>). */
