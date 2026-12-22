@@ -88,10 +88,11 @@ Dashboard → **Apply for production** → answer the questions about the test �
 
 ## Fixing a bug after release
 
-Most bugs are JavaScript: ship the fix in hours, with no review, from GitHub → Actions → "Wayfare
-fix without a store review" (README, "Shipping a fix without a store review"). It reaches the
-builds made from this version of the code onwards. Builds made before `expo-updates` was added
-can't receive fixes, so make the closed-test build from `main` after it landed.
+Most bugs are JavaScript: once the fix is on `main`, send it to installed phones in hours, with no
+review, with Expo's workflow "Wayfare fix to installed apps (production)" (README, "Shipping a fix
+without a store review"; or ask Claude to start it). It reaches the builds with the same native code.
+Builds made before `expo-updates` was added can't receive fixes, so make the closed-test build from
+`main` after it landed.
 
 ## Later
 

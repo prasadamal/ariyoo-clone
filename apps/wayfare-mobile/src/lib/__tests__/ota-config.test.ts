@@ -94,6 +94,17 @@ test('no matching store build explains why nothing was published', () => {
   assert.match(text, /reach no one/);
   assert.match(text, /new store build/);
   assert.match(text, /03d68acbbc2a…/);
+  assert.doesNotMatch(text, /Firebase/);
+});
+
+test('a machine without the Firebase file is told so, not that the app needs a new store build', () => {
+  // The file is in every store build, so without it no phone matches, not even for an undo.
+  const text = noMatchingBuildMessage('production', 'android', '268a0ac9e77e52c18d786240893bb4b052033f4d', false);
+  assert.match(text, /GOOGLE_SERVICES_JSON/);
+  assert.match(text, /wayfare-ota\.yml/);
+  assert.doesNotMatch(text, /needs a new store build/);
+  // iPhone builds don't carry it.
+  assert.match(noMatchingBuildMessage('production', 'ios', '268a0ac9e77e', false), /new store build/);
 });
 
 test('reports and Settings say which fix a phone runs', () => {
