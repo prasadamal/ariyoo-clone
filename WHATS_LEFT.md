@@ -8,10 +8,10 @@
 - **On phones:** builds 8 to 11 (version 1.0.0) all take fixes over the air. The last one went out on
   21 December with Expo's workflow (`apps/wayfare-mobile/README.md` says how).
 - **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:** panels open every time; a dead
-  connection no longer freezes the backup, the diary and signing out; a live link that has ended keeps
-  no position; the GitHub route for sending or undoing a fix works again. All of it fits the builds
-  already on phones, so no store build is needed. The Android checks pass:
-  https://github.com/prasadamal/ariyoo-clone/actions/runs/51120370935
+  connection no longer freezes the backup, the diary and signing out; a half-written moment comes back
+  after Android closed the app (this happens most with the camera open); a live link that has ended
+  keeps no position; the GitHub route for sending or undoing a fix works again. All of it fits the
+  builds already on phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
      database (the new privacy page promises what it does).

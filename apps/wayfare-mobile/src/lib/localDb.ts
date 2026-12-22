@@ -5,6 +5,7 @@ import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { uuid } from './id';
 import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
+import { clearMomentDraft, momentDraftFiles } from './momentDraftStore';
 import { addressAfterMove } from './movedFolder';
 
 /** Bump when adding a migration step in `migrate()`. */
@@ -421,7 +422,8 @@ export async function deleteTrip(id: string) {
     await database.runAsync('DELETE FROM track_points WHERE trip_id = ?', [id]);
     await database.runAsync('DELETE FROM trips WHERE id = ?', [id]);
   });
-  // Its photos, voice notes, clips and cover go from the phone too.
+  // Its photos, voice notes, clips and cover go from the phone too, and a moment not saved yet.
+  await clearMomentDraft(id).catch(() => undefined);
   await deleteUnusedFiles([...media.map(m => m.local_uri), trip?.cover_uri], mediaUrisInUse);
 }
 
@@ -436,7 +438,8 @@ export async function mediaUrisInUse(): Promise<string[]> {
 
 /** Once per launch, a little after start: deletes media files left behind (see mediaTidy). */
 export function tidyMediaFilesSoon(delayMs = 15000) {
-  setTimeout(() => void sweepUnusedMediaOnce(mediaUrisInUse), delayMs);
+  // A voice note in a moment not saved yet isn't in the database, but it is still wanted.
+  setTimeout(() => void sweepUnusedMediaOnce(async () => [...(await mediaUrisInUse()), ...(await momentDraftFiles())]), delayMs);
 }
 
 // ---------------------------------------------------------------------------

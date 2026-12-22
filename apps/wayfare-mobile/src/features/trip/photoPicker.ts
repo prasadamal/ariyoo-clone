@@ -1,6 +1,8 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { holdLock } from '../../lib/lockHold';
+import { cameraPhotoLeft, type LeftFile } from '../../lib/momentDraft';
 import { exifTakenAt } from '../../lib/photoTime';
 import { VIDEO_ENABLED } from '../../lib/features';
 import { MAX_VIDEO_SECONDS } from '../../lib/videoRules';
@@ -18,6 +20,8 @@ export type PickedPhoto = {
   fromCamera?: boolean;
   video?: { durationMs: number | null; fileSize: number | null; mimeType: string | null };
 };
+
+export type PhotoSource = 'camera' | 'library';
 
 const toPicked = (a: ImagePicker.ImagePickerAsset): PickedPhoto => ({
   uri: a.uri,
@@ -64,11 +68,11 @@ async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPho
  * Asks camera vs library, resolves with the picked photos (empty when cancelled). onPicking runs as
  * soon as a source is chosen, so the screen can show it's busy while the phone hands the photos over.
  */
-export function pickPhotos(multiple = true, onPicking?: () => void, opts: { videos?: boolean } = {}): Promise<PickedPhoto[]> {
+export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean } = {}): Promise<PickedPhoto[]> {
   // Video clips are on hold for this version: the picker offers photos only.
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
   return new Promise((resolve, reject) => {
-    const go = (fn: () => Promise<PickedPhoto[]>) => () => { onPicking?.(); fn().then(resolve, reject); };
+    const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
     const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
     // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
     // asks "photo or clip" in a second step.
@@ -77,8 +81,33 @@ export function pickPhotos(multiple = true, onPicking?: () => void, opts: { vide
       : go(fromCamera);
     Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? 'Video clips stay on this phone (they are not backed up).' : undefined, [
       { text: opts.videos ? 'Camera' : 'Take photo', onPress: camera },
-      { text: 'Choose from library', onPress: go(() => fromLibrary(multiple, opts.videos)) },
+      { text: 'Choose from library', onPress: go(() => fromLibrary(multiple, opts.videos), 'library') },
       cancel,
     ], { cancelable: true, onDismiss: () => resolve([]) });
   });
+}
+
+/**
+ * Android closed Wayfare while its camera or photo picker was open for a moment: what was taken or
+ * picked, after the restart. Empty when there is nothing (the camera was closed without a photo).
+ */
+export async function latePhotos(source: PhotoSource, openedAt: number, known: string[]): Promise<PickedPhoto[]> {
+  const fromCamera = source === 'camera' || undefined;
+  try {
+    const res = await ImagePicker.getPendingResultAsync();
+    if (res && 'assets' in res && res.assets?.length) return res.assets.map(a => ({ ...toPicked(a), fromCamera }));
+  } catch {
+    // Not handed over: the file the camera wrote, below.
+  }
+  if (!fromCamera || Platform.OS !== 'android') return [];
+  const folder = `${FileSystem.cacheDirectory}ImagePicker/`;
+  const names = await FileSystem.readDirectoryAsync(folder).catch(() => [] as string[]);
+  const files: LeftFile[] = [];
+  for (const name of names) {
+    const info = await FileSystem.getInfoAsync(folder + name).catch(() => null);
+    // modificationTime is in seconds.
+    if (info?.exists && !info.isDirectory) files.push({ uri: folder + name, size: info.size, modifiedMs: info.modificationTime * 1000 });
+  }
+  const photo = cameraPhotoLeft(files, openedAt, known);
+  return photo ? [{ uri: photo.uri, takenAt: new Date(photo.modifiedMs).toISOString(), fromCamera }] : [];
 }

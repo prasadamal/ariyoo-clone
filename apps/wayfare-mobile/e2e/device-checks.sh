@@ -317,6 +317,17 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
 if [ "$(alive)" = yes ] && texts | grep -q "Device test trip"; then say "- Killed in background, reopened: PASS (journeys still there)"; else say "- Killed in background, reopened: FAIL · on screen: $(texts)"; fi
 adb exec-out screencap -p > "$OUT/screens/09-after-process-death.png"
 
+# The same with a moment half-written (Android does this most often with the camera open): its words
+# must still be in the box, and be saved once.
+flow half-written 31-half-written.yaml
+adb shell input keyevent KEYCODE_HOME; sleep 3
+for _ in 1 2 3 4 5; do adb shell am kill $PKG; sleep 2; [ "$(alive)" = yes ] || break; done
+if [ "$(alive)" = yes ]; then
+  say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
+else
+  flow half-written-again 32-half-written-again.yaml
+fi
+
 # Fixes without a store review (expo-updates): it must be switched on and start the app's own code
 # on both launches above. A silent failure here would leave the app working but unable to receive
 # any fix. This CI build listens on no channel, so its own check for a fix finds none; that's fine.
