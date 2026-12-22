@@ -34,23 +34,23 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 23,
+          "line": 25,
           "text": "const [message, setMessage] = useState('');"
         },
         {
-          "line": 24,
+          "line": 26,
           "text": "const [tags, setTags] = useState<string[]>([]);"
         },
         {
-          "line": 25,
+          "line": 27,
           "text": "const [selectedTags, setSelectedTags] = useState<string[]>([]);"
         },
         {
-          "line": 26,
+          "line": 28,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 27,
+          "line": 29,
           "text": "const [error, setError] = useState('');"
         }
       ]
@@ -63,72 +63,76 @@
           "text": "import { useCallback, useEffect, useState } from 'react';"
         },
         {
-          "line": 23,
+          "line": 25,
           "text": "const [userName, setUserName] = useState('');"
         },
         {
-          "line": 24,
+          "line": 26,
           "text": "const [isSolver, setIsSolver] = useState(false);"
         },
         {
-          "line": 25,
+          "line": 27,
           "text": "const [saving, setSaving] = useState(false);"
         },
         {
-          "line": 26,
+          "line": 28,
           "text": "const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);"
         },
         {
-          "line": 27,
+          "line": 29,
           "text": "const [topics, setTopics] = useState<Topic[]>([]);"
         },
         {
-          "line": 28,
+          "line": 30,
           "text": "const [newTopic, setNewTopic] = useState('');"
         },
         {
-          "line": 29,
+          "line": 31,
           "text": "const [topicBusy, setTopicBusy] = useState(false);"
         },
         {
-          "line": 30,
+          "line": 32,
           "text": "const [blocked, setBlocked] = useState<Blocked[]>([]);"
         },
         {
-          "line": 31,
+          "line": 33,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 32,
+          "line": 34,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 33,
+          "line": 35,
           "text": "const [deleteError, setDeleteError] = useState('');"
         },
         {
-          "line": 34,
+          "line": 36,
           "text": "const [deleteBusy, setDeleteBusy] = useState(false);"
         },
         {
-          "line": 35,
+          "line": 37,
           "text": "const [stats, setStats] = useState<Stats | null>(null);"
         },
         {
-          "line": 36,
+          "line": 38,
           "text": "const [changing, setChanging] = useState(false);"
         },
         {
-          "line": 37,
+          "line": 39,
           "text": "const [pw, setPw] = useState({ current: '', next: '', again: '' });"
         },
         {
-          "line": 38,
+          "line": 40,
           "text": "const [pwError, setPwError] = useState('');"
         },
         {
-          "line": 39,
+          "line": 41,
           "text": "const [pwBusy, setPwBusy] = useState(false);"
+        },
+        {
+          "line": 42,
+          "text": "const [pwDone, setPwDone] = useState(false);"
         }
       ]
     },
@@ -140,27 +144,31 @@
           "text": "import { useCallback, useRef, useState } from 'react';"
         },
         {
-          "line": 19,
+          "line": 20,
           "text": "const [sessions, setSessions] = useState<SessionRow[]>([]);"
         },
         {
-          "line": 20,
+          "line": 21,
           "text": "const [queue, setQueue] = useState<OpenQuestion[]>([]);"
         },
         {
-          "line": 21,
+          "line": 23,
+          "text": "const [loaded, setLoaded] = useState(false);"
+        },
+        {
+          "line": 24,
           "text": "const [refreshing, setRefreshing] = useState(false);"
         },
         {
-          "line": 22,
+          "line": 25,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 23,
+          "line": 26,
           "text": "const [claiming, setClaiming] = useState<number | null>(null);"
         },
         {
-          "line": 73,
+          "line": 77,
           "text": "const status = (row: SessionRow): { label: string; tone: 'accent' | 'expert' | 'neutral' } => {"
         }
       ]
@@ -173,48 +181,52 @@
           "text": "import { useCallback, useEffect, useReducer, useRef, useState } from 'react';"
         },
         {
-          "line": 20,
+          "line": 23,
           "text": "active: boolean;"
         },
         {
-          "line": 51,
+          "line": 58,
           "text": "const [state, dispatch] = useReducer(chatReducer, initialChatState);"
         },
         {
-          "line": 52,
+          "line": 59,
           "text": "const [text, setText] = useState('');"
         },
         {
-          "line": 53,
+          "line": 60,
           "text": "const [info, setInfo] = useState<SessionInfo | null>(null);"
         },
         {
-          "line": 54,
+          "line": 61,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 55,
+          "line": 62,
           "text": "const [dialog, setDialog] = useState<'report' | 'block' | 'resolve' | null>(null);"
         },
         {
-          "line": 56,
+          "line": 63,
           "text": "const [reason, setReason] = useState('harassment');"
         },
         {
-          "line": 57,
+          "line": 64,
           "text": "const [details, setDetails] = useState('');"
         },
         {
-          "line": 58,
+          "line": 65,
           "text": "const [working, setWorking] = useState(false);"
         },
         {
-          "line": 59,
+          "line": 66,
           "text": "const [dialogError, setDialogError] = useState('');"
         },
         {
-          "line": 65,
+          "line": 72,
           "text": "const [saveError, setSaveError] = useState('');"
+        },
+        {
+          "line": 127,
+          "text": "again = setTimeout(() => socket.connect(), 5000);"
         }
       ]
     },
@@ -226,27 +238,27 @@
           "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 19,
+          "line": 21,
           "text": "const [query, setQuery] = useState('');"
         },
         {
-          "line": 20,
+          "line": 22,
           "text": "const [list, setList] = useState<SavedAnswer[] | null>(null);"
         },
         {
-          "line": 21,
+          "line": 23,
           "text": "const [results, setResults] = useState<LibraryResults | null>(null);"
         },
         {
-          "line": 22,
+          "line": 24,
           "text": "const [searching, setSearching] = useState(false);"
         },
         {
-          "line": 23,
+          "line": 25,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 48,
+          "line": 50,
           "text": "const timer = setTimeout(async () => {"
         }
       ]
@@ -259,35 +271,6 @@
           "text": "import { useState } from 'react';"
         },
         {
-          "line": 15,
-          "text": "const [email, setEmail] = useState('');"
-        },
-        {
-          "line": 16,
-          "text": "const [password, setPassword] = useState('');"
-        },
-        {
-          "line": 17,
-          "text": "const [show, setShow] = useState(false);"
-        },
-        {
-          "line": 18,
-          "text": "const [loading, setLoading] = useState(false);"
-        },
-        {
-          "line": 19,
-          "text": "const [error, setError] = useState('');"
-        }
-      ]
-    },
-    {
-      "path": "apps/mobile/app/register.tsx",
-      "evidence": [
-        {
-          "line": 2,
-          "text": "import { useState } from 'react';"
-        },
-        {
           "line": 17,
           "text": "const [email, setEmail] = useState('');"
         },
@@ -301,26 +284,55 @@
         },
         {
           "line": 20,
-          "text": "const [flname, setFlname] = useState('');"
-        },
-        {
-          "line": 21,
-          "text": "const [isSolver, setIsSolver] = useState(false);"
-        },
-        {
-          "line": 22,
-          "text": "const [accepted, setAccepted] = useState(false);"
-        },
-        {
-          "line": 23,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
+          "line": 21,
+          "text": "const [error, setError] = useState('');"
+        }
+      ]
+    },
+    {
+      "path": "apps/mobile/app/register.tsx",
+      "evidence": [
+        {
+          "line": 2,
+          "text": "import { useState } from 'react';"
+        },
+        {
+          "line": 19,
+          "text": "const [email, setEmail] = useState('');"
+        },
+        {
+          "line": 20,
+          "text": "const [password, setPassword] = useState('');"
+        },
+        {
+          "line": 21,
+          "text": "const [show, setShow] = useState(false);"
+        },
+        {
+          "line": 22,
+          "text": "const [flname, setFlname] = useState('');"
+        },
+        {
+          "line": 23,
+          "text": "const [isSolver, setIsSolver] = useState(false);"
+        },
+        {
           "line": 24,
+          "text": "const [accepted, setAccepted] = useState(false);"
+        },
+        {
+          "line": 25,
+          "text": "const [loading, setLoading] = useState(false);"
+        },
+        {
+          "line": 26,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 90,
+          "line": 93,
           "text": "<Checkbox.Android status={accepted ? 'checked' : 'unchecked'} onPress={() => setAccepted(a => !a)} />"
         }
       ]
@@ -329,8 +341,12 @@
       "path": "apps/mobile/src/api/client.ts",
       "evidence": [
         {
-          "line": 38,
-          "text": "if (error.response?.status === 401 && !url.startsWith('/auth/') && error.config?.method !== 'delete') onSessionEnded?.();"
+          "line": 40,
+          "text": "if (error.response?.status === 401) {"
+        },
+        {
+          "line": 43,
+          "text": "if (endsSession({ status: 401, method, url, sent: typeof sent === 'string' ? sent : null }, await getItem('token'))) onSessionEnded?.();"
         }
       ]
     },
@@ -351,12 +367,46 @@
           "text": "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 39,
+          "line": 41,
           "text": "const [user, setUser] = useState<AuthUser | null>(null);"
         },
         {
-          "line": 40,
+          "line": 42,
           "text": "const [loading, setLoading] = useState(true);"
+        }
+      ]
+    },
+    {
+      "path": "apps/mobile/src/design/Keyboard.tsx",
+      "evidence": [
+        {
+          "line": 2,
+          "text": "import { useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';"
+        },
+        {
+          "line": 42,
+          "text": "const [room, setRoom] = useState(0);"
+        },
+        {
+          "line": 62,
+          "text": "const [open, setOpen] = useState(false);"
+        }
+      ]
+    },
+    {
+      "path": "apps/mobile/src/design/SlowNote.tsx",
+      "evidence": [
+        {
+          "line": 1,
+          "text": "import { useEffect, useState } from 'react';"
+        },
+        {
+          "line": 11,
+          "text": "const [slow, setSlow] = useState(false);"
+        },
+        {
+          "line": 15,
+          "text": "const timer = setTimeout(() => setSlow(true), 5000);"
         }
       ]
     },
@@ -5068,23 +5118,23 @@
           "text": "if (res.status === 429) throw new Error('Too many requests. Wait a few minutes.');"
         },
         {
-          "line": 135,
+          "line": 153,
           "text": "var status = $('status').value;"
         },
         {
-          "line": 137,
+          "line": 155,
           "text": "return call('GET', '/admin/reports?status=' + encodeURIComponent(status)).then(function (reports) {"
         },
         {
-          "line": 152,
+          "line": 170,
           "text": "r.status !== 'resolved' ? button('Mark resolved', 'ok', function () { return call('POST', '/admin/reports/' + r.id, { status: 'resolved' }).then(loadReports); }) : null,"
         },
         {
-          "line": 153,
+          "line": 171,
           "text": "r.status !== 'dismissed' ? button('Dismiss', '', function () { return call('POST', '/admin/reports/' + r.id, { status: 'dismissed' }).then(loadReports); }) : null,"
         },
         {
-          "line": 154,
+          "line": 172,
           "text": "r.status !== 'open' ? button('Reopen', '', function () { return call('POST', '/admin/reports/' + r.id, { status: 'open' }).then(loadReports); }) : null"
         }
       ]
@@ -5093,11 +5143,11 @@
       "path": "services/api/src/app.ts",
       "evidence": [
         {
-          "line": 93,
+          "line": 95,
           "text": "const status = error.code === 'LIMIT_FILE_SIZE' || error.type === 'entity.too.large' ? 413 : error.code === 'P2002' ? 409 : error instanceof SyntaxError || error.name === 'MulterError' ? 400 : 500;"
         },
         {
-          "line": 94,
+          "line": 96,
           "text": "res.status(status).json({ message: status === 413 ? 'Request exceeds the allowed size' : status === 409 ? 'Already exists' : status === 400 ? 'Invalid request' : 'Request failed' });"
         }
       ]
@@ -5115,15 +5165,15 @@
       "path": "services/api/src/routes/admin.ts",
       "evidence": [
         {
-          "line": 26,
+          "line": 27,
           "text": "const status = typeof req.query.status === 'string' ? req.query.status : 'open';"
         },
         {
-          "line": 44,
+          "line": 57,
           "text": "const body = z.object({ status: z.enum(['open', 'resolved', 'dismissed']) }).safeParse(req.body);"
         },
         {
-          "line": 46,
+          "line": 59,
           "text": "const updated = await prisma.report.updateMany({ where: { id: id.data }, data: { status: body.data.status } });"
         }
       ]
@@ -5165,7 +5215,7 @@
       "path": "services/api/src/socket.ts",
       "evidence": [
         {
-          "line": 17,
+          "line": 19,
           "text": "const timer = setTimeout(() => socket.disconnect(true),"
         }
       ]

@@ -121,6 +121,15 @@ async function main() {
   assert.equal((await call('PUT', '/api/user', { token: seeker.token, body: { userName: `smoke_${stamp.replace(/\D/g, '').slice(-8)}`, isSolver: true } })).json.isSolver, true);
   assert.equal((await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: password, newPassword: 'short' } })).status, 400);
   assert.equal((await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: 'wrong', newPassword: 'another-long-password-1' } })).status, 401);
+  // A new password ends every other sign-in; this one goes on with the token it gets back.
+  const elsewhere = (await call('POST', '/auth/login', { body: { email: other.email, password } })).json.token;
+  const changed = await call('PUT', '/api/user/updatepassword', { token: other.token, body: { oldPassword: password, newPassword: `${password}-new` } });
+  assert.equal(changed.status, 200);
+  assert.equal((await call('GET', '/api/user/me', { token: elsewhere })).status, 401);
+  assert.equal((await call('GET', '/api/user/me', { token: changed.json.token })).status, 200);
+  const back = await call('PUT', '/api/user/updatepassword', { token: changed.json.token, body: { oldPassword: `${password}-new`, newPassword: password } });
+  assert.equal(back.status, 200);
+  other.token = back.json.token;
 
   // Push tokens: validated, and they follow the last account to register them.
   const pushToken = `ExponentPushToken[smoke${stamp.replace(/\D/g, '')}]`;

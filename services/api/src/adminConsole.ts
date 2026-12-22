@@ -100,6 +100,24 @@ export const ADMIN_CONSOLE_JS = `'use strict';
     });
   }
 
+  // Photos need the key in a header, so they are fetched and shown as data: the page's rules allow no other source.
+  function photo(imageUrl) {
+    var box = el('div', {});
+    box.appendChild(button('Show photo', '', function () {
+      return fetch('/admin/photos/' + encodeURIComponent(String(imageUrl).split('/').pop()), { headers: { 'x-admin-key': $('key').value.trim() }, cache: 'no-store' })
+        .then(function (res) { if (!res.ok) throw new Error('That photo could not be opened.'); return res.blob(); })
+        .then(function (blob) {
+          return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () { box.textContent = ''; box.appendChild(el('img', { src: reader.result, alt: 'Photo sent by the reported member', style: 'max-width:100%;max-height:420px' })); resolve(); };
+            reader.onerror = function () { reject(new Error('That photo could not be opened.')); };
+            reader.readAsDataURL(blob);
+          });
+        });
+    }));
+    return box;
+  }
+
   function personLine(label, p) {
     if (!p) return el('div', { className: 'muted', text: label + ': account deleted' });
     return el('div', {}, [label + ': ', el('strong', { text: p.fullName || '(no name)' }), ' ', el('span', { className: 'muted', text: '<' + p.email + '> #' + p.id }),
@@ -139,7 +157,7 @@ export const ADMIN_CONSOLE_JS = `'use strict';
       notice(reports.length ? reports.length + ' ' + status + ' report' + (reports.length === 1 ? '' : 's') + '.' : 'No ' + status + ' reports.', 'ok');
       reports.forEach(function (r) {
         var messages = el('div', {}, (r.messages || []).map(function (m) {
-          return el('div', { className: 'msg' }, [el('div', { className: 'muted', text: when(m.createdAt) }), m.messageText || (m.imageUrl ? '[photo]' : '')]);
+          return el('div', { className: 'msg' }, [el('div', { className: 'muted', text: when(m.createdAt) }), m.messageText || (m.imageUrl ? photo(m.imageUrl) : '')]);
         }));
         box.appendChild(el('div', { className: 'card' }, [
           el('div', { className: 'row' }, [el('strong', { text: r.reason }), el('span', { className: 'tag', text: r.status }), el('span', { className: 'muted', text: when(r.createdAt) + ' · report #' + r.id })]),

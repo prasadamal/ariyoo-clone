@@ -1,9 +1,10 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { FlatList, Image, View } from 'react-native';
 import { Button, Dialog, IconButton, Menu, Portal, RadioButton, Text, TextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import io from 'socket.io-client';
 import { api, errorCode, errorMessage } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
@@ -12,6 +13,8 @@ import { chatReducer, initialChatState, type ChatMessage } from '../../src/chatS
 import { closeAction, expertRecord, resolvedBanner, type ExpertStats } from '../../src/lib/resolve';
 import { photoResizeTarget } from '../../src/lib/validation';
 import { radius, space, type, useTokens } from '../../src/design/tokens';
+import { dialogActions, FormDialog, KeyboardRoom, useKeyboardOpen } from '../../src/design/Keyboard';
+import { SlowNote } from '../../src/design/SlowNote';
 import { Avatar, Pill } from '../../src/design/ui';
 import { loadSaved, toggleSaved, useSaved } from '../../src/lib/savedAnswers';
 
@@ -40,14 +43,18 @@ const REASONS: { value: string; label: string }[] = [
 export default function ChatScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const sid = Number(sessionId);
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  // Opened by a link while signed out: a conversation is only shown to the people in it.
+  if (!user) return loading ? null : <Redirect href="/login" />;
   // A key gives each account/session its own state and discards late results on navigation.
-  return <ChatConversation key={`${user?.userId}:${sid}`} sid={sid} />;
+  return <ChatConversation key={`${user.userId}:${sid}`} sid={sid} />;
 }
 
 function ChatConversation({ sid }: { sid: number }) {
   const { user } = useAuth();
   const { c } = useTokens();
+  const insets = useSafeAreaInsets();
+  const typing = useKeyboardOpen();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const [text, setText] = useState('');
   const [info, setInfo] = useState<SessionInfo | null>(null);
@@ -110,8 +117,21 @@ function ChatConversation({ sid }: { sid: number }) {
       // The first reply from an expert is also when "waiting" ends and the peer becomes known.
       if (m.senderId !== user.userId) void loadInfo();
     });
+    // The server closed this connection or refused it: the sign-in may be over (asking for the conversation finds
+    // out, and signs out), or the server is only starting. Socket.IO does not try again by itself in either case.
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const retry = () => {
+      if (socket.active) return;
+      void loadInfo();
+      clearTimeout(again);
+      again = setTimeout(() => socket.connect(), 5000);
+    };
+    socket.on('connect_error', retry);
+    socket.on('disconnect', retry);
     return () => {
       mounted.current = false;
+      clearTimeout(again);
+      socket.off('disconnect', retry);
       socket.disconnect();
     };
   }, [sid, user, loadMessages, loadInfo]);
@@ -233,7 +253,7 @@ function ChatConversation({ sid }: { sid: number }) {
       : null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+    <KeyboardRoom style={{ backgroundColor: c.bg }}>
       <Stack.Screen
         options={{
           title: info?.peer?.fullName ?? 'Conversation',
@@ -258,6 +278,7 @@ function ChatConversation({ sid }: { sid: number }) {
         }}
       />
       {state.load === 'loading' && messages.length === 0 ? <Text style={{ padding: 12 }}>Loading conversation…</Text> : null}
+      <SlowNote waiting={state.load === 'loading' && messages.length === 0} />
       {info?.peer ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: c.border, backgroundColor: c.surface }}>
           <Avatar name={info.peer.fullName} size={40} />
@@ -295,7 +316,10 @@ function ChatConversation({ sid }: { sid: number }) {
         contentContainerStyle={{ padding: 12 }}
         data={messages}
         keyExtractor={(item, idx) => String(item.id ?? `local-${idx}`)}
+        keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+        // The keyboard makes the list shorter; the newest message stays in view.
+        onLayout={() => list.current?.scrollToEnd({ animated: false })}
         renderItem={({ item }) => {
           const mine = item.senderId === user?.userId;
           return (
@@ -347,7 +371,7 @@ function ChatConversation({ sid }: { sid: number }) {
         }}
       />
       {closed ? null : (
-        <View style={{ flexDirection: 'row', gap: space.sm, padding: space.md, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface }}>
+        <View style={{ flexDirection: 'row', gap: space.sm, padding: space.md, paddingBottom: space.md + (typing ? 0 : insets.bottom), borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface }}>
           <IconButton icon="image-outline" mode="outlined" accessibilityLabel="Send a photo" onPress={pickImage} disabled={sending || !canWrite} style={{ alignSelf: 'center', margin: 0 }} />
           <TextInput
             mode="outlined"
@@ -355,6 +379,7 @@ function ChatConversation({ sid }: { sid: number }) {
             value={text}
             onChangeText={setText}
             placeholder="Type a message"
+            accessibilityLabel="Type a message"
             multiline
             maxLength={10000}
             dense
@@ -376,42 +401,41 @@ function ChatConversation({ sid }: { sid: number }) {
             </Text>
             {dialogError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{dialogError}</Text> : null}
           </Dialog.Content>
-          <Dialog.Actions>
+          <Dialog.Actions style={dialogActions}>
             <Button onPress={closeDialog} disabled={working}>Cancel</Button>
-            {closing === 'withdraw' ? (
-              <Button onPress={() => resolve()} loading={working} disabled={working}>Withdraw</Button>
-            ) : (
-              <>
-                <Button onPress={() => resolve(false)} disabled={working}>Not really</Button>
-                <Button mode="contained" onPress={() => resolve(true)} loading={working} disabled={working}>Yes, it helped</Button>
-              </>
-            )}
+            {closing === 'withdraw' ? <Button onPress={() => resolve()} loading={working} disabled={working}>Withdraw</Button> : null}
+            {closing === 'answered' ? <Button onPress={() => resolve(false)} disabled={working}>Not really</Button> : null}
+            {closing === 'answered' ? <Button mode="contained" onPress={() => resolve(true)} loading={working} disabled={working}>Yes, it helped</Button> : null}
           </Dialog.Actions>
         </Dialog>
-        <Dialog visible={dialog === 'report' || dialog === 'block'} onDismiss={closeDialog}>
-          <Dialog.Title>{dialog === 'report' ? `Report ${info?.peer?.fullName ?? ''}` : `Block ${info?.peer?.fullName ?? ''}?`}</Dialog.Title>
+        <Dialog visible={dialog === 'block'} onDismiss={closeDialog}>
+          <Dialog.Title>{`Block ${info?.peer?.fullName ?? ''}?`}</Dialog.Title>
           <Dialog.Content>
-            {dialog === 'report' ? (
-              <>
-                <RadioButton.Group value={reason} onValueChange={setReason}>
-                  {REASONS.map(r => <RadioButton.Item key={r.value} value={r.value} label={r.label} mode="android" style={{ paddingVertical: 0 }} />)}
-                </RadioButton.Group>
-                <TextInput mode="outlined" label="Anything else we should know (optional)" value={details} onChangeText={setDetails} multiline maxLength={1000} style={{ marginTop: 8 }} />
-                <Text style={{ color: c.textMuted, marginTop: 8 }}>We review reports within 24 hours. This person will also be blocked.</Text>
-              </>
-            ) : (
-              <Text>You will no longer see each other's messages, and you will not be matched again. They are not told.</Text>
-            )}
+            <Text>You will no longer see each other's messages, and you will not be matched again. They are not told.</Text>
             {dialogError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{dialogError}</Text> : null}
           </Dialog.Content>
-          <Dialog.Actions>
+          <Dialog.Actions style={dialogActions}>
             <Button onPress={closeDialog} disabled={working}>Cancel</Button>
-            <Button onPress={submitSafety} loading={working} disabled={working} textColor={c.danger}>
-              {dialog === 'report' ? 'Send report' : 'Block'}
-            </Button>
+            <Button onPress={submitSafety} loading={working} disabled={working} textColor={c.danger}>Block</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
-    </KeyboardAvoidingView>
+      <FormDialog
+        visible={dialog === 'report'}
+        onDismiss={closeDialog}
+        title={`Report ${info?.peer?.fullName ?? ''}`}
+        actions={[
+          <Button key="cancel" onPress={closeDialog} disabled={working}>Cancel</Button>,
+          <Button key="send" onPress={submitSafety} loading={working} disabled={working} textColor={c.danger}>Send report</Button>,
+        ]}
+      >
+        <RadioButton.Group value={reason} onValueChange={setReason}>
+          {REASONS.map(r => <RadioButton.Item key={r.value} value={r.value} label={r.label} mode="android" style={{ paddingVertical: 0, paddingHorizontal: 0 }} />)}
+        </RadioButton.Group>
+        <TextInput mode="outlined" label="Anything else? (optional)" accessibilityLabel="Anything else? (optional)" value={details} onChangeText={setDetails} multiline maxLength={1000} style={{ marginTop: 8 }} />
+        <Text style={{ color: c.textMuted, marginTop: 8 }}>We review reports within 24 hours. This person will also be blocked.</Text>
+        {dialogError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{dialogError}</Text> : null}
+      </FormDialog>
+    </KeyboardRoom>
   );
 }
