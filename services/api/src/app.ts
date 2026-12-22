@@ -11,6 +11,7 @@ import { secureSockets } from './socket.js';
 import { prisma } from './prisma.js';
 import { requireAuth, AuthRequest, verifyToken } from './middleware/auth.js';
 import { ADMIN_CONSOLE_HTML, ADMIN_CONSOLE_JS } from './adminConsole.js';
+import { trustedProxies } from './lib/visitorAddress.js';
 
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
@@ -41,7 +42,7 @@ const signInKey = (req: express.Request) => {
 
 export function createServer() {
 const app = express();
-app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
+app.set('trust proxy', trustedProxies(process.env.TRUST_PROXY));
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: config.corsOrigin } });
 attachIo(io);
