@@ -3,8 +3,8 @@
 Play Console → App content → App access: choose "All or some functionality is restricted" and keep the
 demo email login there (Amal's decision, Dec 2026). The reviewer page ariyoo.app/wayfare/review/ opens
 Wayfare's email sign-in (`wayfare://login?email=1`), where the reviewer enters that email and password.
-Google sign-in also works with any Google account, and "Continue without an account" covers everything
-except cloud backup.
+Google sign-in also works with any Google account. Using Wayfare without an account is no longer
+offered (Amal, 23 Dec 2026), so the App access text in Play Console must not mention it.
 
 ## Accounts
 
@@ -20,8 +20,8 @@ journey with other people (crew) is switched off in this version.
 
 **Signing in:** open https://ariyoo.app/wayfare/review/ on the test phone and tap Open Wayfare
 sign-in, then enter the email and password given above. Or tap **Continue with Google** and pick any
-Google account; no invitation is needed and a new journal starts empty. Or tap **Continue without an account**: everything works and
-stays on the phone. Cloud backup is a choice: with an account, tap the cloud icon on Journeys (or
+Google account; no invitation is needed and a new journal starts empty. After signing in, everything works with no
+signal and stays on the phone. Cloud backup is a choice: with an account, tap the cloud icon on Journeys (or
 the Cloud backup switch in Settings) and confirm to back up.
 
 1. **Journal:** Journeys → + → name a journey (for example "Test trip") → Create. In its Journal:

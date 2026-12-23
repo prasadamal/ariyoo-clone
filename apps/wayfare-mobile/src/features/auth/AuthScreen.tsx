@@ -31,15 +31,16 @@ type Mode = 'signin' | 'signup';
 /**
  * The one welcome screen for signing in and signing up (/login and /register both show it).
  * "Continue with Google" is the same button for new and returning travellers: Google creates the free
- * account the first time and signs you in after that. That is the only way in that people see.
+ * account the first time and signs you in after that. That is the only way in that people see:
+ * using Wayfare without an account is no longer offered (phones that chose it before keep it).
  * Email and password stay for the automated phone checks only: they open /login?email=1
  * (wayfare://login?email=1); nothing in the app links there.
  */
 export function AuthScreen({ initial }: { initial: Mode }) {
-  const { signIn, signUp, continueAsGuest } = useAuth();
+  const { signIn, signUp } = useAuth();
   const { colors } = useAppTheme();
   const backupNotice = useGuestBackupNotice();
-  // reason=journey: opened by "Start a journey" while journaling without an account.
+  // reason=journey: opened by "Start a journey" on a phone that journals without an account.
   const { reason, email: emailParam } = useLocalSearchParams<{ reason?: string; email?: string }>();
   const forJourney = reason === 'journey';
   // Only the automated phone checks open the email form (see above).
@@ -358,11 +359,6 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
           {appleShown ? 'New or returning, use the same button each time.' : "New or returning, it's the same button."} By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
         </Text>
-        {forJourney ? null : (
-          <Button mode="outlined" onPress={continueAsGuest} icon="cellphone" textColor={colors.onSurface} style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>
-            Continue without an account
-          </Button>
-        )}
         {error ? <Notice tone="error" text={error} /> : null}
         {useEmail ? emailForm : null}
         <FromAriyoo style={{ marginTop: 4 }} />

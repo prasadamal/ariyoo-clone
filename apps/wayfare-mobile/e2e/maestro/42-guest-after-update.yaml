@@ -1,0 +1,17 @@
+appId: app.ariyoo.wayfare
+name: After the update, a journal without an account is still open and offers sign-in
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Guest test trip"
+    timeout: 60000
+- assertVisible: "Your journal is only on this phone.*"
+- takeScreenshot: 42-guest-after-update
+- tapOn: "Your journal is only on this phone.*"
+- extendedWaitUntil:
+    visible: "Continue with Google"
+    timeout: 20000
+- assertVisible: "The journey on this phone.*will move to this account.*"
+- assertNotVisible: ".*without an account.*"
+- takeScreenshot: 42-guest-signs-in

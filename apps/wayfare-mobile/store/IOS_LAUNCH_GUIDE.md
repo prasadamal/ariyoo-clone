@@ -134,7 +134,7 @@ that uses it (`apple-revoke`).
 2. On your iPhone, install **TestFlight** from the App Store.
 3. You'll get an email "Wayfare is ready to test". Open it on the iPhone → **View in TestFlight** →
    **Install**.
-4. Try: sign in with Apple, with Google, and as a guest; start a journey, record a route and lock
+4. Try: sign in with Apple and with Google; start a journey, record a route and lock
    the phone (the Lock Screen and the Dynamic Island should show the recording); add the Wayfare
    widget to the Home Screen; long-press the app icon.
 

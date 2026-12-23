@@ -1,5 +1,10 @@
 # App Review notes: Wayfare 0.9, first release (iPhone)
 
+> **Before an iPhone release (23 Dec 2026):** "Continue without an account" was removed from the app, so
+> these notes are out of date where they mention it. Apple's guideline 5.1.1(v) asks apps whose main
+> features don't need an account to work without one, and Wayfare's journal is such a feature. Decide
+> then: show that button on iPhone only, or give Apple a reason and a demo login ("Sign-in required").
+
 Paste the "Notes" section below into App Store Connect → Wayfare → the version → App Review
 Information → Notes. Untick "Sign-in required": every feature can be tried without an account
 (guest mode), and Sign in with Apple needs no demo credentials.

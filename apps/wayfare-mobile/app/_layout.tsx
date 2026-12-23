@@ -32,6 +32,7 @@ import { listMomentDrafts } from '../src/lib/momentDraftStore';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
+import { needsAccount } from '../src/lib/accountRoutes';
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
@@ -57,7 +58,7 @@ function AuthRouteGuard() {
     if (loading || !journalReady) return;
     const t = setTimeout(() => {
       if (user && (first === 'login' || first === 'register' || first === 'auth-callback')) router.replace('/(tabs)');
-      else if (!user && !guest && !offlineMode && (first === '(tabs)' || first === 'settings')) router.replace('/login');
+      else if (!user && !guest && !offlineMode && needsAccount(first)) router.replace('/login');
     }, 0); // after this render's screen changes have committed
     return () => clearTimeout(t);
   }, [user?.id, loading, journalReady, guest, offlineMode, first]);
@@ -72,7 +73,7 @@ function ShareIntentRouter() {
   const first = (segments[0] as string | undefined) ?? '';
   useEffect(() => {
     if (!hasShareIntent || loading || !journalReady || first === 'shared') return;
-    if (!user && !guest && !offlineMode) return; // after sign-in (or "just journal") it opens
+    if (!user && !guest && !offlineMode) return; // after sign-in it opens
     const t = setTimeout(() => router.push('/shared' as never), 0);
     return () => clearTimeout(t);
   }, [hasShareIntent, user?.id, loading, journalReady, guest, offlineMode, first]);
