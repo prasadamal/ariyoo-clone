@@ -18,7 +18,7 @@ type Stats = { asked: number; answered: number; helpful: number };
 const open = (url: string) => Linking.openURL(url).catch(() => undefined);
 
 export default function ProfileTab() {
-  const { user, signOut, applyProfile } = useAuth();
+  const { user, signOut, applyProfile, applyToken } = useAuth();
   const { c } = useTokens();
   const [userName, setUserName] = useState('');
   const [isSolver, setIsSolver] = useState(false);
@@ -113,10 +113,11 @@ export default function ProfileTab() {
     setPwBusy(true);
     setPwError('');
     try {
-      await api.put('/api/user/updatepassword', { oldPassword: pw.current, newPassword: pw.next });
+      const { data } = await api.put<{ token?: string }>('/api/user/updatepassword', { oldPassword: pw.current, newPassword: pw.next });
+      if (data.token) await applyToken(data.token);
       setChanging(false);
       setPw({ current: '', next: '', again: '' });
-      setNotice({ ok: true, text: 'Password changed.' });
+      setNotice({ ok: true, text: 'Password changed. Other devices are signed out.' });
     } catch (e: unknown) {
       setPwError(errorMessage(e, 'Could not change the password. Please try again.'));
     } finally {

@@ -3,7 +3,8 @@ import bcrypt from 'bcryptjs';
 import path from 'path';
 import { z } from 'zod';
 import { prisma } from '../prisma.js';
-import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { requireAuth, AuthRequest, signToken } from '../middleware/auth.js';
+import { endConnections } from '../io.js';
 import { containsBlockedContent } from '../lib/contentFilter.js';
 import { EXPO_TOKEN } from '../lib/push.js';
 import { passwordRule, publicSelf } from './auth.js';
@@ -16,6 +17,8 @@ const profileSchema = z.object({
 });
 const passwordSchema = z.object({ oldPassword: z.string().min(1).max(200), newPassword: passwordRule });
 const deleteSchema = z.object({ password: z.string().min(1).max(200) });
+// 403, not 401: the app takes 401 to mean the session ended, and signed people out over a typing mistake.
+const wrongPassword = (message: string) => ({ message, code: 'WRONG_PASSWORD' });
 const pushSchema = z.object({ token: z.string().regex(EXPO_TOKEN), platform: z.enum(['ios', 'android']).optional() });
 
 export const userRouter = Router();
@@ -50,10 +53,12 @@ userRouter.put('/updatepassword', requireAuth, async (req: AuthRequest, res) => 
   const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
   if (!user) return res.status(404).json({ message: 'User not found' });
   const ok = await bcrypt.compare(parsed.data.oldPassword, user.passwordHash);
-  if (!ok) return res.status(401).json({ message: 'Current password is incorrect' });
+  if (!ok) return res.status(403).json(wrongPassword('Current password is incorrect'));
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
-  res.json({ message: 'Password updated' });
+  endConnections(user.id);
+  // Every other device is signed out; this one carries on with the new token.
+  res.json({ message: 'Password updated', token: signToken({ ...user, passwordHash }) });
 });
 
 userRouter.post('/pushToken', requireAuth, async (req: AuthRequest, res) => {
@@ -97,6 +102,7 @@ export async function deleteAccount(userId: number): Promise<{ sessions: number;
     // The photos go with the conversations, for the other participant too.
     prisma.upload.deleteMany({ where: { name: { in: names } } }),
   ]);
+  endConnections(userId);
   const files = removed.count;
   return { sessions: sessionIds.length, files };
 }
@@ -107,7 +113,7 @@ userRouter.delete('/', requireAuth, async (req: AuthRequest, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
   if (!user) return res.status(404).json({ message: 'User not found' });
   if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
-    return res.status(401).json({ message: 'Password is incorrect' });
+    return res.status(403).json(wrongPassword('Password is incorrect'));
   }
   await deleteAccount(user.id);
   res.json({ ok: true, deleted: true });

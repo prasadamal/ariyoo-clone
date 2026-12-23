@@ -338,11 +338,11 @@
           "text": "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 39,
+          "line": 41,
           "text": "const [user, setUser] = useState<AuthUser | null>(null);"
         },
         {
-          "line": 40,
+          "line": 42,
           "text": "const [loading, setLoading] = useState(true);"
         }
       ]
@@ -5052,23 +5052,23 @@
           "text": "if (res.status === 429) throw new Error('Too many requests. Wait a few minutes.');"
         },
         {
-          "line": 135,
+          "line": 141,
           "text": "var status = $('status').value;"
         },
         {
-          "line": 137,
+          "line": 143,
           "text": "return call('GET', '/admin/reports?status=' + encodeURIComponent(status)).then(function (reports) {"
         },
         {
-          "line": 152,
+          "line": 158,
           "text": "r.status !== 'resolved' ? button('Mark resolved', 'ok', function () { return call('POST', '/admin/reports/' + r.id, { status: 'resolved' }).then(loadReports); }) : null,"
         },
         {
-          "line": 153,
+          "line": 159,
           "text": "r.status !== 'dismissed' ? button('Dismiss', '', function () { return call('POST', '/admin/reports/' + r.id, { status: 'dismissed' }).then(loadReports); }) : null,"
         },
         {
-          "line": 154,
+          "line": 160,
           "text": "r.status !== 'open' ? button('Reopen', '', function () { return call('POST', '/admin/reports/' + r.id, { status: 'open' }).then(loadReports); }) : null"
         }
       ]
@@ -5099,15 +5099,15 @@
       "path": "services/api/src/routes/admin.ts",
       "evidence": [
         {
-          "line": 26,
+          "line": 28,
           "text": "const status = typeof req.query.status === 'string' ? req.query.status : 'open';"
         },
         {
-          "line": 44,
+          "line": 46,
           "text": "const body = z.object({ status: z.enum(['open', 'resolved', 'dismissed']) }).safeParse(req.body);"
         },
         {
-          "line": 46,
+          "line": 48,
           "text": "const updated = await prisma.report.updateMany({ where: { id: id.data }, data: { status: body.data.status } });"
         }
       ]
@@ -5149,7 +5149,7 @@
       "path": "services/api/src/socket.ts",
       "evidence": [
         {
-          "line": 17,
+          "line": 19,
           "text": "const timer = setTimeout(() => socket.disconnect(true),"
         }
       ]

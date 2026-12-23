@@ -120,7 +120,14 @@ async function main() {
   assert.equal((await call('PUT', '/api/user', { token: seeker.token, body: { userName: 'a b' } })).status, 400);
   assert.equal((await call('PUT', '/api/user', { token: seeker.token, body: { userName: `smoke_${stamp.replace(/\D/g, '').slice(-8)}`, isSolver: true } })).json.isSolver, true);
   assert.equal((await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: password, newPassword: 'short' } })).status, 400);
-  assert.equal((await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: 'wrong', newPassword: 'another-long-password-1' } })).status, 401);
+  assert.equal((await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: 'wrong', newPassword: 'another-long-password-1' } })).status, 403);
+  // A changed password ends every other sign-in; this device carries on with the token it gets back.
+  const changed = await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: password, newPassword: 'another-long-password-1' } });
+  assert.equal(changed.status, 200);
+  assert.equal((await call('GET', '/api/user/me', { token: seeker.token })).status, 401);
+  seeker.token = changed.json.token;
+  assert.equal((await call('GET', '/api/user/me', { token: seeker.token })).status, 200);
+  seeker.token = (await call('PUT', '/api/user/updatepassword', { token: seeker.token, body: { oldPassword: 'another-long-password-1', newPassword: password } })).json.token;
 
   // Push tokens: validated, and they follow the last account to register them.
   const pushToken = `ExponentPushToken[smoke${stamp.replace(/\D/g, '')}]`;
@@ -142,6 +149,13 @@ async function main() {
     const blockedLogin = await call('POST', '/auth/login', { body: { email: expert.email, password } });
     assert.equal(blockedLogin.status, 403); assert.equal(blockedLogin.json.code, 'ACCOUNT_SUSPENDED');
     assert.equal((await call('POST', `/admin/users/${expert.userId}/suspend`, { headers: admin, body: { suspended: false } })).status, 200);
+    const reset = await call('POST', `/admin/users/${expert.userId}/temporary-password`, { headers: admin });
+    assert.equal(reset.status, 200);
+    assert.equal((await call('GET', '/api/user/me', { token: expert.token })).status, 401);
+    assert.equal((await call('POST', '/auth/login', { body: { email: expert.email, password } })).status, 401);
+    expert.token = (await call('POST', '/auth/login', { body: { email: expert.email, password: reset.json.temporaryPassword } })).json.token;
+    expert.token = (await call('PUT', '/api/user/updatepassword', { token: expert.token, body: { oldPassword: reset.json.temporaryPassword, newPassword: password } })).json.token;
+    assert.equal((await call('GET', '/api/user/me', { token: expert.token })).status, 200);
     assert.equal((await call('POST', `/admin/reports/${mine.id}`, { headers: admin, body: { status: 'resolved' } })).status, 200);
     assert.equal((await call('GET', `/admin/users?email=${encodeURIComponent(expert.email)}`, { headers: admin })).json.id, expert.userId);
   } else {
@@ -212,7 +226,7 @@ async function main() {
   assert.equal((await call('GET', '/api/library/saved', { token: claimer.token })).json.saved.length, 1);
 
   // Account deletion: needs the password, removes the conversations for both sides, kills the token.
-  assert.equal((await call('DELETE', '/api/user', { token: seeker.token, body: { password: 'wrong' } })).status, 401);
+  assert.equal((await call('DELETE', '/api/user', { token: seeker.token, body: { password: 'wrong' } })).status, 403);
   assert.equal((await call('DELETE', '/api/user', { token: seeker.token, body: { password } })).status, 200);
   assert.equal((await call('GET', '/api/user/me', { token: seeker.token })).status, 401);
   assert.equal((await call('POST', '/auth/login', { body: { email: seeker.email, password } })).status, 401);

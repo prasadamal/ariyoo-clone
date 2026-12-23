@@ -123,6 +123,12 @@ export const ADMIN_CONSOLE_JS = `'use strict';
         return call('POST', '/admin/users/' + person.id + '/suspend', { suspended: !person.suspendedAt })
           .then(function (r) { return Promise.resolve(after()).then(function () { notice(r.suspended ? 'Suspended.' : 'Suspension lifted.', 'ok'); }); });
       }),
+      button('Reset password', '', function () {
+        if (!window.confirm('Give ' + person.email + ' a new temporary password? Only do this when they asked from that address.')) return notice('Not changed.', '');
+        return call('POST', '/admin/users/' + person.id + '/temporary-password').then(function (r) {
+          notice('Temporary password: ' + r.temporaryPassword + ' (shown once). Email it to ' + person.email + ' and ask them to change it in Profile.', 'ok');
+        });
+      }),
       button('Delete account', 'danger', function () {
         var typed = window.prompt('This permanently deletes ' + person.email + ' and their conversations. Type DELETE to confirm.');
         if (typed !== 'DELETE') return notice('Not deleted.', '');

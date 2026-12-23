@@ -1,18 +1,20 @@
 import type { Server } from 'socket.io';
-import { isActiveAccount, verifyToken } from './middleware/auth.js';
+import { isActiveSession, verifyToken } from './middleware/auth.js';
 import { prisma } from './prisma.js';
+import { memberRoom } from './io.js';
 
 export function secureSockets(io: Server) {
   io.use(async (socket, next) => {
     try {
       const user = verifyToken(socket.handshake.auth?.token);
       // Deleted and suspended members must not keep listening with an old token.
-      if (!(await isActiveAccount(user.userId))) throw new Error('Session ended');
+      if (!(await isActiveSession(user))) throw new Error('Session ended');
       socket.data.user = user;
       next();
     } catch { next(new Error('Unauthorized')); }
   });
   io.on('connection', socket => {
+    void socket.join(memberRoom(socket.data.user.userId));
     // Connections must not outlive the token used at their handshake.
     const timer = setTimeout(() => socket.disconnect(true),
       Math.min(2_147_483_647, Math.max(0, socket.data.user.exp * 1000 - Date.now())));
