@@ -24,9 +24,17 @@
   until about 1 January.
 - **Still open:** a look on a real phone (delete account, live location, voice notes, TalkBack);
   store screenshots; the Cloudflare worker for link previews (`services/story-preview`);
-  `CI_SIGNUP_SECRET` with the sign-up function; leaked-password protection and backups (both need
-  Supabase's paid plan); old test accounts on the live database; iOS submit IDs (only for an iOS
-  launch). Cancel on Google's sheet opens the browser on purpose, for older phones.
+  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database; iOS submit
+  IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
+  phones.
+- **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
+  project). The free plan gives every project of the account together
+  [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
+  A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. Past the
+  limits, after a warning, Supabase can
+  [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
+  TwoTickets included. Pro has 100 GB and 250 GB, daily backups, leaked-password protection, and
+  never pauses a project.
 - **`claude/wayfare-story-short-links`:** its new trip link address has to work before that branch
   goes to phones. Until then every new trip link would open a page that isn't there.
 
