@@ -3,8 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
-import { withTimeLimit } from './timeLimit';
 import { neverAsNobody, parseKeptSession } from './keptSession';
+import { withTimeLimit } from './timeLimit';
 
 export const authStorage = {
   getItem: async (key: string) => {
@@ -28,7 +28,7 @@ export const authStorage = {
 };
 
 /** Every request to the server gives up after a minute instead of waiting for ever. */
-const limited = withTimeLimit((input, init) => fetch(input, init));
+const requestInTime = withTimeLimit((input, init) => fetch(input, init));
 
 /** Where the signed-in session is kept. The name supabase-js picks by itself: changing it signs everyone out. */
 const SESSION_STORAGE_KEY = isSupabaseConfigured ? `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token` : '';
@@ -41,7 +41,7 @@ export async function keptSession() {
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: { storage: authStorage, storageKey: SESSION_STORAGE_KEY, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
-      global: { fetch: neverAsNobody({ fetch: limited, publicKey: supabaseAnonKey, signedIn: async () => (await keptSession()) !== null }) },
+      global: { fetch: neverAsNobody({ fetch: requestInTime, publicKey: supabaseAnonKey, signedIn: async () => (await keptSession()) !== null }) },
     })
   : null;
 
@@ -56,6 +56,6 @@ export const OAUTH_STORAGE_KEY = 'wayfare-oauth';
 export const oauthClient = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: { storage: authStorage, storageKey: OAUTH_STORAGE_KEY, flowType: 'pkce', autoRefreshToken: false, persistSession: true, detectSessionInUrl: false },
-      global: { fetch: limited },
+      global: { fetch: requestInTime },
     })
   : null;
