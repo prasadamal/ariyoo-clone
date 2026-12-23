@@ -16,8 +16,6 @@ type AuthContextValue = {
   signOut: (options?: { remote?: boolean }) => Promise<void>;
   /** Stores profile changes the server has confirmed. */
   applyProfile: (profile: Profile) => Promise<void>;
-  /** Keeps this device signed in after a password change, which ends every older sign-in. */
-  applyToken: (token: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -56,14 +54,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!signedIn || signedIn.userId !== profile.userId) return;
     const next = { ...signedIn, ...profile };
     await setItem('user', JSON.stringify(next));
-    setUser(next);
-  }, []);
-
-  const applyToken = useCallback(async (token: string) => {
-    const signedIn = current.current;
-    if (!signedIn) return;
-    const next = { ...signedIn, token };
-    await persistSession(next);
     setUser(next);
   }, []);
 
@@ -110,8 +100,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clear]);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, signOut, applyProfile, applyToken }),
-    [user, loading, signIn, signUp, signOut, applyProfile, applyToken]
+    () => ({ user, loading, signIn, signUp, signOut, applyProfile }),
+    [user, loading, signIn, signUp, signOut, applyProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

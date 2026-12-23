@@ -338,11 +338,11 @@
           "text": "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 41,
+          "line": 39,
           "text": "const [user, setUser] = useState<AuthUser | null>(null);"
         },
         {
-          "line": 42,
+          "line": 40,
           "text": "const [loading, setLoading] = useState(true);"
         }
       ]
@@ -5099,15 +5099,15 @@
       "path": "services/api/src/routes/admin.ts",
       "evidence": [
         {
-          "line": 28,
+          "line": 27,
           "text": "const status = typeof req.query.status === 'string' ? req.query.status : 'open';"
         },
         {
-          "line": 46,
+          "line": 45,
           "text": "const body = z.object({ status: z.enum(['open', 'resolved', 'dismissed']) }).safeParse(req.body);"
         },
         {
-          "line": 48,
+          "line": 47,
           "text": "const updated = await prisma.report.updateMany({ where: { id: id.data }, data: { status: body.data.status } });"
         }
       ]
@@ -5149,7 +5149,7 @@
       "path": "services/api/src/socket.ts",
       "evidence": [
         {
-          "line": 19,
+          "line": 17,
           "text": "const timer = setTimeout(() => socket.disconnect(true),"
         }
       ]

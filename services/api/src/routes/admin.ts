@@ -4,7 +4,6 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../prisma.js';
 import { config } from '../config.js';
-import { endConnections } from '../io.js';
 import { deleteAccount } from './user.js';
 
 /**
@@ -56,10 +55,7 @@ adminRouter.post('/users/:id/suspend', async (req, res) => {
   if (!id.success || !body.success) return res.status(400).json({ message: 'Invalid request' });
   const updated = await prisma.user.updateMany({ where: { id: id.data }, data: { suspendedAt: body.data.suspended ? new Date() : null } });
   if (!updated.count) return res.status(404).json({ message: 'User not found' });
-  if (body.data.suspended) {
-    endConnections(id.data);
-    await prisma.pushToken.deleteMany({ where: { userId: id.data } });
-  }
+  if (body.data.suspended) await prisma.pushToken.deleteMany({ where: { userId: id.data } });
   res.json({ ok: true, suspended: body.data.suspended });
 });
 
@@ -68,7 +64,7 @@ const LETTERS = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /**
  * For "forgot my password" emails: a new random password, shown once, to send to the account's own address.
- * It signs the member out everywhere; they choose their own in the app after signing in.
+ * The member chooses their own in the app after signing in.
  */
 adminRouter.post('/users/:id/temporary-password', async (req, res) => {
   const id = idSchema.safeParse(req.params.id);
@@ -76,7 +72,6 @@ adminRouter.post('/users/:id/temporary-password', async (req, res) => {
   const temporaryPassword = Array.from({ length: 16 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
   const updated = await prisma.user.updateMany({ where: { id: id.data }, data: { passwordHash: await bcrypt.hash(temporaryPassword, 10) } });
   if (!updated.count) return res.status(404).json({ message: 'User not found' });
-  endConnections(id.data);
   res.set('Cache-Control', 'no-store').json({ ok: true, temporaryPassword });
 });
 
