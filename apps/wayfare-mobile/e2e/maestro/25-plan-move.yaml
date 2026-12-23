@@ -13,9 +13,9 @@ name: Plan - add a plan, then move it to another day
 - tapOn: "Evening"
 - hideKeyboard
 - tapOn: "Add plan"
-# Matched loosely: the emulator's typing sometimes drops a letter ("Musum visit", "Museum vist", "Museum isit").
+# Matched loosely: the emulator's typing sometimes drops a letter ("Musum visit", "Mseum visit", "Museum isit").
 - extendedWaitUntil:
-    visible: "Mu.*s.*t"
+    visible: "M[useum]* ?[visit]*"
     timeout: 10000
 - scrollUntilVisible:
     element: "Add a day"
@@ -33,7 +33,7 @@ name: Plan - add a plan, then move it to another day
       notVisible: "Edit plan"
     commands:
       - tapOn:
-          text: "Mu.*s.*t"
+          text: "M[useum]* ?[visit]*"
           retryTapIfNoChange: false
       - waitForAnimationToEnd:
           timeout: 3000
@@ -49,7 +49,7 @@ name: Plan - add a plan, then move it to another day
     notVisible: "Edit plan"
     timeout: 10000
 - assertVisible:
-    text: "Mu.*s.*t"
+    text: "M[useum]* ?[visit]*"
     below:
       text: "Day 2"
 - takeScreenshot: 25-plan-moved

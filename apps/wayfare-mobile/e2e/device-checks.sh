@@ -200,7 +200,10 @@ expect() {  # label, actual, wanted (regex)
     case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
   fi
 }
+# Off means Google's "turn on location accuracy" pop-up comes first (sub/live-on.yaml answers it).
+say "    network location: $(adb shell dumpsys location 2>/dev/null | tr -d '\r' | awk '/network provider/ {p=1} p && /enabled=|\[u0\]|enabled:/ {print; exit}' | cut -c1-120), allowed: $(adb shell cmd location providers 2>/dev/null | tr -d '\r' | head -3 | paste -sd' ' -)"
 flow route-and-live-on 14-route-and-live-on.yaml
+grep -iE "location .?accuracy|turn on" "$OUT/route-and-live-on.log" | head -4 | cut -c1-200 | sed 's/^/    live-on pop-up: /' | tee -a "$SUM" > /dev/null
 LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running with route + live" "$(locsvc running)" running
 expect "Live link shows a position" "$(liveview "$LIVE_ID")" "active lat=set"
