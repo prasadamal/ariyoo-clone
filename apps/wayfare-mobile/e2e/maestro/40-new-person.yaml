@@ -1,0 +1,25 @@
+appId: app.ariyoo.wayfare
+name: A new person sees Google only, with no way round an account
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Skip|Continue with Google"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Continue with Google"
+    timeout: 30000
+- assertNotVisible: ".*without an account.*"
+- takeScreenshot: 40-new-person
+# Links and shortcuts into the app end at sign-in too.
+- openLink: "wayfare://trip/new"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Continue with Google"
+    timeout: 20000
+- assertNotVisible: "Create journey"

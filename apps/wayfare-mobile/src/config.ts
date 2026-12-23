@@ -41,6 +41,13 @@ export function inviteLinkUrl(token: string) {
   return `${PAGES_BASE}/invite/?t=${encodeURIComponent(token)}`;
 }
 
+/**
+ * Where Google sends people back after signing in in the browser; it hands Google's answer to the app
+ * (apps/corporate-web/wayfare/google/). It must be an authorized redirect URI of googleWebClientId in
+ * Google Cloud, exactly as written here (store/GOOGLE_SIGN_IN.md).
+ */
+export const GOOGLE_RETURN_PAGE = `${PAGES_BASE}/google/`;
+
 export const PRIVACY_URL = `${SITE_BASE}/wayfare/privacy/`;
 export const TERMS_URL = `${SITE_BASE}/wayfare/terms/`;
 export const DELETE_ACCOUNT_URL = `${SITE_BASE}/wayfare/delete-account/`;
