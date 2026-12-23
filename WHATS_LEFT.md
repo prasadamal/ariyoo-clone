@@ -21,8 +21,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
      database (the new privacy page promises what it does).
   2. Merge to `main`. The website goes live by itself, with the new web versions of anyrate and Adukku in it, and
-     Render updates the Ariyoo server (`services/api`) too. TwoTickets' web version and terms go live with their
-     own pull request (100), after TwoTickets' server.
+     Render updates the Ariyoo server (`services/api`) too.
   3. Send the app fix to phones, from `apps/wayfare-mobile`:
      `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
 - **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
