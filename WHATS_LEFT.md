@@ -14,9 +14,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   after Android closed the app (this happens most with the camera open), and its money is added once;
   a shortcut, widget or notification tap counts once; a trip link works on the first try and closes at
   once when it is turned off or its journey is deleted, also while photos upload; no red "not backed
-  up" line for something written a second ago; a live link that has ended keeps no position;
-  the GitHub route for sending or undoing a fix works again. All of it fits the builds already on
-  phones, so no store build is needed.
+  up" line for something written a second ago; a live link that has ended keeps no position; the
+  weather and exchange-rate services get the credit they ask for; the GitHub route for sending or
+  undoing a fix works again. All of it fits the builds already on phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
      database (the new privacy page promises what it does).
@@ -43,6 +43,10 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
   TwoTickets included. Pro has 100 GB and 250 GB, daily backups, leaked-password protection, and
   never pauses a project.
+- **Weather (Open-Meteo), before Wayfare earns money:** its free service is for
+  [apps without subscriptions or ads](https://open-meteo.com/en/terms), up to 10,000 requests a day.
+  Before adding either, or with thousands of travellers a day, take its
+  [paid plan](https://open-meteo.com/en/pricing).
 - **`claude/wayfare-story-short-links`:** its new trip link address has to work before that branch
   goes to phones. Until then every new trip link would open a page that isn't there.
 
