@@ -18,7 +18,8 @@ type Phase = 'checking' | 'ready' | 'invalid' | 'saving' | 'done';
  */
 export default function ResetPasswordScreen() {
   const { colors } = useAppTheme();
-  const url = Linking.useURL();
+  // Not useURL: with Wayfare already open it misses the link that opened this screen.
+  const url = Linking.useLinkingURL();
   const handled = useRef<string | null>(null);
   const [phase, setPhase] = useState<Phase>('checking');
   const [message, setMessage] = useState('');
@@ -29,7 +30,7 @@ export default function ResetPasswordScreen() {
   useEffect(() => {
     if (!supabase) { setPhase('invalid'); setMessage('Password reset needs the cloud, which isn’t available in this build.'); return; }
     if (url === null) {
-      // No link yet (useURL is still resolving, or the screen was opened directly).
+      // No link yet (the screen was opened directly).
       const t = setTimeout(() => setPhase(p => (p === 'checking' ? 'invalid' : p)), 2500);
       return () => clearTimeout(t);
     }

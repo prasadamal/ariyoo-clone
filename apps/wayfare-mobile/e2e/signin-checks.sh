@@ -92,13 +92,15 @@ adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity > /dev
 waits 30 "Continue with Google"; tap "Continue with Google"
 # This phone has no Google account, so Google's own sheet can't be used and the browser opens.
 for i in $(seq 1 40); do front | grep -q chrome && break; sleep 1; done
-sleep 12; shot 45-google-page
+waits 60 "ariyoo\.app|supabase\.co|redirect_uri_mismatch|Access blocked|Error 400"; sleep 2; shot 45-google-page
 say "    browser: $(front)"
 page=$(texts); echo "$page" > "$OUT/google-page.txt"; say "    Google's page: $(echo "$page" | cut -c1-500)"
 if echo "$page" | grep -q "ariyoo.app"; then say "- Google's page names ariyoo.app: PASS"
 elif echo "$page" | grep -q "supabase.co"; then say "- Google's page names ariyoo.app: NOT YET (ariyoo.app/wayfare/google/ isn't up, so the older way was used)"
 elif echo "$page" | grep -qiE "redirect_uri_mismatch|Access blocked|Error 400"; then say "- Google's page names ariyoo.app: NOT YET (Google Cloud doesn't list ariyoo.app/wayfare/google/)"
 else check "Google's page opened in the browser" 1; fi
+# The page's own size against the phone's (a small box in the middle would be hard to read).
+adb shell cat /sdcard/now.xml 2>/dev/null | tr '>' '\n' | grep 'class="android.webkit.WebView"' | head -1 | grep -oE 'bounds="[^"]+"' | sed "s/^/    Google's page fills: /; s/$/ of $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)/" | tee -a "$SUM"
 adb shell input keyevent KEYCODE_BACK; sleep 3
 
 # ---- 5. The way back: a tap in Chrome, a redirect to the ariyoo.app page, and Wayfare in front. ----
@@ -113,6 +115,9 @@ if ! front | grep -q $PKG; then shot 46-way-back-page; how="with the button"; ta
 front | grep -q $PKG; check "The ariyoo.app page opens Wayfare ($how)" $?
 waits 20 "Continue with Google"; check "An answer this phone didn't ask for signs nobody in" $?
 shot 47-back-in-wayfare
+# A password link opened while Wayfare is already open must be read too (this one has run out).
+adb shell "am start -a android.intent.action.VIEW -d 'wayfare://reset-password#error=access_denied&error_code=otp_expired' $PKG" > /dev/null 2>&1
+waits 20 "expired or was already used"; check "A password link opened while Wayfare is open is read" $?
 kill $SITE 2>/dev/null
 
 adb logcat -d > "$OUT/logcat.txt"

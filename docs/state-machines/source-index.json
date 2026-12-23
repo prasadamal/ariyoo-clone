@@ -787,7 +787,7 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 14,
+          "line": 16,
           "text": "const [error, setError] = useState<string | null>(null);"
         }
       ]
@@ -1513,43 +1513,43 @@
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 23,
+          "line": 24,
           "text": "const [phase, setPhase] = useState<Phase>('checking');"
         },
         {
-          "line": 24,
+          "line": 25,
           "text": "const [message, setMessage] = useState('');"
         },
         {
-          "line": 25,
+          "line": 26,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 26,
+          "line": 27,
           "text": "const [confirm, setConfirm] = useState('');"
         },
         {
-          "line": 27,
+          "line": 28,
           "text": "const [show, setShow] = useState(false);"
         },
         {
-          "line": 33,
+          "line": 34,
           "text": "const t = setTimeout(() => setPhase(p => (p === 'checking' ? 'invalid' : p)), 2500);"
         },
         {
-          "line": 78,
+          "line": 79,
           "text": "if (phase === 'checking') {"
         },
         {
-          "line": 89,
+          "line": 90,
           "text": "if (phase === 'invalid') {"
         },
         {
-          "line": 101,
+          "line": 102,
           "text": "if (phase === 'done') {"
         },
         {
-          "line": 135,
+          "line": 136,
           "text": "<Button mode=\"contained\" style={{ marginTop: 16 }} onPress={save} loading={phase === 'saving'} disabled={Boolean(problem) || phase === 'saving'}>"
         }
       ]
