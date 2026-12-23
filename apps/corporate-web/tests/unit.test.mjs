@@ -1,6 +1,6 @@
 // Checks every page's structure without a browser. Run: node --test tests/unit.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { htmlPages, root, urlOf } from '../tools/pages.mjs';
@@ -133,4 +133,14 @@ test('the pages the app shares load everything from ariyoo.app', () => {
     for (const [, href] of h.matchAll(/<link[^>]*\shref="([^"]+)"/g)) assert.ok(href.startsWith('/'), `${p}: loads ${href}`);
     for (const [, src] of h.matchAll(/\ssrc="(https?:[^"]+)"/g)) assert.fail(`${p}: loads ${src}`);
   }
+});
+
+test('the TwoTickets web version has every icon, font and picture its code asks for', () => {
+  // The repository ignores folders named build/, and the icon font sits in one: add the web version with
+  // `git add -f`, or the site loses its icons.
+  const dir = 'twotickets/_expo/static/js/web';
+  const code = readdirSync(join(root, dir)).filter(f => f.endsWith('.js')).map(f => read(`${dir}/${f}`)).join('\n');
+  const files = [...new Set([...code.matchAll(/["'](\/twotickets\/assets\/[^"']+\.(?:woff2|ttf|png|jpg|svg))["']/g)].map(m => m[1]))];
+  assert.ok(files.some(f => f.includes('Ionicons')) && files.length > 10, `found ${files.length} files`);
+  for (const f of files) assert.ok(existsSync(join(root, decodeURIComponent(f.slice(1)))), `missing ${f}`);
 });
