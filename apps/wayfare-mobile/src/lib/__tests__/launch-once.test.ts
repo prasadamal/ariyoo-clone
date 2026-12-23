@@ -48,14 +48,32 @@ test('a tap on a shortcut counts once; handed over again after Android closed th
   const tapped = markIn(recordShortcut());
   assert.ok(tapped);
   assert.equal(await takeLaunch(tapped), 'new');
-  // Android closed the app; the icon opens it again and hands over the same tap.
-  await putOutShortcuts();
-  assert.equal(await takeLaunch(tapped), 'old');
-  assert.equal(await takeLaunch(tapped), 'old', 'every time after that too');
+  // Android closed the app; the icon opens it again and hands over the same tap to a new run of it.
+  delete require.cache[require.resolve('../appShortcuts')];
+  const again = require('../appShortcuts') as typeof import('../appShortcuts');
+  await again.putOutShortcuts();
+  assert.equal(await again.takeLaunch(tapped), 'old');
+  assert.equal(await again.takeLaunch(tapped), 'old', 'every time after that too');
   // The next real tap works again.
   const next = markIn(recordShortcut());
   assert.notEqual(next, tapped);
   assert.equal(await takeLaunch(next), 'new');
+});
+
+test('a double tap counts as one tap, and is not mistaken for an old one', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  await putOutShortcuts();
+  const tapped = markIn(phone.widget);
+  assert.equal(await takeLaunch(tapped), 'new');
+  t.mock.timers.setTime(1_000_400);
+  assert.equal(await takeLaunch(tapped), 'again');
+  // Someone who keeps tapping gets nothing new either...
+  t.mock.timers.setTime(1_002_000);
+  assert.equal(await takeLaunch(tapped), 'again');
+  // ...but Android handing it over later is an old tap, also while this run of the app lasts.
+  t.mock.timers.setTime(1_020_000);
+  assert.equal(await takeLaunch(tapped), 'old');
+  assert.equal(await takeLaunch(markIn(phone.widget)), 'new');
 });
 
 test('the widget gets the mark at the first start, and a new one as soon as it is used', async () => {

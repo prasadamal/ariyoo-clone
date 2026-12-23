@@ -5,11 +5,14 @@ export type QuickAction = 'moment' | 'record' | 'moments' | 'notes' | 'journey' 
 
 export const QUICK_ACTIONS: readonly QuickAction[] = ['moment', 'record', 'moments', 'notes', 'journey', 'trip'];
 
-/** A tap on a shortcut or a widget button: made just now, an old one handed over again, or there is no telling. */
-export type Launch = 'new' | 'old' | 'unknown';
+/**
+ * A tap on a shortcut or a widget button: made just now, the second half of a double tap, an old one handed
+ * over again, or there is no telling.
+ */
+export type Launch = 'new' | 'again' | 'old' | 'unknown';
 
 /** Only the mark now on the shortcuts and the widget is new (see launchMark.ts). */
-export function judgeLaunch(mark: string | undefined, current: string | null): Launch {
+export function judgeLaunch(mark: string | undefined, current: string | null): Exclude<Launch, 'again'> {
   if (!mark) return 'unknown';
   return mark === current ? 'new' : 'old';
 }

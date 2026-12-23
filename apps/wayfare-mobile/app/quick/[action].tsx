@@ -17,7 +17,7 @@ let following: { mark?: string; launch: Promise<Launch> } | null = null;
 /**
  * Where app-icon shortcuts and home-screen widget buttons arrive (wayfare://quick/moment and so on):
  * works out the right journey and moves on to it. `k` is the button's mark (src/lib/launchMark.ts): an old
- * tap that Android hands over again just opens Journeys.
+ * tap that Android hands over again just opens Journeys, and a double tap counts as one.
  */
 export default function QuickAction() {
   const { colors } = useAppTheme();
@@ -40,6 +40,12 @@ export default function QuickAction() {
       following = null;
       if (!known) {
         router.replace('/');
+        return;
+      }
+      if (launch === 'again') {
+        // The first tap has opened the page already: this one only steps aside.
+        if (router.canGoBack()) router.back();
+        else router.replace('/(tabs)');
         return;
       }
       if (launch === 'old') {

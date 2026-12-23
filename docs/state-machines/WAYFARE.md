@@ -284,7 +284,8 @@ after closing it to free memory. The page behind it opened again, long after the
 
 - **App-icon shortcuts and widget buttons** (`launchMark.ts`, `appShortcuts.ts`, `app/quick/[action].tsx`): their links
   carry a mark (`?k=`). States: mark on the buttons → tapped (`new`: its page opens, and the shortcuts and widgets get
-  the next mark) → handed over again (`old`: Journeys, a normal start). A link without a mark (`unknown`: from the
+  the next mark) → the second half of a double tap (`again`, within 3 seconds: this page steps aside, and the one the
+  first tap opened stays) → handed over again later (`old`: Journeys, a normal start). A link without a mark (`unknown`: from the
   build before, or typed) opens the page, and "Record" opens the journey without starting to record. iPhone hands
   nothing over twice: no mark there. While the app lock is on, nothing is followed until it is opened.
 - **Notifications** (`openedNotification.ts`): tapped → remembered (the last 20, by number and time sent, because a
@@ -292,7 +293,8 @@ after closing it to free memory. The page behind it opened again, long after the
 - **Money in a moment** (`JournalTab.tsx`, `attachMoney`): the number of its expense is kept with the moment before it is
   written, so a Save that was cut short and repeated adds it once.
 - **Checks**: `launch-once.test.ts`, `quick-actions.test.ts`, `widget-view.test.ts`; on the phone (`device-checks.sh`):
-  a used shortcut and a used notification after Android closed the app, with an unmarked link as the comparison.
+  a used shortcut and a used notification after Android closed the app, with an unmarked link as the comparison; a
+  double tap with Wayfare open in the background.
 
 ## Photos upload one at a time (23 December 2026)
 

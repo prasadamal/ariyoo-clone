@@ -23,17 +23,24 @@ export function putOutShortcuts() {
   });
 }
 
+/** The tap followed last, while this run of the app lasts, and how long after it the same one is a double tap. */
+let followed: { mark?: string; at: number } | null = null;
+const DOUBLE_TAP_MS = 3000;
+
 /**
- * What to make of a tap on a shortcut or a widget button: 'new' once, 'old' when Android hands it over
- * again later, 'unknown' without a mark. A used mark is replaced straight away, on the shortcuts and the
- * widget, so the next real tap is new again. An iPhone never hands a tap over twice.
+ * What to make of a tap on a shortcut or a widget button: 'new' once, 'again' for the second half of a
+ * double tap, 'old' when Android hands it over again later, 'unknown' without a mark. A used mark is
+ * replaced straight away, on the shortcuts and the widget, so the next real tap is new again. An iPhone
+ * never hands a tap over twice.
  */
 export async function takeLaunch(mark: string | undefined): Promise<Launch> {
   if (Platform.OS !== 'android') return 'new';
   try {
     return await inTurn(async () => {
       const launch = judgeLaunch(mark, await currentMark());
+      if (launch === 'old' && followed && followed.mark === mark && Date.now() - followed.at < DOUBLE_TAP_MS) return 'again';
       if (launch === 'new') {
+        followed = { mark, at: Date.now() };
         const next = await changeMark();
         void inTurn(() => Promise.allSettled([QuickActions.setItems<RouterAction>(appShortcuts('android', next)), redrawHomeWidgets()]));
       }

@@ -402,6 +402,12 @@ else
   old_tap "A used shortcut or widget tap is a normal start later" "$DIARY"
   next=$(mark)
   if [ -n "$next" ] && [ "$next" != "$used" ]; then say "- The next tap gets a new mark: PASS"; else say "- The next tap gets a new mark: FAIL (still ${next:-none})"; fi
+  # Tapped twice with Wayfare open in the background: what the first tap opened stays open.
+  icon; shows "Device test trip"; next=$(mark)
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  tap="am start -a android.intent.action.VIEW -d 'wayfare://quick/moment?k=$next' $PKG"
+  adb shell "$tap; $tap" > /dev/null 2>&1
+  if shows "$DIARY" && sleep 4 && texts | grep -qE "$DIARY"; then say "- A double tap on a widget button counts as one: PASS"; else say "- A double tap on a widget button counts as one: FAIL · on screen: $(texts)"; crashlog double-tap; fi
 fi
 adb shell am force-stop $PKG
 adb shell "am start -W -n $PKG/.MainActivity --es google.message_id device-check-1 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'" > /dev/null 2>&1
