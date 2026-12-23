@@ -6,6 +6,8 @@ name: Delete a journey whose trip link is on
 - extendedWaitUntil:
     visible: "Journey options"
     timeout: 30000
+# The second journey, still open: the first one is needed by the checks that follow.
+- assertVisible: "Second test trip"
 - tapOn: "Journey options"
 - extendedWaitUntil:
     visible: "Delete journey"
@@ -15,6 +17,11 @@ name: Delete a journey whose trip link is on
     visible: "Delete journey\\?"
     timeout: 10000
 - tapOn: "Delete"
+# Back on Journeys with one journey left (the All trips button needs two).
 - extendedWaitUntil:
-    visible: "All trips"
+    visible: "Start a new journey"
     timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Second test trip"
+    timeout: 10000
+- assertVisible: "Device test trip"
