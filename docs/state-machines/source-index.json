@@ -491,35 +491,35 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 59,
+          "line": 58,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 77,
+          "line": 76,
           "text": "const t = setTimeout(() => router.push('/shared' as never), 0);"
         },
         {
-          "line": 112,
+          "line": 111,
           "text": "const t = setTimeout(async () => {"
         },
         {
-          "line": 142,
+          "line": 139,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 143,
+          "line": 140,
           "text": "const [error, setError] = useState<string | null>(null);"
         },
         {
-          "line": 188,
+          "line": 185,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 189,
+          "line": 186,
           "text": "if (state === 'active') {"
         },
         {
-          "line": 226,
+          "line": 223,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -3297,19 +3297,19 @@
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 297,
+          "line": 301,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 345,
+          "line": 349,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 422,
+          "line": 426,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 530,
+          "line": 534,
           "text": "autoStop.current = setTimeout(() => {"
         }
       ]
@@ -4293,7 +4293,7 @@
       "path": "apps/wayfare-mobile/src/lib/notifications.ts",
       "evidence": [
         {
-          "line": 167,
+          "line": 170,
           "text": "setTimeout(() => router.push(url as never), handled ? 0 : 400);"
         }
       ]
@@ -5017,7 +5017,7 @@
       "path": "apps/wayfare-mobile/src/widgets/widgetStore.ts",
       "evidence": [
         {
-          "line": 42,
+          "line": 48,
           "text": "trips: trips.map(t => ({ id: t.id, title: t.title, status: t.status, starts_on: t.starts_on, ends_on: t.ends_on, updated_at: t.updated_at ?? null })),"
         }
       ]

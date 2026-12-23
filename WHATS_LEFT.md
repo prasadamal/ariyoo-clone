@@ -1,6 +1,6 @@
 # What's left — Wayfare
 
-## Now (22 Dec 2026)
+## Now (23 Dec 2026)
 
 - **In `main`:** everything up to 21 December: builds 7 to 11, the trip cover as one photo or a
   collage, the wide link card, live location that stops on the phone at once even offline, crash
@@ -9,9 +9,10 @@
   21 December with Expo's workflow (`apps/wayfare-mobile/README.md` says how).
 - **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:** panels open every time; a dead
   connection no longer freezes the backup, the diary and signing out; a half-written moment comes back
-  after Android closed the app (this happens most with the camera open); a live link that has ended
-  keeps no position; the GitHub route for sending or undoing a fix works again. All of it fits the
-  builds already on phones, so no store build is needed.
+  after Android closed the app (this happens most with the camera open), and its money is added once;
+  a shortcut, widget or notification tap counts once; a live link that has ended keeps no position;
+  the GitHub route for sending or undoing a fix works again. All of it fits the builds already on
+  phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
      database (the new privacy page promises what it does).
@@ -31,16 +32,18 @@
 
 ### For the next store build (can't be sent over the air)
 
-All three are in the library that receives shares (`expo-share-intent` 8.0.1). Adukku has the same
-library with these repaired: see `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward`.
-Don't add a patch before the next store build: it would change the native code, and fixes over the
-air would stop fitting the builds that are on phones now.
+Don't add any of this before the next store build: it changes the native code, and fixes over the air
+would stop fitting the builds that are on phones now.
 
-- Something shared into Wayfare just after Android closed it in the background doesn't arrive.
-  Sharing it again works.
-- Opening Wayfare from the recent apps after Android closed it can show the last "Save to Wayfare"
-  page again.
-- Two different photos with the same file name, shared together, are both saved as the second one.
+- **Reopening after Android closed the app:** the last "Save to Wayfare" page can show again, and
+  something shared (or a shortcut tapped) right after Android closed the app can get lost; doing it
+  again works. Expo's `MainActivity` calls `super.onCreate(null)`, so no library can tell a reopened
+  screen from a new one. It needs a small config plugin for `MainActivity`: drop the old launch when
+  Android recreates the screen, and keep the one that arrives before the app has started.
+- **Photos from other apps** (`expo-share-intent` 8.0.1): two different photos with the same file name,
+  shared together, are both saved as the second one, and a file from an app that gives no name or type
+  for it isn't received. Adukku's `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward`
+  repairs both for its version of the library.
 
 ## Earlier (4 Dec 2026)
 

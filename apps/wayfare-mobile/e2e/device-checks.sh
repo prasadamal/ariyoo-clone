@@ -317,16 +317,63 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
 if [ "$(alive)" = yes ] && texts | grep -q "Device test trip"; then say "- Killed in background, reopened: PASS (journeys still there)"; else say "- Killed in background, reopened: FAIL · on screen: $(texts)"; fi
 adb exec-out screencap -p > "$OUT/screens/09-after-process-death.png"
 
+closed_by_android() {  # the app goes to the background and Android closes it; no if it would not
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  for _ in 1 2 3 4 5; do adb shell am kill $PKG; sleep 2; [ "$(alive)" = yes ] || return 0; done
+  return 1
+}
+
 # The same with a moment half-written (Android does this most often with the camera open): its words
 # must still be in the box, and be saved once.
 flow half-written 31-half-written.yaml
-adb shell input keyevent KEYCODE_HOME; sleep 3
-for _ in 1 2 3 4 5; do adb shell am kill $PKG; sleep 2; [ "$(alive)" = yes ] || break; done
-if [ "$(alive)" = yes ]; then
-  say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
-else
+if closed_by_android; then
   flow half-written-again 32-half-written-again.yaml
+else
+  say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
 fi
+
+# When Android reopens an app it closed, it hands over the tap that opened it all over again. A used
+# shortcut or widget tap must then be a normal start, and a used notification must not open its page a
+# second time.
+shows() {  # pattern: waits up to about half a minute for it
+  for _ in $(seq 1 10); do texts | grep -qE "$1" && return 0; sleep 1; done
+  return 1
+}
+icon() {  # opens Wayfare the way its icon does
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1
+}
+journeys_and_not() {  # pattern: Journeys is open, and a few seconds later still
+  shows "Device test trip" || return 1
+  sleep 4; local now; now=$(texts)
+  echo "$now" | grep -q "Device test trip" && ! echo "$now" | grep -qE "$1"
+}
+mark() { adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' | grep -oE '/quick/moment\?k=[0-9a-f]+' | head -1 | sed 's/.*k=//'; }
+link() { adb shell am force-stop $PKG; adb shell am start -W -a android.intent.action.VIEW -d "$1" $PKG > /dev/null 2>&1; }
+old_tap() {  # what, pattern of the page it opened: closed by Android and opened from the icon
+  if ! shows "$2"; then say "- $1: FAIL (a fresh tap did not open its page) · on screen: $(texts)"; crashlog old-tap; return; fi
+  if ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $1"; return; fi
+  icon
+  if journeys_and_not "$2"; then say "- $1: PASS"; else say "- $1: FAIL · on screen: $(texts)"; crashlog old-tap; fi
+}
+DIARY="My diary|rename your diary"
+# A link without a mark first: it shows whether Android hands old taps over here at all.
+link "wayfare://quick/moment"
+if shows "$DIARY" && closed_by_android; then
+  icon
+  if journeys_and_not "$DIARY"; then say "- Note: this phone doesn't hand old taps over, so the next line proves little"; else say "- Android hands an old tap over again after closing the app (a link without a mark shows it)"; fi
+fi
+used=$(mark)
+if [ -z "$used" ]; then
+  say "- Shortcuts carry a mark that works once: FAIL (no mark on them)"
+else
+  link "wayfare://quick/moment?k=$used"
+  old_tap "A used shortcut or widget tap is a normal start later" "$DIARY"
+  next=$(mark)
+  if [ -n "$next" ] && [ "$next" != "$used" ]; then say "- The next tap gets a new mark: PASS"; else say "- The next tap gets a new mark: FAIL (still ${next:-none})"; fi
+fi
+adb shell am force-stop $PKG
+adb shell "am start -W -n $PKG/.MainActivity --es google.message_id device-check-1 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'" > /dev/null 2>&1
+old_tap "An old notification doesn't open its page again" "Appearance"
 
 # Fixes without a store review (expo-updates): it must be switched on and start the app's own code
 # on both launches above. A silent failure here would leave the app working but unable to receive

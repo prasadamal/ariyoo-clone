@@ -16,7 +16,9 @@ test('the trip widget shows the journey you are on, or the countdown to the next
 
 test('widget links and broken snapshots', () => {
   assert.equal(widgetLink('moment'), 'wayfare://quick/moment');
-  assert.equal(widgetLink('trip', 'a b'), 'wayfare://quick/trip?trip=a%20b');
+  assert.equal(widgetLink('trip', { tripId: 'a b' }), 'wayfare://quick/trip?trip=a%20b');
+  assert.equal(widgetLink('record', { mark: '1a2b3c4d' }), 'wayfare://quick/record?k=1a2b3c4d');
+  assert.equal(widgetLink('trip', { tripId: 'goa', mark: '1a2b3c4d' }), 'wayfare://quick/trip?trip=goa&k=1a2b3c4d');
   assert.deepEqual(parseSnapshot('nope').trips, []);
   assert.deepEqual(parseSnapshot(JSON.stringify({ trips: [{ id: 1 }, { id: 'x', title: 'X' }] })).trips.map(x => x.id), ['x']);
 });

@@ -281,7 +281,11 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       return;
     }
     const expenseId = attempt?.expenseId ?? uuid();
-    if (attempt) attempt.expenseId = expenseId;
+    if (attempt) {
+      attempt.expenseId = expenseId;
+      // Closed right here, the next Save must still find this expense and not add a second one.
+      keepMoment();
+    }
     await upsertExpense({
       id: expenseId,
       trip_id: trip.id,

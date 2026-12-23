@@ -14,8 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as QuickActions from 'expo-quick-actions';
-import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
+import { useQuickActionRouting } from 'expo-quick-actions/router';
 import { AppLockProvider, useAppLock } from '../src/context/AppLockContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { InboxProvider } from '../src/context/InboxContext';
@@ -25,7 +24,7 @@ import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { isHiddenSocialRoute } from '../src/lib/features';
-import { appShortcuts } from '../src/lib/quickActions';
+import { putOutShortcuts } from '../src/lib/appShortcuts';
 import { canEditTrip } from '../src/lib/crew';
 import { countNotBackedUp, getTrip, tidyMediaFilesSoon } from '../src/lib/localDb';
 import { cameBackFromPicking } from '../src/lib/momentDraft';
@@ -129,9 +128,7 @@ function UnsavedMoment() {
 function AppShortcuts() {
   useQuickActionRouting();
   useEffect(() => {
-    const items = appShortcuts(Platform.OS);
-    if (!items.length) return;
-    void QuickActions.setItems<RouterAction>(items).catch(() => undefined);
+    void putOutShortcuts().catch(() => undefined);
   }, []);
   return null;
 }

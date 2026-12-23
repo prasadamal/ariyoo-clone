@@ -17,4 +17,4 @@ name: After Android closed the app - the half-written moment is still in the box
 - extendedWaitUntil:
     visible: "Device test trip.*"
     timeout: 15000
-- assertNotVisible: "Discard changes?"
+- assertNotVisible: "Discard changes\\?"

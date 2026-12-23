@@ -300,9 +300,9 @@
     {
       "id": "W38",
       "flow": "Notification permission / registration",
-      "sources": "`src/lib/notifications.ts`, `supabase/functions/push/index.ts`",
-      "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten",
-      "decision": "Native permission, preference and server token are distinct states. Keep; device/account-switch testing remains.",
+      "sources": "`src/lib/notifications.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`",
+      "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used",
+      "decision": "Native permission, preference and server token are distinct states. A tapped notification opens its page once. Keep; device/account-switch testing remains.",
       "inventory": "WAYFARE.md"
     },
     {
