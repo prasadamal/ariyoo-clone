@@ -58,11 +58,9 @@
       /* Safari zooms into text fields under 16px; keep the page still while typing. */
       @supports (-webkit-touch-callout: none) { input, textarea, select { font-size: 16px !important; } }
       /* On a computer or tablet, show the app as a phone-width column. The transform keeps sheets and
-         dialogs inside the column. Hiding html's overflow too makes the column's own edges cut what leaves it
-         (a swiped card, a poster leaning over the side); without it only the window's edges would.
-         lib/screenSize.ts repeats these two widths for the screens' own sums. */
+         dialogs inside the column. */
       @media (min-width: 600px) {
-        html { background: #0e0d12; overflow: hidden; }
+        html { background: #0e0d12; }
         body { box-sizing: border-box; max-width: 480px; margin: 0 auto; transform: translateZ(0); border-left: 1px solid #2a2733; border-right: 1px solid #2a2733; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
       }
       /* The launch screen, drawn before the app's code arrives and taken away by the app (lib/webSplash.web.ts)
@@ -97,6 +95,6 @@
       </div>
     </div>
     <div id="root"></div>
-  <script src="/twotickets/_expo/static/js/web/entry-b268ba1c0f0a6aaf321491d1c9f3878c.js" defer></script>
+  <script src="/twotickets/_expo/static/js/web/entry-a6068ba679415fe2a5ae616dfc984312.js" defer></script>
 </body>
 </html>
