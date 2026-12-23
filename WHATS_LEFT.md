@@ -1,4 +1,6 @@
-# What's left — Wayfare
+# What's left: the Ariyoo website and Wayfare
+
+TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
 ## Now (23 Dec 2026)
 
@@ -22,9 +24,13 @@
   3. Send the app fix to phones, from `apps/wayfare-mobile`:
      `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
 - **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
-  consent screen in production (15 Dec); 12 testers opted in on 18 December, so the 14-day test runs
-  until about 1 January.
-- **Still open:** a look on a real phone (delete account, live location, voice notes, TalkBack);
+  consent screen in production (15 Dec); 12 testers opted in on 18 December.
+- **To go public on Google Play:** at least
+  [12 testers must stay opted in for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465),
+  which is until about 1 January. Then press **Apply for production** in Play Console and answer its
+  questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
+  the number must not drop below it. A new build doesn't start the 14 days again.
+- **Still open for Wayfare:** a look on a real phone (delete account, live location, voice notes, TalkBack);
   store screenshots; the Cloudflare worker for link previews (`services/story-preview`);
   `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database; iOS submit
   IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
@@ -39,6 +45,20 @@
   never pauses a project.
 - **`claude/wayfare-story-short-links`:** its new trip link address has to work before that branch
   goes to phones. Until then every new trip link would open a page that isn't there.
+
+### The website
+
+- It goes live by itself when the branch above is merged. Its own checks and the browser checks pass.
+- **On launch day, when an app is public** (not before: these lines are right as long as the tests
+  run), change what still says "closed test" and link to the app on Google Play:
+  - Home (`index.html`): the two descriptions at the top, the first paragraph, and the label on each app.
+  - Wayfare's page (`wayfare/index.html`): the two descriptions, the label "Closed test now", and the
+    part about joining the test.
+  - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
+  - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
+  - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
+- **Someone has to read support@ariyoo.app, several times a day.** The policies promise an answer to a
+  complaint within 24 hours, and that intimate or impersonating content comes down within 2 hours.
 
 ### For the next store build (can't be sent over the air)
 
@@ -60,9 +80,6 @@ would stop fitting the builds that are on phones now.
 Last updated: 4 Dec 2026. **Merged to `main`** (commit `44c9060`). `main` now has everything: this
 branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) and the other session's
 (one PDF journal, pages on ariyoo.app, Expo SDK 57 bug-fix updates).
-
-TwoTickets is handled in its own session ("TwoTickets", branch `claude/twotickets` in
-`prasadamal/letterboxd-dating-app`) and isn't covered here.
 
 ## Where we stand
 
@@ -111,9 +128,8 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
 
 ### Needs you
 1. ~~Say go to merge Wayfare to `main`.~~ Done.
-2. **Google sign-in on the Play build:** add the Play App Signing **SHA-1** (Play Console → App
-   integrity) to the Android OAuth client in Google Cloud (see `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`).
-   Without it, "Continue with Google" fails on the store version only.
+2. ~~Google sign-in on the Play build: add the Play App Signing SHA-1 to the Android OAuth client in
+   Google Cloud.~~ Done on 13 December.
 3. **`CI_SIGNUP_SECRET`** isn't set in the repo's Actions secrets. The checks still pass, but they warn
    about it every run. Add it, or tell me to drop the warning.
 
