@@ -95,6 +95,8 @@
           map = L.map('map').setView(pos, 14);
           L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 18,
+            // The map server refuses pages that don't say which site they are; this sends the site only, never the link.
+            referrerPolicy: 'strict-origin-when-cross-origin',
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
           }).addTo(map);
           marker = L.marker(pos).addTo(map);
