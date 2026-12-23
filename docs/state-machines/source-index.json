@@ -21,7 +21,7 @@
           "text": "const status = document.getElementById('status');"
         },
         {
-          "line": 139,
+          "line": 141,
           "text": "timer = setInterval(refresh, 30000);"
         }
       ]
@@ -1408,19 +1408,19 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 53,
+          "line": 54,
           "text": "const [weather, setWeather] = useState<CurrentWeather | null>(null);"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [forecast, setForecast] = useState<ForecastDay[]>([]);"
         },
         {
-          "line": 55,
+          "line": 56,
           "text": "const [heading, setHeading] = useState<HeadingTraveller[]>([]);"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [board, setBoard] = useState<BoardPost[]>([]);"
         }
       ]
@@ -1719,55 +1719,55 @@
           "text": "import { Children, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 111,
+          "line": 112,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 114,
+          "line": 115,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 115,
+          "line": 116,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 127,
+          "line": 128,
           "text": "const [telemetryOn, setTelemetryOn] = useState(false);"
         },
         {
-          "line": 128,
+          "line": 129,
           "text": "const [crashOn, setCrashOn] = useState(true);"
         },
         {
-          "line": 153,
+          "line": 154,
           "text": "const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);"
         },
         {
-          "line": 167,
+          "line": 168,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 168,
+          "line": 169,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 169,
+          "line": 170,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 170,
+          "line": 171,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 220,
+          "line": 221,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 245,
+          "line": 246,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 246,
+          "line": 247,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -1826,23 +1826,23 @@
           "text": "import { useEffect, useMemo, useState } from 'react';"
         },
         {
-          "line": 19,
+          "line": 20,
           "text": "const [rates, setRates] = useState<RatesSnapshot | null | undefined>(undefined);"
         },
         {
-          "line": 20,
+          "line": 21,
           "text": "const [amount, setAmount] = useState('1000');"
         },
         {
-          "line": 21,
+          "line": 22,
           "text": "const [from, setFrom] = useState('INR');"
         },
         {
-          "line": 22,
+          "line": 23,
           "text": "const [to, setTo] = useState('NPR');"
         },
         {
-          "line": 23,
+          "line": 24,
           "text": "const [refreshing, setRefreshing] = useState(false);"
         }
       ]
@@ -3046,83 +3046,83 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 55,
+          "line": 56,
           "text": "const [expenses, setExpenses] = useState<LocalExpense[]>([]);"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [rates, setRates] = useState<RatesSnapshot | null>(null);"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [amount, setAmount] = useState('');"
         },
         {
-          "line": 60,
+          "line": 61,
           "text": "const [category, setCategory] = useState('other');"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [noteFocused, setNoteFocused] = useState(false);"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [showCategories, setShowCategories] = useState(true);"
         },
         {
-          "line": 63,
+          "line": 64,
           "text": "const [budgetOpen, setBudgetOpen] = useState(false);"
         },
         {
-          "line": 64,
+          "line": 65,
           "text": "const [budgetText, setBudgetText] = useState('');"
         },
         {
-          "line": 65,
+          "line": 66,
           "text": "const [formOpen, setFormOpen] = useState(false);"
         },
         {
-          "line": 66,
+          "line": 67,
           "text": "const [showSettle, setShowSettle] = useState(false);"
         },
         {
-          "line": 69,
+          "line": 70,
           "text": "const [showExpenses, setShowExpenses] = useState(true);"
         },
         {
-          "line": 70,
+          "line": 71,
           "text": "const [note, setNote] = useState('');"
         },
         {
-          "line": 72,
+          "line": 73,
           "text": "const [day, setDay] = useState(() => defaultExpenseDay(trip.starts_on, trip.ends_on));"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const [editing, setEditing] = useState<LocalExpense | null>(null);"
         },
         {
-          "line": 75,
+          "line": 76,
           "text": "const [paidBy, setPaidBy] = useState(ME);"
         },
         {
-          "line": 76,
+          "line": 77,
           "text": "const [splitWith, setSplitWith] = useState<string[]>(people);"
         },
         {
-          "line": 86,
+          "line": 87,
           "text": "const spending = useMemo(() => expenses.filter(isSpending), [expenses]);"
         },
         {
-          "line": 129,
+          "line": 130,
           "text": "await upsertExpense({ ...editing, amount: Math.round(value * 100) / 100, category, note: note.trim() || null, spent_on: day, sync_status: 'pending', updated_at: now });"
         },
         {
-          "line": 140,
+          "line": 141,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 182,
+          "line": 183,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -3470,47 +3470,47 @@
           "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 46,
+          "line": 47,
           "text": "const [items, setItems] = useState<LocalPackingItem[]>([]);"
         },
         {
-          "line": 47,
+          "line": 48,
           "text": "const [lists, setLists] = useState<PackingLists | null>(null);"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [selected, setSelected] = useState<string>(defaultListFor(trip.starts_on, trip.ends_on));"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [label, setLabelState] = useState('');"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [naming, setNaming] = useState(false);"
         },
         {
-          "line": 58,
+          "line": 59,
           "text": "const [newName, setNewName] = useState('');"
         },
         {
-          "line": 59,
+          "line": 60,
           "text": "const [showPacked, setShowPacked] = useState(false);"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [tip, setTip] = useState<WeatherTip | null>(null);"
         },
         {
-          "line": 111,
+          "line": 112,
           "text": "await upsertPackingItem({ ...item, packed: item.packed ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });"
         },
         {
-          "line": 166,
+          "line": 167,
           "text": "for (const i of items.filter(x => x.packed)) await upsertPackingItem({ ...i, packed: 0, sync_status: 'pending', updated_at: now });"
         }
       ]
@@ -3548,51 +3548,51 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 37,
+          "line": 38,
           "text": "const [items, setItems] = useState<LocalItineraryItem[]>([]);"
         },
         {
-          "line": 38,
+          "line": 39,
           "text": "const [extraDays, setExtraDaysState] = useState(() => extraDaysByTrip.get(trip.id) ?? 0);"
         },
         {
-          "line": 45,
+          "line": 46,
           "text": "const [forecast, setForecast] = useState<Record<string, ForecastDay>>({});"
         },
         {
-          "line": 46,
+          "line": 47,
           "text": "const [menuDay, setMenuDay] = useState<number | null>(null);"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [sheet, setSheet] = useState<{ day: number; item: LocalItineraryItem | null } | null>(null);"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [title, setTitle] = useState('');"
         },
         {
-          "line": 51,
+          "line": 52,
           "text": "const [missingTitle, setMissingTitle] = useState(false);"
         },
         {
-          "line": 52,
+          "line": 53,
           "text": "const [time, setTime] = useState('');"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [moveTo, setMoveTo] = useState(0);"
         },
         {
-          "line": 122,
+          "line": 123,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 136,
+          "line": 137,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 152,
+          "line": 153,
           "text": "await upsertItineraryItem({ ...item, done: item.done ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });"
         }
       ]
