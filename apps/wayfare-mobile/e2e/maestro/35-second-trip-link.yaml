@@ -1,0 +1,16 @@
+appId: app.ariyoo.wayfare
+name: A trip link for the second journey
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "All trips"
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: "All trips"
+- extendedWaitUntil:
+    visible: "Second test trip"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Second test trip"
+- runFlow: sub/make-trip-link.yaml

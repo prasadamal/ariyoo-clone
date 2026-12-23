@@ -11,7 +11,7 @@ import { clearSafetyData } from './safety';
 import { clearAllUnsavedCopies } from './unsavedChangesStore';
 import { clearUpiIds } from './upiIds';
 import { clearStoryCardNotes } from './storyCard';
-import { resetTrackCursor } from './sync';
+import { backupFinished, resetTrackCursor } from './sync';
 
 /**
  * Removes every journal from this phone: database rows, then the photo / cover / voice files,
@@ -20,7 +20,7 @@ import { resetTrackCursor } from './sync';
  * Safe to call again after a partial failure (every step is idempotent).
  */
 export async function wipeDevice() {
-  await wipeLocalData();
+  await wipeLocalData(backupFinished());
   // Routes download again with the journeys on the next sync (they came back without route maps).
   await resetTrackCursor();
   await clearPackingLists().catch(() => undefined);

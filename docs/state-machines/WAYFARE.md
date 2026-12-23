@@ -55,7 +55,7 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 
 `syncState.ts` is pure except the explicitly named single-flight coordinator. The reducer owns UI phase, errors, successful-backup time, account scope and attempt ID. `SyncContext` owns effects, foreground triggers and pending counts. `syncAll` still owns replication order and RLS-backed I/O. Existing `syncing`, `lastErrors`, `lastSyncAt`, `pending` and methods remain available. Settings and journal no longer claim cloud backup before a successful sync; settings surface partial/error status before a zero pending count.
 
-This does not cancel replication already running when an account changes, coordinate local wipe with writes, or partition the local database per account. These are separate, high-priority ownership transitions needing database/device integration tests; do not claim them solved by UI scope guards.
+How a running backup shares the journal with sharing, saving, signing out and removals: see "Photos upload one at a time" (23 December 2026) at the end. This does not coordinate local wipe with writes from the screens, or partition the local database per account. These are separate, high-priority ownership transitions needing database/device integration tests; do not claim them solved by UI scope guards.
 
 ## Verification
 
@@ -293,3 +293,29 @@ after closing it to free memory. The page behind it opened again, long after the
   written, so a Save that was cut short and repeated adds it once.
 - **Checks**: `launch-once.test.ts`, `quick-actions.test.ts`, `widget-view.test.ts`; on the phone (`device-checks.sh`):
   a used shortcut and a used notification after Android closed the app, with an unmarked link as the comparison.
+
+## Photos upload one at a time (23 December 2026)
+
+A backup used to hold the journal (`withJournalLock`) until its last photo was up, which takes minutes with many photos
+or a slow connection. A trip link made meanwhile joined that backup, which had already sent the journey without the
+link, and ended in "Couldn't publish the story": nearly every first link, because backup is switched on for it.
+
+- **Backup** (`syncAll`): words, plans, money and routes both ways in one turn → each photo or voice note in a turn of
+  its own (`sendMedia`: still signed in, still on this phone → file → row) → finished (`backupFinished`). Signing out
+  waits for one photo at most; the ones left stay on the phone for the next backup.
+- **Trip link** (`shareTripStory`): off → words sent in a turn of their own (`pushWordsNow`, which never joins a running
+  backup) → the page answers → photos get up to 10 s → the share sheet, with a note when some are still going. The page
+  not answering: off again, with a message. One link at a time per journey page.
+- **Turning a link off** (`stopStory`): on → noted on the phone → straight to the server, no turn needed → off once the
+  page no longer answers, else noted and tried again. **Deleting a journey** (`deleteTripAndLink`) turns its link off the
+  same way, with backup off too, and before a backup sends the deletion (its public picture can only be removed while
+  the cloud has the journey).
+- **Refused only because its journey or moment isn't there yet** (`waitsForParent`): written while the backup ran →
+  waits for the next one, without the red "not backed up" line.
+- **Removing journals from the phone** waits for a running backup, photos included; a diary opened meanwhile is a new
+  one. **Deleting the account** (`withBackupStopped`): the photo on its way arrives → nothing more goes up → files and
+  account deleted → signed out. A failed deletion lets backups go on.
+- **Saving a journey** is done once it is on the phone; the cloud follows.
+- **Checks**: `backup.test.ts` and `while-photos-upload.test.ts` run the real code on a real SQLite database with a
+  stand-in cloud (`standInCloud.ts`); phone flows 33 to 36 make a link while photos upload, open it as anyone, turn it
+  off, and delete a journey whose link is on.

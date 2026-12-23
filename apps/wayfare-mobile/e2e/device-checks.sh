@@ -302,6 +302,38 @@ for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp
   set -- $p
   share_photo "$1" "$2" && shared=$((shared + 1))
 done
+# ---- Trip link: made while those photos are still going up, it opens for anyone who has it, and
+# closes at once when it is turned off or its journey is deleted.
+story() { python3 "$E2E/live_check.py" story "$1" 2>&1; }
+sheet_with_link() {  # label: the phone's share sheet comes up with a trip link in it; closes it
+  local since=$SECONDS now
+  while [ $((SECONDS - since)) -lt 60 ]; do
+    now=$(texts)
+    if echo "$now" | grep -q "wayfare/story/"; then
+      say "- $1: PASS (after $((SECONDS - since)) s)"
+      adb exec-out screencap -p > "$OUT/screens/33-trip-link-sheet.png"; adb shell input keyevent KEYCODE_BACK; sleep 3; return
+    fi
+    sleep 1
+  done
+  say "- $1: FAIL · on screen: $now"; crashlog trip-link; adb shell input keyevent KEYCODE_BACK; sleep 2
+}
+closes_soon() {  # label, link id: given 15 s, sooner than a backup would do it
+  for _ in $(seq 1 15); do story "$2" | grep -q "^closed" && break; sleep 1; done
+  expect "$1" "$(story "$2")" closed
+}
+flow trip-link 33-trip-link.yaml
+sheet_with_link "A trip link while photos are uploading"
+STORY_ID=$(python3 "$E2E/live_check.py" trip-link 2>&1)
+expect "The trip link opens for anyone who has it" "$(story "$STORY_ID")" "open moments=[1-9][0-9]* photos=[0-9]+"
+flow trip-link-off 34-trip-link-off.yaml
+closes_soon "A trip link turned off no longer opens" "$STORY_ID"
+flow second-trip-link 35-second-trip-link.yaml
+sheet_with_link "A trip link for a second journey"
+STORY_ID=$(python3 "$E2E/live_check.py" trip-link 2>&1)
+expect "The second trip link opens" "$(story "$STORY_ID")" "open moments=0 photos=0"
+flow delete-linked-journey 36-delete-linked-journey.yaml
+closes_soon "A deleted journey's trip link no longer opens" "$STORY_ID"
+
 flow shared-photos-check 28-shared-photos-check.yaml
 got=$(texts | grep -oE '[0-9]+ photos' | head -1)
 if [ "$got" = "$shared photos" ]; then say "- Journey shows the $shared shared photos: PASS"; else say "- Journey shows the $shared shared photos: FAIL (shows: ${got:-none})"; fi

@@ -1,7 +1,7 @@
 import { EVERYDAY_TRIP_TYPE } from './everydayMemories';
 import { uuid } from './id';
 import { withJournalLock } from './journalGate';
-import { getDb, removingJournals, upsertTrip, type LocalTrip } from './localDb';
+import { getDb, removalDone, removingJournals, upsertTrip, type LocalTrip } from './localDb';
 
 export { EVERYDAY_TRIP_TYPE, isEverydayTrip, journeysOnly } from './everydayMemories';
 
@@ -20,12 +20,13 @@ async function everydayTrips() {
  * before syncing, the one with the lowest id wins on every phone and the other's entries move into it.
  */
 export async function ensureEverydayTrip(): Promise<LocalTrip> {
-  // Nearly always there already, so no turn to wait for: a running backup holds the journal until its
-  // last photo is up, and the diary stayed empty behind it.
+  // Nearly always there already, so no turn to wait for: a running backup holds the journal while it
+  // reads and writes, and the diary stayed empty behind it.
   const known = await everydayTrips();
   if (known.length === 1 && !removingJournals()) return known[0];
-  // A double tap or two screens opening at once must not create two journals.
-  creating ??= withJournalLock(async () => {
+  // A double tap or two screens opening at once must not create two journals. While the journals are
+  // being removed, the diary comes after that: a page written now would go with them.
+  creating ??= removalDone().then(() => withJournalLock(async () => {
     const database = await getDb();
     const existing = await everydayTrips();
     if (existing.length) {
@@ -61,7 +62,7 @@ export async function ensureEverydayTrip(): Promise<LocalTrip> {
     };
     await upsertTrip(trip);
     return trip;
-  }).finally(() => {
+  })).finally(() => {
     creating = null;
   });
   return creating;

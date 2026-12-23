@@ -22,7 +22,7 @@ import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../sr
 import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
-import { setLocalOwner } from '../src/lib/sync';
+import { setLocalOwner, withBackupStopped } from '../src/lib/sync';
 import { clearDeletedAccountSession, deleteMyAccount, updateMyProfile } from '../src/social/profiles';
 import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
@@ -150,7 +150,13 @@ export default function SettingsScreen() {
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
-    const off = await ask('Turn off cloud backup?', 'New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.', 'Turn off', 'Keep on');
+    const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);
+    const off = await ask(
+      'Turn off cloud backup?',
+      `New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.${linked ? ' Your trip links stay on and keep showing what is backed up now.' : ''}`,
+      'Turn off',
+      'Keep on'
+    );
     if (!off) return;
     try {
       await setCloudOn(false);
@@ -291,6 +297,11 @@ export default function SettingsScreen() {
 
   const deleteAccount = async () => {
     setDeleting(true);
+    // Until the account is gone and signed out here: no photo may go up after the files are deleted.
+    await withBackupStopped(deleteAccountNow);
+  };
+
+  const deleteAccountNow = async () => {
     try {
       // iPhone, Sign in with Apple: Apple confirms once so Wayfare's Apple sign-in is revoked too.
       if ((await revokeAppleBeforeDelete(user?.app_metadata?.providers)) === 'cancelled') {
@@ -332,6 +343,7 @@ export default function SettingsScreen() {
   };
 
   const removeFromPhone = async () => {
+    if (syncing) toast('Finishing the backup first, then your journals are removed.');
     try {
       await stopDeviceActivity();
       await wipeDevice();

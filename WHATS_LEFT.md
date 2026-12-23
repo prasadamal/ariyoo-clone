@@ -10,7 +10,9 @@
 - **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:** panels open every time; a dead
   connection no longer freezes the backup, the diary and signing out; a half-written moment comes back
   after Android closed the app (this happens most with the camera open), and its money is added once;
-  a shortcut, widget or notification tap counts once; a live link that has ended keeps no position;
+  a shortcut, widget or notification tap counts once; a trip link works on the first try and closes at
+  once when it is turned off or its journey is deleted, also while photos upload; no red "not backed
+  up" line for something written a second ago; a live link that has ended keeps no position;
   the GitHub route for sending or undoing a fix works again. All of it fits the builds already on
   phones, so no store build is needed.
 - **To put it live, in this order:**

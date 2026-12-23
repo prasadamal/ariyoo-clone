@@ -1739,31 +1739,35 @@
           "text": "const [crashOn, setCrashOn] = useState(true);"
         },
         {
-          "line": 161,
+          "line": 153,
+          "text": "const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);"
+        },
+        {
+          "line": 167,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 162,
+          "line": 168,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 163,
+          "line": 169,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 164,
+          "line": 170,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 214,
+          "line": 220,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 239,
+          "line": 245,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 240,
+          "line": 246,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -1903,75 +1907,75 @@
           "text": "const [stopPending, setStopPending] = useState(false);"
         },
         {
-          "line": 119,
+          "line": 121,
           "text": "const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);"
         },
         {
-          "line": 120,
+          "line": 122,
           "text": "const [pinned, setPinnedState] = useState(false);"
         },
         {
-          "line": 145,
+          "line": 147,
           "text": "setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8), animated: true }), 60);"
         },
         {
-          "line": 180,
+          "line": 182,
           "text": "const [journalDraft, setJournalDraft] = useState(false);"
         },
         {
-          "line": 183,
+          "line": 185,
           "text": "const [completing, setCompleting] = useState(false);"
         },
         {
-          "line": 217,
+          "line": 219,
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 237,
+          "line": 239,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 293,
+          "line": 297,
           "text": "const linkOn = trip.visibility === 'link';"
         },
         {
-          "line": 366,
+          "line": 375,
           "text": "trip.status === 'completed'"
         },
         {
-          "line": 370,
+          "line": 379,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 372,
+          "line": 381,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 374,
+          "line": 383,
           "text": ": phase === 'past'"
         },
         {
-          "line": 381,
+          "line": 390,
           "text": "{ icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },"
         },
         {
-          "line": 388,
+          "line": 397,
           "text": "...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')"
         },
         {
-          "line": 403,
+          "line": 412,
           "text": "? [trip.status === 'completed'"
         },
         {
-          "line": 412,
+          "line": 421,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 520,
+          "line": 529,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         },
         {
-          "line": 589,
+          "line": 598,
           "text": "active={journalShown}"
         }
       ]
@@ -3858,19 +3862,19 @@
       "path": "apps/wayfare-mobile/src/lib/everyday.ts",
       "evidence": [
         {
-          "line": 35,
+          "line": 36,
           "text": "\"UPDATE entries SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE trip_id = ?\","
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "visibility: 'private',"
         },
         {
-          "line": 50,
+          "line": 51,
           "text": "status: 'active',"
         },
         {
-          "line": 59,
+          "line": 60,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -4399,20 +4403,20 @@
           "text": "await updateTrip(trip.id, { visibility: 'private' });"
         },
         {
-          "line": 101,
+          "line": 95,
+          "text": "const timer = setTimeout(resolve, ms);"
+        },
+        {
+          "line": 116,
           "text": "const wasLive = trip.visibility === 'link' && Boolean(trip.share_id);"
         },
         {
-          "line": 103,
+          "line": 118,
           "text": "await updateTrip(trip.id, { share_id: shareId, visibility: 'link' });"
         },
         {
-          "line": 108,
+          "line": 123,
           "text": "await updateTrip(trip.id, { share_id: trip.share_id, visibility: trip.visibility });"
-        },
-        {
-          "line": 161,
-          "text": "const { error } = await client.from('trips').update({ visibility: 'private' }).eq('id', stop.tripId).eq('share_id', stop.shareId);"
         }
       ]
     },
@@ -4448,54 +4452,67 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/lib/storyStops.ts",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "const { error } = await client.from('trips').update({ visibility: 'private' }).eq('id', stop.tripId).eq('share_id', stop.shareId);"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/lib/sync.ts",
       "evidence": [
         {
-          "line": 89,
+          "line": 90,
           "text": "visibility: t.visibility,"
         },
         {
-          "line": 91,
+          "line": 92,
           "text": "status: t.status,"
         },
         {
-          "line": 112,
+          "line": 113,
           "text": "visibility: r.visibility,"
         },
         {
-          "line": 114,
+          "line": 115,
           "text": "status: r.status,"
         },
         {
-          "line": 123,
+          "line": 124,
           "text": "sync_status: 'synced',"
         },
         {
-          "line": 162,
+          "line": 163,
           "text": "sync_status: 'synced',"
         },
         {
-          "line": 202,
+          "line": 203,
           "text": "sync_status: 'synced',"
         },
         {
-          "line": 222,
+          "line": 223,
           "text": "sync_status: 'synced',"
         },
         {
-          "line": 251,
+          "line": 252,
           "text": "sync_status: 'synced',"
         },
         {
-          "line": 279,
+          "line": 276,
+          "text": "return trip?.sync_status === 'pending' || entry?.sync_status === 'pending';"
+        },
+        {
+          "line": 291,
           "text": "const pending = all.filter(r => !foreignOwner(table, r as Record<string, any>));"
         },
         {
-          "line": 570,
+          "line": 628,
           "text": "const pending = await listPending<LocalEntryMedia>('entry_media');"
         },
         {
-          "line": 642,
+          "line": 673,
           "text": "sync_status: 'synced',"
         }
       ]

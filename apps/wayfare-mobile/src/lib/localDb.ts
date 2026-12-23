@@ -1122,17 +1122,28 @@ export async function hasSyncedJournal() {
 }
 
 let removals = 0;
+let lastRemoval: Promise<unknown> = Promise.resolve();
 /** True from the moment a removal is asked for (it may wait for a running backup) until it is done. */
 export const removingJournals = () => removals > 0;
+/** Resolves once the removal that was asked for, if any, is done. */
+export const removalDone = () => lastRemoval;
 
-/** Wipes the on-device journal (used when another account takes over this device). */
-export async function wipeLocalData() {
+/**
+ * Wipes the on-device journal (used when another account takes over this device). Pass a running
+ * backup: it finishes first, so photos that are still going up aren't lost.
+ */
+export function wipeLocalData(backup?: Promise<unknown>): Promise<void> {
   removals += 1;
-  try {
-    await withJournalLock(wipeLocalDataLocked);
-  } finally {
-    removals -= 1;
-  }
+  const removal = (async () => {
+    try {
+      await backup;
+      await withJournalLock(wipeLocalDataLocked);
+    } finally {
+      removals -= 1;
+    }
+  })();
+  lastRemoval = removal.catch(() => undefined);
+  return removal;
 }
 async function wipeLocalDataLocked() {
   const database = await getDb();
