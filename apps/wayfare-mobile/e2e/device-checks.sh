@@ -482,7 +482,12 @@ LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running
 waitnet
 flow delete-account 99-delete-account.yaml
-if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
+if grep -q "Flow delete-account: FAIL" "$SUM"; then
+  say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."
+elif grep -q "Flow delete-account-b: FAIL" "$SUM"; then
+  # B was still signed in, so this last step deleted B, and A is the one left behind.
+  say "    NOTE: ${CI_EMAIL} or ${B_EMAIL} may still exist; remove it in the admin console."
+fi
 sleep 3
 expect "Location service stopped after delete" "$(locsvc stopped)" stopped
 expect "Deleted account's live link shows no position" "$(liveview "$LIVE_ID2")" "gone|ended lat=null"

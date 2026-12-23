@@ -18,17 +18,44 @@ name: Delete the run's account (Settings)
     direction: DOWN
     timeout: 20000
 - tapOn: "Delete account"
+# Off until the word is typed. (Only the button itself says it is off; the words inside it never do.)
+- assertVisible:
+    text: "Delete forever"
+    enabled: false
 - tapOn: "Type \"DELETE\" to confirm"
 - inputText: "DELETE"
-# The emulator's keyboard sometimes changes the word (one run got "DELETES", so the button stayed
-# off and every later check ran on the wrong account): type it again until the box holds DELETE.
+- extendedWaitUntil:
+    notVisible:
+      text: "Delete forever"
+      enabled: false
+    timeout: 5000
+    optional: true
+# The emulator sometimes loses or adds a letter ("DELETES", "DLETE"), so the button stayed off and every
+# later check ran on the wrong account. What the box shows can still change after it was read, so the
+# button decides: while it is off, type the word again, one letter at a time.
 - repeat:
-    times: 3
+    times: 4
     while:
-      notVisible: "DELETE\\s*"
+      visible:
+        text: "Delete forever"
+        enabled: false
     commands:
       - eraseText: 20
-      - inputText: "DELETE"
+      - inputText: "D"
+      - inputText: "E"
+      - inputText: "L"
+      - inputText: "E"
+      - inputText: "T"
+      - inputText: "E"
+      - extendedWaitUntil:
+          notVisible:
+            text: "Delete forever"
+            enabled: false
+          timeout: 5000
+          optional: true
+- assertNotVisible:
+    text: "Delete forever"
+    enabled: false
 # Close the keyboard first: a tap on a button behind it would type a letter instead (the "DELETES" failure).
 - hideKeyboard
 - tapOn: "Delete forever"
