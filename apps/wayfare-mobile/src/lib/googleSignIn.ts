@@ -195,9 +195,10 @@ export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
 
 /**
  * Google in a browser sheet, skipping Google's account sheet. Google's page says "ariyoo.app"
- * (googleWebRules.ts); Supabase's address is the way back only when that page can't be used. The login screen offers it after the
- * account sheet came back without signing in (some older phones answer "cancelled" even after an
- * account is picked), and signInWithGoogle uses it when the account sheet can't be used.
+ * (googleWebRules.ts); Supabase's address is the way back only when that page can't be used.
+ * The login screen offers this after the account sheet came back without signing in (some older
+ * phones answer "cancelled" even after an account is picked), and signInWithGoogle uses it when the
+ * account sheet can't be used.
  */
 export async function signInWithGoogleInBrowser(): Promise<'signed-in' | 'cancelled'> {
   if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
@@ -217,7 +218,8 @@ export async function signInWithGoogleInBrowser(): Promise<'signed-in' | 'cancel
   if (!page) throw new Error('Could not reach Google. Try again.');
   const result = await WebBrowser.openAuthSessionAsync(page, redirectTo);
   if (result.type !== 'success') {
-    unanswered++;
+    // Android can also report the browser as closed when the /auth-callback screen has the answer.
+    if (await authStorage.getItem(TRIP_KEY).catch(() => null)) unanswered++;
     return 'cancelled';
   }
   return (await finishGoogleSignIn(result.url)) === 'signed-in' ? 'signed-in' : 'cancelled';
