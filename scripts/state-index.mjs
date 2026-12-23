@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const root = process.cwd();
 const monorepo = fs.existsSync(path.join(root, 'apps/wayfare-mobile'));
-const roots = monorepo ? ['apps/mobile/app', 'apps/mobile/src', 'apps/wayfare-mobile/app', 'apps/wayfare-mobile/src', 'apps/web/src', 'services/api/src', 'services/api/prisma', 'supabase', 'docs/wayfare-live', 'docs/wayfare-share'] : ['mobile/app', 'mobile/lib', 'mobile/components', 'src', 'server', 'supabase'];
+const roots = monorepo ? ['apps/mobile/app', 'apps/mobile/src', 'apps/wayfare-mobile/app', 'apps/wayfare-mobile/src', 'apps/web/src', 'services/api/src', 'services/api/prisma', 'supabase', 'apps/corporate-web/wayfare/live', 'apps/corporate-web/wayfare/share'] : ['mobile/app', 'mobile/lib', 'mobile/components', 'src', 'server', 'supabase'];
 const pattern = /useState\b|useReducer\b|BehaviorSubject\b|setInterval\(|setTimeout\(|onAuthStateChange\(|defineTask\(|let\s+(?:inFlight|active|cached\w*)\b|\b(?:CHECK|check)\s*\(|(?:status|state|phase|active|pending|failed|visibility|consumed_at|revoked_at|expires_at)\s*[:=]/;
 const files = [];
 function scan(dir) {

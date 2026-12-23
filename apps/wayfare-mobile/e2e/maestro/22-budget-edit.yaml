@@ -31,6 +31,14 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 - inputText: "450"
 - tapOn: "What for (optional)"
 - inputText: "Taxi to the fort"
+# A dropped key here too ("Taxi to theort"): type it again until it reads right.
+- repeat:
+    times: 3
+    while:
+      notVisible: ".*Taxi to the fort.*"
+    commands:
+      - eraseText: 30
+      - inputText: "Taxi to the fort"
 - hideKeyboard
 - tapOn: "Transport"
 - takeScreenshot: 22-expense-add

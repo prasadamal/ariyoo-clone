@@ -15,6 +15,7 @@ import {
   type TrackingMode,
 } from './locationState';
 import { resumeLocationOnLaunch, stopAllLocation } from './locationLifecycle';
+import { freshPosition } from './position';
 
 const withLocationLock = createJournalGate();
 
@@ -132,7 +133,7 @@ async function getActiveTrackingTripIdLocked() {
 
 async function startLiveSharingLocked(hours: number, label: string | null) {
   await requestPermissions();
-  const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  const pos = await freshPosition(Location.Accuracy.High);
   const state = await createLiveShare({
     hours,
     label,

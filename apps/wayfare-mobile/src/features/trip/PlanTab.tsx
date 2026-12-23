@@ -15,6 +15,7 @@ import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { sortPlan, QUICK_TIMES } from './planRules';
 import { userMessage } from '../../lib/userMessage';
 import { ChipSelect } from '../../ui/ChipSelect';
+import { DataCredit } from '../../ui/DataCredit';
 
 /** readOnly: a crew member (not an admin) sees the plan but can't change it. */
 type Props = { trip: LocalTrip; onChanged: () => void; readOnly?: boolean };
@@ -303,6 +304,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
           Add a day
         </Button>
       )}
+      {days.some(d => d.date && forecast[d.date]) ? <DataCredit of="weather" style={{ alignSelf: 'center', marginTop: 14 }} /> : null}
 
       {/* Add or change a plan: what, when (or a quick time), and remove when editing. */}
       <Sheet visible={sheet !== null} onDismiss={() => setSheet(null)} title={sheet?.item ? 'Edit plan' : `Add to day ${(sheet?.day ?? 0) + 1}`}>

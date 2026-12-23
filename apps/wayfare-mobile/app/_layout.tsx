@@ -14,9 +14,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as QuickActions from 'expo-quick-actions';
-import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
-import { AppLockProvider } from '../src/context/AppLockContext';
+import { useQuickActionRouting } from 'expo-quick-actions/router';
+import { AppLockProvider, useAppLock } from '../src/context/AppLockContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { InboxProvider } from '../src/context/InboxContext';
 import { SyncProvider } from '../src/context/SyncContext';
@@ -25,8 +24,11 @@ import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { isHiddenSocialRoute } from '../src/lib/features';
-import { appShortcuts } from '../src/lib/quickActions';
-import { countNotBackedUp, tidyMediaFilesSoon } from '../src/lib/localDb';
+import { putOutShortcuts } from '../src/lib/appShortcuts';
+import { canEditTrip } from '../src/lib/crew';
+import { countNotBackedUp, getTrip, tidyMediaFilesSoon } from '../src/lib/localDb';
+import { cameBackFromPicking } from '../src/lib/momentDraft';
+import { listMomentDrafts } from '../src/lib/momentDraftStore';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
@@ -90,13 +92,43 @@ function MediaTidy() {
   return null;
 }
 
+/**
+ * Android closed Wayfare while a moment was being written: once per launch, on Journeys, a way back
+ * to it. Straight there when Wayfare's own camera or photo picker was open (the person is on their
+ * way back to that moment). A link, a share or a shortcut that opened something else goes first.
+ */
+function UnsavedMoment() {
+  const { user, guest, offlineMode, loading, journalReady, ownerConflict } = useAuth();
+  const { hasShareIntent } = useShareIntentContext();
+  const { locked } = useAppLock();
+  const toast = useToast();
+  const segments = useSegments() as string[];
+  const onJourneys = segments[0] === '(tabs)' && segments.length === 1;
+  const looked = useRef(false);
+  const signedIn = Boolean(user || guest || offlineMode);
+  useEffect(() => {
+    if (looked.current || !onJourneys || !signedIn || loading || !journalReady || ownerConflict || locked || hasShareIntent) return;
+    const t = setTimeout(async () => {
+      looked.current = true;
+      for (const { tripId, draft } of await listMomentDrafts().catch(() => [])) {
+        const trip = await getTrip(tripId).catch(() => null);
+        if (!trip || !canEditTrip(trip)) continue;
+        const open = () => router.push({ pathname: '/trip/[id]', params: { id: tripId } });
+        if (cameBackFromPicking(draft)) open();
+        else toast(`You have an unsaved moment in ${trip.title}.`, { label: 'Open', onPress: open });
+        return;
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [onJourneys, signedIn, loading, journalReady, ownerConflict, locked, hasShareIntent, toast]);
+  return null;
+}
+
 /** Long-press the app icon: New moment, Start a journey, Voice note, Notes. */
 function AppShortcuts() {
   useQuickActionRouting();
   useEffect(() => {
-    const items = appShortcuts(Platform.OS);
-    if (!items.length) return;
-    void QuickActions.setItems<RouterAction>(items).catch(() => undefined);
+    void putOutShortcuts().catch(() => undefined);
   }, []);
   return null;
 }
@@ -200,6 +232,7 @@ function RootStack() {
     <AuthRouteGuard />
     <ShareIntentRouter />
     <MediaTidy />
+    <UnsavedMoment />
     <AppShortcuts />
     {/* Rebuilt once per account (not again when the journal check finishes): two rebuilds in a row
         during sign-in crashed the native screens on Android. The cover below hides the screens

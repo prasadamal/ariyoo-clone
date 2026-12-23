@@ -2,12 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Share } from 'react-native';
 import { uuid } from './id';
 import { getShareBaseUrl, isSupabaseConfigured, storyLinkUrl } from '../config';
-import { pushTripNow, syncAll } from './sync';
-import { deleteStoryCard } from './storyCard';
+import { getLocalOwner, pushWordsNow, syncAll } from './sync';
 import { supabase } from './supabase';
-import { countTripPendingUploads, getTrip, updateTrip, type LocalTrip } from './localDb';
+import { countTripPendingUploads, deleteTrip, getTrip, updateTrip, type LocalTrip } from './localDb';
 import { storyShareId, type StopOutcome } from './storyLink';
-import { addPendingStop, flushPendingStops, removePendingStop, type PendingStop } from './storyStopQueue';
+import { addPendingStop } from './storyStopQueue';
+import { flushStoryStops, stopStory } from './storyStops';
 
 /** Turns on the read-only link (synced on next sync / pushTripNow). */
 export async function enableTripShareLink(trip: LocalTrip): Promise<string> {
@@ -86,33 +86,51 @@ export async function fetchSharedTrip(shareId: string): Promise<SharedTripPayloa
   };
 }
 
+/** How long a new trip link waits for photos that are still uploading. */
+const PHOTO_WAIT_MS = 10_000;
+
+/** Waits for the work, but no longer than this. The work itself goes on. */
+function waitAtMost(work: Promise<unknown>, ms: number) {
+  return new Promise<void>(resolve => {
+    const timer = setTimeout(resolve, ms);
+    const done = () => { clearTimeout(timer); resolve(); };
+    work.then(done, done);
+  });
+}
+
 /**
  * Trip story: a link family can open in a browser. It shows the journey's moments, photos, moods
  * and typed place names; never money, routes, GPS points or voice notes (see get_trip_story).
  * Starting to share makes a fresh link. The journey and its moments are uploaded first, and the
  * link is offered only once the page answers; if it can't be published, sharing is undone.
+ *
+ * They go up ahead of a backup that is still sending photos. Joining that one made the first link
+ * fail: turning backup on for the link starts it, and it had already sent the journey without the link.
  */
 export async function shareTripStory(
   trip: LocalTrip,
   userId: string,
-  opts: { openShare?: boolean; beforeShare?: (trip: LocalTrip) => Promise<unknown> } = {}
+  opts: { openShare?: boolean; beforeShare?: (trip: LocalTrip) => Promise<unknown>; photoWaitMs?: number } = {}
 ): Promise<{ url: string; pendingUploads: number }> {
   if (!supabase) throw new Error('Sign in to share a story');
   const wasLive = trip.visibility === 'link' && Boolean(trip.share_id);
   const shareId = storyShareId(trip, uuid);
   await updateTrip(trip.id, { share_id: shareId, visibility: 'link' });
-  const sync = await syncAll(userId).catch(() => null);
-  const check = await supabase.rpc('get_trip_story', { p_share_id: shareId }).then(r => r, () => ({ data: null, error: true }));
-  if (!sync || check.error || !check.data) {
+  const sent = await pushWordsNow(userId, trip.id).then(() => true, () => false);
+  const check = sent ? await supabase.rpc('get_trip_story', { p_share_id: shareId }).then(r => r, () => ({ data: null, error: true })) : null;
+  if (!check?.data || check.error) {
     if (!wasLive) {
       await updateTrip(trip.id, { share_id: trip.share_id, visibility: trip.visibility });
       // The upload may have reached the server even though the check failed, so the new link is
       // also turned off there, now or on a later open (a link that never arrived just drops out).
       await addPendingStop(AsyncStorage, { userId, tripId: trip.id, shareId });
-      await flushStoryStops(userId).catch(() => undefined);
+      void flushStoryStops(userId).catch(() => undefined);
     }
     throw new Error('Couldn\u2019t publish the story. Check your connection and try again.');
   }
+  // Photos are mostly up within seconds, and then the first person to open the link sees them. When
+  // there are many, or the connection is slow, the link doesn't wait for them all (the toast says so).
+  await waitAtMost(syncAll(userId), opts.photoWaitMs ?? PHOTO_WAIT_MS);
   const pendingUploads = await countTripPendingUploads(trip.id);
   const url = storyLinkUrl(shareId);
   // The wide link card chats show for the link (made before the share sheet opens, so the first chat gets it).
@@ -133,39 +151,19 @@ export async function shareTripStory(
 export async function stopTripStory(trip: LocalTrip, userId: string | null): Promise<StopOutcome> {
   await disableTripShareLink(trip);
   if (!trip.share_id) return 'stopped';
-  if (!userId || !supabase) return 'pending';
-  const stop: PendingStop = { userId, tripId: trip.id, shareId: trip.share_id };
-  await addPendingStop(AsyncStorage, stop);
-  try {
-    await pushTripNow(userId, trip.id);
-    // The link card goes with the link (best effort; it is only used while the link is on).
-    await deleteStoryCard(trip.share_id);
-    const { data, error } = await supabase.rpc('get_trip_story', { p_share_id: trip.share_id });
-    if (error || data) return 'pending';
-    await removePendingStop(AsyncStorage, stop.shareId);
-    return 'stopped';
-  } catch {
-    return 'pending';
-  }
+  if (!userId) return 'pending';
+  return (await stopStory({ userId, tripId: trip.id, shareId: trip.share_id })) ? 'stopped' : 'pending';
 }
 
 /**
- * Finishes link stops that couldn't reach the server earlier. Only the one setting changes on the
- * server (visibility, for that link id), so nothing else leaves the phone when backup is off.
+ * Deletes a journey of your own, and turns off a trip link it has. The deletion reaches the cloud
+ * with the next backup, which can be minutes away while photos upload and never comes with backup
+ * off: the link kept opening until then.
  */
-export async function flushStoryStops(userId: string): Promise<number> {
-  const client = supabase;
-  if (!client) return 0;
-  return flushPendingStops(AsyncStorage, userId, {
-    async turnOff(stop) {
-      const { error } = await client.from('trips').update({ visibility: 'private' }).eq('id', stop.tripId).eq('share_id', stop.shareId);
-      if (error) throw new Error(error.message);
-      await deleteStoryCard(stop.shareId);
-    },
-    async stillOpens(shareId) {
-      const { data, error } = await client.rpc('get_trip_story', { p_share_id: shareId });
-      if (error) throw new Error(error.message);
-      return Boolean(data);
-    },
-  });
+export async function deleteTripAndLink(trip: LocalTrip, userId: string | null) {
+  const owner = userId ?? (await getLocalOwner());
+  const stop = owner && trip.share_id && !trip.owner_id ? { userId: owner, tripId: trip.id, shareId: trip.share_id } : null;
+  if (stop) await addPendingStop(AsyncStorage, stop); // noted first: it is finished even if the app closes now
+  await deleteTrip(trip.id);
+  if (stop) void flushStoryStops(stop.userId).catch(() => undefined);
 }

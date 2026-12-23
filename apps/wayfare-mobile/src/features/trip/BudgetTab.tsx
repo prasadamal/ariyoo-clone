@@ -6,13 +6,14 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
-import { getRates, type RatesSnapshot } from '../../lib/currency';
+import { EXCHANGE_RATE_API, getRates, type RatesSnapshot } from '../../lib/currency';
 import { formatMoney, sumInCurrency } from '../../lib/currencyMath';
 import { formatDay, timeAgoPhrase, toDayString } from '../../lib/format';
 import { deleteExpense, listExpenses, updateTrip, upsertExpense, type LocalExpense, type LocalTrip } from '../../lib/localDb';
 import { computeBalances, expenseForViewer, isSpending, ME, parseCompanions, parseSplitWith, SETTLEMENT, settlementFor, settleUp } from '../../lib/split';
 import { useAppTheme } from '../../theme';
 import { ChipSelect } from '../../ui/ChipSelect';
+import { DataCredit } from '../../ui/DataCredit';
 import { Icon } from '../../ui/Icon';
 import { Notice } from '../../ui/Notice';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
@@ -322,9 +323,12 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
         {total.unconverted.length ? (
           <Notice tone="warning" text={`${total.unconverted.join(', ')} not included — connect once to download exchange rates.`} />
         ) : rates && expenses.some(e => e.currency !== tripCurrency) ? (
-          <Text style={{ color: colors.muted, fontSize: 11, marginTop: 6 }}>
-            Converted with {rates.source} rates from {timeAgoPhrase(rates.fetchedAt)}.
-          </Text>
+          <View style={{ marginTop: 6 }}>
+            <Text style={{ color: colors.muted, fontSize: 11 }}>
+              Converted with {rates.source} rates from {timeAgoPhrase(rates.fetchedAt)}.
+            </Text>
+            {rates.source === EXCHANGE_RATE_API ? <DataCredit of="rates" /> : null}
+          </View>
         ) : null}
         {byCategory.length && showCategories ? (
           <View style={{ marginTop: 12, gap: 6 }}>

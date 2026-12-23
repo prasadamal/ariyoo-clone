@@ -8,7 +8,7 @@ import { useAppTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 import { WayfarePrivacy } from '../../modules/wayfare-privacy';
 
-type Ctx = { enabled: boolean; setEnabled: (v: boolean) => Promise<boolean> };
+type Ctx = { enabled: boolean; setEnabled: (v: boolean) => Promise<boolean>; /** The journal is covered: nothing said now would be seen. */ locked: boolean };
 
 const AppLockContext = createContext<Ctx | null>(null);
 
@@ -150,7 +150,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AppLockContext.Provider value={{ enabled, setEnabled }}>
+    <AppLockContext.Provider value={{ enabled, setEnabled, locked: checking || (enabled && !unlocked) }}>
       <View style={{ flex: 1 }}>
         {/* While locked, the app underneath can't be reached by touch or by screen readers. */}
         <View style={{ flex: 1 }} pointerEvents={cover ? 'none' : 'auto'} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!cover}>

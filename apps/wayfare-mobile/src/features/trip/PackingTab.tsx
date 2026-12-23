@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
+import { DataCredit } from '../../ui/DataCredit';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
 import { addPackingItem, deletePackingItem, listPacking, upsertPackingItem, type LocalPackingItem, type LocalTrip } from '../../lib/localDb';
@@ -254,6 +255,7 @@ export function PackingTab({ trip, onChanged }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>{packTipQuestion(tip.item)}</Text>
             <Text style={{ fontSize: 12, color: colors.onPrimaryContainer }}>{tip.why}</Text>
+            <DataCredit of="weather" style={{ color: colors.onPrimaryContainer }} />
           </View>
           <Button compact mode="contained" onPress={() => void saveLists(updateItems(lists, current.id, addToList(current.items, tip.item)))}>
             Add

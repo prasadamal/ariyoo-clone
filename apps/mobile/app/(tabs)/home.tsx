@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, Text as RNText, View } from 'react-native';
+import { Keyboard, Pressable, Text as RNText, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button, TextInput } from 'react-native-paper';
@@ -9,6 +9,8 @@ import { useAuth } from '../../src/context/AuthContext';
 import { hashtags } from '../../src/lib/validation';
 import { pushPermission, registerForPush } from '../../src/notifications';
 import { radius, space, type, useTokens } from '../../src/design/tokens';
+import { FormScroll } from '../../src/design/Keyboard';
+import { SlowNote } from '../../src/design/SlowNote';
 import { Card, Notice } from '../../src/design/ui';
 
 const EXAMPLES = [
@@ -86,7 +88,7 @@ export default function HomeTab() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={{ padding: space.xl, paddingBottom: space.xxxl }}>
         <RNText style={[type.small, { color: c.textMuted, fontWeight: '600' }]}>{firstName ? `Hi ${firstName}` : 'Hi there'}</RNText>
         <RNText accessibilityRole="header" style={[type.title, { color: c.text, marginTop: 2, marginBottom: space.xl }]}>What do you want to know?</RNText>
         <Card style={{ padding: space.md }}>
@@ -135,6 +137,7 @@ export default function HomeTab() {
             contentStyle={{ height: 52, flexDirection: 'row-reverse' }} labelStyle={{ fontSize: 16, fontWeight: '700' }} style={{ borderRadius: radius.md }}>
             Ask the locals
           </Button>
+          <SlowNote waiting={loading} />
         </View>
         <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xl, alignItems: 'flex-start' }}>
           <MaterialCommunityIcons name="shield-check-outline" size={18} color={c.textFaint} style={{ marginTop: 1 }} />
@@ -142,7 +145,7 @@ export default function HomeTab() {
             Answers come from members, not professionals. Never share passwords, payment details or anything you would not tell a stranger.
           </RNText>
         </View>
-      </ScrollView>
+      </FormScroll>
     </SafeAreaView>
   );
 }

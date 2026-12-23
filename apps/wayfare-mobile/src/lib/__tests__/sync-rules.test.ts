@@ -1,11 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUTO_SYNC_MAX_GAP_MS, mayReconcile, nextAutoSyncGap, shouldApplyRemote, shouldAutoSync } from '../syncRules';
+import { AUTO_SYNC_MAX_GAP_MS, mayReconcile, neverAnswered, nextAutoSyncGap, shouldApplyRemote, shouldAutoSync } from '../syncRules';
 
 test('empty cloud result removes local copies only when access was verified', () => {
   assert.equal(mayReconcile(3, false), true);
   assert.equal(mayReconcile(0, true), true, 'last item deleted on another phone');
   assert.equal(mayReconcile(0, false), false, 'could be an expired session, keep local rows');
+});
+
+test("friends' moments stay when the shared journeys aren't known, even though your own came back", () => {
+  assert.equal(mayReconcile(12, true, false), false);
+  assert.equal(mayReconcile(12, true, true), true);
+});
+
+test('a dead connection is told apart from a refusal', () => {
+  const dead = ['TypeError: Network request failed', 'Error: fetch failed: Unable to resolve host "x.supabase.co"', 'AbortError: request timeout', 'TypeError: Failed to fetch', 'Software caused connection abort', 'unexpected end of stream on com.android.okhttp', 'timed out'];
+  for (const message of dead) assert.equal(neverAnswered({ message, code: '' }), true, message);
+  assert.equal(neverAnswered({ message: 'canceling statement due to statement timeout', code: '57014' }), false);
+  assert.equal(neverAnswered({ message: 'new row violates row-level security policy', code: '42501' }), false);
+  assert.equal(neverAnswered({ message: 'Could not find the function', code: 'PGRST202' }), false);
+  assert.equal(neverAnswered({ message: 'mime type image/gif is not supported' }), false);
+  assert.equal(neverAnswered({ message: 'File is no longer on this device' }), false);
+  assert.equal(neverAnswered(null), false);
 });
 
 test('a backed-up copy follows the cloud when they differ; unsynced edits always stay', () => {

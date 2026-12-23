@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import { config } from '../src/config.js';
 import { createServer } from '../src/app.js';
+import { signToken } from '../src/middleware/auth.js';
 import { prisma } from '../src/prisma.js';
 
 test('a moderator can give a member a temporary password that signs them in; nobody else can', async () => {
@@ -23,11 +24,15 @@ test('a moderator can give a member a temporary password that signs them in; nob
     assert.equal((await post('/admin/users/1/temporary-password', {})).status, 401);
     assert.equal((await post('/admin/users/2/temporary-password', admin)).status, 404);
     assert.equal(await login('the-first-password'), 200);
+    const headers = { Authorization: `Bearer ${signToken(user)}` };
+    const me = async () => (await fetch(`${base}/api/user/me`, { headers })).status;
+    assert.equal(await me(), 200);
     const reset = await post('/admin/users/1/temporary-password', admin);
     assert.equal(reset.headers.get('cache-control'), 'no-store');
     const { temporaryPassword } = (await reset.json()) as any;
     assert.match(temporaryPassword, /^[A-Za-z2-9]{16}$/);
     assert.deepEqual([await login('the-first-password'), await login(temporaryPassword)], [401, 200]);
+    assert.equal(await me(), 401);
   } finally {
     config.adminApiKey = adminKey;
     await new Promise<void>(resolve => io.close(() => resolve()));

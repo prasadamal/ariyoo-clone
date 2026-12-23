@@ -24,7 +24,7 @@ export function iosWidgetProps(snap: WidgetSnapshot, day: Date): IosTripWidgetPr
     caption: v.caption,
     title: v.title,
     inline: v.tripId ? (count ? `${count} · ${v.title}` : v.title) : 'Wayfare · plan a journey',
-    url: v.tripId ? widgetLink('trip', v.tripId) : widgetLink('journey'),
+    url: v.tripId ? widgetLink('trip', { tripId: v.tripId }) : widgetLink('journey'),
     momentUrl: widgetLink('moment'),
     recordUrl: widgetLink('record'),
     packUrl: widgetLink('notes'),

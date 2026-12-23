@@ -109,8 +109,9 @@ export default function EditTripScreen() {
         dest_lng: d?.lng ?? null,
       });
       await setTripCover(tripId, v.coverUri);
-      // Straight to the cloud only when backup is on; otherwise the change stays on this phone.
-      if (user && cloudOn) await pushTripNow(user.id, tripId).catch(() => undefined);
+      // Straight to the cloud only when backup is on; otherwise the change stays on this phone. It
+      // is saved here already, so nobody waits for the connection.
+      if (user && cloudOn) void pushTripNow(user.id, tripId).catch(() => undefined);
       leave(() => router.back());
     } catch (e) {
       toast(userMessage(e, 'Could not save'));

@@ -4,8 +4,8 @@
 
 Open **https://ariyoo-api-cboa.onrender.com/admin-console** in any browser (phone works). Paste the
 admin key (Render dashboard → service `ariyoo-api-cboa` → Environment → `ADMIN_API_KEY` → reveal) and
-press Load. You see every open report with the reported person's latest messages in that conversation,
-and can mark it resolved or dismissed, suspend or un-suspend the person, or delete their account
+press Load. You see every open report with the reported person's latest messages in that conversation
+("Show photo" opens a photo they sent there), and can mark it resolved or dismissed, suspend or un-suspend the person, or delete their account
 (you must type DELETE). "Find a member by email" handles deletion requests that arrive by email.
 The key is kept only for that browser tab; "Forget key" clears it. The first load after the server has
 been idle can take up to a minute while it wakes up.
@@ -29,12 +29,13 @@ curl -s "$API/admin/reports" -H "x-admin-key: $KEY"
 ```
 
 Each open report shows who reported whom, the reason, and the reported person's last 20
-messages in that conversation.
+messages in that conversation. A photo among them can be fetched with the same key from
+`/admin/photos/<file name>`; photos from conversations nobody reported cannot be opened.
 
 ## Act
 
 ```bash
-# Suspend (signs them out everywhere, blocks sign-in, stops notifications)
+# Suspend (signs them out everywhere at once, open chats included, blocks sign-in, stops notifications)
 curl -s -X POST "$API/admin/users/USER_ID/suspend" -H "x-admin-key: $KEY" \
   -H "Content-Type: application/json" -d '{"suspended":true}'
 
@@ -66,7 +67,7 @@ curl -s -X DELETE "$API/admin/users/USER_ID" -H "x-admin-key: $KEY"            #
 There is no self-service reset yet (it needs an email provider; add one before the user base
 grows). When someone asks from the account's own address: find them by email on the moderation page,
 press "Reset password", and email the temporary password shown to that same address, never to
-another one. It is shown once. Ask them to change it in Profile.
+another one. It is shown once and signs them out everywhere. Ask them to change it in Profile.
 
 ```bash
 curl -s -X POST "$API/admin/users/USER_ID/temporary-password" -H "x-admin-key: $KEY"

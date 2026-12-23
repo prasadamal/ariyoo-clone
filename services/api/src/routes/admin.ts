@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../prisma.js';
 import { config } from '../config.js';
+import { endConnections } from '../io.js';
 import { deleteAccount } from './user.js';
 
 /**
@@ -40,6 +41,18 @@ adminRouter.get('/reports', async (req, res) => {
   res.json(out);
 });
 
+// A photo from a reported conversation, so a report about a photo can be judged. No other photo can be opened here.
+adminRouter.get('/photos/:name', async (req, res) => {
+  const { name } = req.params;
+  if (!/^[a-f0-9-]+\.(jpg|png|webp)$/.test(name)) return res.status(404).json({ message: 'Photo not found' });
+  const message = await prisma.message.findFirst({ where: { imageUrl: `/uploads/${name}` }, select: { sessionId: true, senderId: true } });
+  const report = message && (await prisma.report.findFirst({ where: { sessionId: message.sessionId, reportedId: message.senderId }, select: { id: true } }));
+  const upload = report && (await prisma.upload.findUnique({ where: { name } }));
+  if (!upload) return res.status(404).json({ message: 'Photo not found' });
+  res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': upload.contentType, 'X-Content-Type-Options': 'nosniff' });
+  res.send(Buffer.from(upload.data));
+});
+
 adminRouter.post('/reports/:id', async (req, res) => {
   const id = idSchema.safeParse(req.params.id);
   const body = z.object({ status: z.enum(['open', 'resolved', 'dismissed']) }).safeParse(req.body);
@@ -55,7 +68,11 @@ adminRouter.post('/users/:id/suspend', async (req, res) => {
   if (!id.success || !body.success) return res.status(400).json({ message: 'Invalid request' });
   const updated = await prisma.user.updateMany({ where: { id: id.data }, data: { suspendedAt: body.data.suspended ? new Date() : null } });
   if (!updated.count) return res.status(404).json({ message: 'User not found' });
-  if (body.data.suspended) await prisma.pushToken.deleteMany({ where: { userId: id.data } });
+  if (body.data.suspended) {
+    await prisma.pushToken.deleteMany({ where: { userId: id.data } });
+    // The next request is refused anyway; an open chat must not keep receiving messages either.
+    endConnections(id.data);
+  }
   res.json({ ok: true, suspended: body.data.suspended });
 });
 
@@ -72,6 +89,8 @@ adminRouter.post('/users/:id/temporary-password', async (req, res) => {
   const temporaryPassword = Array.from({ length: 16 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
   const updated = await prisma.user.updateMany({ where: { id: id.data }, data: { passwordHash: await bcrypt.hash(temporaryPassword, 10) } });
   if (!updated.count) return res.status(404).json({ message: 'User not found' });
+  // Every sign-in made with the old password ends.
+  endConnections(id.data);
   res.set('Cache-Control', 'no-store').json({ ok: true, temporaryPassword });
 });
 

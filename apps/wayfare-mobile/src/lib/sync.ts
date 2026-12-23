@@ -4,8 +4,9 @@ import { isSupabaseConfigured } from '../config';
 import { ENTRY_MEDIA_BUCKET, uploadEntryMedia } from './media';
 import { coverLayoutToRemote } from './coverLayout';
 import { supabase } from './supabase';
-import { mayReconcile, shouldApplyRemote } from './syncRules';
+import { mayReconcile, neverAnswered, shouldApplyRemote } from './syncRules';
 import { createSyncFlight } from './syncState';
+import { flushStoryStops } from './storyStops';
 import { saveUnsavedCopy } from './unsavedChangesStore';
 import {
   clearTombstone,
@@ -252,9 +253,28 @@ const itineraryFromRemote = (r: Record<string, any>, userId: string): LocalItine
   updated_at: r.updated_at,
 });
 
+/** The connection is gone: the rest of this sync is skipped and waits for the next one. */
+class NoAnswer extends Error {}
+
+function stopIfNoAnswer(error: unknown) {
+  const e = error as { message?: string; code?: string | null } | null;
+  if (neverAnswered(e)) throw new NoAnswer(e?.message);
+}
+
 // --- generic push / pull -------------------------------------------------------
 
-type RowWithMeta = { id: string; updated_at: string };
+type RowWithMeta = { id: string; updated_at: string; trip_id?: string | null; entry_id?: string | null };
+
+/**
+ * Whether a refused row only has to wait: the journey or moment it belongs to still waits on the
+ * phone itself (written while this sync was already under way), so the cloud doesn't have it yet.
+ * The next sync sends that first. One that was refused itself has its own message.
+ */
+async function waitsForParent(row: { trip_id?: string | null; entry_id?: string | null }) {
+  const trip = row.trip_id ? await getRowMeta('trips', row.trip_id) : null;
+  const entry = row.entry_id ? await getRowMeta('entries', row.entry_id) : null;
+  return trip?.sync_status === 'pending' || entry?.sync_status === 'pending';
+}
 
 /** Who a local row belongs to, when it isn't you: a shared journey's owner, or a moment's author. */
 const foreignOwner = (table: SyncedTable, row: Record<string, any>): string | null =>
@@ -273,6 +293,7 @@ async function pushTable<T extends RowWithMeta>(
   for (const row of all.filter(r => foreignOwner(table, r as Record<string, any>))) {
     const { user_id: _owner, ...patch } = toRemote(row, userId);
     const { data, error } = await supabase!.from(table).update(patch).eq('id', row.id).select('id');
+    stopIfNoAnswer(error);
     if (error || !data?.length) {
       result.errors.push(`${key} ${row.id.slice(0, 8)}: ${error?.message ?? 'only admins can change this'}`);
       continue;
@@ -288,11 +309,13 @@ async function pushTable<T extends RowWithMeta>(
       result.pushed[key] += chunk.length;
       continue;
     }
+    stopIfNoAnswer(error);
     // Isolate the bad row(s) so one invalid record cannot block the rest.
     for (const row of chunk) {
       const single = await supabase!.from(table).upsert(toRemote(row, userId));
+      stopIfNoAnswer(single.error);
       if (single.error) {
-        result.errors.push(`${key} ${row.id.slice(0, 8)}: ${single.error.message}`);
+        if (!(await waitsForParent(row))) result.errors.push(`${key} ${row.id.slice(0, 8)}: ${single.error.message}`);
         continue;
       }
       await markSynced(table, row.id, row.updated_at);
@@ -310,6 +333,7 @@ async function fetchAll(table: string, select: string, userId: string) {
       .eq('user_id', userId)
       .order('id', { ascending: true })
       .range(from, from + PAGE - 1);
+    stopIfNoAnswer(error);
     if (error) throw new Error(`${table}: ${error.message}`);
     rows.push(...((data ?? []) as unknown as Record<string, any>[]));
     if (!data || data.length < PAGE) break;
@@ -326,6 +350,7 @@ async function fetchIn(table: string, column: string, ids: string[], excludeUser
       let query = supabase!.from(table).select('*').in(column, chunk);
       if (excludeUser) query = query.neq('user_id', excludeUser);
       const { data, error } = await query.order('id', { ascending: true }).range(from, from + PAGE - 1);
+      stopIfNoAnswer(error);
       if (error) throw new Error(`${table}: ${error.message}`);
       rows.push(...((data ?? []) as Record<string, any>[]));
       if (!data || data.length < PAGE) break;
@@ -355,6 +380,7 @@ const shareFields = (s: Share) => ({
 /** Journeys with crew: shared with me, and mine I shared. Null when unknown (offline, or crew not set up yet). */
 async function fetchShares(result: SyncResult): Promise<Share[] | null> {
   const { data, error } = await supabase!.rpc('my_trip_shares');
+  stopIfNoAnswer(error);
   if (error) {
     // Before the crew update reaches the server the function doesn't exist: carry on as before.
     if (error.code !== 'PGRST202' && error.code !== '42883') result.errors.push(`crew: ${error.message}`);
@@ -388,13 +414,16 @@ async function pullTable<T>(
   /** Journeys with crew: other people's rows in them are pulled too. */
   sharedTripIds: string[] = [],
   /** This sync proved the account can read its own rows, so an empty result really means "none left". */
-  accessVerified = false
+  accessVerified = false,
+  /** False when the shared journeys weren't known, so other people's rows are missing from the list. */
+  complete = true
 ) {
   let rows: Record<string, any>[];
   try {
     rows = await fetchAll(table, '*', userId);
     if (sharedTripIds.length) rows.push(...(await fetchIn(table, 'trip_id', sharedTripIds, userId)));
   } catch (e) {
+    if (e instanceof NoAnswer) throw e;
     result.errors.push((e as Error).message);
     return;
   }
@@ -407,19 +436,23 @@ async function pullTable<T>(
     result.pulled[key]++;
   }
   // An empty set is trusted only once access is proven (see mayReconcile).
-  if (mayReconcile(rows.length, accessVerified)) {
+  if (mayReconcile(rows.length, accessVerified, complete)) {
     result.removed += await removeSyncedRowsNotIn(table, new Set(rows.map(r => r.id as string)));
   }
 }
 
 // --- deletes ---------------------------------------------------------------------
 
-async function pushDeletes(result: SyncResult) {
+async function pushDeletes(userId: string, result: SyncResult) {
   const tombstones = await listTombstones();
+  // A deleted journey's trip link and its public picture go first: only its owner can take them
+  // away, and only while the cloud still has the journey.
+  if (tombstones.some(t => t.table_name === 'trips')) await flushStoryStops(userId);
   const storagePaths: { table: SyncedTable; id: string; path: string }[] = [];
   for (const t of tombstones) {
     if (t.storage_path) storagePaths.push({ table: t.table_name, id: t.id, path: t.storage_path });
     const { error } = await supabase!.from(t.table_name).delete().eq('id', t.id);
+    stopIfNoAnswer(error);
     if (error) {
       result.errors.push(`delete ${t.table_name}: ${error.message}`);
       continue;
@@ -429,6 +462,7 @@ async function pushDeletes(result: SyncResult) {
   }
   if (storagePaths.length) {
     const { error } = await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove(storagePaths.map(s => s.path));
+    stopIfNoAnswer(error);
     if (error) {
       result.errors.push(`delete media files: ${error.message}`);
       return;
@@ -460,12 +494,14 @@ async function pushTrackPoints(userId: string, result: SyncResult) {
       await markTrackPointsSynced(batch.map(b => b.id));
       result.pushed.track_points += batch.length;
     } else {
+      stopIfNoAnswer(error);
       // The batch mixes journeys: try each journey's points on their own.
       for (const tripId of [...new Set(batch.map(b => b.trip_id))]) {
         const mine = batch.filter(b => b.trip_id === tripId);
         const one = await supabase!.from('track_points').upsert(mine.map(toRemote));
+        stopIfNoAnswer(one.error);
         if (one.error) {
-          result.errors.push(`track points ${tripId.slice(0, 8)}: ${one.error.message}`);
+          if (!(await waitsForParent({ trip_id: tripId }))) result.errors.push(`track points ${tripId.slice(0, 8)}: ${one.error.message}`);
           skipped.push(tripId);
           continue;
         }
@@ -507,6 +543,7 @@ async function pullTrackPoints(userId: string, result: SyncResult) {
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .limit(PAGE);
+    stopIfNoAnswer(error);
     if (error) {
       result.errors.push(`track points: ${error.message}`);
       return;
@@ -544,53 +581,78 @@ async function dropUploadedMedia(id: string, storagePath: string) {
   await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove([storagePath]).then(() => undefined, () => undefined);
 }
 
+/** One photo or voice note: its file, then its row. */
+async function sendMedia(userId: string, media: LocalEntryMedia): Promise<'sent' | 'gone' | 'stop'> {
+  if (stopped) return 'stop';
+  const { data, error: sessionError } = await supabase!.auth.getSession();
+  if (data.session?.user.id !== userId) {
+    stopIfNoAnswer(sessionError);
+    return 'stop'; // signed out since the last photo
+  }
+  // Deleted on the phone, or the journals were removed from it, since the list was made.
+  if (!(await getRowMeta('entry_media', media.id))) return 'gone';
+  const storagePath =
+    media.storage_path ??
+    (await uploadEntryMedia({
+      userId,
+      tripId: media.trip_id,
+      mediaId: media.id,
+      localUri: media.local_uri,
+      mimeType: media.mime_type,
+    }));
+  const { error } = await supabase!.from('entry_media').upsert({
+    id: media.id,
+    trip_id: media.trip_id,
+    entry_id: media.entry_id,
+    user_id: userId,
+    storage_path: storagePath,
+    mime_type: media.mime_type ?? 'image/jpeg',
+    updated_at: media.updated_at,
+  });
+  // After a refusal the uploaded path is kept too, so the next attempt only retries the row.
+  if (!(await markEntryMediaUploaded(media.id, storagePath, !error, media.updated_at))) {
+    // Deleted on the phone while it uploaded: take it out of the cloud too.
+    await dropUploadedMedia(media.id, storagePath);
+    return 'gone';
+  }
+  if (error) throw new Error(error.message);
+  return 'sent';
+}
+
+/**
+ * Photos and voice notes, each in its own turn. In one long turn, everything else that needs the
+ * journal (a trip link, saving a journey, signing out) waited for the last photo, which takes
+ * minutes when many go up over a slow connection.
+ */
 async function pushEntryMedia(userId: string, result: SyncResult) {
   const pending = await listPending<LocalEntryMedia>('entry_media');
+  // Two files in a row without an answer means the connection is gone. One alone may be that file's
+  // own trouble, and must not hold up the ones after it.
+  let unanswered = 0;
   for (const media of pending) {
     if (!media.local_uri || media.author_id) continue;
     try {
-      const storagePath =
-        media.storage_path ??
-        (await uploadEntryMedia({
-          userId,
-          tripId: media.trip_id,
-          mediaId: media.id,
-          localUri: media.local_uri,
-          mimeType: media.mime_type,
-        }));
-      const { error } = await supabase!.from('entry_media').upsert({
-        id: media.id,
-        trip_id: media.trip_id,
-        entry_id: media.entry_id,
-        user_id: userId,
-        storage_path: storagePath,
-        mime_type: media.mime_type ?? 'image/jpeg',
-        updated_at: media.updated_at,
-      });
-      if (error) {
-        // Keep the uploaded path so the next attempt only retries the metadata row.
-        if (!(await markEntryMediaUploaded(media.id, storagePath, false, media.updated_at))) await dropUploadedMedia(media.id, storagePath);
-        result.errors.push(`media ${media.id.slice(0, 8)}: ${error.message}`);
-        continue;
-      }
-      if (!(await markEntryMediaUploaded(media.id, storagePath, true, media.updated_at))) {
-        // Deleted on the phone while it uploaded: take it out of the cloud too.
-        await dropUploadedMedia(media.id, storagePath);
-        continue;
-      }
-      result.pushed.media++;
+      const outcome = await withJournalLock(() => sendMedia(userId, media));
+      if (outcome === 'stop') return;
+      if (outcome === 'sent') result.pushed.media++;
+      unanswered = 0;
     } catch (e) {
+      if (!neverAnswered(e as { message?: string })) unanswered = 0;
+      else if (++unanswered >= 2) stopIfNoAnswer(e);
+      // Nothing to report when it was deleted meanwhile, or when its moment has to go up first.
+      if (!(await getRowMeta('entry_media', media.id)) || (await waitsForParent(media))) continue;
       result.errors.push(`media ${media.id.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }
 
-async function pullEntryMedia(userId: string, result: SyncResult, sharedTripIds: string[] = [], accessVerified = false) {
+async function pullEntryMedia(userId: string, result: SyncResult, sharedTripIds: string[] = [], accessVerified = false, complete = true) {
   let rows: Record<string, any>[];
   try {
     rows = await fetchAll('entry_media', '*', userId);
     if (sharedTripIds.length) rows.push(...(await fetchIn('entry_media', 'trip_id', sharedTripIds, userId)));
   } catch (e) {
+    if (e instanceof NoAnswer) throw e;
     result.errors.push((e as Error).message);
     return;
   }
@@ -613,51 +675,98 @@ async function pullEntryMedia(userId: string, result: SyncResult, sharedTripIds:
     });
     result.pulled.media++;
   }
-  if (mayReconcile(rows.length, accessVerified)) result.removed += await removeSyncedRowsNotIn('entry_media', new Set(rows.map(r => r.id as string)));
+  if (mayReconcile(rows.length, accessVerified, complete)) result.removed += await removeSyncedRowsNotIn('entry_media', new Set(rows.map(r => r.id as string)));
 }
 
 /** True only when the auth server confirms this session's token belongs to this account right now. */
 async function sessionVerified(userId: string) {
-  try {
-    const { data, error } = await supabase!.auth.getUser();
-    return !error && data.user?.id === userId;
-  } catch {
-    return false;
-  }
+  const { data, error } = await supabase!.auth.getUser().catch((e: Error) => ({ data: { user: null }, error: e }));
+  stopIfNoAnswer(error);
+  return !error && data.user?.id === userId;
 }
 
 // --- orchestration --------------------------------------------------------------------
 
+let stopped = false;
+
+/**
+ * Holds the backup off while the account is being deleted: a photo that went up in between would
+ * stay in the cloud after everything else is gone. One already on its way arrives first, so it is
+ * deleted with the rest.
+ */
+export async function withBackupStopped<T>(work: () => Promise<T>): Promise<T> {
+  stopped = true;
+  try {
+    await withJournalLock(async () => undefined);
+    return await work();
+  } finally {
+    stopped = false;
+  }
+}
+
+const emptyResult = (): SyncResult => ({
+  pushed: { trips: 0, entries: 0, expenses: 0, packing: 0, itinerary: 0, track_points: 0, media: 0, deletes: 0 },
+  pulled: { trips: 0, entries: 0, expenses: 0, packing: 0, itinerary: 0, track_points: 0, media: 0 },
+  removed: 0,
+  errors: [],
+});
+
+const flight = createSyncFlight(runSync);
+let latest: Promise<unknown> = Promise.resolve();
+
 /** Push local changes (deletes first), pull cloud changes, then upload media. Single-flight. */
-export const syncAll = createSyncFlight(userId => withJournalLock(() => runSync(userId)));
+export function syncAll(userId: string): Promise<SyncResult> {
+  const running = flight(userId);
+  latest = running.catch(() => undefined);
+  return running;
+}
+
+/** Resolves once the backup that is running now, if any, has finished: its photos too. */
+export const backupFinished = (): Promise<unknown> => latest;
 
 async function runSync(userId: string): Promise<SyncResult> {
-  const result: SyncResult = {
-    pushed: { trips: 0, entries: 0, expenses: 0, packing: 0, itinerary: 0, track_points: 0, media: 0, deletes: 0 },
-    pulled: { trips: 0, entries: 0, expenses: 0, packing: 0, itinerary: 0, track_points: 0, media: 0 },
-    removed: 0,
-    errors: [],
-  };
+  const result = emptyResult();
+  try {
+    if (await withJournalLock(() => syncRows(userId, result))) await pushEntryMedia(userId, result);
+  } catch (e) {
+    if (!(e instanceof NoAnswer)) throw e;
+    result.errors.push(e.message);
+  }
+  return result;
+}
 
+/** Everything but the files, in one turn. False when this account can't back up now (the reason is in the result). */
+async function syncRows(userId: string, result: SyncResult): Promise<boolean> {
+  if (stopped) {
+    result.errors.push('Backup waits while the account is being deleted');
+    return false;
+  }
   if (!isSupabaseConfigured || !supabase) {
     result.errors.push('Cloud sync is not configured');
-    return result;
+    return false;
   }
 
-  const { data: sessionData } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionData.session?.user.id !== userId) {
-    result.errors.push('Sign in again to sync');
-    return result;
+    // Offline with an old token isn't "signed out": it renews by itself once there is signal.
+    result.errors.push(sessionError && neverAnswered(sessionError) ? sessionError.message : 'Sign in again to sync');
+    return false;
   }
 
   const owner = await getLocalOwner();
   if (owner && owner !== userId) {
     result.ownerConflict = true;
     result.errors.push('This device holds journals from another account');
-    return result;
+    return false;
   }
   if (!owner) await setLocalOwner(userId);
 
+  await replicate(userId, result);
+  return true;
+}
+
+async function replicate(userId: string, result: SyncResult) {
+  if (!supabase) return;
   // Roles first: a member's unsent changes in a shared journey can't be saved, so they're dropped.
   const shares = await fetchShares(result);
   if (shares) await applyShares(shares);
@@ -667,7 +776,7 @@ async function runSync(userId: string): Promise<SyncResult> {
   // incomplete list of shared journeys. Reconciliation waits for a sync that knows the crew.
   const crewKnown = shares !== null;
 
-  await pushDeletes(result);
+  await pushDeletes(userId, result);
   await pushTable<LocalTrip>('trips', tripToRemote, userId, result, 'trips');
   await pushTable<LocalEntry>('entries', entryToRemote, userId, result, 'entries');
   await pushTable<LocalExpense>('expenses', expenseToRemote, userId, result, 'expenses');
@@ -703,16 +812,15 @@ async function runSync(userId: string): Promise<SyncResult> {
       result.removed += await removeSyncedTripsNotIn(keep);
     }
   } catch (e) {
+    if (e instanceof NoAnswer) throw e;
     result.errors.push((e as Error).message);
   }
-  const mayRemove = accessVerified && crewKnown;
-  await pullTable('entries', entryFromRemote, upsertEntry, userId, result, 'entries', sharedTripIds, mayRemove);
-  await pullTable('expenses', expenseFromRemote, upsertExpense, userId, result, 'expenses', sharedTripIds, mayRemove);
+  await pullTable('entries', entryFromRemote, upsertEntry, userId, result, 'entries', sharedTripIds, accessVerified, crewKnown);
+  await pullTable('expenses', expenseFromRemote, upsertExpense, userId, result, 'expenses', sharedTripIds, accessVerified, crewKnown);
   await pullTable('packing_items', packingFromRemote, upsertPackingItem, userId, result, 'packing', [], accessVerified);
-  await pullTable('itinerary_items', itineraryFromRemote, upsertItineraryItem, userId, result, 'itinerary', sharedTripIds, mayRemove);
+  await pullTable('itinerary_items', itineraryFromRemote, upsertItineraryItem, userId, result, 'itinerary', sharedTripIds, accessVerified, crewKnown);
   await pullTrackPoints(userId, result);
-  await pullEntryMedia(userId, result, sharedTripIds, mayRemove);
-  await pushEntryMedia(userId, result);
+  await pullEntryMedia(userId, result, sharedTripIds, accessVerified, crewKnown);
 
   // Server-verified stats (distance / altitude / tier) — best effort. Also after routes come down
   // (a new phone), so the tier matches the routes you can see.
@@ -722,14 +830,27 @@ async function runSync(userId: string): Promise<SyncResult> {
       () => undefined
     );
   }
-
-  return result;
 }
 
 /** Push a single trip right away (e.g. before matching travellers or linking a post). */
 export function pushTripNow(userId: string, tripId: string) {
   return withJournalLock(() => pushTripLocked(userId, tripId));
 }
+
+/**
+ * Sends a journey and every moment right away, deletions first: a trip link reads them from the
+ * cloud. It doesn't join a backup that is running, because that one may already be past them.
+ */
+export function pushWordsNow(userId: string, tripId: string) {
+  return withJournalLock(async () => {
+    await pushTripLocked(userId, tripId);
+    const result = emptyResult(); // what is refused here is reported by the next backup
+    await pushDeletes(userId, result);
+    await pushTable<LocalTrip>('trips', tripToRemote, userId, result, 'trips');
+    await pushTable<LocalEntry>('entries', entryToRemote, userId, result, 'entries');
+  });
+}
+
 async function pushTripLocked(userId: string, tripId: string) {
   if (!supabase) throw new Error('Cloud sync is not configured');
   const { data } = await supabase.auth.getSession();

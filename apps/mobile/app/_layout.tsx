@@ -29,6 +29,7 @@ function Screens() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="chat/[sessionId]" options={{ title: 'Conversation' }} />
       <Stack.Screen name="library" options={{ title: 'Library' }} />
+      <Stack.Screen name="+not-found" options={{ headerShown: false }} />
     </Stack>
   );
 }
