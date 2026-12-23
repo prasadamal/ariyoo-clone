@@ -77,8 +77,9 @@ Dashboard → **Apply for production** → answer the questions about the test �
 - [ ] Package name checked (step 1)
 - [ ] Google sign-in consent screen is **In production** (Google Cloud console → Google Auth
       platform → Audience). In "Testing", only listed test users can sign in with Google.
-- [ ] Email sign-up sends its confirmation email (Supabase → Authentication → Emails → SMTP:
-      Supabase's built-in sender only reaches your own team's addresses)
+- [x] No mail service is needed: people join with Google, or use Wayfare without an account. (If
+      sign-up by email is ever offered, set up SMTP first, in Supabase → Authentication → Emails:
+      its built-in sender only reaches your own team's addresses.)
 - [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test
 - [ ] Google's own sign-in sheet (no browser): Play's app signing key is registered with Google
       (`GOOGLE_SIGN_IN.md`, step 2)
@@ -88,10 +89,11 @@ Dashboard → **Apply for production** → answer the questions about the test �
 
 ## Fixing a bug after release
 
-Most bugs are JavaScript: ship the fix in hours, with no review, from GitHub → Actions → "Wayfare
-fix without a store review" (README, "Shipping a fix without a store review"). It reaches the
-builds made from this version of the code onwards. Builds made before `expo-updates` was added
-can't receive fixes, so make the closed-test build from `main` after it landed.
+Most bugs are JavaScript: once the fix is on `main`, send it to installed phones in hours, with no
+review, with Expo's workflow "Wayfare fix to installed apps (production)" (README, "Shipping a fix
+without a store review"; or ask Claude to start it). It reaches the builds with the same native code.
+Builds made before `expo-updates` was added can't receive fixes, so make the closed-test build from
+`main` after it landed.
 
 ## Later
 

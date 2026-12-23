@@ -1,0 +1,24 @@
+appId: app.ariyoo.wayfare
+name: Turn the trip link off
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "Journey options"
+- extendedWaitUntil:
+    visible: "Share"
+    timeout: 10000
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Turn off the trip link"
+    timeout: 10000
+- assertVisible: "Send the trip link"
+- takeScreenshot: 34-share-sheet-link-on
+- tapOn: "Turn off the trip link"
+- extendedWaitUntil:
+    visible: "Turn off the trip link\\?"
+    timeout: 10000
+- tapOn: "Turn off"
+- extendedWaitUntil:
+    visible: "Trip link turned off"
+    timeout: 60000
+- takeScreenshot: 34-trip-link-off
+- tapOn: "OK"

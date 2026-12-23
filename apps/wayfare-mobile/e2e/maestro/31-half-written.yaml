@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: A moment, half-written
+---
+- runFlow: sub/open-test-trip.yaml
+# The emulator's fast typing sometimes drops a letter: type it again until it reads right.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "What happened.*|.*Half.*|.*lake.*"
+      - eraseText: 40
+      - inputText: "Half a moment by the lake"
+      - assertVisible: ".*Half a moment by the lake.*"

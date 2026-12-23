@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: Make a trip link for the open journey
+---
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000
+- tapOn: "Journey options"
+- extendedWaitUntil:
+    visible: "Share"
+    timeout: 10000
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Make a trip link"
+    timeout: 10000
+- tapOn: "Make a trip link"
+- extendedWaitUntil:
+    visible: "Make a trip link\\?"
+    timeout: 10000
+- tapOn: "Make link"
+# device-checks.sh waits for the phone's own share sheet with the link in it, and closes it.

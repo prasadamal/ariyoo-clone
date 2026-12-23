@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, Text as RNText, View } from 'react-native';
-import { Button, Chip, Dialog, List, Portal, Switch, Text, TextInput } from 'react-native-paper';
+import { Linking, Text as RNText, View } from 'react-native';
+import { Button, Chip, List, Switch, Text, TextInput } from 'react-native-paper';
 import { radius, space, type, useTokens } from '../../src/design/tokens';
+import { FormDialog, FormScroll } from '../../src/design/Keyboard';
+import { SlowNote } from '../../src/design/SlowNote';
 import { Avatar, Card, Notice, Pill, SectionLabel } from '../../src/design/ui';
 import { api, errorMessage, type Profile } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
@@ -18,7 +20,7 @@ type Stats = { asked: number; answered: number; helpful: number };
 const open = (url: string) => Linking.openURL(url).catch(() => undefined);
 
 export default function ProfileTab() {
-  const { user, signOut, applyProfile } = useAuth();
+  const { user, signOut, applyProfile, replaceToken } = useAuth();
   const { c } = useTokens();
   const [userName, setUserName] = useState('');
   const [isSolver, setIsSolver] = useState(false);
@@ -37,6 +39,7 @@ export default function ProfileTab() {
   const [pw, setPw] = useState({ current: '', next: '', again: '' });
   const [pwError, setPwError] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
+  const [pwDone, setPwDone] = useState(false);
   const userId = user?.userId;
 
   useEffect(() => {
@@ -113,10 +116,11 @@ export default function ProfileTab() {
     setPwBusy(true);
     setPwError('');
     try {
-      await api.put('/api/user/updatepassword', { oldPassword: pw.current, newPassword: pw.next });
+      const res = await api.put<{ token?: string }>('/api/user/updatepassword', { oldPassword: pw.current, newPassword: pw.next });
+      if (res.data.token) await replaceToken(res.data.token);
       setChanging(false);
       setPw({ current: '', next: '', again: '' });
-      setNotice({ ok: true, text: 'Password changed.' });
+      setPwDone(true);
     } catch (e: unknown) {
       setPwError(errorMessage(e, 'Could not change the password. Please try again.'));
     } finally {
@@ -143,7 +147,7 @@ export default function ProfileTab() {
   const dirty = userName.trim() !== (user.userName || '') || isSolver !== !!user.isSolver;
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl }}>
       <Card style={{ alignItems: 'center', paddingVertical: space.xl }}>
         <Avatar name={user.fullName} size={72} />
         <RNText accessibilityRole="header" style={[type.title, { color: c.text, marginTop: space.md, textAlign: 'center' }]}>{user.fullName}</RNText>
@@ -167,7 +171,7 @@ export default function ProfileTab() {
 
       <SectionLabel>Your profile</SectionLabel>
       <Card>
-        <TextInput mode="outlined" label="Username (optional)" value={userName} onChangeText={setUserName} autoCapitalize="none" autoCorrect={false} maxLength={30} style={{ marginBottom: space.lg, backgroundColor: c.surface }} />
+        <TextInput mode="outlined" label="Username (optional)" accessibilityLabel="Username (optional)" value={userName} onChangeText={setUserName} autoCapitalize="none" autoCorrect={false} maxLength={30} style={{ marginBottom: space.lg, backgroundColor: c.surface }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.lg }}>
           <View style={{ flex: 1, paddingRight: space.md }}>
             <RNText style={[type.bodyStrong, { color: c.text }]}>Answer as a local expert</RNText>
@@ -179,6 +183,7 @@ export default function ProfileTab() {
         <Button mode="contained" onPress={save} loading={saving} disabled={saving || !dirty} style={{ borderRadius: radius.md }} contentStyle={{ height: 48 }}>
           Save changes
         </Button>
+        <SlowNote waiting={saving} />
       </Card>
 
       {user.isSolver ? (
@@ -191,7 +196,7 @@ export default function ProfileTab() {
               {topics.length === 0 ? <Notice text="No topics yet. You will only see the open queue until you add some." /> : null}
             </View>
             <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
-              <TextInput mode="outlined" dense label="Add a topic" placeholder="e.g. kochi" value={newTopic} onChangeText={setNewTopic} autoCapitalize="none" maxLength={40} onSubmitEditing={addTopic} style={{ flex: 1, backgroundColor: c.surface }} />
+              <TextInput mode="outlined" dense label="Add a topic" accessibilityLabel="Add a topic" placeholder="e.g. kochi" value={newTopic} onChangeText={setNewTopic} autoCapitalize="none" maxLength={40} onSubmitEditing={addTopic} style={{ flex: 1, backgroundColor: c.surface }} />
               <Button mode="contained-tonal" onPress={addTopic} loading={topicBusy} disabled={topicBusy || !newTopic.trim()}>Add</Button>
             </View>
           </Card>
@@ -220,7 +225,7 @@ export default function ProfileTab() {
       <SectionLabel>Account and help</SectionLabel>
       <Card style={{ paddingVertical: space.xs }}>
         {[
-          { title: 'Change password', icon: 'lock-reset', onPress: () => { setPw({ current: '', next: '', again: '' }); setPwError(''); setChanging(true); } },
+          { title: 'Change password', icon: 'lock-reset', onPress: () => { setPw({ current: '', next: '', again: '' }); setPwError(''); setPwDone(false); setChanging(true); } },
           { title: 'Contact support', icon: 'email-outline', description: SUPPORT_EMAIL, onPress: () => open(`mailto:${SUPPORT_EMAIL}`) },
           { title: 'Terms of Use', icon: 'file-document-outline', onPress: () => open(TERMS_URL) },
           { title: 'Privacy Policy', icon: 'shield-lock-outline', onPress: () => open(PRIVACY_URL) },
@@ -232,6 +237,8 @@ export default function ProfileTab() {
         ))}
       </Card>
 
+      {pwDone ? <View style={{ marginTop: space.md }}><Notice tone="success" text="Password changed. Any other phone signed in to your account has to sign in again." /></View> : null}
+
       <Button mode="outlined" onPress={() => signOut()} style={{ marginTop: space.xl, borderRadius: radius.md }} contentStyle={{ height: 48 }}>
         Sign out
       </Button>
@@ -240,35 +247,37 @@ export default function ProfileTab() {
       </Button>
       <RNText style={[type.small, { color: c.textFaint, marginTop: space.lg, textAlign: 'center' }]}>Ariyoo {APP_VERSION}</RNText>
 
-      <Portal>
-        <Dialog visible={changing} onDismiss={() => { if (!pwBusy) setChanging(false); }}>
-          <Dialog.Title>Change password</Dialog.Title>
-          <Dialog.Content>
-            <TextInput mode="outlined" label="Current password" value={pw.current} onChangeText={v => setPw(c => ({ ...c, current: v }))} secureTextEntry autoComplete="current-password" style={{ marginBottom: 8 }} />
-            <TextInput mode="outlined" label="New password (12+ characters)" value={pw.next} onChangeText={v => setPw(c => ({ ...c, next: v }))} secureTextEntry autoComplete="new-password" style={{ marginBottom: 8 }} />
-            <TextInput mode="outlined" label="New password again" value={pw.again} onChangeText={v => setPw(c => ({ ...c, again: v }))} secureTextEntry autoComplete="new-password" onSubmitEditing={changePassword} />
-            {pwError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{pwError}</Text> : null}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setChanging(false)} disabled={pwBusy}>Cancel</Button>
-            <Button onPress={changePassword} loading={pwBusy} disabled={pwBusy}>Change</Button>
-          </Dialog.Actions>
-        </Dialog>
-        <Dialog visible={deleting} onDismiss={() => { if (!deleteBusy) setDeleting(false); }}>
-          <Dialog.Title>Delete your account?</Dialog.Title>
-          <Dialog.Content>
-            <Text style={{ marginBottom: 12 }}>
-              This permanently deletes your account, your questions and answers, your photos and your topics. It cannot be undone.
-            </Text>
-            <TextInput mode="outlined" label="Your password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" />
-            {deleteError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{deleteError}</Text> : null}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setDeleting(false)} disabled={deleteBusy}>Keep my account</Button>
-            <Button onPress={deleteAccount} loading={deleteBusy} disabled={deleteBusy || !password} textColor={c.danger}>Delete forever</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-    </ScrollView>
+      <FormDialog
+        visible={changing}
+        onDismiss={() => { if (!pwBusy) setChanging(false); }}
+        title="Change password"
+        actions={[
+          <Button key="cancel" onPress={() => setChanging(false)} disabled={pwBusy}>Cancel</Button>,
+          <Button key="change" onPress={changePassword} loading={pwBusy} disabled={pwBusy}>Change</Button>,
+        ]}
+      >
+        <TextInput mode="outlined" label="Current password" accessibilityLabel="Current password" value={pw.current} onChangeText={v => setPw(c => ({ ...c, current: v }))} secureTextEntry autoCapitalize="none" autoComplete="current-password" style={{ marginBottom: 8 }} />
+        <TextInput mode="outlined" label="New password (12+ characters)" accessibilityLabel="New password (12+ characters)" value={pw.next} onChangeText={v => setPw(c => ({ ...c, next: v }))} secureTextEntry autoCapitalize="none" autoComplete="new-password" style={{ marginBottom: 8 }} />
+        <TextInput mode="outlined" label="New password again" accessibilityLabel="New password again" value={pw.again} onChangeText={v => setPw(c => ({ ...c, again: v }))} secureTextEntry autoCapitalize="none" autoComplete="new-password" onSubmitEditing={changePassword} />
+        {pwError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{pwError}</Text> : null}
+        <SlowNote waiting={pwBusy} />
+      </FormDialog>
+      <FormDialog
+        visible={deleting}
+        onDismiss={() => { if (!deleteBusy) setDeleting(false); }}
+        title="Delete your account?"
+        actions={[
+          <Button key="keep" onPress={() => setDeleting(false)} disabled={deleteBusy}>Keep my account</Button>,
+          <Button key="delete" onPress={deleteAccount} loading={deleteBusy} disabled={deleteBusy || !password} textColor={c.danger}>Delete forever</Button>,
+        ]}
+      >
+        <Text style={{ marginBottom: 12 }}>
+          This permanently deletes your account, your questions and answers, your photos and your topics. It cannot be undone.
+        </Text>
+        <TextInput mode="outlined" label="Your password" accessibilityLabel="Your password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" />
+        {deleteError ? <Text accessibilityRole="alert" style={{ color: c.danger, marginTop: 8 }}>{deleteError}</Text> : null}
+        <SlowNote waiting={deleteBusy} />
+      </FormDialog>
+    </FormScroll>
   );
 }

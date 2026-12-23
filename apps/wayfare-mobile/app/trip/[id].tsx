@@ -11,8 +11,8 @@ import { useSync } from '../../src/context/SyncContext';
 import { isTrackedJourney } from '../../src/lib/journeyWrapped';
 import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { flushStoryStops, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
-import { deleteStoryCard } from '../../src/lib/storyCard';
+import { deleteTripAndLink, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import { flushStoryStops } from '../../src/lib/storyStops';
 import { isStopPending, listPendingStops } from '../../src/lib/storyStopQueue';
 import { sharedMessage, stopMessage } from '../../src/lib/storyLink';
 import { unsavedNotice } from '../../src/lib/unsavedChanges';
@@ -35,7 +35,7 @@ import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
 import { daysUntil, formatDateRange, formatKm, toDayString, tripPhase } from '../../src/lib/format';
 import { isCollectionJourney } from '../../src/lib/tripList';
-import { deleteTrip, getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
+import { getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
 import { persistCoverPhoto } from '../../src/lib/media';
 import { pickPhotos } from '../../src/features/trip/photoPicker';
 import { TripCover } from '../../src/ui/TripCover';
@@ -88,7 +88,7 @@ export default function TripDetailScreen() {
   const tripId = String(params.id);
   const { colors } = useAppTheme();
   const { user, profile, offlineMode } = useAuth();
-  const { ensureBackup } = useCloudBackup();
+  const { cloudOn, ensureBackup } = useCloudBackup();
   const canConnect = useCanConnect();
   const social = useSocial();
   const [rates, setRates] = useState<RatesSnapshot | null>(null);
@@ -115,6 +115,8 @@ export default function TripDetailScreen() {
   const loadMoreRef = useRef<(() => void) | null>(null);
   const pageRef = useRef<ScrollView | null>(null);
   const journalY = useRef(0);
+  // A trip link is being made: a second tap must not make another.
+  const linking = useRef(false);
   // The moments and photos pills on the cover open the journal as a list or as a photo grid.
   const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);
   const [pinned, setPinnedState] = useState(false);
@@ -252,7 +254,11 @@ export default function TripDetailScreen() {
   };
 
   const remove = () =>
-    Alert.alert('Delete journey?', shared ? 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.' : 'This deletes its journal, photos, plan, expenses and route on all your devices.', [
+    Alert.alert('Delete journey?', shared
+      ? 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.'
+      : user && cloudOn === false
+        ? 'This deletes its journal, photos, plan, expenses and route from this phone. Cloud backup is off: a copy you backed up earlier stays in your account until you turn backup on again.'
+        : 'This deletes its journal, photos, plan, expenses and route on all your devices.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -260,9 +266,7 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
-            // The link card is a public picture; it can only be removed while the journey still exists.
-            if (!trip.owner_id) await deleteStoryCard(trip.share_id);
-            await deleteTrip(trip.id);
+            await deleteTripAndLink(trip, user?.id ?? null);
             leaveScreen(() => router.replace('/(tabs)'));
           } catch (e) {
             toast(userMessage(e, 'Could not delete the journey'));
@@ -293,19 +297,24 @@ export default function TripDetailScreen() {
   const linkOn = trip.visibility === 'link';
 
   const sendLink = async () => {
+    if (linking.current) return;
     // A guest gets the sign-in question from ensureBackup (it was skipped before, so the sheet just closed).
     if (!(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' })) || !user) return;
-    const go = () =>
-      shareTripStory(trip, user.id, { beforeShare: makeCard })
-        .then(r => {
-          const note = sharedMessage(r.pendingUploads);
-          if (note) toast(note);
-          load();
-        })
-        .catch(e => {
-          load();
-          Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
-        });
+    const go = async () => {
+      if (linking.current) return;
+      linking.current = true;
+      // The moments go up first, so on a slow connection the share sheet takes some seconds.
+      toast('Getting the link ready…');
+      try {
+        const note = sharedMessage((await shareTripStory(trip, user.id, { beforeShare: makeCard })).pendingUploads);
+        if (note) toast(note);
+      } catch (e) {
+        Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
+      } finally {
+        linking.current = false;
+        load();
+      }
+    };
     if (linkOn) return void go();
     Alert.alert(
       'Make a trip link?',

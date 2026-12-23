@@ -13,7 +13,7 @@
       "id": "W02",
       "flow": "Auth / guest / confirmation / reset",
       "sources": "`src/context/AuthContext.tsx`, `app/login.tsx`, `app/register.tsx`, `app/forgot-password.tsx`, `src/lib/session.ts`, `src/lib/googleSignIn.ts`, `src/lib/appleSignIn.ts`",
-      "transitions": "restoring → signed-out / guest / signed-in / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error",
+      "transitions": "restoring → signed-out / guest (older phones only) / signed-in (also with a token that can't be renewed yet) / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error",
       "decision": "Keep Supabase authority. One provider sign-in at a time (synchronous guard on the auth screen). Follow-up: hydration errors, reset recovery deep link, stale account profile responses.",
       "inventory": "WAYFARE.md"
     },
@@ -100,7 +100,7 @@
     {
       "id": "W13",
       "flow": "Trip privacy / link sharing",
-      "sources": "`src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `docs/wayfare-share/index.html`, share-link migrations",
+      "sources": "`src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `apps/corporate-web/wayfare/share/index.html`, share-link migrations",
       "transitions": "private ↔ link/public; link created → shared → disabled/unavailable",
       "decision": "Keep private default and server link authorization. No publication is implied by exporting a file.",
       "inventory": "WAYFARE.md"
@@ -148,7 +148,7 @@
     {
       "id": "W19",
       "flow": "Live link lifecycle",
-      "sources": "`src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `docs/wayfare-live/index.html`",
+      "sources": "`src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html`",
       "transitions": "creating → active → expired/ended; location → throttled push → updated / retry",
       "decision": "Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards.",
       "inventory": "WAYFARE.md"
@@ -300,9 +300,9 @@
     {
       "id": "W38",
       "flow": "Notification permission / registration",
-      "sources": "`src/lib/notifications.ts`, `supabase/functions/push/index.ts`",
-      "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten",
-      "decision": "Native permission, preference and server token are distinct states. Keep; device/account-switch testing remains.",
+      "sources": "`src/lib/notifications.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`",
+      "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used",
+      "decision": "Native permission, preference and server token are distinct states. A tapped notification opens its page once. Keep; device/account-switch testing remains.",
       "inventory": "WAYFARE.md"
     },
     {

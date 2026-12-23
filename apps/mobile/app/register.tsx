@@ -1,11 +1,13 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text as RNText, View } from 'react-native';
+import { Linking, Pressable, Text as RNText, View } from 'react-native';
 import { Button, Checkbox, TextInput } from 'react-native-paper';
 import { errorMessage } from '../src/api/client';
 import { PRIVACY_URL, TERMS_URL } from '../src/config';
 import { useAuth } from '../src/context/AuthContext';
 import { radius, space, type, useTokens } from '../src/design/tokens';
+import { FormScroll } from '../src/design/Keyboard';
+import { SlowNote } from '../src/design/SlowNote';
 import { Notice, PageHeader } from '../src/design/ui';
 import { emailProblem, MIN_PASSWORD, passwordProblem } from '../src/lib/validation';
 
@@ -49,18 +51,18 @@ export default function Register() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: space.xl, paddingTop: space.sm }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxxl }}>
         <PageHeader title="Join Ariyoo" subtitle="Ask about places you are going, or help with places you know." />
         <RNText style={[type.caption, { color: c.textFaint, textTransform: 'uppercase', marginBottom: space.sm }]}>I am here to</RNText>
         <View style={{ flexDirection: 'row', gap: space.md, marginBottom: space.xl }}>
           {choice(!isSolver, 'Ask', 'Get answers from locals', () => setIsSolver(false))}
           {choice(isSolver, 'Ask and answer', 'Also help as an expert', () => setIsSolver(true))}
         </View>
-        <TextInput mode="outlined" label="Full name" value={flname} onChangeText={setFlname} autoComplete="name" textContentType="name" maxLength={100} returnKeyType="next" style={{ marginBottom: space.md, backgroundColor: c.surface }} />
+        <TextInput mode="outlined" label="Full name" accessibilityLabel="Full name" value={flname} onChangeText={setFlname} autoComplete="name" textContentType="name" maxLength={100} returnKeyType="next" style={{ marginBottom: space.md, backgroundColor: c.surface }} />
         <TextInput
           mode="outlined"
           label="Email"
+          accessibilityLabel="Email"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -74,6 +76,7 @@ export default function Register() {
         <TextInput
           mode="outlined"
           label="Password"
+          accessibilityLabel="Password"
           value={password}
           onChangeText={setPassword}
           secureTextEntry={!show}
@@ -101,12 +104,12 @@ export default function Register() {
           contentStyle={{ height: 52 }} labelStyle={{ fontSize: 16, fontWeight: '700' }} style={{ borderRadius: radius.md }}>
           Create account
         </Button>
+        <SlowNote waiting={loading} />
         <View style={{ marginTop: space.xl, alignItems: 'center' }}>
           <Link href="/login" accessibilityRole="link">
             <RNText style={[type.bodyStrong, { color: c.accent }]}>Already have an account? Sign in</RNText>
           </Link>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </FormScroll>
   );
 }

@@ -25,7 +25,9 @@ import { useAppTheme } from '../../theme';
 import { EmptyState } from '../../ui/EmptyState';
 import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
-import { pickPhotos, type PickedPhoto } from './photoPicker';
+import { pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
+import { useKeptMoment } from './useKeptMoment';
+import { emptyDraft, writtenAt } from '../../lib/momentDraft';
 import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { Pill } from '../../ui/Pill';
 import { DayPill } from '../../ui/DayPill';
@@ -119,7 +121,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   // The phone is handing over picked photos (a spinner tile shows in the moment box).
-  const [addingPhotos, setAddingPhotos] = useState(false);
+  const [picking, setPicking] = useState<PhotoSource | null>(null);
+  const addingPhotos = picking != null;
   // While saving, how many of the moment's photos are stored so far.
   const [savedPhotos, setSavedPhotos] = useState<number | null>(null);
   // The moment quietly takes its earliest photo's time (no pill); "Set when it happened" overrides it.
@@ -278,7 +281,11 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       return;
     }
     const expenseId = attempt?.expenseId ?? uuid();
-    if (attempt) attempt.expenseId = expenseId;
+    if (attempt) {
+      attempt.expenseId = expenseId;
+      // Closed right here, the next Save must still find this expense and not add a second one.
+      keepMoment();
+    }
     await upsertExpense({
       id: expenseId,
       trip_id: trip.id,
@@ -355,6 +362,32 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
   useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
+  // Android can close Wayfare while a moment is being written (most often with the camera open): it
+  // is kept on the phone meanwhile, and comes back when the journey is opened again.
+  const kept = useMemo(
+    () => ({ text, mood, photos, money, voices, place: typedPlace, usePhotoTime, chosenWhen, useNow, picking }),
+    [text, mood, photos, money, voices, typedPlace, usePhotoTime, chosenWhen, useNow, picking]
+  );
+  const keepMoment = useKeptMoment(trip.id, {
+    draft: kept,
+    empty: !picking && emptyDraft(kept),
+    active,
+    attempt: saveAttempt,
+    onBack: (d, missing) => {
+      saveAttempt.current = d.attempt;
+      setText(d.text);
+      setMood(d.mood);
+      setPhotos(d.photos.slice(0, MAX_PHOTOS_PER_MOMENT));
+      setMoney(d.money);
+      setVoices(d.voices);
+      setTypedPlace(d.place);
+      setUsePhotoTime(d.usePhotoTime);
+      setChosenWhen(d.chosenWhen ?? (everyday || defaultWhen ? null : writtenAt(d)));
+      setUseNow(d.useNow);
+      if (missing) toast(`Your unsaved moment is back, but ${missing === 1 ? 'one photo or voice note is' : `${missing} photos or voice notes are`} no longer on this phone.`);
+      else if (!emptyDraft(d)) toast('Your unsaved moment is back.');
+    },
+  });
 
   const save = async () => {
     if (saveLock.current || addingPhotos) return;
@@ -364,6 +397,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     if (recording || (!text.trim() && !photos.length && !money && !voices.length && !typedPlace)) return;
     saveLock.current = true;
     setSaving(true);
+    keepMoment();
     try {
       const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen);
       if (photos.length) {
@@ -373,6 +407,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
           await attachPhotos(entry.id, photos, n => {
             stored = n;
             setSavedPhotos(n);
+            keepMoment({ photos: photos.slice(n) });
           });
         } finally {
           // Photos already stored are in the moment now: a retry adds only the rest.
@@ -452,7 +487,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       return;
     }
     try {
-      const picked = keepGoodClips(await pickPhotos(true, () => setAddingPhotos(true), { videos: true }), photos.filter(p => p.video).length);
+      const picked = keepGoodClips(await pickPhotos(true, setPicking, { videos: true }), photos.filter(p => p.video).length);
       if (picked.length) {
         const room = MAX_PHOTOS_PER_MOMENT - photos.length;
         if (picked.length > room) toast(`Added ${room} of ${picked.length}: a moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos.`);
@@ -461,7 +496,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     } catch (e) {
       toast(userMessage(e, 'Could not add photos'));
     } finally {
-      setAddingPhotos(false);
+      setPicking(null);
     }
   };
 

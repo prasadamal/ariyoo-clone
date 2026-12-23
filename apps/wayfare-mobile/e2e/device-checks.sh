@@ -200,7 +200,10 @@ expect() {  # label, actual, wanted (regex)
     case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
   fi
 }
+# Off means Google's "turn on location accuracy" pop-up comes first (sub/live-on.yaml answers it).
+say "    network location: $(adb shell dumpsys location 2>/dev/null | tr -d '\r' | awk '/network provider/ {p=1} p && /enabled=|\[u0\]|enabled:/ {print; exit}' | cut -c1-120), allowed: $(adb shell cmd location providers 2>/dev/null | tr -d '\r' | head -3 | paste -sd' ' -)"
 flow route-and-live-on 14-route-and-live-on.yaml
+grep -iE "location .?accuracy|turn on" "$OUT/route-and-live-on.log" | head -4 | cut -c1-200 | sed 's/^/    live-on pop-up: /' | tee -a "$SUM" > /dev/null
 LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running with route + live" "$(locsvc running)" running
 expect "Live link shows a position" "$(liveview "$LIVE_ID")" "active lat=set"
@@ -302,6 +305,38 @@ for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp
   set -- $p
   share_photo "$1" "$2" && shared=$((shared + 1))
 done
+# ---- Trip link: made while those photos are still going up, it opens for anyone who has it, and
+# closes at once when it is turned off or its journey is deleted.
+story() { python3 "$E2E/live_check.py" story "$1" 2>&1; }
+sheet_with_link() {  # label: the phone's share sheet comes up with a trip link in it; closes it
+  local since=$SECONDS now
+  while [ $((SECONDS - since)) -lt 60 ]; do
+    now=$(texts)
+    if echo "$now" | grep -q "wayfare/story/"; then
+      say "- $1: PASS (after $((SECONDS - since)) s)"
+      adb exec-out screencap -p > "$OUT/screens/33-trip-link-sheet.png"; adb shell input keyevent KEYCODE_BACK; sleep 3; return
+    fi
+    sleep 1
+  done
+  say "- $1: FAIL · on screen: $now"; crashlog trip-link; adb shell input keyevent KEYCODE_BACK; sleep 2
+}
+closes_soon() {  # label, link id: given 15 s, sooner than a backup would do it
+  for _ in $(seq 1 15); do story "$2" | grep -q "^closed" && break; sleep 1; done
+  expect "$1" "$(story "$2")" closed
+}
+flow trip-link 33-trip-link.yaml
+sheet_with_link "A trip link while photos are uploading"
+STORY_ID=$(python3 "$E2E/live_check.py" trip-link 2>&1)
+expect "The trip link opens for anyone who has it" "$(story "$STORY_ID")" "open moments=[1-9][0-9]* photos=[0-9]+"
+flow trip-link-off 34-trip-link-off.yaml
+closes_soon "A trip link turned off no longer opens" "$STORY_ID"
+flow second-trip-link 35-second-trip-link.yaml
+sheet_with_link "A trip link for a second journey"
+STORY_ID=$(python3 "$E2E/live_check.py" trip-link 2>&1)
+expect "The second trip link opens" "$(story "$STORY_ID")" "open moments=0 photos=0"
+flow delete-linked-journey 36-delete-linked-journey.yaml
+closes_soon "A deleted journey's trip link no longer opens" "$STORY_ID"
+
 flow shared-photos-check 28-shared-photos-check.yaml
 got=$(texts | grep -oE '[0-9]+ photos' | head -1)
 if [ "$got" = "$shared photos" ]; then say "- Journey shows the $shared shared photos: PASS"; else say "- Journey shows the $shared shared photos: FAIL (shows: ${got:-none})"; fi
@@ -316,6 +351,70 @@ adb shell am kill $PKG; sleep 2
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
 if [ "$(alive)" = yes ] && texts | grep -q "Device test trip"; then say "- Killed in background, reopened: PASS (journeys still there)"; else say "- Killed in background, reopened: FAIL · on screen: $(texts)"; fi
 adb exec-out screencap -p > "$OUT/screens/09-after-process-death.png"
+
+closed_by_android() {  # the app goes to the background and Android closes it; no if it would not
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  for _ in 1 2 3 4 5; do adb shell am kill $PKG; sleep 2; [ "$(alive)" = yes ] || return 0; done
+  return 1
+}
+
+# The same with a moment half-written (Android does this most often with the camera open): its words
+# must still be in the box, and be saved once.
+flow half-written 31-half-written.yaml
+if closed_by_android; then
+  flow half-written-again 32-half-written-again.yaml
+else
+  say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
+fi
+
+# When Android reopens an app it closed, it hands over the tap that opened it all over again. A used
+# shortcut or widget tap must then be a normal start, and a used notification must not open its page a
+# second time.
+shows() {  # pattern: waits up to about half a minute for it
+  for _ in $(seq 1 10); do texts | grep -qE "$1" && return 0; sleep 1; done
+  return 1
+}
+icon() {  # opens Wayfare the way its icon does
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1
+}
+journeys_and_not() {  # pattern: Journeys is open, and a few seconds later still
+  shows "Device test trip" || return 1
+  sleep 4; local now; now=$(texts)
+  echo "$now" | grep -q "Device test trip" && ! echo "$now" | grep -qE "$1"
+}
+mark() { adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' | grep -oE '/quick/moment\?k=[0-9a-f]+' | head -1 | sed 's/.*k=//'; }
+link() { adb shell am force-stop $PKG; adb shell am start -W -a android.intent.action.VIEW -d "$1" $PKG > /dev/null 2>&1; }
+old_tap() {  # what, pattern of the page it opened: closed by Android and opened from the icon
+  if ! shows "$2"; then say "- $1: FAIL (a fresh tap did not open its page) · on screen: $(texts)"; crashlog old-tap; return; fi
+  if ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $1"; return; fi
+  icon
+  if journeys_and_not "$2"; then say "- $1: PASS"; else say "- $1: FAIL · on screen: $(texts)"; crashlog old-tap; fi
+}
+DIARY="My diary|rename your diary"
+# A link without a mark first: it shows whether Android hands old taps over here at all.
+link "wayfare://quick/moment"
+if shows "$DIARY" && closed_by_android; then
+  icon
+  if journeys_and_not "$DIARY"; then say "- Note: this phone doesn't hand old taps over, so the next line proves little"; else say "- Android hands an old tap over again after closing the app (a link without a mark shows it)"; fi
+fi
+used=$(mark)
+if [ -z "$used" ]; then
+  say "- Shortcuts carry a mark that works once: FAIL (no mark on them)"
+else
+  link "wayfare://quick/moment?k=$used"
+  old_tap "A used shortcut or widget tap is a normal start later" "$DIARY"
+  next=$(mark)
+  if [ -n "$next" ] && [ "$next" != "$used" ]; then say "- The next tap gets a new mark: PASS"; else say "- The next tap gets a new mark: FAIL (still ${next:-none})"; fi
+  # Tapped twice with Wayfare open in the background: what the first tap opened stays open.
+  icon; shows "Device test trip"; next=$(mark)
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  tap="am start -a android.intent.action.VIEW -d 'wayfare://quick/moment?k=$next' $PKG"
+  adb shell "$tap; $tap" > /dev/null 2>&1
+  if shows "$DIARY" && sleep 4 && texts | grep -qE "$DIARY"; then say "- A double tap on a widget button counts as one: PASS"; else say "- A double tap on a widget button counts as one: FAIL · on screen: $(texts)"; crashlog double-tap; fi
+fi
+adb shell am force-stop $PKG
+adb shell "am start -W -n $PKG/.MainActivity --es google.message_id device-check-1 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'" > /dev/null 2>&1
+old_tap "An old notification doesn't open its page again" "Appearance"
 
 # Fixes without a store review (expo-updates): it must be switched on and start the app's own code
 # on both launches above. A silent failure here would leave the app working but unable to receive
@@ -386,7 +485,12 @@ LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running
 waitnet
 flow delete-account 99-delete-account.yaml
-if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
+if grep -q "Flow delete-account: FAIL" "$SUM"; then
+  say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."
+elif grep -q "Flow delete-account-b: FAIL" "$SUM"; then
+  # B was still signed in, so this last step deleted B, and A is the one left behind.
+  say "    NOTE: ${CI_EMAIL} or ${B_EMAIL} may still exist; remove it in the admin console."
+fi
 sleep 3
 expect "Location service stopped after delete" "$(locsvc stopped)" stopped
 expect "Deleted account's live link shows no position" "$(liveview "$LIVE_ID2")" "gone|ended lat=null"
@@ -397,20 +501,9 @@ expect "Location service still stopped after reopening" "$(locsvc stopped)" stop
 if texts | grep -qE "Use email instead|Continue with Google"; then say "- After delete, reopened on sign-in: PASS"; else say "- After delete, reopened on sign-in: FAIL · on screen: $(texts)"; fi
 kill "$GPS_PID" 2>/dev/null || true
 
-# Without an account, journeys still work: one is made and stays on the phone.
-flow guest-journey-on-phone 06-guest-diary.yaml
-
-# ---- Release check 1: cold start with a guest journal and no network. ----
-adb shell am force-stop $PKG
-adb shell svc wifi disable; adb shell svc data disable; sleep 2
-adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12
-if [ "$(alive)" = yes ] && texts | grep -q "Guest test trip" && ! texts | grep -qE "Use email instead|Continue with Google"; then
-  say "- Guest cold start with no network opens with the guest's journey: PASS"
-else
-  say "- Guest cold start with no network opens with the guest's journey: FAIL · on screen: $(texts)"
-fi
-adb exec-out screencap -p > "$OUT/screens/28-guest-offline-cold-start.png"
-adb shell svc wifi enable; adb shell svc data enable
+# New people sign in: no way round an account. (A journal kept without one from before is checked in
+# signin-checks.sh, together with Google's page and staying signed in with no signal.)
+flow new-person 40-new-person.yaml
 
 # A green job must mean every check passed: fail the run when any line says FAIL.
 fails=$(grep -c ": FAIL" "$SUM" || true)

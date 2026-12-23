@@ -3,7 +3,8 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, Share, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Button, Dialog, IconButton, Menu, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { uuid } from '../../src/lib/id';
@@ -41,6 +42,7 @@ import { Avatar } from '../../src/ui/Avatar';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Icon } from '../../src/ui/Icon';
 import { PhotoViewer } from '../../src/ui/PhotoGrid';
+import { freshPosition } from '../../src/lib/position';
 import { userMessage } from '../../src/lib/userMessage';
 import { openLink } from '../../src/lib/openLink';
 
@@ -199,7 +201,7 @@ function Chat({ id }: { id: string }) {
           try {
             const perm = await Location.requestForegroundPermissionsAsync();
             if (!perm.granted) throw new Error('Location permission is needed.');
-            const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+            const pos = await freshPosition(Location.Accuracy.High);
             const m = optimistic({ kind: 'location', latitude: pos.coords.latitude, longitude: pos.coords.longitude });
             deliver(m, () => sendLocation(id, m.id, pos.coords.latitude, pos.coords.longitude));
           } catch (e) {
@@ -305,7 +307,8 @@ function Chat({ id }: { id: string }) {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+    // automaticOffset measures the header above, so the message box ends exactly at the keyboard on both phones.
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding" automaticOffset>
       <Stack.Screen
         options={{
           title,

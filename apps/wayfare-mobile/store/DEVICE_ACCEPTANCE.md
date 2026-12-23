@@ -4,7 +4,7 @@ Use isolated staging accounts and test trips. Run on both signed Android and iOS
 
 Record the build version, device/OS, account aliases, result and failure recovery. Do not log tokens, chat contents or precise coordinates.
 
-1. Cold start with an existing guest journal: guest restoration completes before routing, and the journal stays available offline.
+1. Update over a journal kept without an account (from before 23 Dec 2026): it opens, offers "Sign in", and signing in brings it along. New people see no such choice. Signed in, cold start with no signal hours after the last use opens on the journal, not on sign-in. (`e2e/signin-checks.sh`)
 2. Sign in to account A, then switch to B with A's unsynced trips still on the phone. Journal contents stay covered/noninteractive, sync stays paused, and ownership resolution offers retry/sign-out rather than adopting A's data. Test a failed local database read and a rapid A → B → A transition.
 3. In the ownership dialog, tap each action repeatedly. Only one operation runs. Test failure/retry. Sign-out stops local recording and clearly preserves any older owner's live link for that owner to revoke.
 4. Open the microphone permission prompt, navigate away/cancel while preparation is pending, and confirm the microphone never starts after the screen closes. Tap record/stop rapidly; only one recorder and one saved clip exist. Simulate a save failure and verify an existing moment is retained.

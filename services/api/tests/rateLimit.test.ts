@@ -34,3 +34,29 @@ test('sign-in is limited per address and email, so one guessed account does not 
     await new Promise<void>(resolve => io.close(() => resolve()));
   }
 });
+
+test('behind Render and Cloudflare every visitor has their own allowance', async () => {
+  // render.yaml sets this on the live server; the newsletter form allows 10 tries per address.
+  process.env.TRUST_PROXY = '1';
+  const { server, io } = createServer();
+  delete process.env.TRUST_PROXY;
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as any).port}/api/newsletter/no-such-thing`;
+  const times = async (n: number, forwardedFor: (i: number) => string) => {
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) out.push(await fetch(url, { headers: { 'X-Forwarded-For': forwardedFor(i) } }).then(r => r.status));
+    return out;
+  };
+  try {
+    // Thirty people who each ask once, all through the same Cloudflare and Render addresses.
+    const crowd = await times(30, i => `49.36.10.${i + 1}, 172.68.10.20, 10.17.3.4`);
+    assert.equal(crowd.filter(s => s === 429).length, 0);
+    // One person who asks too often is stopped, also when they write another address into the header every time.
+    const busy = await times(11, i => `49.36.99.99, 172.68.10.${i}, 10.17.3.${i}`);
+    assert.deepEqual(busy.map(s => s === 429), [...Array(10).fill(false), true]);
+    const faking = await times(11, i => `203.0.113.${i}, 49.36.98.98, 172.68.10.20, 10.17.3.4`);
+    assert.deepEqual(faking.map(s => s === 429), [...Array(10).fill(false), true]);
+  } finally {
+    await new Promise<void>(resolve => io.close(() => resolve()));
+  }
+});

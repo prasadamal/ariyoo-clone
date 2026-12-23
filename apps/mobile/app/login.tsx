@@ -1,12 +1,14 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text as RNText, View } from 'react-native';
+import { Linking, Text as RNText, View } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '../src/api/client';
 import { SUPPORT_EMAIL } from '../src/config';
 import { useAuth } from '../src/context/AuthContext';
 import { radius, space, type, useTokens } from '../src/design/tokens';
+import { FormScroll } from '../src/design/Keyboard';
+import { SlowNote } from '../src/design/SlowNote';
 import { Notice } from '../src/design/ui';
 
 export default function Login() {
@@ -33,8 +35,7 @@ export default function Login() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl }} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.xxl }}>
             <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', marginRight: space.md }}>
               <RNText style={{ color: c.onAccent, fontSize: 22, fontWeight: '800' }}>?</RNText>
@@ -50,6 +51,7 @@ export default function Login() {
           <TextInput
             mode="outlined"
             label="Email"
+            accessibilityLabel="Email"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -63,6 +65,7 @@ export default function Login() {
           <TextInput
             mode="outlined"
             label="Password"
+            accessibilityLabel="Password"
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!show}
@@ -78,6 +81,7 @@ export default function Login() {
             contentStyle={{ height: 52 }} labelStyle={{ fontSize: 16, fontWeight: '700' }} style={{ borderRadius: radius.md }}>
             Sign in
           </Button>
+          <SlowNote waiting={loading} />
           <View style={{ marginTop: space.xl, alignItems: 'center', gap: space.lg }}>
             <Link href="/register" accessibilityRole="link">
               <RNText style={[type.bodyStrong, { color: c.accent }]}>New here? Create an account</RNText>
@@ -90,8 +94,7 @@ export default function Login() {
               Forgot your password? <RNText style={{ color: c.accent, fontWeight: '600' }}>Email us</RNText>
             </RNText>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScroll>
     </SafeAreaView>
   );
 }

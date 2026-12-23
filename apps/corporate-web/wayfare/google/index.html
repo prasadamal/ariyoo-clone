@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Back to Wayfare</title>
+  <link rel="icon" type="image/png" href="/wayfare/web/wayfare-favicon.png" />
+  <link rel="apple-touch-icon" href="/wayfare/web/wayfare-touch-icon.png" />
+  <style>
+    :root { --ink: #1c1917; --muted: #6b6b72; --bg: #ffffff; --card: #f3ecf8; --brand: #6a01a3; --on-brand: #fff; --accent: #fe9f41; --line: #e5e5ea; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f4; --muted: #a8a29e; --bg: #121014; --card: #221a2a; --brand: #c77dff; --on-brand: #111827; --line: #2e2833; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    main { max-width: 26rem; margin: 0 auto; padding: 3rem 1rem; text-align: center; }
+    .badge { width: 72px; height: 72px; border-radius: 50%; background: var(--card); display: grid; place-items: center; margin: 0 auto 1rem; }
+    h1 { font-size: 1.6rem; margin: .25rem 0 .5rem; }
+    p { color: var(--muted); margin: .25rem 0 1rem; }
+    a.button { display: block; background: var(--brand); color: var(--on-brand); text-decoration: none; padding: .9rem 1rem; border-radius: 999px; font-weight: 700; margin-top: 1.25rem; }
+    .dot { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="badge"><picture style="display:grid;place-items:center"><source srcset="/wayfare/web/wayfare-mark-white.png" media="(prefers-color-scheme: dark)" /><img src="/wayfare/web/wayfare-mark.png" width="44" height="25" alt="Wayfare" /></picture></div>
+    <h1>Taking you back to Wayfare<span class="dot">.</span></h1>
+    <p id="say">If the app doesn't open by itself, tap the button.</p>
+    <a class="button" id="open" href="wayfare://">Continue in Wayfare</a>
+  </main>
+  <script>
+    // Where Google sends people after they sign in to Wayfare in the browser. Google's answer comes
+    // after the # in the address, which browsers never send to a website. This page hands it to the
+    // Wayfare app on this phone and sends it nowhere else. The app checks that it asked for it.
+    var got = new URLSearchParams(location.hash.slice(1));
+    if (!got.get('state')) got = new URLSearchParams(location.search);
+    history.replaceState(null, '', location.pathname); // out of the address bar and the history
+    var pass = [];
+    [['id_token', /^[\w-]+\.[\w-]+\.[\w-]+$/], ['error', /^[\w.-]{1,80}$/], ['state', /^[a-f0-9]{16,64}$/]].forEach(function (rule) {
+      var value = got.get(rule[0]);
+      if (value && rule[1].test(value)) pass.push(rule[0] + '=' + encodeURIComponent(value));
+    });
+    if (/(^|&)state=/.test(pass.join('&')) && pass.length > 1) {
+      var link = 'auth-callback?' + pass.join('&');
+      var app = 'wayfare://' + link;
+      // On Android, name the app: no other app can pick up the answer.
+      if (/Android/i.test(navigator.userAgent)) app = 'intent://' + link + '#Intent;scheme=wayfare;package=app.ariyoo.wayfare;end';
+      document.getElementById('open').setAttribute('href', app);
+      location.replace(app);
+    } else {
+      document.getElementById('say').textContent = 'Open Wayfare and tap Continue with Google to sign in.';
+      document.getElementById('open').textContent = 'Open Wayfare';
+    }
+  </script>
+</body>
+</html>

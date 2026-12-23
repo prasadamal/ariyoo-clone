@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addPendingStop, flushPendingStops, isStopPending, listPendingStops, type PendingStop, type StopStore } from '../storyStopQueue';
+import { addPendingStop, flushPendingStops, isStopPending, listPendingStops, removePendingStop, type PendingStop, type StopStore } from '../storyStopQueue';
 
 function memStore(): StopStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -70,4 +70,25 @@ test('a damaged list reads as empty instead of crashing', async () => {
   assert.deepEqual(await listPendingStops(store), []);
   store.data.set('wayfare_story_stops_v1', JSON.stringify([{ userId: 'u1' }, stop]));
   assert.deepEqual(await listPendingStops(store), [stop]);
+});
+
+test('two changes at the same moment: neither is lost', async () => {
+  const store = memStore();
+  await addPendingStop(store, stop);
+  const other = { userId: 'u1', tripId: 't2', shareId: 's-2' };
+  await Promise.all([removePendingStop(store, stop.shareId), addPendingStop(store, other)]);
+  assert.deepEqual(await listPendingStops(store), [other]);
+});
+
+test('without a connection only the first is tried; one refusal does not hold up the others', async () => {
+  const store = memStore();
+  await addPendingStop(store, stop);
+  await addPendingStop(store, { userId: 'u1', tripId: 't2', shareId: 's-2' });
+  const tried: string[] = [];
+  const failing = (message: string) => ({ turnOff: async (s: PendingStop) => { tried.push(s.shareId); throw new Error(message); }, stillOpens: async () => true });
+  await flushPendingStops(store, 'u1', failing('TypeError: Network request failed'));
+  assert.deepEqual(tried, ['s-old']);
+  await flushPendingStops(store, 'u1', failing('permission denied'));
+  assert.deepEqual(tried, ['s-old', 's-old', 's-2']);
+  assert.equal((await listPendingStops(store)).length, 2);
 });

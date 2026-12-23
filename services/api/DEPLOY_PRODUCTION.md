@@ -12,7 +12,7 @@ The mobile app expects **`EXPO_PUBLIC_API_URL`** to point at this service over *
 | `PORT` | No | Default `3333` |
 | `ADMIN_API_KEY` | Yes, before launch | Random string, 24+ characters. Unlocks the moderation routes (`MODERATION.md`) |
 | `CONTENT_BLOCKLIST` | No | Extra comma-separated words or phrases to refuse in messages, names and topics |
-| `TRUST_PROXY` | Usually `1` | Number of reverse proxies in front of the API (Render, Railway and Fly use 1). Rate limits are per client only when this is right |
+| `TRUST_PROXY` | `1` behind a host's proxies | `1`: the API runs behind Render's and Cloudflare's proxies, however many there are, and limits count per visitor. Unset or `0`: nothing stands in front of it. See `src/lib/visitorAddress.ts` |
 
 Copy `services/api/env.production.example` when configuring your host.
 
@@ -78,4 +78,4 @@ see `apps/mobile/store/EAS_SECRETS.md`. The app has no built-in server address.
 
 Production readiness: `/health` checks process liveness; `/ready` checks database connectivity. Configure host readiness against `/ready`. Chat image downloads require a bearer token and session membership. The Angular view loads image blobs through its authenticated HTTP client. Chat photos are stored in the database (table `Upload`), so the server needs no disk and nothing is lost on redeploy; watch the database size. Run backend build and tests before packaging.
 
-Set `TRUST_PROXY` to the exact number of trusted reverse proxies (default 0). Do not trust arbitrary forwarded headers. Auth endpoints allow 30 attempts per 15 minutes per client IP. Multi-instance hosting needs a shared rate-limit store before scaling.
+Set `TRUST_PROXY=1` when the API runs behind Render (default: nothing in front). Only private addresses and Cloudflare's published ones count as proxies, so a visitor can't pass for someone else by writing an address into the header; another host needs its proxies' addresses added in `src/lib/visitorAddress.ts`. Auth endpoints allow 30 attempts per 15 minutes per client IP. Multi-instance hosting needs a shared rate-limit store before scaling.

@@ -11,6 +11,19 @@ name: Start live location from Safety
       visible: "Share live for.*"
     commands:
       - tapOn: "Share live for.*"
+      # A phone with network location off (the Android 16 emulator) first shows Google's own "turn on
+      # location accuracy" pop-up over the app. Say yes, as a person would, or Back below closes it
+      # and no link is made.
+      - extendedWaitUntil:
+          visible: ".*[Ll]ocation [Aa]ccuracy.*"
+          timeout: 8000
+          optional: true
+      - takeScreenshot: 25-live-after-tap
+      - runFlow:
+          when:
+            visible: ".*[Ll]ocation [Aa]ccuracy.*"
+          commands:
+            - tapOn: "(?i)turn on|ok|agree|yes, i.m in"
       # The link opens the phone's share sheet; close it without sending anything.
       - waitForAnimationToEnd:
           timeout: 8000

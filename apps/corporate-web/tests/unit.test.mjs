@@ -15,6 +15,8 @@ const MOVED = ['apps.html', 'company.html', 'careers.html', 'press.html', 'conta
 const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare/share/index.html', 'wayfare/invite/index.html',
   // The page the Play reviewer's QR code opens: hands the reviewer to the app's email sign-in.
   'wayfare/review/index.html',
+  // Where Google sends people after signing in to Wayfare in the browser: hands them to the app.
+  'wayfare/google/index.html',
   // anyrate's web version: an Expo web build (source in the anyrate repo), with its own look and scripts.
   'anyrate/index.html',
   // Adukku's web version: an Expo web build (source in the Forward repo, npm run build:web).
@@ -48,6 +50,17 @@ test('one contact address everywhere, and no old or placeholder ones', () => {
     const h = read(p);
     if (!MOVED.includes(p) && !VIEWERS.includes(p)) assert.ok(h.includes(EMAIL), `${p}: shows ${EMAIL}`);
     assert.doesNotMatch(h, /amalprasadappu|@gmail\.com|@test\.com|example\.com|ariyoo-docs\.onrender\.com/, p);
+  }
+});
+
+// Cloudflare sits in front of ariyoo.app and rewrites every email address it finds into a link that needs its
+// own script to work. These markers tell it to leave the page alone, so the address works without scripts.
+test('pages that show the address keep Cloudflare from hiding it', () => {
+  for (const p of htmlPages()) {
+    const h = read(p);
+    if (MOVED.includes(p) || /^(anyrate|adukku|twotickets)\//.test(p) || !h.includes(EMAIL)) continue;
+    assert.match(h, /<body[^>]*>\s*<!--email_off-->/, `${p}: starts with email_off`);
+    assert.match(h, /<!--\/email_off-->\s*<\/body>/, `${p}: ends with /email_off`);
   }
 });
 

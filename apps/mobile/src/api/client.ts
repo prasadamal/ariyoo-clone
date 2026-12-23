@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { getApiBaseUrl } from '../config';
+import { endsSession } from '../lib/session';
 import { getItem } from '../storage';
 
 export const api = axios.create({
@@ -19,6 +20,8 @@ export function wakeServer(): void {
 }
 
 api.interceptors.request.use(async config => {
+  // Signing out sends its last request with the sign-in it is about to forget (notifications.ts).
+  if (config.headers.Authorization) return config;
   const token = await getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -26,27 +29,32 @@ api.interceptors.request.use(async config => {
   return config;
 });
 
-// The account was deleted, suspended or the 7-day sign-in ran out: AuthContext signs the app out.
+// The sign-in is over (see lib/session.ts): AuthContext signs the app out.
 let onSessionEnded: (() => void) | null = null;
 export function setSessionEndedHandler(handler: (() => void) | null) {
   onSessionEnded = handler;
 }
 api.interceptors.response.use(
   response => response,
-  (error: AxiosError) => {
-    const url = error.config?.url ?? '';
-    if (error.response?.status === 401 && !url.startsWith('/auth/') && error.config?.method !== 'delete') onSessionEnded?.();
+  async (error: AxiosError) => {
+    if (error.response?.status === 401) {
+      const { method, url, headers } = error.config ?? {};
+      const sent = headers?.Authorization;
+      if (endsSession({ status: 401, method, url, sent: typeof sent === 'string' ? sent : null }, await getItem('token'))) onSessionEnded?.();
+    }
     return Promise.reject(error);
   },
 );
 
 /** The server's own words when it sent some, otherwise `fallback`. */
 export function errorMessage(e: unknown, fallback: string): string {
-  const data = (e as AxiosError<{ message?: string }>)?.response?.data;
-  if (data?.message) return data.message;
-  if ((e as AxiosError)?.code === 'ERR_NETWORK' || (e as AxiosError)?.code === 'ECONNABORTED') {
-    return 'No connection. Check your internet and try again.';
+  const { response, code } = (e ?? {}) as AxiosError<{ message?: string }>;
+  if (response?.data?.message) return response.data.message;
+  // The host's own page while the server starts or is being updated. Not the person's fault, nor their password's.
+  if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || (response && [502, 503, 504].includes(response.status))) {
+    return 'The server is still starting up. Please try again in a minute.';
   }
+  if (code === 'ERR_NETWORK') return 'No connection. Check your internet and try again.';
   return fallback;
 }
 

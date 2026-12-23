@@ -12,6 +12,7 @@ from `main`), with the domain on Cloudflare.
 | `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
 | `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
+| `/wayfare/google/` | `wayfare/google/index.html` | Where Google sends people after signing in to Wayfare in the browser; hands the answer to the app. Its address is registered in Google Cloud: don't move it (`apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6) |
 | `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
 | `/anyrate/` | `anyrate/` | anyrate web version: an Expo web build copied from the anyrate repo (`app/dist-web`). Talks to the anyrate API on Neon |
 | `/adukku/` | `adukku/` | Adukku web version (works on iPhone and Android, installable from the browser): an Expo web build copied from the Forward repo (`npm run build:web` → `dist-web`). Everything stays encrypted in the visitor's browser; no server. Commit a new build with `git add -f apps/corporate-web/adukku` (the repo's .gitignore skips folders named `build`) |
@@ -27,6 +28,10 @@ from `main`), with the domain on Cloudflare.
 `apps.html`, `company.html`, `careers.html`, `press.html`, `contact.html`, `trust.html` and `legal.html`
 only forward old links to the new pages. The old Wayfare policy pages on `ariyoo-docs.onrender.com`
 forward here too.
+
+Cloudflare can replace email addresses with links that only work through its own script. Each page that
+shows one is wrapped in `<!--email_off-->` … `<!--/email_off-->` right inside `<body>`, which switches that
+off for the page. Keep the two markers in new pages (a test checks them).
 
 The header and footer are repeated in each page. If you change a menu link or the email address
 (support@ariyoo.app), change it in every page (search and replace works well). When a policy
