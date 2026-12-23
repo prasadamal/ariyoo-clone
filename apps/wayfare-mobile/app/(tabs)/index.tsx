@@ -329,7 +329,19 @@ export default function JourneysTab() {
             </View>
           )}
           {/* Shown after tapping the cloud, or when something needs your attention. */}
-          {showStatus || syncing || lastErrors.length || guest || !user || cloudOn === false ? (
+          {!user && !offlineMode ? (
+            // No account (only phones that chose that earlier): signing in keeps everything on this phone.
+            <Pressable
+              onPress={() => router.push('/login')}
+              accessibilityRole="button"
+              accessibilityLabel="Your journal is only on this phone. Sign in to keep it safe"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.primaryContainer }}
+            >
+              <Icon name="cloud-upload-outline" size={20} color={colors.onPrimaryContainer} />
+              <Text style={{ flex: 1, color: colors.onPrimaryContainer, fontSize: 13, lineHeight: 18 }}>Your journal is only on this phone. Sign in and it all comes with you.</Text>
+              <Text style={{ color: colors.primary, fontWeight: '800' }}>Sign in</Text>
+            </Pressable>
+          ) : showStatus || syncing || lastErrors.length || cloudOn === false ? (
             <Pressable onPress={backUp} accessibilityRole="button">
               <Text style={{ color: lastErrors.length ? colors.error : colors.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
                 {syncLine}

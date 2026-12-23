@@ -644,9 +644,10 @@ async function runSync(userId: string): Promise<SyncResult> {
     return result;
   }
 
-  const { data: sessionData } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionData.session?.user.id !== userId) {
-    result.errors.push('Sign in again to sync');
+    // Offline with an old token isn't "signed out": it renews by itself once there is signal.
+    result.errors.push(sessionError?.message ?? 'Sign in again to sync');
     return result;
   }
 

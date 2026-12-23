@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
+import { neverAsNobody, parseKeptSession } from './keptSession';
 
 export const authStorage = {
   getItem: async (key: string) => {
@@ -25,9 +26,18 @@ export const authStorage = {
   },
 };
 
+/** Where the signed-in session is kept. The name supabase-js picks by itself: changing it signs everyone out. */
+const SESSION_STORAGE_KEY = isSupabaseConfigured ? `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token` : '';
+
+/** The account kept on this phone, also when its token has run out and there is no signal to renew it. */
+export async function keptSession() {
+  return SESSION_STORAGE_KEY ? parseKeptSession(await authStorage.getItem(SESSION_STORAGE_KEY)) : null;
+}
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { storage: authStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+      auth: { storage: authStorage, storageKey: SESSION_STORAGE_KEY, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+      global: { fetch: neverAsNobody({ fetch: (input, init) => fetch(input, init), publicKey: supabaseAnonKey, signedIn: async () => (await keptSession()) !== null }) },
     })
   : null;
 

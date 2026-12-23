@@ -1,17 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytes } from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { WayfareGoogleCredential } from '../../modules/wayfare-google-credential';
-import { googleWebClientId, supabaseAnonKey, supabaseUrl } from '../config';
-import { parseAuthRedirect } from './authRedirect';
-import { afterSheet, afterSupabase, googleRoute } from './googleNativeRules';
+import { GOOGLE_RETURN_PAGE, googleWebClientId, supabaseAnonKey, supabaseUrl } from '../config';
+import { linkParams, parseAuthRedirect } from './authRedirect';
+import { afterSheet, afterSupabase, googleRoute, isWebClientId } from './googleNativeRules';
+import { googleAuthUrl, parseTrip, readGoogleReturn, type GoogleTrip } from './googleWebRules';
 import { authStorage, OAUTH_STORAGE_KEY, oauthClient, supabase } from './supabase';
 import { reportError } from './telemetry';
 
 WebBrowser.maybeCompleteAuthSession();
 
-/** Where Google sends you back (must be in Supabase → Auth → URL Configuration → Redirect URLs). */
+/** Where the browser hands you back to the app (must be in Supabase → Auth → URL Configuration → Redirect URLs). */
 export function googleRedirectUrl() {
   return Platform.OS === 'web' ? `${globalThis.location?.origin ?? ''}/auth-callback` : Linking.createURL('auth-callback');
 }
@@ -58,6 +60,16 @@ const finishing = new Map<string, Promise<'signed-in' | 'none'>>();
 /** Turns what Google/Supabase put on the return link into a signed-in session. */
 export async function finishGoogleSignIn(url: string): Promise<'signed-in' | 'none'> {
   if (!supabase || !oauthClient) return 'none';
+  // Through ariyoo.app/wayfare/google/. The trip's secret is used up by the first caller.
+  const params = linkParams(url);
+  const state = params.get('state');
+  if (state && (params.get('id_token') || params.get('error'))) {
+    const running = finishing.get(state);
+    if (running) return running;
+    const done = finishWebsiteTrip(url);
+    finishing.set(state, done);
+    return done;
+  }
   const link = parseAuthRedirect(url);
   if (link.kind === 'error') throw new Error(link.message);
   if (link.kind === 'code') {
@@ -69,6 +81,61 @@ export async function finishGoogleSignIn(url: string): Promise<'signed-in' | 'no
   }
   // Tokens straight on the link are not how this flow works: ignore them rather than trust them.
   return 'none';
+}
+
+const TRIP_KEY = 'wayfare-google-trip';
+const DID_NOT_FINISH = 'Google sign-in did not finish. Please try again.';
+/** Google or Supabase refused the ariyoo.app way since Wayfare opened (a setup problem): use Supabase's. */
+let websiteRefused = false;
+/** Trips in a row that never came back: closed by the person, or a browser that can't hand over to the app. */
+let unanswered = 0;
+
+async function finishWebsiteTrip(url: string): Promise<'signed-in' | 'none'> {
+  const answer = readGoogleReturn(url, parseTrip(await authStorage.getItem(TRIP_KEY)), Date.now());
+  if (answer.kind === 'other' || answer.kind === 'not-ours') return 'none';
+  unanswered = 0;
+  await authStorage.removeItem(TRIP_KEY).catch(() => undefined);
+  if (answer.kind === 'cancelled') return 'none';
+  if (answer.kind === 'error') {
+    websiteRefused = true;
+    void reportError(new Error(`google: ${answer.reason}`), 'google-website');
+    throw new Error(DID_NOT_FINISH);
+  }
+  const { error } = await supabase!.auth.signInWithIdToken({ provider: 'google', token: answer.idToken, nonce: answer.rawNonce });
+  const outcome = afterSupabase(error);
+  if (outcome === 'signed-in') return 'signed-in';
+  if (outcome === 'error') throw error;
+  websiteRefused = true;
+  void reportError(new Error(`supabase ${error?.status}: ${error?.message}`), 'google-website');
+  throw new Error(DID_NOT_FINISH);
+}
+
+/**
+ * Whether the page Google sends people back to is up. If ariyoo.app can't be reached, sign-in uses
+ * Supabase's address instead: a strange name on Google's page beats not getting in.
+ */
+async function returnPageIsUp(): Promise<boolean> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 5000);
+  try {
+    return (await fetch(GOOGLE_RETURN_PAGE, { signal: stop.signal })).ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const randomHex = (bytes: number) => Array.from(getRandomBytes(bytes), b => b.toString(16).padStart(2, '0')).join('');
+
+/** Google's page for a new trip through ariyoo.app; null when that way can't be used. */
+async function websiteTripUrl(): Promise<string | null> {
+  if (websiteRefused || unanswered >= 2 || !isWebClientId(googleWebClientId) || !(await returnPageIsUp())) return null;
+  const trip: GoogleTrip = { state: randomHex(16), rawNonce: randomHex(32), at: Date.now() };
+  const hashedNonce = await digestStringAsync(CryptoDigestAlgorithm.SHA256, trip.rawNonce);
+  // Kept on the phone, not just in memory: Android may close Wayfare while the browser is in front.
+  await authStorage.setItem(TRIP_KEY, JSON.stringify(trip));
+  return googleAuthUrl({ clientId: googleWebClientId, returnPage: GOOGLE_RETURN_PAGE, state: trip.state, hashedNonce });
 }
 
 async function tradeCode(code: string): Promise<'signed-in' | 'none'> {
@@ -118,7 +185,7 @@ async function signInWithGoogleSheet(): Promise<'signed-in' | 'browser'> {
  */
 export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
   if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
-  if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't available right now. Please try again later, or tap Continue without an account.");
+  if (!(await googleSignInAvailable())) throw new Error("Google sign-in isn't available right now. Please try again later.");
   if (googleRoute({ os: Platform.OS, webClientId: googleWebClientId, hasNativeModule: WayfareGoogleCredential != null }) === 'native') {
     const sheet = await signInWithGoogleSheet();
     if (sheet !== 'browser') return sheet;
@@ -127,7 +194,8 @@ export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
 }
 
 /**
- * Google in a browser sheet, skipping Google's account sheet. The login screen offers it after the
+ * Google in a browser sheet, skipping Google's account sheet. Google's page says "ariyoo.app"
+ * (googleWebRules.ts); Supabase's address is the way back only when that page can't be used. The login screen offers it after the
  * account sheet came back without signing in (some older phones answer "cancelled" even after an
  * account is picked), and signInWithGoogle uses it when the account sheet can't be used.
  */
@@ -139,10 +207,18 @@ export async function signInWithGoogleInBrowser(): Promise<'signed-in' | 'cancel
     if (error) throw error;
     return 'cancelled'; // the page leaves for Google and comes back to /auth-callback
   }
-  const { data, error } = await oauthClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
-  if (error) throw error;
-  if (!data?.url) throw new Error('Could not reach Google. Try again.');
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return 'cancelled';
+  let page = await websiteTripUrl();
+  if (!page) {
+    unanswered = 0;
+    const { data, error } = await oauthClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
+    if (error) throw error;
+    page = data?.url ?? null;
+  }
+  if (!page) throw new Error('Could not reach Google. Try again.');
+  const result = await WebBrowser.openAuthSessionAsync(page, redirectTo);
+  if (result.type !== 'success') {
+    unanswered++;
+    return 'cancelled';
+  }
   return (await finishGoogleSignIn(result.url)) === 'signed-in' ? 'signed-in' : 'cancelled';
 }
