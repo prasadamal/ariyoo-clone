@@ -22,7 +22,7 @@ import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../sr
 import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
-import { setLocalOwner } from '../src/lib/sync';
+import { setLocalOwner, withBackupStopped } from '../src/lib/sync';
 import { clearDeletedAccountSession, deleteMyAccount, updateMyProfile } from '../src/social/profiles';
 import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
@@ -34,6 +34,7 @@ import { CREW_ENABLED, SOCIAL_ENABLED } from '../src/lib/features';
 import { packingNudgesActive, setPackingNudgesEnabled } from '../src/lib/packingReminders';
 import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
+import { DataCredit } from '../src/ui/DataCredit';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
@@ -150,7 +151,13 @@ export default function SettingsScreen() {
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
-    const off = await ask('Turn off cloud backup?', 'New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.', 'Turn off', 'Keep on');
+    const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);
+    const off = await ask(
+      'Turn off cloud backup?',
+      `New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.${linked ? ' Your trip links stay on and keep showing what is backed up now.' : ''}`,
+      'Turn off',
+      'Keep on'
+    );
     if (!off) return;
     try {
       await setCloudOn(false);
@@ -205,6 +212,8 @@ export default function SettingsScreen() {
 
   const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
+  // In plain words: the sync's own notes name tables and error codes.
+  const backupProblems = [...new Set(lastErrors.map(e => userMessage(e, 'Some changes aren’t backed up yet. They are safe on this phone, and Wayfare tries again by itself.')))].slice(0, 2).join(' ');
 
   // Covers and video clips live on this phone only. Before journals are removed from it, the person
   // can copy them to the gallery (they're named in the sign-out box and the remove question).
@@ -289,6 +298,11 @@ export default function SettingsScreen() {
 
   const deleteAccount = async () => {
     setDeleting(true);
+    // Until the account is gone and signed out here: no photo may go up after the files are deleted.
+    await withBackupStopped(deleteAccountNow);
+  };
+
+  const deleteAccountNow = async () => {
     try {
       // iPhone, Sign in with Apple: Apple confirms once so Wayfare's Apple sign-in is revoked too.
       if ((await revokeAppleBeforeDelete(user?.app_metadata?.providers)) === 'cancelled') {
@@ -330,6 +344,7 @@ export default function SettingsScreen() {
   };
 
   const removeFromPhone = async () => {
+    if (syncing) toast('Finishing the backup first, then your journals are removed.');
     try {
       await stopDeviceActivity();
       await wipeDevice();
@@ -397,7 +412,7 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </View>
-      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /></View> : null}
+      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
 
       <Group title="Journal">
         <ToggleRow
@@ -560,6 +575,12 @@ export default function SettingsScreen() {
 
       <FromAriyoo style={{ marginTop: 24 }} />
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {RUNNING_VERSION} · app.ariyoo.wayfare</Text>
+      {/* For the weather kept on a moment and converted totals; the plan and budget also say it in place. */}
+      <View style={{ alignItems: 'center', gap: 4, marginTop: 12 }}>
+        <DataCredit of="weather" />
+        <DataCredit of="rates" />
+        <DataCredit of="map" style={{ textAlign: 'center' }} />
+      </View>
 
       <Portal>
         {/* Lifts the dialog above the keyboard: with the longer warning, the keyboard covered "Delete forever". */}

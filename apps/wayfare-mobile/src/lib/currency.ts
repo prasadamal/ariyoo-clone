@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Rates } from './currencyMath';
+import { EXTRA_LIMIT_MS, withTimeLimit } from './timeLimit';
 
 const CACHE_KEY = 'wayfare_fx_rates_v1';
+/** The main source's name; screens showing its rates add its credit (ui/DataCredit). */
+export const EXCHANGE_RATE_API = 'ExchangeRate-API';
 const MAX_AGE_MS = 12 * 3600_000;
 
 export type RatesSnapshot = { rates: Rates; fetchedAt: string; source: string };
@@ -20,21 +23,23 @@ async function readCache(): Promise<RatesSnapshot | null> {
   }
 }
 
+const quickFetch = withTimeLimit((input, init) => fetch(input, init), EXTRA_LIMIT_MS);
+
 async function fetchFresh(): Promise<RatesSnapshot | null> {
   // Primary: open.er-api.com (≈160 currencies incl. NPR, LKR, VND). Fallback: ECB via Frankfurter.
   try {
-    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    const res = await quickFetch('https://open.er-api.com/v6/latest/USD');
     if (res.ok) {
       const json = await res.json();
       if (json?.result === 'success' && json.rates) {
-        return { rates: json.rates as Rates, fetchedAt: new Date().toISOString(), source: 'ExchangeRate-API' };
+        return { rates: json.rates as Rates, fetchedAt: new Date().toISOString(), source: EXCHANGE_RATE_API };
       }
     }
   } catch {
     // try fallback
   }
   try {
-    const res = await fetch('https://api.frankfurter.app/latest?from=USD');
+    const res = await quickFetch('https://api.frankfurter.dev/v1/latest?base=USD');
     if (res.ok) {
       const json = await res.json();
       if (json?.rates) {

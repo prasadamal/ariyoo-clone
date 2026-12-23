@@ -6,7 +6,7 @@ import { countPendingSync, countPhoneOnlyMedia, hasSyncedJournal } from '../lib/
 import type { PhoneOnly } from '../lib/backupStatus';
 import { readCloudBackup, writeCloudBackup } from '../lib/cloudBackupPref';
 import { hasCloudJournal, syncAll, type SyncResult } from '../lib/sync';
-import { flushStoryStops } from '../lib/shareTrip';
+import { flushStoryStops } from '../lib/storyStops';
 import { listPendingStops } from '../lib/storyStopQueue';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
 import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';

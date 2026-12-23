@@ -1,10 +1,12 @@
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 import { IconButton, TextInput } from 'react-native-paper';
 import { errorCode, errorMessage } from '../src/api/client';
 import { useAuth } from '../src/context/AuthContext';
 import { radius, space, type, useTokens } from '../src/design/tokens';
+import { FormScroll } from '../src/design/Keyboard';
+import { SlowNote } from '../src/design/SlowNote';
 import { Card, EmptyState, Notice, PageHeader, SectionLabel } from '../src/design/ui';
 import { loadSaved, searchLibrary, toggleSaved, useSaved, type LibraryResults, type SavedAnswer } from '../src/lib/savedAnswers';
 
@@ -13,7 +15,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeri
 
 /** Your own answer library: search everything you asked and answered, and the answers you kept. */
 export default function LibraryScreen() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { c } = useTokens();
   const saved = useSaved();
   const [query, setQuery] = useState('');
@@ -79,10 +81,13 @@ export default function LibraryScreen() {
     );
   };
 
+  // Opened by a link while signed out: there is nothing to show until someone signs in.
+  if (!user && !loading) return <Redirect href="/login" />;
+
   const visibleSaved = (list ?? []).filter(s => saved.ids.has(s.messageId) || saved.pending.has(s.messageId));
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl }}>
       <PageHeader title="Your library" subtitle="Search everything you've asked and answered, and keep the answers worth coming back to." />
       <TextInput
         mode="outlined"
@@ -136,7 +141,12 @@ export default function LibraryScreen() {
           </>
         ) : null
       ) : list === null ? (
-        error ? null : <ActivityIndicator color={c.accent} style={{ marginTop: space.xl }} accessibilityLabel="Loading saved answers" />
+        error ? null : (
+          <>
+            <ActivityIndicator color={c.accent} style={{ marginTop: space.xl }} accessibilityLabel="Loading saved answers" />
+            <SlowNote waiting />
+          </>
+        )
       ) : visibleSaved.length === 0 ? (
         <EmptyState icon="📌" title="No saved answers yet" body="In any conversation, tap the bookmark on a message to keep it here. Search above works across all your conversations." />
       ) : (
@@ -161,6 +171,6 @@ export default function LibraryScreen() {
           </View>
         </>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }

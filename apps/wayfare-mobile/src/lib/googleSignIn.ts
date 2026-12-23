@@ -10,6 +10,7 @@ import { afterSheet, afterSupabase, googleRoute, isWebClientId } from './googleN
 import { googleAuthUrl, parseTrip, readGoogleReturn, type GoogleTrip } from './googleWebRules';
 import { authStorage, OAUTH_STORAGE_KEY, oauthClient, supabase } from './supabase';
 import { reportError } from './telemetry';
+import { EXTRA_LIMIT_MS, withTimeLimit } from './timeLimit';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -37,7 +38,7 @@ export async function signInProviderAvailable(provider: 'google' | 'apple'): Pro
   if (savedAt && Date.now() - savedAt < 24 * 60 * 60 * 1000) return true;
   let body: { external?: Record<string, boolean | undefined> } | null;
   try {
-    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } });
+    const res = await withTimeLimit((input, init) => fetch(input, init), EXTRA_LIMIT_MS)(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } });
     body = await res.json();
   } catch {
     // Offline: an earlier yes (even an older one) still lets sign-in try.

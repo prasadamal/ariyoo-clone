@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { neverAnswered } from './syncRules';
 import { uploadFile } from './upload';
 
 /**
@@ -26,12 +27,15 @@ export async function uploadStoryCard(shareId: string, fileUri: string, signatur
   await AsyncStorage.setItem(key(shareId), signature).catch(() => undefined);
 }
 
-/** Removes a link's card (best effort: the link-preview program only uses it while the link is on). */
-export async function deleteStoryCard(shareId: string | null | undefined): Promise<void> {
-  if (!shareId) return;
+/**
+ * Removes a link's card. It only stays possible while the cloud has the journey, so no answer from
+ * the server is an error (to try again); a refusal isn't, there is nothing left to do then.
+ */
+export async function deleteStoryCard(shareId: string): Promise<void> {
   await AsyncStorage.removeItem(key(shareId)).catch(() => undefined);
   if (!supabase) return;
-  await supabase.storage.from(STORY_CARD_BUCKET).remove([cardPath(shareId)]).then(() => undefined, () => undefined);
+  const { error } = await supabase.storage.from(STORY_CARD_BUCKET).remove([cardPath(shareId)]);
+  if (neverAnswered(error)) throw new Error(error?.message);
 }
 
 /** Forgets which link cards this phone uploaded (when the journals are removed from the phone). */

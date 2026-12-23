@@ -1,6 +1,8 @@
 import { prisma } from '../prisma.js';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+/** Expo refuses a request with more than 100 messages, and then nobody at all is told. */
+export const PUSH_BATCH = 100;
 export const EXPO_TOKEN = /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/;
 
 export type PushKind = 'question' | 'reply' | 'claimed' | 'thanked';
@@ -19,15 +21,10 @@ export function buildPush(tokens: string[], kind: PushKind, sessionId: number) {
   }));
 }
 
-/** Best effort: a failed push never fails the request that triggered it. */
-export async function notifyUsers(userIds: (number | null | undefined)[], kind: PushKind, sessionId: number): Promise<void> {
-  if (process.env.PUSH_DISABLED === '1') return;
-  const ids = [...new Set(userIds.filter((id): id is number => typeof id === 'number'))];
-  if (!ids.length) return;
+type PushMessage = ReturnType<typeof buildPush>[number];
+
+async function sendBatch(messages: PushMessage[]): Promise<void> {
   try {
-    const rows = await prisma.pushToken.findMany({ where: { userId: { in: ids } }, select: { token: true } });
-    const messages = buildPush(rows.map(r => r.token), kind, sessionId);
-    if (!messages.length) return;
     const res = await fetch(EXPO_PUSH_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(messages), signal: AbortSignal.timeout(8000),
@@ -37,6 +34,20 @@ export async function notifyUsers(userIds: (number | null | undefined)[], kind: 
     const dead = (body?.data ?? []).map((r, i) => (r?.details?.error === 'DeviceNotRegistered' ? messages[i].to : null)).filter((t): t is string => !!t);
     if (dead.length) await prisma.pushToken.deleteMany({ where: { token: { in: dead } } });
   } catch {
-    // offline, provider down, etc.
+    // offline, provider down, etc. The next batch is still tried.
+  }
+}
+
+/** Best effort: a failed push never fails the request that triggered it. */
+export async function notifyUsers(userIds: (number | null | undefined)[], kind: PushKind, sessionId: number): Promise<void> {
+  if (process.env.PUSH_DISABLED === '1') return;
+  const ids = [...new Set(userIds.filter((id): id is number => typeof id === 'number'))];
+  if (!ids.length) return;
+  try {
+    const rows = await prisma.pushToken.findMany({ where: { userId: { in: ids } }, select: { token: true } });
+    const messages = buildPush(rows.map(r => r.token), kind, sessionId);
+    for (let i = 0; i < messages.length; i += PUSH_BATCH) await sendBatch(messages.slice(i, i + PUSH_BATCH));
+  } catch {
+    // The database is unavailable; nothing to send.
   }
 }

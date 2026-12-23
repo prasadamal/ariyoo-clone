@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { registerPushToken, removePushToken } from '../social/notifications';
 import { CREW_ENABLED, SOCIAL_ENABLED } from './features';
+import { firstOpening } from './openedNotification';
 
 const PUSH_PREF_KEY = 'wayfare_push_pref_v1';
 const PUSH_TOKEN_KEY = 'wayfare_push_token_v1';
@@ -155,25 +156,29 @@ export async function setAppBadge(count: number) {
   await Notifications.setBadgeCountAsync(Math.max(0, count)).catch(() => undefined);
 }
 
-/** Opens the screen a tapped notification points to (also on cold start). */
+/** Opens the screen a tapped notification points to (also on cold start), once for each notification. */
 export function useNotificationRouting() {
   useEffect(() => {
     configureNotifications();
+    let live = true;
     let handled = false;
-    const go = (resp: Notifications.NotificationResponse | null) => {
+    const go = async (resp: Notifications.NotificationResponse | null) => {
       const url = resp?.notification.request.content.data?.url;
-      if (typeof url === 'string' && url.startsWith('/')) {
-        // Give the navigator a moment to mount on cold start.
-        setTimeout(() => router.push(url as never), handled ? 0 : 400);
-        handled = true;
-      }
+      if (!resp || typeof url !== 'string' || !url.startsWith('/')) return;
+      if (!(await firstOpening(resp)) || !live) return;
+      // Give the navigator a moment to mount on cold start.
+      setTimeout(() => router.push(url as never), handled ? 0 : 400);
+      handled = true;
     };
     try {
-      go(Notifications.getLastNotificationResponse());
+      void go(Notifications.getLastNotificationResponse());
     } catch {
       // no launch notification available
     }
-    const sub = Notifications.addNotificationResponseReceivedListener(go);
-    return () => sub.remove();
+    const sub = Notifications.addNotificationResponseReceivedListener(resp => void go(resp));
+    return () => {
+      live = false;
+      sub.remove();
+    };
   }, []);
 }

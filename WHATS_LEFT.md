@@ -1,32 +1,91 @@
-# What's left — Wayfare
+# What's left: the Ariyoo website and Wayfare
 
-## Now (19 Dec 2026)
+TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-- **On Play:** build 10 (1.0.0) in closed testing, from `claude/wayfare-apk-build`; updates since then
-  went out over the air to builds 9 and 10. `main` is behind: merge after the phone checks pass, then
-  build only from `main`.
-- **Done:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google consent
-  screen in production (15 Dec); 12 testers opted in (18 Dec, 14-day test running); story-covers
-  database change live (19 Dec).
-- **On `claude/wayfare-story-covers`, not live:** trip cover as one photo or a collage, wide link
-  card, Send link button; the moment-overwrite and delete-account fixes from
-  `claude/nice-faraday-itoijz`; five journey tabs fit at 390 pt; journey title only in the cover
-  until it scrolls away; Google sign-in skips the settings request for a day after a yes; dev build
-  profile has the Google web client ID.
-- **Still open:** phone checks (delete account, Stop live location online and offline); crash
-  reporting (on hold); Cancel on Google's sheet opens the browser on purpose for older phones;
-  visual glitches and store screenshots; Cloudflare link-preview worker (`services/story-preview`);
-  `CI_SIGNUP_SECRET` and sign-up function deploy; leaked-password protection and backups; 4 test
-  accounts on the live database; iOS submit IDs (only for an iOS launch).
+## Now (23 Dec 2026)
+
+- **In `main`:** everything up to 21 December: builds 7 to 11, the trip cover as one photo or a
+  collage, the wide link card, live location that stops on the phone at once even offline, crash
+  reports on unless turned off, and the launch-audit fixes. Build only from `main`.
+- **On phones:** builds 8 to 11 (version 1.0.0) all take fixes over the air. The last one went out on
+  21 December with Expo's workflow (`apps/wayfare-mobile/README.md` says how).
+- **Finished on `claude/wayfare-finish-checks` (it holds all of `claude/zealous-brahmagupta-8dxz1z`), not live yet:** panels open every time; a dead
+  connection no longer freezes the backup, the diary and signing out; a half-written moment comes back
+  after Android closed the app (this happens most with the camera open), and its money is added once;
+  a shortcut, widget or notification tap counts once; a trip link works on the first try and closes at
+  once when it is turned off or its journey is deleted, also while photos upload; no red "not backed
+  up" line for something written a second ago; a live link that has ended keeps no position; the
+  weather and exchange-rate services get the credit they ask for; the GitHub route for sending or
+  undoing a fix works again. All of it fits the builds already on phones, so no store build is needed.
+- **To put it live, in this order:**
+  1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
+     database (the new privacy page promises what it does).
+  2. Merge to `main`. The website goes live by itself, with the new web versions of anyrate and Adukku in it, and
+     Render updates the Ariyoo server (`services/api`) too.
+  3. Send the app fix to phones, from `apps/wayfare-mobile`:
+     `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
+- **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
+  consent screen in production (15 Dec); 12 testers opted in on 18 December.
+- **To go public on Google Play:** at least
+  [12 testers must stay opted in for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465),
+  which is until about 1 January. Then press **Apply for production** in Play Console and answer its
+  questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
+  the number must not drop below it. A new build doesn't start the 14 days again.
+- **Still open for Wayfare:** a look on a real phone (delete account, live location, voice notes, TalkBack);
+  store screenshots; `CI_SIGNUP_SECRET` with the sign-up function;
+  old test accounts on the live database; iOS submit
+  IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
+  phones.
+- **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
+  project). The free plan gives every project of the account together
+  [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
+  A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. Past the
+  limits, after a warning, Supabase can
+  [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
+  TwoTickets included. Pro has 100 GB and 250 GB, daily backups, leaked-password protection, and
+  never pauses a project.
+- **Weather (Open-Meteo), before Wayfare earns money:** its free service is for
+  [apps without subscriptions or ads](https://open-meteo.com/en/terms), up to 10,000 requests a day.
+  Before adding either, or with thousands of travellers a day, take its
+  [paid plan](https://open-meteo.com/en/pricing).
+- **`claude/wayfare-story-short-links`:** new trip links as `ariyoo.app/wayfare/s/<id>`, which show the trip's
+  own preview in chats without Cloudflare. The address works since 22 December (a Render rule sends it to a
+  small Vercel function). The app change waits for Amal's go-ahead; it merges cleanly with this branch.
+
+### The website
+
+- It goes live by itself when the branch above is merged. Its own checks and the browser checks pass.
+- **On launch day, when an app is public** (not before: these lines are right as long as the tests
+  run), change what still says "closed test" and link to the app on Google Play:
+  - Home (`index.html`): the two descriptions at the top, the first paragraph, and the label on each app.
+  - Wayfare's page (`wayfare/index.html`): the two descriptions, the label "Closed test now", and the
+    part about joining the test.
+  - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
+  - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
+  - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
+- **Someone has to read support@ariyoo.app, several times a day.** The policies promise an answer to a
+  complaint within 24 hours, and that intimate or impersonating content comes down within 2 hours.
+
+### For the next store build (can't be sent over the air)
+
+Don't add any of this before the next store build: it changes the native code, and fixes over the air
+would stop fitting the builds that are on phones now.
+
+- **Reopening after Android closed the app:** the last "Save to Wayfare" page can show again, and
+  something shared (or a shortcut tapped) right after Android closed the app can get lost; doing it
+  again works. Expo's `MainActivity` calls `super.onCreate(null)`, so no library can tell a reopened
+  screen from a new one. It needs a small config plugin for `MainActivity`: drop the old launch when
+  Android recreates the screen, and keep the one that arrives before the app has started.
+- **Photos from other apps** (`expo-share-intent` 8.0.1): two different photos with the same file name,
+  shared together, are both saved as the second one, and a file from an app that gives no name or type
+  for it isn't received. Adukku's `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward`
+  repairs both for its version of the library.
 
 ## Earlier (4 Dec 2026)
 
 Last updated: 4 Dec 2026. **Merged to `main`** (commit `44c9060`). `main` now has everything: this
 branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) and the other session's
 (one PDF journal, pages on ariyoo.app, Expo SDK 57 bug-fix updates).
-
-TwoTickets is handled in its own session ("TwoTickets", branch `claude/twotickets` in
-`prasadamal/letterboxd-dating-app`) and isn't covered here.
 
 ## Where we stand
 
@@ -75,9 +134,8 @@ TwoTickets is handled in its own session ("TwoTickets", branch `claude/twoticket
 
 ### Needs you
 1. ~~Say go to merge Wayfare to `main`.~~ Done.
-2. **Google sign-in on the Play build:** add the Play App Signing **SHA-1** (Play Console → App
-   integrity) to the Android OAuth client in Google Cloud (see `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`).
-   Without it, "Continue with Google" fails on the store version only.
+2. ~~Google sign-in on the Play build: add the Play App Signing SHA-1 to the Android OAuth client in
+   Google Cloud.~~ Done on 13 December.
 3. **`CI_SIGNUP_SECRET`** isn't set in the repo's Actions secrets. The checks still pass, but they warn
    about it every run. Add it, or tell me to drop the warning.
 

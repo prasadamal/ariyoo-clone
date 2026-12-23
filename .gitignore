@@ -12,3 +12,6 @@ coverage/
 uploads/
 *.tsbuildinfo
 .idea/
+
+# Built web versions of the apps are part of the website; their icon fonts sit in a folder called build.
+!apps/corporate-web/**/build/

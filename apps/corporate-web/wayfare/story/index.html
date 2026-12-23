@@ -18,11 +18,11 @@
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <!-- Only this site, Supabase and Google Fonts: no other scripts, images or connections. -->
+  <!-- Only this site and Supabase: no other scripts, images or connections. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <style>
-    :root { --ink: #1c1917; --muted: #52525b; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --soft: #f6effb; }
-    @media (prefers-color-scheme: dark) { :root { --ink: #f3eef8; --muted: #a89fb5; --bg: #110d16; --card: #1b1622; --line: #33124a; --accent: #c77dff; --soft: #241a2e; } }
+    :root { --ink: #1c1917; --muted: #52525b; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --on-accent: #fff; --soft: #f6effb; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #f3eef8; --muted: #a89fb5; --bg: #110d16; --card: #1b1622; --line: #33124a; --accent: #c77dff; --on-accent: #111827; --soft: #241a2e; } }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); line-height: 1.55; }
     .hero { position: relative; min-height: 46vh; max-height: 520px; display: flex; flex-direction: column; justify-content: flex-end; color: #fff;
@@ -63,13 +63,14 @@
     .viewer .count { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; color: #fff; font-size: .85rem; opacity: .85; }
     .note { background: var(--soft); border-radius: 16px; padding: 1rem; color: var(--muted); }
     .cta { margin-top: 2rem; text-align: center; display: grid; gap: .6rem; justify-items: center; }
-    .cta a { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 800; padding: .7rem 1.4rem; border-radius: 999px; }
+    .cta a { display: inline-block; background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 800; padding: .7rem 1.4rem; border-radius: 999px; }
     .cta small { color: var(--muted); }
     .report { margin-top: 1.4rem; text-align: center; font-size: .8rem; color: var(--muted); }
     .report a { color: var(--muted); }
   </style>
 </head>
 <body>
+<!--email_off-->
   <header class="hero" id="hero">
     <div class="brand"><img src="/wayfare/web/wayfare-mark-white.png" width="56" height="31" alt="Wayfare" /></div>
     <span class="eyebrow" id="eyebrow">A Wayfare journey</span>
@@ -296,5 +297,6 @@
       });
     })();
   </script>
+<!--/email_off-->
 </body>
 </html>

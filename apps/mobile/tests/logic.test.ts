@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { apiBase, checkRelease, envValue, type ReleaseInputs } from '../src/lib/release';
 import { closeAction, expertRecord, resolvedBanner } from '../src/lib/resolve';
+import { endsSession } from '../src/lib/session';
 import { mergeSessions, sessionSubtitle } from '../src/lib/sessionList';
 import { cleanTopic, emailProblem, hashtags, passwordProblem, photoResizeTarget } from '../src/lib/validation';
 
@@ -117,4 +118,18 @@ test('an expert record is short, singular-aware and never shows a zero score', (
   assert.equal(expertRecord({ answered: 0, helpful: 0 }), 'New expert on Ariyoo');
   assert.equal(expertRecord({ answered: 1, helpful: 0 }), '1 answer');
   assert.equal(expertRecord({ answered: 12, helpful: 9 }), '12 answers · 9 found helpful');
+});
+
+test('only a refusal of the current sign-in signs the person out', () => {
+  const sent = 'Bearer now';
+  assert.equal(endsSession({ status: 401, method: 'get', url: '/api/user/me', sent }, 'now'), true);
+  assert.equal(endsSession({ status: 401, method: 'post', url: '/api/Message/postMessage', sent }, 'now'), true);
+  // A mistyped password: the server says 401 for these too.
+  assert.equal(endsSession({ status: 401, method: 'put', url: '/api/user/updatepassword', sent }, 'now'), false);
+  assert.equal(endsSession({ status: 401, method: 'delete', url: '/api/user', sent }, 'now'), false);
+  assert.equal(endsSession({ status: 401, method: 'post', url: '/auth/login', sent: null }, null), false);
+  // The late answer to a request from before a password change, or from the account signed in before this one.
+  assert.equal(endsSession({ status: 401, method: 'get', url: '/api/user/me', sent: 'Bearer before' }, 'now'), false);
+  assert.equal(endsSession({ status: 401, method: 'get', url: '/api/user/me', sent }, null), false);
+  for (const status of [undefined, 400, 403, 500, 503]) assert.equal(endsSession({ status, method: 'get', url: '/api/user/me', sent }, 'now'), false, String(status));
 });

@@ -35,6 +35,12 @@ export async function savePick(widgetId: number, tripId: string | null) {
   await FileSystem.writeAsStringAsync(PICKS, JSON.stringify(picks));
 }
 
+/** Draws the home-screen widgets again. Android only: the widget library is loaded here, when it's needed. */
+export async function redrawHomeWidgets() {
+  const { redrawWidgets } = await import('./redraw');
+  await redrawWidgets();
+}
+
 /** Saves the journeys for the widgets and redraws any on the home screen (Android and iPhone). */
 export async function refreshWidgets(trips: WidgetTrip[], pins: string[]) {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
@@ -48,8 +54,7 @@ export async function refreshWidgets(trips: WidgetTrip[], pins: string[]) {
     return updateIosWidgets(snap);
   }
   await FileSystem.writeAsStringAsync(SNAPSHOT, JSON.stringify(snap));
-  const { redrawWidgets } = await import('./redraw');
-  await redrawWidgets();
+  await redrawHomeWidgets();
 }
 
 /** Signing out or wiping the phone: the widgets forget your journeys. */
@@ -61,6 +66,5 @@ export async function clearWidgets() {
   if (Platform.OS !== 'android') return;
   await FileSystem.writeAsStringAsync(SNAPSHOT, JSON.stringify(EMPTY_SNAPSHOT)).catch(() => undefined);
   await FileSystem.deleteAsync(PICKS, { idempotent: true }).catch(() => undefined);
-  const { redrawWidgets } = await import('./redraw');
-  await redrawWidgets().catch(() => undefined);
+  await redrawHomeWidgets().catch(() => undefined);
 }

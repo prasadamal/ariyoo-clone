@@ -3,17 +3,18 @@
 const BASE = ['nigger', 'faggot', 'kill yourself', 'kys', 'rape you', 'child porn'];
 
 function words(): string[] {
-  const extra = (process.env.CONTENT_BLOCKLIST || '').split(',').map(w => w.trim().toLowerCase()).filter(Boolean);
-  return [...BASE, ...extra];
+  // An entry with no letters in it ("***") would match everything once cleaned up, so it is left out.
+  return [...BASE, ...(process.env.CONTENT_BLOCKLIST || '').split(',')].map(normalize).filter(Boolean);
 }
 
 function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f\u200b-\u200d\ufeff]/g, '')
     .replace(/[0@]/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/[4]/g, 'a').replace(/[5$]/g, 's')
-    .replace(/[^a-z\s]/g, ' ')
+    // Letters and vowel signs of every script stay: questions, and blocked words, may be in Malayalam or Hindi.
+    .replace(/[^\p{L}\p{M}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -22,5 +23,5 @@ function normalize(text: string): string {
 export function containsBlockedContent(text: string | null | undefined): boolean {
   if (!text) return false;
   const haystack = ` ${normalize(text)} `;
-  return words().some(w => haystack.includes(` ${normalize(w)} `));
+  return words().some(w => haystack.includes(` ${w} `));
 }

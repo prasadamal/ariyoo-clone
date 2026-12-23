@@ -13,9 +13,9 @@ name: Plan - add a plan, then move it to another day
 - tapOn: "Evening"
 - hideKeyboard
 - tapOn: "Add plan"
-# Matched loosely: the emulator's typing sometimes drops a letter ("Musum visit", "Museum vist", "Museum isit").
+# Matched loosely: the emulator's typing sometimes drops a letter ("Musum visit", "Mseum visit", "Museum isit").
 - extendedWaitUntil:
-    visible: "Mu.*s.*t"
+    visible: "M[useum]* ?[visit]*"
     timeout: 10000
 - scrollUntilVisible:
     element: "Add a day"
@@ -23,7 +23,8 @@ name: Plan - add a plan, then move it to another day
     timeout: 20000
 - tapOn: "Add a day"
 # Let the new day settle in, then tap the plan's row. The emulator sometimes loses a tap,
-# so tap again (up to 3 times) until its panel opens.
+# so tap again (up to 3 times) until its panel opens. Not Maestro's own second tap: on a slow
+# emulator it comes as the panel opens, lands outside it and closes it again.
 - waitForAnimationToEnd:
     timeout: 5000
 - repeat:
@@ -32,7 +33,8 @@ name: Plan - add a plan, then move it to another day
       notVisible: "Edit plan"
     commands:
       - tapOn:
-          text: "Mu.*s.*t"
+          text: "M[useum]* ?[visit]*"
+          retryTapIfNoChange: false
       - waitForAnimationToEnd:
           timeout: 3000
 - extendedWaitUntil:
@@ -47,7 +49,7 @@ name: Plan - add a plan, then move it to another day
     notVisible: "Edit plan"
     timeout: 10000
 - assertVisible:
-    text: "Mu.*s.*t"
+    text: "M[useum]* ?[visit]*"
     below:
       text: "Day 2"
 - takeScreenshot: 25-plan-moved
