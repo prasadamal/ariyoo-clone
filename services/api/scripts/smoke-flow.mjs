@@ -151,6 +151,14 @@ async function main() {
     const blockedLogin = await call('POST', '/auth/login', { body: { email: expert.email, password } });
     assert.equal(blockedLogin.status, 403); assert.equal(blockedLogin.json.code, 'ACCOUNT_SUSPENDED');
     assert.equal((await call('POST', `/admin/users/${expert.userId}/suspend`, { headers: admin, body: { suspended: false } })).status, 200);
+    // A forgotten password: the temporary one signs in, and every older sign-in ends.
+    const signedIn = (await call('POST', '/auth/login', { body: { email: expert.email, password } })).json.token;
+    const reset = await call('POST', `/admin/users/${expert.userId}/temporary-password`, { headers: admin });
+    assert.equal(reset.status, 200);
+    assert.equal((await call('GET', '/api/user/me', { token: signedIn })).status, 401);
+    const back = await call('POST', '/auth/login', { body: { email: expert.email, password: reset.json.temporaryPassword } });
+    expert.token = (await call('PUT', '/api/user/updatepassword', { token: back.json.token, body: { oldPassword: reset.json.temporaryPassword, newPassword: password } })).json.token;
+    assert.equal((await call('GET', '/api/user/me', { token: expert.token })).status, 200);
     assert.equal((await call('POST', `/admin/reports/${mine.id}`, { headers: admin, body: { status: 'resolved' } })).status, 200);
     assert.equal((await call('GET', `/admin/users?email=${encodeURIComponent(expert.email)}`, { headers: admin })).json.id, expert.userId);
   } else {

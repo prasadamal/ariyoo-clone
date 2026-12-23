@@ -501,20 +501,9 @@ expect "Location service still stopped after reopening" "$(locsvc stopped)" stop
 if texts | grep -qE "Use email instead|Continue with Google"; then say "- After delete, reopened on sign-in: PASS"; else say "- After delete, reopened on sign-in: FAIL · on screen: $(texts)"; fi
 kill "$GPS_PID" 2>/dev/null || true
 
-# Without an account, journeys still work: one is made and stays on the phone.
-flow guest-journey-on-phone 06-guest-diary.yaml
-
-# ---- Release check 1: cold start with a guest journal and no network. ----
-adb shell am force-stop $PKG
-adb shell svc wifi disable; adb shell svc data disable; sleep 2
-adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12
-if [ "$(alive)" = yes ] && texts | grep -q "Guest test trip" && ! texts | grep -qE "Use email instead|Continue with Google"; then
-  say "- Guest cold start with no network opens with the guest's journey: PASS"
-else
-  say "- Guest cold start with no network opens with the guest's journey: FAIL · on screen: $(texts)"
-fi
-adb exec-out screencap -p > "$OUT/screens/28-guest-offline-cold-start.png"
-adb shell svc wifi enable; adb shell svc data enable
+# New people sign in: no way round an account. (A journal kept without one from before is checked in
+# signin-checks.sh, together with Google's page and staying signed in with no signal.)
+flow new-person 40-new-person.yaml
 
 # A green job must mean every check passed: fail the run when any line says FAIL.
 fails=$(grep -c ": FAIL" "$SUM" || true)
