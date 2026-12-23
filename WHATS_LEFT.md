@@ -9,7 +9,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   reports on unless turned off, and the launch-audit fixes. Build only from `main`.
 - **On phones:** builds 8 to 11 (version 1.0.0) all take fixes over the air. The last one went out on
   21 December with Expo's workflow (`apps/wayfare-mobile/README.md` says how).
-- **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:** panels open every time; a dead
+- **Finished on `claude/wayfare-finish-checks` (it holds all of `claude/zealous-brahmagupta-8dxz1z`), not live yet:** panels open every time; a dead
   connection no longer freezes the backup, the diary and signing out; a half-written moment comes back
   after Android closed the app (this happens most with the camera open), and its money is added once;
   a shortcut, widget or notification tap counts once; a trip link works on the first try and closes at
@@ -20,7 +20,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **To put it live, in this order:**
   1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
      database (the new privacy page promises what it does).
-  2. Merge to `main`. The website goes live by itself.
+  2. Merge to `main`. The website goes live by itself, with the new web versions of TwoTickets, anyrate and
+     Adukku and TwoTickets' new terms in it, and Render updates the Ariyoo server (`services/api`) too.
   3. Send the app fix to phones, from `apps/wayfare-mobile`:
      `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
 - **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
@@ -31,8 +32,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
   the number must not drop below it. A new build doesn't start the 14 days again.
 - **Still open for Wayfare:** a look on a real phone (delete account, live location, voice notes, TalkBack);
-  store screenshots; the Cloudflare worker for link previews (`services/story-preview`);
-  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database; iOS submit
+  store screenshots; `CI_SIGNUP_SECRET` with the sign-up function;
+  old test accounts on the live database; iOS submit
   IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
   phones.
 - **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
@@ -47,8 +48,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   [apps without subscriptions or ads](https://open-meteo.com/en/terms), up to 10,000 requests a day.
   Before adding either, or with thousands of travellers a day, take its
   [paid plan](https://open-meteo.com/en/pricing).
-- **`claude/wayfare-story-short-links`:** its new trip link address has to work before that branch
-  goes to phones. Until then every new trip link would open a page that isn't there.
+- **`claude/wayfare-story-short-links`:** new trip links as `ariyoo.app/wayfare/s/<id>`, which show the trip's
+  own preview in chats without Cloudflare. The address works since 22 December (a Render rule sends it to a
+  small Vercel function). The app change waits for Amal's go-ahead; it merges cleanly with this branch.
 
 ### The website
 
