@@ -428,31 +428,31 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const t = setTimeout(() => router.push('/shared' as never), 0);"
         },
         {
-          "line": 107,
+          "line": 108,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 108,
+          "line": 109,
           "text": "const [error, setError] = useState<string | null>(null);"
         },
         {
-          "line": 153,
+          "line": 154,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 154,
+          "line": 155,
           "text": "if (state === 'active') {"
         },
         {
-          "line": 191,
+          "line": 192,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -2481,95 +2481,95 @@
       "path": "apps/wayfare-mobile/src/context/AuthContext.tsx",
       "evidence": [
         {
-          "line": 4,
+          "line": 3,
           "text": "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 47,
+          "line": 45,
           "text": "const [session, setSession] = useState<Session | null>(null);"
         },
         {
-          "line": 48,
+          "line": 46,
           "text": "const [profile, setProfile] = useState<MyProfile | null>(null);"
         },
         {
-          "line": 49,
+          "line": 47,
           "text": "const [loading, setLoading] = useState(true);"
         },
         {
-          "line": 50,
+          "line": 48,
           "text": "const [guest, setGuest] = useState(false);"
         },
         {
-          "line": 51,
+          "line": 49,
           "text": "const [guestLoading, setGuestLoading] = useState(true);"
         },
         {
-          "line": 52,
+          "line": 50,
           "text": "const [ownership, setOwnership] = useState<{ userId: string | null; phase: 'checking' | 'ready' | 'conflict' | 'error'; error?: string }>({ userId: null, phase: 'checking' });"
         },
         {
-          "line": 53,
+          "line": 51,
           "text": "const [ownershipAttempt, setOwnershipAttempt] = useState(0);"
         },
         {
-          "line": 60,
+          "line": 58,
           "text": "const journalReady = !userId || (ownership.userId === userId && ownership.phase === 'ready');"
         },
         {
-          "line": 61,
+          "line": 59,
           "text": "const ownerConflict = !!userId && ownership.userId === userId && ownership.phase === 'conflict';"
         },
         {
-          "line": 62,
+          "line": 60,
           "text": "const journalError = ownership.userId === userId && ownership.phase === 'error' ? ownership.error ?? 'Could not open this journal.' : null;"
         },
         {
-          "line": 79,
+          "line": 77,
           "text": "let active = true;"
         },
         {
-          "line": 82,
+          "line": 79,
           "text": "if (!supabase) { setLoading(false); return () => { active = false; }; }"
         },
         {
-          "line": 90,
-          "text": "const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {"
+          "line": 97,
+          "text": "const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {"
         },
         {
-          "line": 99,
+          "line": 106,
           "text": "return () => { active = false; sub.subscription.unsubscribe(); };"
         },
         {
-          "line": 104,
+          "line": 111,
           "text": "let active = true;"
         },
         {
-          "line": 105,
+          "line": 112,
           "text": "if (!userId) { setOwnership({ userId: null, phase: 'ready' }); return; }"
         },
         {
-          "line": 108,
+          "line": 115,
           "text": "setOwnership({ userId, phase: 'checking' });"
         },
         {
-          "line": 120,
+          "line": 127,
           "text": "setOwnership({ userId, phase: outcome });"
         },
         {
-          "line": 122,
+          "line": 129,
           "text": "if (current()) setOwnership({ userId, phase: 'error', error: 'Could not open this device’s journal. Retry before syncing.' });"
         },
         {
-          "line": 124,
+          "line": 131,
           "text": "return () => { active = false; };"
         },
         {
-          "line": 197,
+          "line": 211,
           "text": "setOwnership({ userId: null, phase: 'ready' });"
         },
         {
-          "line": 231,
+          "line": 238,
           "text": "setOwnership({ userId: null, phase: 'ready' });"
         }
       ]
@@ -2711,75 +2711,75 @@
           "text": "import { useEffect, useRef, useState, type ComponentRef } from 'react';"
         },
         {
-          "line": 47,
+          "line": 48,
           "text": "const [mode, setMode] = useState<Mode>(initial);"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
         },
         {
-          "line": 51,
+          "line": 52,
           "text": "const [offerBrowser, setOfferBrowser] = useState(false);"
         },
         {
-          "line": 53,
+          "line": 54,
           "text": "const [appleShown, setAppleShown] = useState(false);"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [appleBusy, setAppleBusy] = useState(false);"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 59,
+          "line": 60,
           "text": "const [displayName, setDisplayName] = useState('');"
         },
         {
-          "line": 60,
+          "line": 61,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [showPassword, setShowPassword] = useState(false);"
         },
         {
-          "line": 63,
+          "line": 64,
           "text": "const [username, setUsername] = useState('');"
         },
         {
-          "line": 64,
+          "line": 65,
           "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
         },
         {
-          "line": 65,
+          "line": 66,
           "text": "const [editingUsername, setEditingUsername] = useState(false);"
         },
         {
-          "line": 67,
+          "line": 68,
           "text": "const [adult, setAdult] = useState(false);"
         },
         {
-          "line": 68,
+          "line": 69,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 69,
+          "line": 70,
           "text": "const [confirmEmail, setConfirmEmail] = useState<string | null>(null);"
         },
         {
-          "line": 93,
+          "line": 94,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 316,
+          "line": 317,
           "text": "<Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />"
         }
       ]
@@ -3843,8 +3843,53 @@
       "path": "apps/wayfare-mobile/src/lib/googleSignIn.ts",
       "evidence": [
         {
-          "line": 99,
+          "line": 65,
+          "text": "const state = params.get('state');"
+        },
+        {
+          "line": 119,
+          "text": "const timer = setTimeout(() => stop.abort(), 5000);"
+        },
+        {
+          "line": 134,
+          "text": "const trip: GoogleTrip = { state: randomHex(16), rawNonce: randomHex(32), at: Date.now() };"
+        },
+        {
+          "line": 138,
+          "text": "return googleAuthUrl({ clientId: googleWebClientId, returnPage: GOOGLE_RETURN_PAGE, state: trip.state, hashedNonce });"
+        },
+        {
+          "line": 166,
           "text": "const said = answer.status === 'cancelled' ? answer.message : undefined;"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/lib/googleWebRules.ts",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "export type GoogleTrip = { state: string; rawNonce: string; at: number };"
+        },
+        {
+          "line": 18,
+          "text": "return t && typeof t.state === 'string' && t.state && typeof t.rawNonce === 'string' && t.rawNonce && typeof t.at === 'number' ? t : null;"
+        },
+        {
+          "line": 29,
+          "text": "export function googleAuthUrl(p: { clientId: string; returnPage: string; state: string; hashedNonce: string }): string {"
+        },
+        {
+          "line": 36,
+          "text": "state: p.state,"
+        },
+        {
+          "line": 52,
+          "text": "/** Reads wayfare://auth-callback?id_token=…&state=… (or ?error=…&state=…). */"
+        },
+        {
+          "line": 55,
+          "text": "const state = p.get('state');"
         }
       ]
     },

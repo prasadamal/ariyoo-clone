@@ -54,3 +54,23 @@ The consent screen still has to be **In production** (SUBMISSION_CHECKLIST.md).
 - If a browser opens instead, the reason is in the crash reports (from phones that said yes to
   usage reports) under `google-sheet`: **28444** or "developer console is not set up correctly"
   means a key from step 2 is missing; "audience" means step 1 used the wrong client ID.
+
+## 6. When it does open a browser: Google's page says "ariyoo.app"
+
+Google's page names the site it sends people back to. Through Supabase that is the project's long
+`….supabase.co` address, which looks like a scam. So the browser way goes Google →
+`https://ariyoo.app/wayfare/google/` (`apps/corporate-web/wayfare/google/`) → the app, which gives
+Google's signed token to Supabase, the same as the sheet does (`src/lib/googleWebRules.ts`). Same web
+client ID, so the same accounts.
+
+**One setting in Google Cloud, before the app that uses it goes out:** project Wayfare → Google Auth
+Platform → Clients → the **Web application** client → **Authorized redirect URIs** → Add
+`https://ariyoo.app/wayfare/google/` (exactly, with the last `/`). Keep the Supabase address that is
+already there: older copies of the app and the fallback use it. Google can take from 5 minutes to a
+few hours to follow. Without the setting, Google's page says "Access blocked … redirect_uri_mismatch".
+
+The app falls back to Supabase's address when `ariyoo.app/wayfare/google/` doesn't answer, when Google
+or Supabase refuses the new way, and after two browser trips in a row that never came back. The
+reason is in the crash reports under `google-website`.
+
+Not chosen: Supabase's custom domain (a paid add-on on a paid plan).
