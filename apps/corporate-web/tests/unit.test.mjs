@@ -51,6 +51,17 @@ test('one contact address everywhere, and no old or placeholder ones', () => {
   }
 });
 
+// Cloudflare sits in front of ariyoo.app and rewrites every email address it finds into a link that needs its
+// own script to work. These markers tell it to leave the page alone, so the address works without scripts.
+test('pages that show the address keep Cloudflare from hiding it', () => {
+  for (const p of htmlPages()) {
+    const h = read(p);
+    if (MOVED.includes(p) || /^(anyrate|adukku|twotickets)\//.test(p) || !h.includes(EMAIL)) continue;
+    assert.match(h, /<body[^>]*>\s*<!--email_off-->/, `${p}: starts with email_off`);
+    assert.match(h, /<!--\/email_off-->\s*<\/body>/, `${p}: ends with /email_off`);
+  }
+});
+
 // The one script on the site's own pages: the not-found page hands TwoTickets screen addresses
 // (/twotickets/chat/<id>) to the app (open-link.js, from the TwoTickets web build).
 const NOT_FOUND_SCRIPT = '<script src="/twotickets/open-link.js" data-not-found></script>';

@@ -28,6 +28,10 @@ from `main`), with the domain on Cloudflare.
 only forward old links to the new pages. The old Wayfare policy pages on `ariyoo-docs.onrender.com`
 forward here too.
 
+Cloudflare can replace email addresses with links that only work through its own script. Each page that
+shows one is wrapped in `<!--email_off-->` … `<!--/email_off-->` right inside `<body>`, which switches that
+off for the page. Keep the two markers in new pages (a test checks them).
+
 The header and footer are repeated in each page. If you change a menu link or the email address
 (support@ariyoo.app), change it in every page (search and replace works well). When a policy
 changes, update its effective date and tell users in the app.
