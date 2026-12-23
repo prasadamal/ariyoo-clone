@@ -25,12 +25,12 @@ import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { isHiddenSocialRoute } from '../src/lib/features';
-import { needsAccount } from '../src/lib/accountRoutes';
 import { appShortcuts } from '../src/lib/quickActions';
 import { countNotBackedUp, tidyMediaFilesSoon } from '../src/lib/localDb';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
+import { needsAccount } from '../src/lib/accountRoutes';
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
