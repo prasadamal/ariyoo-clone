@@ -12,6 +12,16 @@ on:
       - apps/wayfare-mobile/e2e/**
       - .github/workflows/wayfare-device-checks.yml
   workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android version: 34 is Android 14, 36 is Android 16'
+        type: choice
+        options: ['34', '35', '36']
+        default: '34'
+      apk_run:
+        description: 'Take the APK from this run of the APK workflow (the number in its address); empty: the newest one'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -53,6 +63,7 @@ jobs:
       # The newest APK, even when its own run failed a check: that run is marked failed, and asking
       # for "success" would silently test an older APK instead.
       - name: Get the newest APK
+        if: ${{ !inputs.apk_run }}
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: wayfare-apk-github.yml
@@ -61,6 +72,14 @@ jobs:
           search_artifacts: true
           name: wayfare-apk
           path: apk
+      - name: Get the APK of one run
+        if: ${{ inputs.apk_run }}
+        uses: actions/download-artifact@v4
+        with:
+          name: wayfare-apk
+          path: apk
+          run-id: ${{ inputs.apk_run }}
+          github-token: ${{ github.token }}
       - name: Which APK this is
         run: ls apk/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit the APK (permissions, 16 KB pages, signing, exported parts)
@@ -75,13 +94,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Install Maestro (scripted UI flows)
         run: curl -fsSL "https://get.maestro.mobile.dev" | bash
-      - name: Run on an Android phone emulator (Pixel 6, Android 14)
+      - name: Run on an Android phone emulator (Pixel 6)
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Approves this run's throwaway test accounts with the sign-up service (see device-checks.sh).
           CI_SIGNUP_SECRET: ${{ secrets.WAYFARE_CI_SIGNUP_SECRET }}
         with:
-          api-level: 34
+          api-level: ${{ inputs.api_level || 34 }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
