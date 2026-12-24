@@ -15,7 +15,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     highest point as the number above it, and a route recorded for months still opens. All of this fits the builds on
     phones, so no store build is needed.
   - Website: the new web version of TwoTickets, which its Android app needs so that Google sign-in works the first time
-    in every phone's browser, and more exact words in Wayfare's privacy policy about a live link that has ended.
+    in every phone's browser; more exact words in Wayfare's privacy policy about a live link that has ended; and a line in
+    TwoTickets' privacy policy on what is looked at when someone is reported.
 - **To put it live, in this order:**
   1. Merge it to `main`, right after the branch with the same name in `prasadamal/letterboxd-dating-app`. Close pull
      request #108 without merging: its TwoTickets web version is older and would take a fix back.
@@ -44,8 +45,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. Past the
   limits, after a warning, Supabase can
   [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
-  TwoTickets included. Pro has 100 GB and 250 GB, daily backups, leaked-password protection, and
-  never pauses a project.
+  TwoTickets included. Pro has 100 GB and 250 GB, leaked-password protection, never pauses a project, and makes
+  [daily backups](https://supabase.com/docs/guides/platform/backups) of the database; the free plan makes none.
 - **Weather (Open-Meteo), before Wayfare earns money:** its free service is for
   [apps without subscriptions or ads](https://open-meteo.com/en/terms), up to 10,000 requests a day.
   Before adding either, or with thousands of travellers a day, take its
