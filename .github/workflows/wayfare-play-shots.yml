@@ -1,0 +1,47 @@
+name: Wayfare Play pictures
+
+# Photographs the already-built Wayfare APK on an emulator with a sample journal, for the store
+# listing. Runs only on its own branch and commits the raw pictures there. Builds nothing.
+on:
+  push:
+    branches: [wayfare-play-screenshots]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wayfare-apk
+          path: apk
+          run-id: 51494543522
+          github-token: ${{ github.token }}
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash apps/wayfare-mobile/store/play-shots/shoot.sh "$(ls apk/*.apk)"
+      - name: Keep the pictures on this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/wayfare-mobile/store/play-shots/raw
+          git commit -m "Raw pictures of the app (run ${{ github.run_number }})" || exit 0
+          git pull --rebase origin wayfare-play-screenshots
+          git push origin HEAD:wayfare-play-screenshots
