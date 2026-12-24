@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Runs on an Android emulator in CI: install the real APK, scripted flows (Maestro), keyboard
 # geometry, cold start, Google's monkey stress test, crash/ANR scan, memory. Writes summary.md.
+# CHECKS=live-end runs only the checks of a live link that runs out by itself (plus sign-up and delete).
 set -u
+CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
 mkdir -p "$OUT/screens"
 E2E="$(cd "$(dirname "$0")" && pwd)"
@@ -146,6 +148,7 @@ approve_test_accounts() {
 approve_test_accounts
 flow sign-up 00-signup.yaml
 flow plan 01-plan.yaml
+if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'
 flow expense 02-expense.yaml
 keyboard expense-sheet '^Add ₹'
@@ -172,6 +175,7 @@ flow b-starts-fresh 13-account-b-starts-fresh.yaml
 flow delete-account-b 99-delete-account.yaml
 if grep -q "Flow delete-account-b: FAIL" "$SUM"; then say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."; fi
 flow a-restored-from-backup 12-sign-in-a.yaml
+fi  # CHECKS
 
 # ---- Release checks 5 and 6: route recording and live location, independently. ----
 adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION > /dev/null 2>&1
@@ -200,6 +204,7 @@ expect() {  # label, actual, wanted (regex)
     case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
   fi
 }
+if [ "$CHECKS" = all ]; then
 # Off means Google's "turn on location accuracy" pop-up comes first (sub/live-on.yaml answers it).
 say "    network location: $(adb shell dumpsys location 2>/dev/null | tr -d '\r' | awk '/network provider/ {p=1} p && /enabled=|\[u0\]|enabled:/ {print; exit}' | cut -c1-120), allowed: $(adb shell cmd location providers 2>/dev/null | tr -d '\r' | head -3 | paste -sd' ' -)"
 flow route-and-live-on 14-route-and-live-on.yaml
@@ -238,6 +243,7 @@ flow journey-wrapped 30-journey-wrapped.yaml
 if grep -q "Flow journey-wrapped: FAIL" "$SUM"; then head -3 "$OUT/geo-fix.txt" 2>/dev/null | cut -c1-160 | sed 's/^/    gps: /' | tee -a "$SUM" > /dev/null; fi
 sleep 3
 expect "Location service stopped after the Precise route" "$(locsvc stopped)" stopped
+fi  # CHECKS
 
 # ---- A live link that runs out by itself: nobody taps Stop sharing, and the phone must still stop
 # using location. The shortest link lasts an hour, so the phone's clock is put 5 hours ahead (the
@@ -282,6 +288,13 @@ flow route-off-again 39-route-off-again.yaml
 expect "Location service stopped after that route" "$(locsvc stopped)" stopped
 adb shell am force-stop $PKG
 adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+if [ "$CHECKS" = live-end ]; then
+  flow delete-account 99-delete-account.yaml
+  if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
+  kill "$GPS_PID" 2>/dev/null || true
+  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
+  [ "$fails" = 0 ]; exit
+fi
 
 # ---- Play Console video (Foreground service: location). Records the screen while a journey's
 # route is started, the phone goes to the home screen with the notification showing, the screen

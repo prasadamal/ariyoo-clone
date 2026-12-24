@@ -22,6 +22,11 @@ on:
         description: 'Take the APK from this run of the APK workflow (the number in its address); empty: the newest one'
         type: string
         default: ''
+      checks:
+        description: 'all, or live-end for only the checks of a live link that runs out by itself (about 15 minutes)'
+        type: choice
+        options: ['all', 'live-end']
+        default: all
 
 permissions:
   contents: read
@@ -107,6 +112,7 @@ jobs:
         env:
           # Approves this run's throwaway test accounts with the sign-up service (see device-checks.sh).
           CI_SIGNUP_SECRET: ${{ secrets.WAYFARE_CI_SIGNUP_SECRET }}
+          CHECKS: ${{ inputs.checks || 'all' }}
         with:
           api-level: ${{ inputs.api_level || 34 }}
           target: google_apis
