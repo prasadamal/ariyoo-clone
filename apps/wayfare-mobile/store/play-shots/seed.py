@@ -128,18 +128,26 @@ def drive(day, start, legs, kmh=26):
 
 drive('2026-09-13', '13:40', [(R0, [(0, 3500), (.3, 3240), (.75, 3480), (1, 3130)])], 34)
 drive('2026-09-13', '16:00', [(R0[::-1], [(0, 3130), (.25, 3480), (.7, 3240), (1, 3500)])], 34)
-drive('2026-09-14', '09:00', [(R1, [(0, 3500), (.18, 4300), (.32, 5359), (.42, 4900), (.55, 4000), (.75, 3200), (1, 3144)])], 18)
+drive('2026-09-14', '09:00', [(R1, [(0, 3500), (.18, 4300), (.305, 5359), (.335, 5359), (.42, 4900), (.55, 4000), (.75, 3200), (1, 3144)])], 18)
 drive('2026-09-15', '15:50', [(R2, [(0, 3144), (1, 3100)])], 24)
 drive('2026-09-17', '08:00', [(R3, [(0, 3100), (.35, 3200), (.7, 3700), (1, 3900)]), (R4, [(0, 3900), (.25, 3980), (.55, 4260), (1, 4240)])], 27)
-drive('2026-09-19', '09:00', [(R4[::-1], [(0, 4240), (.45, 4260), (.75, 3980), (1, 3900)]), (R5, [(0, 3900), (.28, 5360), (.62, 3900), (.7, 3300), (1, 3500)])], 27)
+drive('2026-09-19', '09:00', [(R4[::-1], [(0, 4240), (.45, 4260), (.75, 3980), (1, 3900)]), (R5, [(0, 3900), (.265, 5360), (.295, 5360), (.62, 3900), (.7, 3300), (1, 3500)])], 27)
 
 # ---- Journeys with their own covers ------------------------------------------
 K = trip('kerala', 'Christmas in Kerala', 'city', 'Alappuzha, Kerala', '2026-12-22', '2026-12-29', 'active', 'houseboat', 9.4981, 76.3388, 'Meera', 35000)
 moment(K, '2026-12-22', '16:10', 'Colour on colour, and tea all the way down the hill.', '😊 Great', 'Munnar', 'Clear, 22°C', (10.0889, 77.0595, 1532), ['munnar_houses'], 'Kerala')
 moment(K, '2026-12-23', '07:15', 'Mist first, then tea.', '😌 Calm', 'Munnar', 'Fog, 14°C', (10.0889, 77.0595, 1532), ['munnar_mist'], 'Kerala')
 moment(K, '2026-12-24', '15:30', 'Christmas Eve on the backwaters. Lunch was whatever the boat caught.', '🥹 Grateful', 'Alappuzha', 'Clear, 30°C', (9.4981, 76.3388, 2), ['houseboat'], 'Kerala')
+moment(K, '2026-12-22', '20:30', 'Cardamom tea on the porch. Eleven degrees and nobody wants to go in.', '😌 Calm', 'Munnar', 'Clear, 11°C', None, [], 'Kerala')
+moment(K, '2026-12-24', '20:45', 'Carols from a church across the water.', '🥹 Grateful', 'Alappuzha', 'Clear, 25°C', None, [], 'Kerala')
+spend(K, '2026-12-22', 'transport', 4850, 'Cab to Munnar')
 spend(K, '2026-12-22', 'stay', 6400, 'Tea estate stay, 2 nights')
+spend(K, '2026-12-22', 'food', 720, 'Lunch on the way up')
+spend(K, '2026-12-23', 'activity', 600, 'Tea museum and tasting')
+spend(K, '2026-12-23', 'food', 980, 'Appam and stew')
+spend(K, '2026-12-24', 'transport', 2100, 'Cab to Alappuzha')
 spend(K, '2026-12-24', 'stay', 8500, 'Houseboat for a night')
+spend(K, '2026-12-24', 'food', 1150, 'Karimeen, twice')
 
 H = trip('hagiang', 'Ha Giang Loop', 'road', 'Ha Giang, Vietnam', '2027-03-06', '2027-03-10', 'active', 'hagiang_road', 22.8026, 104.9784, 'Kabir', 70000)
 plan = [
@@ -154,6 +162,8 @@ for d, items in enumerate(plan):
     for i, (at, title, place, note) in enumerate(items):
         add('itinerary_items', id=uid(f'plan{d}{i}'), trip_id=H, day_index=d, title=title, notes=note, start_time=at, place_name=place, done=0, sort_order=i,
             sync_status='pending', updated_at=stamp())
+spend(H, '2026-12-20', 'transport', 18400, 'Flights to Hanoi')
+spend(H, '2026-12-21', 'permit', 2150, 'E-visa')
 for i, (label, packed) in enumerate([('Passport and e-visa', 1), ('Licence and permit', 1), ('Rain jacket', 1), ('Riding gloves', 0), ('Power bank', 0), ('Cash in dong', 0)]):
     add('packing_items', id=uid(f'pack{i}'), trip_id=H, label=label, packed=packed, sort_order=i, sync_status='pending', updated_at=stamp())
 
@@ -166,18 +176,20 @@ for key, title, kind, dest, a, b, lat, lng, region, body, mood in [
 ]:
     t = trip(key, title, kind, dest, a, b, 'completed', key, lat, lng)
     moment(t, a, '17:20', body, mood, dest.split(',')[0], 'Clear, 26°C', (lat, lng, 60), [key], region)
+    if key == 'varkala_gold':
+        moment(t, '2026-11-07', '09:10', 'High tide, right up to the rocks.', '🔥 Epic', 'Varkala', 'Cloudy, 28°C', None, ['varkala_waves'], region)
+    for n, line in enumerate(['Good food, long walk, early night.', 'Got lost. Best part of the day.', 'One more cup of chai before the road.'][:3]):
+        moment(t, b if n == 2 else a, ['20:10', '21:05', '08:40'][n], line, ['😊 Great', '😅 Tough', '😌 Calm'][n], None, None, None, [], region)
 
 # ---- The diary ----------------------------------------------------------------
 E = trip('everyday', 'Everyday journal', 'everyday', None, None, None, 'active', None, None, None)
 today = NOW.strftime('%Y-%m-%d')
 pid = uid('media/diary')
 e = uid('diary/today')
-body = ('# A slow morning\n'
-        'Filter coffee in the brass tumbler, too hot to hold for the first five minutes.\n'
+body = ('Slow morning. Filter coffee in the brass tumbler, too hot to hold for the first five minutes.\n'
         f'[[photo:{pid}]]\n'
         'Finished the last chapter with the window open. Called home, talked about nothing much, laughed a lot.\n'
-        '\n'
-        '**Small win:** the Ha Giang plan is done. All five days of it.\n')
+        'The Ha Giang plan is done too, all five days of it.\n')
 add('entries', id=e, trip_id=E, recorded_at=NOW.replace(hour=0, minute=20).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z'), body=body, mood='😌 Calm', sync_status='pending', updated_at=stamp())
 add('entry_media', id=pid, trip_id=E, entry_id=e, local_uri=f'{HOME}/journal/coffee.jpg', mime_type='image/jpeg', sync_status='pending', updated_at=stamp())
 for back, txt, mood in [(1, 'Packed in twenty minutes. A record.', '😊 Great'), (2, 'Long day, good dinner.', '😴 Tired'), (3, 'Rain on the roof all evening.', '😌 Calm'), (5, 'Ran five kilometres without stopping.', '🔥 Epic')]:

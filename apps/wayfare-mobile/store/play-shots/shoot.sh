@@ -57,22 +57,34 @@ fresh() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/.
 id() { python3 -c "import uuid;print(uuid.uuid5(uuid.NAMESPACE_URL,'wayfare-sample/$1'))"; }
 L=$(id ladakh); H=$(id hagiang)
 
-for m in light dark; do
-  seed $m
-  fresh 20; snap $m-home
-  up 900; snap $m-home2
-  tap 'All trips.*'; snap $m-alltrips; up 700; snap $m-alltrips2
-  fresh; go "wayfare://trips/completed"; snap $m-completed; up 700; snap $m-completed2
-  fresh; go "wayfare://trip/$L?tab=journal" 9; snap $m-trip0
-  up 500; snap $m-trip1; for i in 2 3 4 5 6 7 8 9; do up 900; snap $m-trip$i; done
-  fresh; go "wayfare://trip/$L?tab=journal" 9; tap '[0-9]+ photos' 5; snap $m-photos0; up 500; snap $m-photos1; up 600; snap $m-photos2
-  fresh; go "wayfare://trip/$L?tab=route" 25; snap $m-route0; up 450; sleep 5; snap $m-route1; up 400; snap $m-route2
-  fresh; go "wayfare://trip/$L?tab=budget" 9; snap $m-budget0; up 500; snap $m-budget1; tap 'Show spending by category'; snap $m-budget2; up 600; snap $m-budget3
-  fresh; go "wayfare://trip/$H?tab=plan" 9; snap $m-plan0; up 500; snap $m-plan1; up 700; snap $m-plan2
-  fresh; go "wayfare://journal" 9; snap $m-diary0; up 500; snap $m-diary1
-  fresh; go "wayfare://trip/wrapped/$L" 8; snap $m-wrap0; for i in 1 2 3 4 5; do up 900; snap $m-wrap$i; done
-  fresh; go "wayfare://wrapped" 8; snap $m-year0; up 900; snap $m-year1; up 900; snap $m-year2
-  fresh; go "wayfare://passport" 8; snap $m-passport0; up 700; snap $m-passport1
-done
+pack() {  # the app has added its own packing suggestions by now: tick some, like someone about to leave
+  adb shell am force-stop $PKG; sleep 1
+  for x in "" -wal -shm; do rm -f "$W/p.db$x"; adb pull $F/files/SQLite/wayfare.db$x "$W/p.db$x" >/dev/null 2>&1; done
+  python3 - "$W/p.db" "$(id kerala)" "$H" <<'P'
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+c.execute('UPDATE packing_items SET packed=1 WHERE trip_id=?',(sys.argv[2],))
+c.execute('UPDATE packing_items SET packed=1 WHERE id IN (SELECT id FROM packing_items WHERE trip_id=? ORDER BY sort_order LIMIT 9)',(sys.argv[3],))
+c.commit(); print(c.execute('SELECT trip_id,sum(packed),count(*) FROM packing_items GROUP BY 1').fetchall())
+c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.close()
+P
+  adb shell "rm -f $F/files/SQLite/wayfare.db-*"; adb push "$W/p.db" $F/files/SQLite/wayfare.db >/dev/null
+  U=$(adb shell stat -c %u $F | tr -d '\r'); adb shell "chown $U:$U $F/files/SQLite/wayfare.db; restorecon -R $F/files/SQLite"
+}
+K=$(id kerala)
+seed light
+fresh 20; pack
+fresh 12; snap light-home; up 900; snap light-home2; up 250; snap light-home3; up 250; snap light-home4
+fresh 8; go "wayfare://trip/$L?tab=journal" 9; tap '[0-9]+ photos' 5; snap light-photos0
+fresh 8; go "wayfare://trip/$L?tab=route" 22; snap light-route0
+fresh 8; go "wayfare://trip/$K?tab=budget" 8; snap light-budget0
+fresh 8; go "wayfare://trip/$H?tab=plan" 8; snap light-plan0; up 260; snap light-plan1
+fresh 8; go "wayfare://journal" 8; snap light-diary0
+fresh 8; go "wayfare://trip/$L?tab=journal" 9
+for i in $(seq 1 7); do up 1000; done
+for i in $(seq 10 27); do up 330; snap light-trip$i; done
+seed dark
+fresh 15; go "wayfare://trip/wrapped/$L" 8; snap dark-wrap0; up 330; snap dark-wrap1; up 330; snap dark-wrap2
+fresh 8; go "wayfare://wrapped" 8; snap dark-year0
 adb logcat -d | grep -E "ReactNativeJS|FATAL" | tail -60 >> "$OUT/log.txt"
 exit 0
