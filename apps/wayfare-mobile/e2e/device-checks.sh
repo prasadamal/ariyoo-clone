@@ -269,10 +269,31 @@ adb shell am force-stop $PKG; phone_clock 0
 flow live-only-on-2 37-live-only-on.yaml
 expect "Location service running for the second live link" "$(locsvc running)" running
 adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000
-for i in $(seq 1 9); do [ "$(locsvc stopped)" = stopped ] && break; done
+# With only a live link on, Wayfare asks for the battery-saving accuracy: positions from Wi-Fi and
+# mobile networks, never the GPS. The emulator has GPS alone, so no reading reaches Wayfare there and
+# nothing wakes it. Give the phone network positions, as a real one has, and say how many readings came.
+readings() { adb logcat -d 2>/dev/null | grep -c "Handling job with task name 'wayfare-trip-tracking'" || true; }
+adb logcat -G 8M > /dev/null 2>&1
+R0=$(readings); sleep 70; R1=$(readings)
+say "    readings that reached Wayfare off screen in 70 s, GPS only: $((R1 - R0)); service: $(svcnow)"
+if [ "$(svcnow)" = running ]; then
+  adb shell appops set 0 android:mock_location allow > /dev/null 2>&1
+  adb shell appops set 2000 android:mock_location allow > /dev/null 2>&1
+  { adb shell cmd location providers add-test-provider network; adb shell cmd location providers set-test-provider-enabled network true; } > "$OUT/network-positions.txt" 2>&1
+  ( k=0; while :; do adb shell cmd location providers set-test-provider-location network --location "12.97$((16 + k % 80)),77.5946" --accuracy 40 >> "$OUT/network-positions.txt" 2>&1; k=$((k + 1)); sleep 5; done ) &
+  NET_PID=$!
+  for i in $(seq 1 9); do [ "$(locsvc stopped)" = stopped ] && break; done
+  say "    readings once the phone had network positions: $(( $(readings) - R1 )) $(sort "$OUT/network-positions.txt" | uniq -c | head -2 | tr -d '\r' | paste -sd' ' - | cut -c1-200)"
+fi
 expect "Live link ran out with the app off the screen: location goes off by itself" "$(svcnow)" stopped
+adb shell dumpsys jobscheduler $PKG 2>/dev/null | tr -d '\r' > "$OUT/jobs-live-end.txt"
+adb logcat -d 2>/dev/null | grep -E "TaskService|LocationTask" | grep -vE "[0-9]{2}\.[0-9]{4,}" | tail -12 | cut -c1-220 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5
 expect "... and stays off when the app comes back" "$(locsvc stopped)" stopped
+if [ -n "${NET_PID:-}" ]; then
+  kill "$NET_PID" 2>/dev/null || true
+  adb shell cmd location providers remove-test-provider network > /dev/null 2>&1
+fi
 adb shell am force-stop $PKG; phone_clock 0
 # 3. It runs out while a route is recording: the route goes on, and the notification follows.
 flow precise-route-2 30a-precise-route.yaml
