@@ -29,6 +29,19 @@ test('a title line with the text on the next lines keeps it', () => {
   assert.deepEqual(parseNotes('Address:\nCasa Azul\nGoa'), [{ title: 'Address', text: 'Casa Azul\nGoa' }]);
 });
 
+test('a time in a note without a title is not cut in two', () => {
+  for (const words of ['Check-in 2:00 pm, ring the bell', 'Last bus back from the fort leaves at 5:40 pm', '14:30 ferry to the island']) {
+    assert.deepEqual(parseNotes(words), [{ title: null, text: words }]);
+    // Changed and saved, it is still what was typed (it became "2: 00 pm").
+    const [note] = parseStored(words);
+    assert.equal(serializeNotes([{ title: note.title, text: note.text }]), words);
+  }
+  // A title before a time stays a title.
+  assert.deepEqual(parseNotes('Check-in: 2:00 pm'), [{ title: 'Check-in', text: '2:00 pm' }]);
+  assert.deepEqual(parseNotes('Day 2: 09:30 bus'), [{ title: 'Day 2', text: '09:30 bus' }]);
+  assert.deepEqual(parseNotes('Wifi:goa123'), [{ title: 'Wifi', text: 'goa123' }]);
+});
+
 test("an empty line inside a note can't split it, and a colon in the title can't change it", () => {
   const raw = serializeNotes([{ title: 'Check: in', text: 'After 2 pm\n\nRef AZ4471' }]);
   assert.deepEqual(parseNotes(raw), [{ title: 'Check  in', text: 'After 2 pm\nRef AZ4471' }]);

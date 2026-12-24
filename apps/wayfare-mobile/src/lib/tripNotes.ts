@@ -22,6 +22,9 @@ export const NOTE_KINDS = ['Wi-Fi password', 'Address', 'Check-in', 'Phone', 'Ot
 
 const TITLE_LINE = /^([^:\n/]{1,40}):[ \t]*(.*)$/;
 
+/** Whether the colon there belongs to a time ("Check-in 2:00 pm"): it stands right between two digits. */
+const inTime = (line: string, colon: number) => /^\d:\d$/.test(line.slice(Math.max(0, colon - 1), colon + 2));
+
 export function parseNotes(raw: string | null | undefined): TripNote[] {
   const text = (raw ?? '').replace(/\r\n?/g, '\n').trim();
   if (!text) return [];
@@ -32,8 +35,9 @@ export function parseNotes(raw: string | null | undefined): TripNote[] {
     .map(block => {
       const [first, ...rest] = block.split('\n');
       const m = TITLE_LINE.exec(first);
-      // "https://…" is a link, not a title; "Title:" with nothing after keeps the next lines as its text.
-      if (m && !m[2].startsWith('//')) {
+      // "https://…" is a link and "Check-in 2:00 pm" has a time in it: neither has a title. "Title:" with
+      // nothing after keeps the next lines as its text.
+      if (m && !m[2].startsWith('//') && !inTime(first, m[1].length)) {
         const body = [m[2], ...rest].join('\n').trim();
         if (body) return { title: m[1].trim(), text: body, raw: block };
       }

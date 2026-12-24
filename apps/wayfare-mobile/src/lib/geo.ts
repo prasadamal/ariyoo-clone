@@ -84,6 +84,20 @@ export function smoothAltitudes(alts: number[]): number[] {
   });
 }
 
+/**
+ * The smallest and the largest number. Not Math.min(...list): a route recorded for months has more
+ * points than one call can take.
+ */
+export function rangeOf(numbers: readonly number[]): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const n of numbers) {
+    if (n < lo) lo = n;
+    if (n > hi) hi = n;
+  }
+  return [lo, hi];
+}
+
 const saneAltitude = (a: unknown): a is number => typeof a === 'number' && a > -500 && a < 9000;
 
 /** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted. */
@@ -107,7 +121,8 @@ export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationS
       anchor = a;
     }
   }
-  return { gainM: Math.round(gain), lossM: Math.round(loss), minM: Math.min(...alts), maxM: Math.max(...alts) };
+  const [minM, maxM] = rangeOf(alts);
+  return { gainM: Math.round(gain), lossM: Math.round(loss), minM, maxM };
 }
 
 /** Cumulative-distance vs altitude series for an elevation chart. */
@@ -121,7 +136,11 @@ export function elevationProfile(points: TrackPoint[], maxSamples = 120) {
     if (i > 0) meters += haversineM(clean[i - 1], clean[i]);
     series.push({ km: meters / 1000, alt: alts[i] });
   }
-  return downsample(series, maxSamples);
+  if (!series.length) return series;
+  // The highest and the lowest point always stay, so "High" under the drawing is the "High point" above it.
+  const keep = new Set(downsample(series, maxSamples));
+  for (const alt of rangeOf(alts)) keep.add(series[alts.indexOf(alt)]);
+  return series.filter(p => keep.has(p));
 }
 
 export function downsample<T>(items: T[], max: number): T[] {

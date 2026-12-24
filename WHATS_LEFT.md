@@ -10,8 +10,10 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   stops the phone's location when its time is up. Build only from `main`.
 - **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:**
   - Wayfare: "Stop sharing" stops at once on a phone without signal too (it could take half a minute), and someone who
-    is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". This fits the builds on phones,
-    so no store build is needed.
+    is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
+    ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
+    highest point as the number above it, and a route recorded for months still opens. All of this fits the builds on
+    phones, so no store build is needed.
   - Website: the new web version of TwoTickets, which its Android app needs so that Google sign-in works the first time
     in every phone's browser, and more exact words in Wayfare's privacy policy about a live link that has ended.
 - **To put it live, in this order:**
