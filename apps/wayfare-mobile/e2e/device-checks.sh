@@ -239,6 +239,50 @@ if grep -q "Flow journey-wrapped: FAIL" "$SUM"; then head -3 "$OUT/geo-fix.txt" 
 sleep 3
 expect "Location service stopped after the Precise route" "$(locsvc stopped)" stopped
 
+# ---- A live link that runs out by itself: nobody taps Stop sharing, and the phone must still stop
+# using location. The shortest link lasts an hour, so the phone's clock is put 5 hours ahead (the
+# link is for 4), and back afterwards. Only the phone's clock moves; the server's doesn't.
+phone_clock() {  # seconds ahead of the real time
+  adb shell date -u "@$(( $(date +%s) + $1 ))" > /dev/null 2>&1; sleep 2
+  local off=$(( $(adb shell date +%s | tr -d '\r') - $(date +%s) - $1 ))
+  if [ "${off#-}" -gt 60 ]; then say "    WARNING: the phone's clock couldn't be set ($off s off), so the checks below mean nothing"; fi
+}
+locnote() {  # what the location notification says now
+  adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep -oE "Recording your route · sharing live location|Recording your trip route|Sharing your live location" | head -1
+}
+adb root > /dev/null 2>&1; sleep 3; adb wait-for-device; adb shell settings put global auto_time 0
+# 1. It runs out while the app is closed; opening the app must not switch location on again.
+flow live-only-on 37-live-only-on.yaml
+expect "Location service running for a live link alone" "$(locsvc running)" running
+adb shell am force-stop $PKG; phone_clock 18000
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 30
+expect "Live link ran out with the app closed: location is off after opening it" "$(locsvc stopped)" stopped
+flow live-ran-out 38-live-ran-out.yaml
+adb shell am force-stop $PKG; phone_clock 0
+# 2. It runs out while the app is off the screen.
+flow live-only-on-2 37-live-only-on.yaml
+expect "Location service running for the second live link" "$(locsvc running)" running
+adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000
+for i in $(seq 1 9); do [ "$(locsvc stopped)" = stopped ] && break; done
+expect "Live link ran out with the app off the screen: location goes off by itself" "$(svcnow)" stopped
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5
+expect "... and stays off when the app comes back" "$(locsvc stopped)" stopped
+adb shell am force-stop $PKG; phone_clock 0
+# 3. It runs out while a route is recording: the route goes on, and the notification follows.
+flow precise-route-2 30a-precise-route.yaml
+flow live-with-route 37-live-only-on.yaml
+expect "The notification names the route and the live link" "$(locnote)" "Recording your route · sharing live location"
+adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000; sleep 60
+expect "Live link ran out during a route: the route goes on" "$(svcnow)" running
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5
+expect "... still going when the app comes back" "$(locsvc running)" running
+expect "... and the notification no longer names the live link" "$(locnote)" "Recording your trip route"
+phone_clock 0
+flow route-off-again 39-route-off-again.yaml
+expect "Location service stopped after that route" "$(locsvc stopped)" stopped
+adb shell am force-stop $PKG
+adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+
 # ---- Play Console video (Foreground service: location). Records the screen while a journey's
 # route is started, the phone goes to the home screen with the notification showing, the screen
 # turns off and on, and the route is stopped in the app. Saved as fgs-location-video.mp4. ----

@@ -34,9 +34,45 @@ export async function stopAllLocation(io: StopAllIO) {
   await io.refresh();
 }
 
+type SettleIO = {
+  intent: () => Promise<LocationIntent>;
+  running: () => Promise<boolean>;
+  /** The running service was started for a live link (its notification says so). */
+  startedForLive: () => boolean;
+  /** Android only lets an app that is on screen change its location notification. */
+  onScreen: () => boolean;
+  stop: () => Promise<void>;
+  /** Gives the running service its route-only settings, without stopping it first. */
+  relabel: () => Promise<void>;
+};
+
+/**
+ * A live link ends by itself when its time is up, and nobody taps "Stop sharing" then. Makes the
+ * phone's location service follow: stopped when nothing wants it any more; kept when a route is
+ * still recording, with a notification that no longer says it shares the live location.
+ *
+ * The recording service is never stopped and started again here: this runs in the background too,
+ * where Android refuses the start, and the route would be lost.
+ */
+export async function settleLocation(io: SettleIO): Promise<'stopped' | 'relabelled' | 'kept'> {
+  if (!(await io.running())) return 'kept';
+  const intent = await io.intent();
+  if (!wantsLocationUpdates(intent)) {
+    await io.stop();
+    return 'stopped';
+  }
+  if (!intent.live && io.startedForLive() && io.onScreen()) {
+    await io.relabel();
+    return 'relabelled';
+  }
+  return 'kept';
+}
+
 type ResumeIO = {
   intent: () => Promise<LocationIntent>;
-  /** Restarts the OS service for what is wanted. */
+  /** The phone still has Wayfare's location updates switched on. */
+  running: () => Promise<boolean>;
+  /** Makes the OS service match what is wanted: starts it again, or stops it. */
   refresh: () => Promise<void>;
   clearTrip: () => Promise<void>;
 };
@@ -47,11 +83,15 @@ type ResumeIO = {
  * the service, but the journey kept saying "Recording". If the service can't start (for example
  * location permission was taken away), the route stops saying it records; the live link stays
  * listed so the traveller can end it from Safety.
- * Returns what happened, for the caller to tell the traveller.
+ * If nothing wants location but the phone still has it on (a live link ran out while the app was
+ * closed), it is switched off. Returns what happened, for the caller to tell the traveller.
  */
 export async function resumeLocationOnLaunch(io: ResumeIO): Promise<'idle' | 'resumed' | 'route-stopped'> {
   const intent = await io.intent();
-  if (!wantsLocationUpdates(intent)) return 'idle';
+  if (!wantsLocationUpdates(intent)) {
+    if (await io.running()) await io.refresh();
+    return 'idle';
+  }
   try {
     await io.refresh();
     return 'resumed';

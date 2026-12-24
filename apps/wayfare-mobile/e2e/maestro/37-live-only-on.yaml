@@ -1,0 +1,6 @@
+appId: app.ariyoo.wayfare
+name: Live location on, with no route recording
+---
+- launchApp:
+    stopApp: false
+- runFlow: sub/live-on.yaml

@@ -1,7 +1,7 @@
 import * as Localization from 'expo-localization';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
@@ -90,6 +90,14 @@ export default function SafetyScreen() {
       load();
     }, [load])
   );
+
+  // The link runs out while this screen is open: say so, instead of still offering "Stop sharing".
+  const liveUntil = live?.expiresAt;
+  useEffect(() => {
+    if (!liveUntil) return;
+    const timer = setTimeout(load, Math.max(0, new Date(liveUntil).getTime() - Date.now()) + 1000);
+    return () => clearTimeout(timer);
+  }, [liveUntil, load]);
 
   const numbers = useMemo(() => emergencyNumbersFor(countryCode), [countryCode]);
 
