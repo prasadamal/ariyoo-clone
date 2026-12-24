@@ -95,5 +95,8 @@ Eight ready-made 1080 × 1920 shots are in `store/screenshots/`, in this order: 
 Budget · Notes · Diary · Safety · Year in travel. They were made on 24 December 2026 from the app's own screens with
 made-up journeys. The ones from 2 December showed the old Pack tab: replace them in Play Console.
 
+A better set, with a caption on each picture and a feature graphic to match, is on the branch `wayfare-play-screenshots`,
+in `apps/wayfare-mobile/store/play-shots/final/`. Take one set or the other, not a mix.
+
 A picture of the Route tab with its map has to come from a phone (the map only draws there). It can take the place of one
 of these; use a made-up journey and don't show other people's real names or numbers.
