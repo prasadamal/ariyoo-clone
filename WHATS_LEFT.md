@@ -22,10 +22,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
      request #108 without merging: its TwoTickets web version is older and would take a fix back.
   2. Send the app fix to phones, from `apps/wayfare-mobile`:
      `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
-- **Google Cloud, one setting for the new sign-in** (project Wayfare, Google Auth Platform, Clients, the **Web
-  application** client): under Authorized redirect URIs there must be `https://ariyoo.app/wayfare/google/`, with the last
-  `/`, next to the address that is already there. Most phones use Google's own account sheet and never need it; the others
-  go through the browser, where Google refuses without it (`apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6).
+- **Google Cloud for the new sign-in: done.** Checked from outside on 24 December: Google opens its sign-in page for
+  `https://ariyoo.app/wayfare/google/`, and refuses an address nobody registered (`redirect_uri_mismatch`). How to
+  check it again: `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6.
 - **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
   consent screen in production (15 Dec); 12 testers opted in on 18 December.
 - **To go public on Google Play:** at least
