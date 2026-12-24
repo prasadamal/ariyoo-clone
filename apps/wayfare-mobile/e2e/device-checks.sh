@@ -276,7 +276,7 @@ expect "... and stays off when the app comes back" "$(locsvc stopped)" stopped
 adb shell am force-stop $PKG; phone_clock 0
 # 3. It runs out while a route is recording: the route goes on, and the notification follows.
 flow precise-route-2 30a-precise-route.yaml
-flow live-with-route 37-live-only-on.yaml
+flow live-with-route 37a-live-on-with-route.yaml
 expect "The notification names the route and the live link" "$(locnote)" "Recording your route · sharing live location"
 adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000; sleep 60
 expect "Live link ran out during a route: the route goes on" "$(svcnow)" running
