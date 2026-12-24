@@ -33,7 +33,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
   the number must not drop below it. A new build doesn't start the 14 days again.
 - **Still open for Wayfare:** a look on a real phone (Google sign-in, delete account, live location, voice notes,
-  TalkBack); store screenshots; `CI_SIGNUP_SECRET` with the sign-up function;
+  TalkBack); upload the eight new pictures from `apps/wayfare-mobile/store/screenshots/` to the store listing in Play
+  Console (the ones made on 2 December show an old version of the app); `CI_SIGNUP_SECRET` with the sign-up function;
   old test accounts on the live database; iOS submit
   IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
   phones.
