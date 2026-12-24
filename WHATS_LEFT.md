@@ -76,7 +76,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
   - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
   - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
-- **Someone has to read support@ariyoo.app, several times a day.** The policies promise an answer to a
+- **Someone has to read support@ariyoo.app, several times a day.** First send it a message from another address
+  and see that it arrives: every policy and store listing names it. The policies promise an answer to a
   complaint within 24 hours, and that intimate or impersonating content comes down within 2 hours.
 
 ### For the next store build (can't be sent over the air)
