@@ -18,9 +18,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
     highest point as the number above it, and a route recorded for months still opens.
-  - Website: more exact words in Wayfare's privacy policy about a live link that has ended, and TwoTickets' web version
-    1.6.9, with the corrections to Meet people ("Meet people, checked line by line" in that repository's
-    `CHANGELOG.md`).
+  - Website: more exact words in Wayfare's privacy policy about a live link that has ended; Wayfare's shared pages and
+    their maps can be used with a screen reader; and TwoTickets' web version 1.6.9, with the corrections to Meet people
+    ("Meet people, checked line by line" in that repository's `CHANGELOG.md`).
   - All of Wayfare's part fits the builds on phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Merge it to `main`.
@@ -37,11 +37,13 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
   the number must not drop below it. A new build doesn't start the 14 days again.
 - **Still open for Wayfare:** a look on a real phone (Google sign-in, delete account, live location, voice notes,
-  TalkBack); upload the eight new pictures from `apps/wayfare-mobile/store/screenshots/` to the store listing in Play
-  Console (the ones made on 2 December show an old version of the app); `CI_SIGNUP_SECRET` with the sign-up function;
-  old test accounts on the live database; iOS submit
-  IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
-  phones.
+  TalkBack); new pictures in the store listing in Play Console, because the ones made on 2 December show an old version
+  of the app: the best set, with a new feature graphic, is on the branch `wayfare-play-screenshots`, in
+  `apps/wayfare-mobile/store/play-shots/final/` (its photos come from Unsplash, whose
+  [licence](https://unsplash.com/license) allows commercial use; `photo-credits.csv` there names each photographer).
+  A plainer set, the bare screens without captions, is in `apps/wayfare-mobile/store/screenshots/`. Smaller:
+  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database; iOS submit IDs (only for an iOS
+  launch). Cancel on Google's sheet opens the browser on purpose, for older phones.
 - **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
   project). The free plan gives every project of the account together
   [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
