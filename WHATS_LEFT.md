@@ -18,8 +18,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
     highest point as the number above it, and a route recorded for months still opens.
-  - Website: more exact words in Wayfare's privacy policy about a live link that has ended.
-  - All of this fits the builds on phones, so no store build is needed.
+  - Website: more exact words in Wayfare's privacy policy about a live link that has ended, and TwoTickets' web version
+    with the corrections to Meet people (the first entry of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`).
+  - All of Wayfare's part fits the builds on phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Merge it to `main`.
   2. Send the app fix to phones, from `apps/wayfare-mobile`:
