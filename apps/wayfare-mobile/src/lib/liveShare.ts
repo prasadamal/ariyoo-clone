@@ -1,13 +1,15 @@
 import { createJournalGate } from './journalGate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
-import { revokeLiveShare, acknowledgeLivePush, retryPendingEnd, stopLiveHere } from './liveShareLifecycle';
+import { revokeLiveShare, acknowledgeLivePush, movedSince, retryPendingEnd, stopLiveHere } from './liveShareLifecycle';
 import { getLiveShareBaseUrl } from '../config';
 import { getLiveShareState, setLiveShareState, type LiveShareState } from './locationState';
 import { supabase } from './supabase';
 
 const withLiveShareLock = createJournalGate();
 const PUSH_EVERY_MS = 60_000;
+/** The last position a link was sent from this phone. In memory only: positions are not written down for this. */
+let lastSent: { id: string; latitude: number; longitude: number } | null = null;
 
 /**
  * Every live-link request gives up after 20 s. On a weak signal a request can hang with no answer;
@@ -66,14 +68,19 @@ async function createLiveShareLocked(params: {
     lastPushAt: new Date().toISOString(),
   };
   await setLiveShareState(state);
+  lastSent = { id: state.id, latitude: params.latitude, longitude: params.longitude };
   return state;
 }
 
-/** Called from the location task; throttled so a trek does not drain data or battery. */
-async function pushLiveLocationLocked(loc: { latitude: number; longitude: number; accuracy: number | null }) {
+/**
+ * Called from the location task; throttled so a trek does not drain data or battery.
+ * minMoveM: skip a reading closer than this to the last one sent.
+ */
+async function pushLiveLocationLocked(loc: { latitude: number; longitude: number; accuracy: number | null }, minMoveM = 0) {
   const state = await getLiveShareState();
   if (!state || !supabase) return;
   if (state.lastPushAt && Date.now() - new Date(state.lastPushAt).getTime() < PUSH_EVERY_MS) return;
+  if (!movedSince(lastSent?.id === state.id ? lastSent : null, loc, minMoveM)) return;
   const limit = timeLimit();
   const { data, error } = await supabase
     .from('live_shares')
@@ -81,7 +88,9 @@ async function pushLiveLocationLocked(loc: { latitude: number; longitude: number
     .eq('id', state.id).select('id').abortSignal(limit.signal).maybeSingle()
     .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
   limit.done();
-  if (!error && data) await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
+  if (error || !data) return;
+  lastSent = { id: state.id, latitude: loc.latitude, longitude: loc.longitude };
+  await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
 }
 
 /** Marks the link ended on the server, so it shows "sharing ended" instead of a position. */
@@ -192,8 +201,8 @@ export async function fetchLiveShare(id: string): Promise<LiveShareView | null> 
 export function createLiveShare(params: Parameters<typeof createLiveShareLocked>[0]) {
   return withLiveShareLock(() => createLiveShareLocked(params));
 }
-export function pushLiveLocation(loc: Parameters<typeof pushLiveLocationLocked>[0]) {
-  return withLiveShareLock(() => pushLiveLocationLocked(loc));
+export function pushLiveLocation(loc: Parameters<typeof pushLiveLocationLocked>[0], minMoveM = 0) {
+  return withLiveShareLock(() => pushLiveLocationLocked(loc, minMoveM));
 }
 export function endLiveShare() {
   return withLiveShareLock(endLiveShareLocked);

@@ -1,0 +1,10 @@
+appId: app.ariyoo.wayfare
+name: Live location on, with no route recording
+---
+# From a fresh start: opening the Safety link before the app is up would land on Journeys.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Device test trip.*"
+    timeout: 60000
+- runFlow: sub/live-on.yaml

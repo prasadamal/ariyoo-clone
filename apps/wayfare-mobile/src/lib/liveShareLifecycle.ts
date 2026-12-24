@@ -1,3 +1,5 @@
+import { haversineM, type LatLng } from './geo';
+
 /** A successful UI stop requires the server's acknowledgement; keep the link retryable on failure. */
 export async function revokeLiveShare<T extends { id: string }>(deps: {
   read: () => Promise<T | null>;
@@ -17,6 +19,15 @@ export async function acknowledgeLivePush<T extends { id: string; lastPushAt?: s
 }, id: string, at: string) {
   const current = await deps.read();
   if (current?.id === id) await deps.write({ ...current, lastPushAt: at });
+}
+
+/**
+ * Whether a reading is far enough from the last one sent to be worth sending. The phone reports
+ * every minute while only a live link is on, even when it lies still (that is how a link that runs
+ * out is noticed), but only movement goes to the server.
+ */
+export function movedSince(last: LatLng | null, now: LatLng, minMoveM: number): boolean {
+  return !last || minMoveM <= 0 || haversineM(last, now) >= minMoveM;
 }
 
 /**

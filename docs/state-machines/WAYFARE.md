@@ -23,7 +23,7 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W15 Photo picking / viewing / removal | `src/features/trip/photoPicker.ts`, `src/components/EntryMediaStrip.tsx`, `src/ui/PhotoGrid.tsx` | permission → pick/cancel → persist → attach; viewer closed/open; remove → pending sync | Keep local durable file before metadata. Device/storage failure tests remain required. |
 | W16 Voice recording / playback | `src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx` | idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended | Audio recorder lifecycle is native; leave APIs unchanged. Follow-up: cancellation/audio-mode cleanup and single recorder ownership. |
 | W17 Route recording | `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx` | stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared | Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen. |
-| W18 Shared location service | `src/lib/locationTask.ts` | off / trip-only / live-only / trip-and-live | One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. |
+| W18 Shared location service | `src/lib/locationTask.ts` | off / trip-only / live-only / trip-and-live | One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. A live link that runs out moves live-only → off and trip-and-live → trip-only by itself (`settleLocation`). |
 | W19 Live link lifecycle | `src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html` | creating → active → expired/ended; location → throttled push → updated / retry | Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards. |
 | W20 Route export | `src/lib/geoExport.ts`, `src/features/trip/RouteTab.tsx` | building → file written → native share / fallback → complete/cancel/error | Export is not automatic publishing. Keep. |
 | W21 Budget / currency / splits | `src/features/trip/BudgetTab.tsx`, `src/lib/currency.ts`, `src/lib/split.ts`, `app/tools/currency.tsx` | editing → local saved; rates cached → fetching → fresh / stale/error; debt derived → settlement suggestion | Keep deterministic money arithmetic and explicit missing rates. Independent inputs do not need machines. |
@@ -328,3 +328,19 @@ link, and ended in "Couldn't publish the story": nearly every first link, becaus
 - **Google in the browser** (`googleWebRules.ts`, `googleSignIn.ts`, `corporate-web/wayfare/google/`): idle → trip kept in SecureStore (`state`, `rawNonce`, time) → Google → ariyoo.app page → `wayfare://auth-callback?id_token&state` → `signInWithIdToken` → signed in / cancelled / error. An answer whose `state` isn't this phone's trip, or older than 30 minutes, is ignored. The return link still arrives twice on Android; `finishing` is keyed by `state` (or Supabase's code). Fallback to Supabase's own redirect: page not up, refused once, or two trips unanswered.
 - **Signed in with no signal** (`keptSession.ts`, `AuthContext`): the auth client says "nobody" when an expired token can't be renewed (after about 25 s of tries). The app now opens at once with the session kept on the phone; a session event replaces it, and only `SIGNED_OUT` (the server refused it, or the person signed out) ends it. `neverAsNobody` turns a request that would go out with the public key while an account is kept into "Network request failed", so a half-working connection can't read as an empty journal.
 - **Checks**: `google-web.test.ts`, `kept-session.test.ts`, `account-routes.test.ts`; device `e2e/signin-checks.sh`.
+
+## A live link that runs out by itself (24 December 2026)
+
+Nobody taps "Stop sharing" when a link's time is up. `getLiveShareState` forgot the link, but nothing told the phone's
+location service, so its notification and readings went on (nothing was sent or saved). `settleLocation` now makes the
+service follow, from the first of these that happens:
+
+- **A reading arrives** (`WAYFARE_LOCATION_TASK`), also off screen. On Android a live link alone asks for one every minute
+  even when the phone lies still (`distanceInterval` 0); only movement of 25 m or more is sent (`movedSince`), as before.
+  A phone in deep sleep hands readings over later, so there the stop comes later too.
+- **The alarm for the link's end** goes off: app on screen, or iPhone.
+- **The app comes back to the screen**, or **opens** (`resumeLocationOnLaunch` switches off what was left on).
+
+Live-only → expired → stopped. Trip-and-live → expired → trip-only: the service is never stopped and started again for
+this, because Android refuses a start from the background and the route would be lost; its notification changes once the
+app is on screen. **Checks**: `location-lifecycle.test.ts`; device checks put the phone's clock ahead (flows 37 to 39).

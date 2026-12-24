@@ -142,7 +142,7 @@
       "flow": "Shared location service",
       "sources": "`src/lib/locationTask.ts`",
       "transitions": "off / trip-only / live-only / trip-and-live",
-      "decision": "One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running.",
+      "decision": "One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. A live link that runs out moves live-only → off and trip-and-live → trip-only by itself (`settleLocation`).",
       "inventory": "WAYFARE.md"
     },
     {

@@ -1,0 +1,7 @@
+appId: app.ariyoo.wayfare
+name: Live location on while a route is recording
+---
+# No restart: the route recording started just before goes on.
+- launchApp:
+    stopApp: false
+- runFlow: sub/live-on.yaml
