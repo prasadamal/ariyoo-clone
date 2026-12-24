@@ -54,6 +54,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **`claude/wayfare-story-short-links`:** new trip links as `ariyoo.app/wayfare/s/<id>`, which show the trip's
   own preview in chats without Cloudflare. The address works since 22 December (a Render rule sends it to a
   small Vercel function). The app change waits for Amal's go-ahead; it merges cleanly with this branch.
+- **Pull request #109** (friends of a trip add their own moments on its link page; switched off): for after the
+  launch. It starts from the version of 21 December, so the trip page has to be brought together with `main` first, and
+  it needs a new database script and a new address in Supabase's sign-in settings.
 
 ### The website
 
