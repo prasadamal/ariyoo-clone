@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { revokeLiveShare, acknowledgeLivePush, movedSince, retryPendingEnd, stopLiveHere } from './liveShareLifecycle';
 import { getLiveShareBaseUrl } from '../config';
 import { getLiveShareState, setLiveShareState, type LiveShareState } from './locationState';
-import { supabase } from './supabase';
+import { signedInSession, supabase } from './supabase';
 
 const withLiveShareLock = createJournalGate();
 const PUSH_EVERY_MS = 60_000;
@@ -18,10 +18,24 @@ let lastSent: { id: string; latitude: number; longitude: number } | null = null;
 const REQUEST_LIMIT_MS = 20_000;
 function timeLimit() {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_LIMIT_MS);
-  return { signal: controller.signal, done: () => clearTimeout(timer) };
+  const stop = () => controller.abort();
+  const timer = setTimeout(stop, REQUEST_LIMIT_MS);
+  return { signal: controller.signal, stop, done: () => clearTimeout(timer) };
 }
 const OFFLINE = "Couldn't reach Wayfare. Check your internet connection and try again.";
+
+type Offline = { data: null; error: { message: string } };
+/**
+ * What the server answers, or OFFLINE once the time is up. The request first waits for the sign-in to be
+ * renewed, which without signal takes half a minute and knows nothing of the limit; it is never sent after.
+ */
+function answer<R>(request: PromiseLike<R>, limit: ReturnType<typeof timeLimit>): Promise<R | Offline> {
+  return new Promise<R | Offline>(resolve => {
+    const offline = () => resolve({ data: null, error: { message: OFFLINE } });
+    limit.signal.addEventListener('abort', offline, { once: true });
+    request.then(resolve, offline);
+  }).finally(limit.done);
+}
 
 export function buildLiveShareUrls(id: string) {
   return {
@@ -39,27 +53,26 @@ async function createLiveShareLocked(params: {
   accuracy: number | null;
 }): Promise<LiveShareState> {
   if (!supabase) throw new Error('Live location needs a Wayfare account');
-  const { data: session } = await supabase.auth.getSession();
-  const userId = session.session?.user.id;
-  if (!userId) throw new Error('Sign in to share your live location');
+  const userId = (await signedInSession('Sign in to share your live location')).user.id;
   const hours = Math.min(Math.max(params.hours, 0.5), 72);
   const expiresAt = new Date(Date.now() + hours * 3600_000).toISOString();
   const limit = timeLimit();
-  const { data, error } = await supabase
-    .from('live_shares')
-    .insert({
-      user_id: userId,
-      label: params.label,
-      latitude: params.latitude,
-      longitude: params.longitude,
-      accuracy_m: params.accuracy,
-      expires_at: expiresAt,
-    })
-    .select('id, expires_at')
-    .abortSignal(limit.signal)
-    .single()
-    .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
-  limit.done();
+  const { data, error } = await answer(
+    supabase
+      .from('live_shares')
+      .insert({
+        user_id: userId,
+        label: params.label,
+        latitude: params.latitude,
+        longitude: params.longitude,
+        accuracy_m: params.accuracy,
+        expires_at: expiresAt,
+      })
+      .select('id, expires_at')
+      .abortSignal(limit.signal)
+      .single(),
+    limit
+  );
   if (error || !data) throw new Error(limit.signal.aborted ? OFFLINE : error?.message ?? OFFLINE);
   const state: LiveShareState = {
     id: data.id,
@@ -72,35 +85,49 @@ async function createLiveShareLocked(params: {
   return state;
 }
 
+/** The position on its way to the server, one at a time. */
+let sending: ReturnType<typeof timeLimit> | null = null;
+
 /**
  * Called from the location task; throttled so a trek does not drain data or battery.
  * minMoveM: skip a reading closer than this to the last one sent.
+ * Only the note that it arrived takes its turn with starting and stopping: "Stop sharing" must not wait
+ * for a position that is looking for signal.
  */
-async function pushLiveLocationLocked(loc: { latitude: number; longitude: number; accuracy: number | null }, minMoveM = 0) {
+export async function pushLiveLocation(loc: { latitude: number; longitude: number; accuracy: number | null }, minMoveM = 0) {
   const state = await getLiveShareState();
-  if (!state || !supabase) return;
+  if (!state || !supabase || sending) return;
   if (state.lastPushAt && Date.now() - new Date(state.lastPushAt).getTime() < PUSH_EVERY_MS) return;
   if (!movedSince(lastSent?.id === state.id ? lastSent : null, loc, minMoveM)) return;
   const limit = timeLimit();
-  const { data, error } = await supabase
-    .from('live_shares')
-    .update({ latitude: loc.latitude, longitude: loc.longitude, accuracy_m: loc.accuracy })
-    .eq('id', state.id).select('id').abortSignal(limit.signal).maybeSingle()
-    .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
-  limit.done();
+  sending = limit;
+  const { data, error } = await answer(
+    supabase
+      .from('live_shares')
+      .update({ latitude: loc.latitude, longitude: loc.longitude, accuracy_m: loc.accuracy })
+      .eq('id', state.id).select('id').abortSignal(limit.signal).maybeSingle(),
+    limit
+  );
+  sending = null;
   if (error || !data) return;
-  lastSent = { id: state.id, latitude: loc.latitude, longitude: loc.longitude };
-  await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
+  await withLiveShareLock(async () => {
+    lastSent = { id: state.id, latitude: loc.latitude, longitude: loc.longitude };
+    await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
+  });
 }
 
-/** Marks the link ended on the server, so it shows "sharing ended" instead of a position. */
+/**
+ * Marks the link ended on the server, so it shows "sharing ended" instead of a position. 'now' is the
+ * server's time: by the phone's own clock, one that runs fast left the link open that much longer.
+ */
 async function expireOnServer(id: string) {
   if (!supabase) throw new Error('Reconnect to Wayfare to end this live link.');
   const limit = timeLimit();
-  const { data, error } = await supabase.from('live_shares')
-    .update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle()
-    .then(r => r, () => ({ data: null, error: { message: OFFLINE } }));
-  limit.done();
+  const { data, error } = await answer(
+    supabase.from('live_shares')
+      .update({ expires_at: 'now' }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle(),
+    limit
+  );
   if (error || !data) throw new Error('Could not confirm that sharing ended. Reconnect with the account that created this link and retry.');
 }
 
@@ -170,6 +197,7 @@ export async function stopLiveShareHere(stopLocal: () => Promise<void>): Promise
       expireOnServer(id).then(() => clearPending(id)),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), STOP_WAIT_MS)),
     ]);
+  sending?.stop(); // a position still looking for signal is not sent any more
   const result = await withLiveShareLock(() =>
     stopLiveHere({ read: getLiveShareState, write: setLiveShareState, markPending, clearPending, stopLocal, expire: expireSoon })
   );
@@ -197,12 +225,9 @@ export async function fetchLiveShare(id: string): Promise<LiveShareView | null> 
   return data as LiveShareView;
 }
 
-// Serialize create/push/end so a completed push cannot restore a revoked link.
+// Serialize create/end, and the note that a push arrived, so a completed push cannot restore a revoked link.
 export function createLiveShare(params: Parameters<typeof createLiveShareLocked>[0]) {
   return withLiveShareLock(() => createLiveShareLocked(params));
-}
-export function pushLiveLocation(loc: Parameters<typeof pushLiveLocationLocked>[0], minMoveM = 0) {
-  return withLiveShareLock(() => pushLiveLocationLocked(loc, minMoveM));
 }
 export function endLiveShare() {
   return withLiveShareLock(endLiveShareLocked);

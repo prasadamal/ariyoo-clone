@@ -4011,39 +4011,39 @@
       "path": "apps/wayfare-mobile/src/lib/liveShare.ts",
       "evidence": [
         {
-          "line": 21,
-          "text": "const timer = setTimeout(() => controller.abort(), REQUEST_LIMIT_MS);"
+          "line": 22,
+          "text": "const timer = setTimeout(stop, REQUEST_LIMIT_MS);"
         },
         {
-          "line": 56,
+          "line": 69,
           "text": "expires_at: expiresAt,"
         },
         {
-          "line": 64,
+          "line": 77,
           "text": "const state: LiveShareState = {"
         },
         {
-          "line": 80,
+          "line": 98,
           "text": "const state = await getLiveShareState();"
         },
         {
-          "line": 101,
-          "text": ".update({ expires_at: new Date().toISOString() }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle()"
+          "line": 128,
+          "text": ".update({ expires_at: 'now' }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle(),"
         },
         {
-          "line": 149,
+          "line": 176,
           "text": "retryTimer = setInterval(() => {"
         },
         {
-          "line": 171,
+          "line": 198,
           "text": "new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), STOP_WAIT_MS)),"
         },
         {
-          "line": 187,
+          "line": 215,
           "text": "expires_at: string;"
         },
         {
-          "line": 188,
+          "line": 216,
           "text": "active: boolean;"
         }
       ]

@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { supabaseAnonKey, supabaseUrl } from '../config';
-import { supabase } from './supabase';
+import { signedInSession, supabase } from './supabase';
 
 export type PreparedImage = { uri: string; width: number; height: number; mimeType: 'image/jpeg' };
 
@@ -55,9 +55,7 @@ export async function uploadFile(params: {
   upsert?: boolean;
 }) {
   if (!supabase) throw new Error('Cloud is not configured');
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Sign in to upload');
+  const { access_token: token } = await signedInSession('Sign in to upload');
   const info = await FileSystem.getInfoAsync(params.localUri);
   if (!info.exists) throw new Error('File is no longer on this device');
   const url = `${supabaseUrl}/storage/v1/object/${params.bucket}/${params.path

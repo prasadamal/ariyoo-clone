@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSupabaseConfigured } from '../config';
 import { ENTRY_MEDIA_BUCKET, uploadEntryMedia } from './media';
 import { coverLayoutToRemote } from './coverLayout';
-import { supabase } from './supabase';
+import { signedInSession, supabase } from './supabase';
 import { mayReconcile, neverAnswered, shouldApplyRemote } from './syncRules';
 import { createSyncFlight } from './syncState';
 import { flushStoryStops } from './storyStops';
@@ -853,8 +853,7 @@ export function pushWordsNow(userId: string, tripId: string) {
 
 async function pushTripLocked(userId: string, tripId: string) {
   if (!supabase) throw new Error('Cloud sync is not configured');
-  const { data } = await supabase.auth.getSession();
-  if (data.session?.user.id !== userId) throw new Error('Sign in again to sync');
+  if ((await signedInSession('Sign in again to sync')).user.id !== userId) throw new Error('Sign in again to sync');
   const db = await getDb();
   const trip = await db.getFirstAsync<LocalTrip>('SELECT * FROM trips WHERE id = ?', [tripId]);
   if (!trip) throw new Error('Trip not found');

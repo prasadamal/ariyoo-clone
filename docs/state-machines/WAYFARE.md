@@ -344,3 +344,20 @@ service follow, from the first of these that happens:
 Live-only → expired → stopped. Trip-and-live → expired → trip-only: the service is never stopped and started again for
 this, because Android refuses a start from the background and the route would be lost; its notification changes once the
 app is on screen. **Checks**: `location-lifecycle.test.ts`; device checks put the phone's clock ahead (flows 37 to 39).
+
+## Without signal, signed in since more than an hour (24 December 2026)
+
+The sign-in token lasts an hour; without signal it can't be renewed, and the auth client answers "nobody is signed in"
+after trying for about 25 seconds. Since the app opens with the account kept on the phone (`keptSession.ts`), people meet
+this state inside the app:
+
+- **Live link, stop.** A position on its way (`pushLiveLocation`) no longer holds the live-link queue: only the note that it
+  arrived takes its turn. Tapping "Stop sharing" cancels it and stops the phone's location at once; before, the tap waited
+  behind it (24 seconds in the test). Each request gives up after 20 seconds in all, waiting for the sign-in included.
+- **Live link, end on the server.** The link ends by the server's clock (`expires_at: 'now'`), so a phone that runs fast no
+  longer leaves it open for the difference.
+- **Asking for the account** (`signedInSession`, rule `sessionOrWhy`): account on the phone → "no connection"; no account →
+  "Sign in to …". Used by live location, uploads, saving one journey, and the profile.
+- **Crew count** (`refreshCount`): when the account can't be looked up, the journey's owner is left as it is.
+
+**Checks**: `live-share-no-signal.test.ts` (the app's own code and sign-in client on a stand-in phone), `supabase/tests/http`.

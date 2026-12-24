@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
-import { neverAsNobody, parseKeptSession } from './keptSession';
+import { neverAsNobody, parseKeptSession, sessionOrWhy } from './keptSession';
 import { withTimeLimit } from './timeLimit';
 
 export const authStorage = {
@@ -44,6 +44,12 @@ export const supabase = isSupabaseConfigured
       global: { fetch: neverAsNobody({ fetch: requestInTime, publicKey: supabaseAnonKey, signedIn: async () => (await keptSession()) !== null }) },
     })
   : null;
+
+/** The signed-in account, or an error a person can act on: no connection, or `signInFirst`. */
+export async function signedInSession(signInFirst: string) {
+  if (!supabase) throw new Error(signInFirst);
+  return sessionOrWhy(supabase.auth, keptSession, signInFirst);
+}
 
 /**
  * A second client used only for "Continue with Google". It uses the code-exchange flow (PKCE): the

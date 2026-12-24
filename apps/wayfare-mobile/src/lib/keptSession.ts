@@ -4,7 +4,7 @@
  * the next morning then waited about 25 seconds and showed the sign-in page. The account is still on
  * the phone, so the app opens with that. Pure, tested in __tests__/kept-session.test.ts.
  */
-import type { Session } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
 /** The session as the auth client keeps it on the phone, renewable or not; null when there is none. */
 export function parseKeptSession(raw: string | null): Session | null {
@@ -14,6 +14,17 @@ export function parseKeptSession(raw: string | null): Session | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The account, for something that needs one. When there is none to use, the error says which it is: no
+ * connection (the account is on the phone and its token can't be renewed), or `signInFirst`. Sharing the
+ * live location on a mountain said "Sign in to share your live location" to people who were signed in.
+ */
+export async function sessionOrWhy(auth: Pick<SupabaseClient['auth'], 'getSession'>, kept: () => Promise<Session | null>, signInFirst: string): Promise<Session> {
+  const { data } = await auth.getSession();
+  if (data.session) return data.session;
+  throw new Error((await kept().catch(() => null)) ? 'Network request failed' : signInFirst);
 }
 
 type Fetch = typeof fetch;

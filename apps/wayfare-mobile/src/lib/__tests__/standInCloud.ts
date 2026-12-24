@@ -145,7 +145,14 @@ const standIns: Record<string, unknown> = {
     },
   },
   '../config': { isSupabaseConfigured: true, getShareBaseUrl: () => 'https://example.org/share/', storyLinkUrl: (id: string) => `https://example.org/story/?id=${id}` },
-  './supabase': { supabase },
+  './supabase': {
+    supabase,
+    signedInSession: async (signInFirst: string) => {
+      const account = session();
+      if (!account) throw new Error(signInFirst);
+      return account;
+    },
+  },
   './upload': { uploadFile: async (f: { path: string }) => { cloud.cards.add(f.path.replace('.jpg', '')); return f.path; } },
   './media': {
     ENTRY_MEDIA_BUCKET: 'entry-media',
