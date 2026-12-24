@@ -2,28 +2,27 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## Now (23 Dec 2026)
+## Now (24 Dec 2026)
 
-- **In `main`:** everything up to 21 December: builds 7 to 11, the trip cover as one photo or a
-  collage, the wide link card, live location that stops on the phone at once even offline, crash
-  reports on unless turned off, and the launch-audit fixes. Build only from `main`.
-- **On phones:** builds 8 to 11 (version 1.0.0) all take fixes over the air. The last one went out on
-  21 December with Expo's workflow (`apps/wayfare-mobile/README.md` says how).
-- **Finished on `claude/wayfare-finish-checks` (it holds all of `claude/zealous-brahmagupta-8dxz1z`), not live yet:** panels open every time; a dead
-  connection no longer freezes the backup, the diary and signing out; a half-written moment comes back
-  after Android closed the app (this happens most with the camera open), and its money is added once;
-  a shortcut, widget or notification tap counts once; a trip link works on the first try and closes at
-  once when it is turned off or its journey is deleted, also while photos upload; no red "not backed
-  up" line for something written a second ago; a live link that has ended keeps no position; the
-  weather and exchange-rate services get the credit they ask for; the GitHub route for sending or
-  undoing a fix works again. All of it fits the builds already on phones, so no store build is needed.
+- **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server. All
+  database scripts have run. Phones with builds 8 to 11 (version 1.0.0) got the last fix over the air on 24 December:
+  the launch-audit fixes, the new Google sign-in, journals that open without signal, and a live location link that
+  stops the phone's location when its time is up. Build only from `main`.
+- **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:**
+  - Wayfare: "Stop sharing" stops at once on a phone without signal too (it could take half a minute), and someone who
+    is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". This fits the builds on phones,
+    so no store build is needed.
+  - Website: the new web version of TwoTickets, which its Android app needs so that Google sign-in works the first time
+    in every phone's browser, and more exact words in Wayfare's privacy policy about a live link that has ended.
 - **To put it live, in this order:**
-  1. Run `supabase/migrations/20261222090000_ended_live_links_keep_no_position.sql` on the live
-     database (the new privacy page promises what it does).
-  2. Merge to `main`. The website goes live by itself, with the new web versions of anyrate and Adukku in it, and
-     Render updates the Ariyoo server (`services/api`) too.
-  3. Send the app fix to phones, from `apps/wayfare-mobile`:
+  1. Merge it to `main`, right after the branch with the same name in `prasadamal/letterboxd-dating-app`. Close pull
+     request #108 without merging: its TwoTickets web version is older and would take a fix back.
+  2. Send the app fix to phones, from `apps/wayfare-mobile`:
      `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
+- **Google Cloud, one setting for the new sign-in** (project Wayfare, Google Auth Platform, Clients, the **Web
+  application** client): under Authorized redirect URIs there must be `https://ariyoo.app/wayfare/google/`, with the last
+  `/`, next to the address that is already there. Most phones use Google's own account sheet and never need it; the others
+  go through the browser, where Google refuses without it (`apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6).
 - **Done earlier:** Play-signing Android OAuth client for `app.ariyoo.wayfare` (13 Dec); Google
   consent screen in production (15 Dec); 12 testers opted in on 18 December.
 - **To go public on Google Play:** at least
@@ -31,8 +30,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   which is until about 1 January. Then press **Apply for production** in Play Console and answer its
   questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
   the number must not drop below it. A new build doesn't start the 14 days again.
-- **Still open for Wayfare:** a look on a real phone (delete account, live location, voice notes, TalkBack);
-  store screenshots; `CI_SIGNUP_SECRET` with the sign-up function;
+- **Still open for Wayfare:** a look on a real phone (Google sign-in, delete account, live location, voice notes,
+  TalkBack); store screenshots; `CI_SIGNUP_SECRET` with the sign-up function;
   old test accounts on the live database; iOS submit
   IDs (only for an iOS launch). Cancel on Google's sheet opens the browser on purpose, for older
   phones.
@@ -54,7 +53,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 ### The website
 
-- It goes live by itself when the branch above is merged. Its own checks and the browser checks pass.
+- It goes live by itself after each merge. Its own checks and the browser checks pass.
+- **Pull request #106** (TwoTickets' privacy policy: the app asks Expo for updates) is for the day before TwoTickets'
+  first Play build with quick updates (#74 in `prasadamal/letterboxd-dating-app`), not earlier. Set its date first.
 - **On launch day, when an app is public** (not before: these lines are right as long as the tests
   run), change what still says "closed test" and link to the app on Google Play:
   - Home (`index.html`): the two descriptions at the top, the first paragraph, and the label on each app.
