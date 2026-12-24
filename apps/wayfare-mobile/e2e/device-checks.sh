@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs on an Android emulator in CI: install the real APK, scripted flows (Maestro), keyboard
 # geometry, cold start, Google's monkey stress test, crash/ANR scan, memory. Writes summary.md.
-# CHECKS=live-end runs only the checks of a live link that runs out by itself (plus sign-up and delete);
+# CHECKS=live-end runs only the checks that move the phone's clock: a live link that runs out by itself, and
+# the clock set back by hand (plus sign-up and delete);
 # CHECKS=live-away only the one that ends while the app is off the screen.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -322,6 +323,18 @@ expect "... and the notification no longer names the live link" "$(locnote)" "Re
 phone_clock 0
 flow route-off-again 39-route-off-again.yaml
 expect "Location service stopped after that route" "$(locsvc stopped)" stopped
+# ---- The clock set back by hand, as on arrival in another country. Android then took its old copies of
+# the cloud's answers for new ones: a moment written then left the phone as soon as it was backed up. And
+# a live link that ends by the phone's clock was over before it began.
+flow back-up 44-back-up.yaml
+adb shell am force-stop $PKG; phone_clock -18000
+flow clock-set-back 45-clock-set-back.yaml
+flow live-only-on-3 37-live-only-on.yaml
+LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+expect "A live link made with the clock 5 hours behind is on" "$(liveview "$LIVE_ID")" "active lat=set"
+flow live-stop-3 17-live-stop-online.yaml
+expect "... and off again" "$(liveview "$LIVE_ID")" "ended lat=null"
+adb shell am force-stop $PKG; phone_clock 0
 fi  # CHECKS
 adb shell am force-stop $PKG
 adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device

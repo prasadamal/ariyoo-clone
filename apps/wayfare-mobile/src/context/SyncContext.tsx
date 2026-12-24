@@ -9,6 +9,7 @@ import { hasCloudJournal, syncAll, type SyncResult } from '../lib/sync';
 import { flushStoryStops } from '../lib/storyStops';
 import { listPendingStops } from '../lib/storyStopQueue';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
+import { msSince } from '../lib/phoneClock';
 import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
 import { userMessage } from '../lib/userMessage';
@@ -119,7 +120,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', state => {
       if (state !== 'active') return;
       refreshPending();
-      if (Date.now() - lastAuto.current < MIN_AUTO_INTERVAL_MS) return;
+      if (msSince(lastAuto.current) < MIN_AUTO_INTERVAL_MS) return;
       lastAuto.current = Date.now();
       syncNow();
     });
@@ -132,7 +133,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
             appState: AppState.currentState,
             syncing: inFlight.current != null,
             waiting,
-            sinceLastAutoMs: Date.now() - lastAuto.current,
+            sinceLastAutoMs: msSince(lastAuto.current),
             gapMs: autoGap.current,
           })
         )

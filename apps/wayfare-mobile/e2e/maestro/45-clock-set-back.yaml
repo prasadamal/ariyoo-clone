@@ -1,0 +1,25 @@
+appId: app.ariyoo.wayfare
+name: Written after the phone's clock was set back five hours, and still there once it is backed up
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "What happened.*"
+- inputText: "Written after landing"
+- hideKeyboard
+- tapOn: "Save moment"
+# The box is empty again: it is saved on the phone.
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 20000
+# Backing up also gets the list of moments from the cloud: an old list took this one off the phone.
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Sync now"
+    timeout: 20000
+- tapOn: "Sync now"
+- runFlow: sub/backed-up.yaml
+- runFlow: sub/open-test-trip.yaml
+- scrollUntilVisible:
+    element: "Written after landing"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 45-clock-set-back

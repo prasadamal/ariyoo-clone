@@ -1,0 +1,16 @@
+appId: app.ariyoo.wayfare
+name: Cloud backup on, and everything backed up
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Device test trip.*"
+    timeout: 60000
+- tapOn: "Back up now|Cloud backup is off. Turn it on"
+# A new account starts with cloud backup off: the first backup asks to turn it on.
+- runFlow:
+    when:
+      visible: "Back up to the cloud\\?"
+    commands:
+      - tapOn: "Back up"
+- runFlow: sub/backed-up.yaml

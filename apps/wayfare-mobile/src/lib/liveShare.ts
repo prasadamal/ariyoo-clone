@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { revokeLiveShare, acknowledgeLivePush, movedSince, retryPendingEnd, stopLiveHere } from './liveShareLifecycle';
 import { getLiveShareBaseUrl } from '../config';
 import { getLiveShareState, setLiveShareState, type LiveShareState } from './locationState';
+import { msSince, serverNow } from './phoneClock';
 import { signedInSession, supabase } from './supabase';
 
 const withLiveShareLock = createJournalGate();
@@ -54,8 +55,14 @@ async function createLiveShareLocked(params: {
 }): Promise<LiveShareState> {
   if (!supabase) throw new Error('Live location needs a Wayfare account');
   const userId = (await signedInSession('Sign in to share your live location')).user.id;
-  const hours = Math.min(Math.max(params.hours, 0.5), 72);
-  const expiresAt = new Date(Date.now() + hours * 3600_000).toISOString();
+  const lasts = Math.min(Math.max(params.hours, 0.5), 72) * 3600_000;
+  // The link ends by the server's time, which comes with any answer: ask for one right before. By the
+  // phone's own clock a link was over before it began (clock behind), or "3 days" was refused as too
+  // long (clock ahead, a second was enough).
+  const first = timeLimit();
+  const asked = await answer(supabase.from('live_shares').select('id').limit(1).abortSignal(first.signal).retry(false), first);
+  if (asked.error) throw new Error(first.signal.aborted ? OFFLINE : asked.error.message);
+  const expiresAt = new Date(Date.now() + lasts).toISOString(); // for this phone's own timers and texts
   const limit = timeLimit();
   const { data, error } = await answer(
     supabase
@@ -66,9 +73,9 @@ async function createLiveShareLocked(params: {
         latitude: params.latitude,
         longitude: params.longitude,
         accuracy_m: params.accuracy,
-        expires_at: expiresAt,
+        expires_at: new Date(serverNow() + lasts).toISOString(),
       })
-      .select('id, expires_at')
+      .select('id')
       .abortSignal(limit.signal)
       .single(),
     limit
@@ -77,7 +84,7 @@ async function createLiveShareLocked(params: {
   const state: LiveShareState = {
     id: data.id,
     label: params.label,
-    expiresAt: data.expires_at,
+    expiresAt,
     lastPushAt: new Date().toISOString(),
   };
   await setLiveShareState(state);
@@ -97,7 +104,7 @@ let sending: ReturnType<typeof timeLimit> | null = null;
 export async function pushLiveLocation(loc: { latitude: number; longitude: number; accuracy: number | null }, minMoveM = 0) {
   const state = await getLiveShareState();
   if (!state || !supabase || sending) return;
-  if (state.lastPushAt && Date.now() - new Date(state.lastPushAt).getTime() < PUSH_EVERY_MS) return;
+  if (state.lastPushAt && msSince(new Date(state.lastPushAt).getTime()) < PUSH_EVERY_MS) return;
   if (!movedSince(lastSent?.id === state.id ? lastSent : null, loc, minMoveM)) return;
   const limit = timeLimit();
   sending = limit;
@@ -105,12 +112,18 @@ export async function pushLiveLocation(loc: { latitude: number; longitude: numbe
     supabase
       .from('live_shares')
       .update({ latitude: loc.latitude, longitude: loc.longitude, accuracy_m: loc.accuracy })
-      .eq('id', state.id).select('id').abortSignal(limit.signal).maybeSingle(),
+      .eq('id', state.id).select('id, expires_at').abortSignal(limit.signal).maybeSingle(),
     limit
   );
   sending = null;
   if (error || !data) return;
+  // Over by the server's time (the phone's clock was set back since): the phone stops as well.
+  const over = new Date(data.expires_at).getTime() <= serverNow();
   await withLiveShareLock(async () => {
+    if (over) {
+      if ((await getLiveShareState())?.id === state.id) await setLiveShareState(null);
+      return;
+    }
     lastSent = { id: state.id, latitude: loc.latitude, longitude: loc.longitude };
     await acknowledgeLivePush({ read: getLiveShareState, write: setLiveShareState }, state.id, new Date().toISOString());
   });

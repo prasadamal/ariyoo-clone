@@ -15,6 +15,7 @@ import { timeAgoPhrase } from '../../src/lib/format';
 import { journeysOnly } from '../../src/lib/everydayMemories';
 import { listTrips, type LocalTrip } from '../../src/lib/localDb';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
+import { msSince } from '../../src/lib/phoneClock';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
 import { backupLine } from '../../src/lib/backupStatus';
@@ -101,7 +102,7 @@ export default function JourneysTab() {
     // Home-screen widgets read a small copy of the journeys (Android; iPhone gets a week of entries).
     void refreshWidgets(list, pinned).catch(() => undefined);
     // Packing nudges follow packing and date changes; re-planned at most every 10 minutes.
-    if (Date.now() - nudgedAt.current > 10 * 60 * 1000) {
+    if (msSince(nudgedAt.current) > 10 * 60 * 1000) {
       nudgedAt.current = Date.now();
       void refreshPackingNudges(list);
     }

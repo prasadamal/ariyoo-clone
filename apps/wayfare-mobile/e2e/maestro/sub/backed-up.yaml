@@ -1,0 +1,7 @@
+appId: app.ariyoo.wayfare
+name: Settings says that everything is backed up
+---
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Backed up.*"
+    timeout: 90000

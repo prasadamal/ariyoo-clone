@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput as RNTextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { msSince } from '../lib/phoneClock';
 import { TextInput } from './TextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme';
@@ -128,7 +129,7 @@ function Panel({ visible, onDismiss, title, subtitle, children }: SheetProps) {
           accessibilityRole="button"
           accessibilityLabel="Close"
           onPress={() => {
-            if (Date.now() - openedAt.current > DOUBLE_TAP_MS) latest.current.onDismiss();
+            if (msSince(openedAt.current) > DOUBLE_TAP_MS) latest.current.onDismiss();
           }}
         />
       </BottomSheetBackdrop>
