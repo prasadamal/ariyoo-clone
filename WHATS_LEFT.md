@@ -42,7 +42,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   `apps/wayfare-mobile/store/play-shots/final/` (its photos come from Unsplash, whose
   [licence](https://unsplash.com/license) allows commercial use; `photo-credits.csv` there names each photographer).
   A plainer set, the bare screens without captions, is in `apps/wayfare-mobile/store/screenshots/`. Smaller:
-  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database; iOS submit IDs (only for an iOS
+  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database, but not the demo
+  account whose login is in Play Console (App access): Google's reviewers sign in with it; iOS submit IDs (only for an iOS
   launch). Cancel on Google's sheet opens the browser on purpose, for older phones.
 - **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
   project). The free plan gives every project of the account together

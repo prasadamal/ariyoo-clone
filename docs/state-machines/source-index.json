@@ -2786,75 +2786,75 @@
           "text": "import { useEffect, useRef, useState, type ComponentRef } from 'react';"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [mode, setMode] = useState<Mode>(initial);"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [googleBusy, setGoogleBusy] = useState(false);"
         },
         {
-          "line": 52,
+          "line": 53,
           "text": "const [offerBrowser, setOfferBrowser] = useState(false);"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [appleShown, setAppleShown] = useState(false);"
         },
         {
-          "line": 55,
+          "line": 56,
           "text": "const [appleBusy, setAppleBusy] = useState(false);"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [error, setError] = useState('');"
         },
         {
-          "line": 60,
+          "line": 61,
           "text": "const [displayName, setDisplayName] = useState('');"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [email, setEmail] = useState('');"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [password, setPassword] = useState('');"
         },
         {
-          "line": 63,
+          "line": 64,
           "text": "const [showPassword, setShowPassword] = useState(false);"
         },
         {
-          "line": 64,
+          "line": 65,
           "text": "const [username, setUsername] = useState('');"
         },
         {
-          "line": 65,
+          "line": 66,
           "text": "const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');"
         },
         {
-          "line": 66,
+          "line": 67,
           "text": "const [editingUsername, setEditingUsername] = useState(false);"
         },
         {
-          "line": 68,
+          "line": 69,
           "text": "const [adult, setAdult] = useState(false);"
         },
         {
-          "line": 69,
+          "line": 70,
           "text": "const [loading, setLoading] = useState(false);"
         },
         {
-          "line": 70,
+          "line": 71,
           "text": "const [confirmEmail, setConfirmEmail] = useState<string | null>(null);"
         },
         {
-          "line": 94,
+          "line": 95,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 317,
+          "line": 318,
           "text": "<Checkbox.Android status={adult ? 'checked' : 'unchecked'} onPress={() => setAdult(v => !v)} />"
         }
       ]

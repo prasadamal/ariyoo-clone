@@ -16,7 +16,7 @@ row** before it can apply for production. So: closed test now, production after 
 | Privacy policy URL | https://ariyoo.app/wayfare/privacy/ |
 | Account deletion URL | https://ariyoo.app/wayfare/delete-account/ |
 | Data safety answers | `DATA_SAFETY_AND_PRIVACY.md` |
-| Reviewer notes (sign in with any Google account; no username or password) | `APP_REVIEW_NOTES.md` |
+| Reviewer notes (the demo email login, or any Google account) | `APP_REVIEW_NOTES.md` |
 | Foreground-service (location) video | `fgs-location-video.mp4` in the `device-results` download of every APK build |
 
 ## Steps
@@ -42,8 +42,8 @@ tick the declarations.
 
 ### 4. App content (Policy → App content)
 - Privacy policy → https://ariyoo.app/wayfare/privacy/
-- App access → "All or some functionality is restricted": no username or password (sign-in is with
-  Google, any account works); paste the notes from `APP_REVIEW_NOTES.md`
+- App access → "All or some functionality is restricted": the demo email login (keep that account until
+  Google has approved the app); paste the notes from `APP_REVIEW_NOTES.md`
 - Ads → **No**
 - Content rating → questionnaire as in `DATA_SAFETY_AND_PRIVACY.md`
 - Target audience → **18 and over** only
@@ -77,7 +77,7 @@ Dashboard → **Apply for production** → answer the questions about the test �
 - [ ] Package name checked (step 1)
 - [ ] Google sign-in consent screen is **In production** (Google Cloud console → Google Auth
       platform → Audience). In "Testing", only listed test users can sign in with Google.
-- [x] No mail service is needed: people join with Google, or use Wayfare without an account. (If
+- [x] No mail service is needed: people join with Google. (If
       sign-up by email is ever offered, set up SMTP first, in Supabase → Authentication → Emails:
       its built-in sender only reaches your own team's addresses.)
 - [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test

@@ -11,7 +11,8 @@ offered (Amal, 23 Dec 2026), so the App access text in Play Console must not men
 - **Reviewers:** the demo email login from App access (via the reviewer page), or their own Google account.
 - **Testers:** their own Google account (closed testers already need one to install from Google Play).
   A new account starts with an empty journal.
-- Credentials live only in Play Console's App access fields, never in this repository.
+- Credentials live only in Play Console's App access fields, never in this repository. Don't delete that
+  account, change its password or take the email sign-in out of the app while Google may still review it.
 
 ## Notes for the reviewer
 
