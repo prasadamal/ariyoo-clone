@@ -23,9 +23,9 @@ on:
         type: string
         default: ''
       checks:
-        description: 'all, or live-end for only the checks of a live link that runs out by itself (about 15 minutes)'
+        description: 'all, or live-end for only the checks of a live link that runs out by itself (about 15 minutes); live-away for only the one that ends off screen'
         type: choice
-        options: ['all', 'live-end']
+        options: ['all', 'live-end', 'live-away']
         default: all
 
 permissions:

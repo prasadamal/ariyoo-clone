@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs on an Android emulator in CI: install the real APK, scripted flows (Maestro), keyboard
 # geometry, cold start, Google's monkey stress test, crash/ANR scan, memory. Writes summary.md.
-# CHECKS=live-end runs only the checks of a live link that runs out by itself (plus sign-up and delete).
+# CHECKS=live-end runs only the checks of a live link that runs out by itself (plus sign-up and delete);
+# CHECKS=live-away only the one that ends while the app is off the screen.
 set -u
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
@@ -257,6 +258,7 @@ locnote() {  # what the location notification says now
   adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep -oE "Recording your route · sharing live location|Recording your trip route|Sharing your live location" | head -1
 }
 adb root > /dev/null 2>&1; sleep 3; adb wait-for-device; adb shell settings put global auto_time 0
+if [ "$CHECKS" != live-away ]; then
 # 1. It runs out while the app is closed; opening the app must not switch location on again.
 flow live-only-on 37-live-only-on.yaml
 expect "Location service running for a live link alone" "$(locsvc running)" running
@@ -265,36 +267,49 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 30
 expect "Live link ran out with the app closed: location is off after opening it" "$(locsvc stopped)" stopped
 flow live-ran-out 38-live-ran-out.yaml
 adb shell am force-stop $PKG; phone_clock 0
+fi  # CHECKS
 # 2. It runs out while the app is off the screen.
 flow live-only-on-2 37-live-only-on.yaml
 expect "Location service running for the second live link" "$(locsvc running)" running
 adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000
 # With only a live link on, Wayfare asks for the battery-saving accuracy: positions from Wi-Fi and
-# mobile networks, never the GPS. The emulator has GPS alone, so no reading reaches Wayfare there and
-# nothing wakes it. Give the phone network positions, as a real one has, and say how many readings came.
-readings() { adb logcat -d 2>/dev/null | grep -c "Handling job with task name 'wayfare-trip-tracking'" || true; }
+# mobile networks, never the GPS by itself. The emulator has GPS alone, so no reading reaches Wayfare
+# there and nothing wakes it. Let Google Maps use the GPS meanwhile: the phone then shares those
+# positions with Wayfare too, as it does for real. Say how many readings came.
 adb logcat -G 8M > /dev/null 2>&1
-R0=$(readings); sleep 70; R1=$(readings)
-say "    readings that reached Wayfare off screen in 70 s, GPS only: $((R1 - R0)); service: $(svcnow)"
+readings() { adb logcat -d 2>/dev/null | grep -c "Handling job with task name 'wayfare-trip-tracking'" || true; }
+gpsuse() { adb shell dumpsys location 2>/dev/null | tr -d '\r' | awk '/gps provider/ {p=1} p && /service:|request/ {print; exit}' | cut -c1-140; }
+R0=$(readings); sleep 65; R1=$(readings)
+say "    readings that reached Wayfare off screen in 65 s, on its own: $((R1 - R0)); service: $(svcnow); gps:$(gpsuse)"
 if [ "$(svcnow)" = running ]; then
-  adb shell appops set 0 android:mock_location allow > /dev/null 2>&1
-  adb shell appops set 2000 android:mock_location allow > /dev/null 2>&1
-  { adb shell cmd location providers add-test-provider network; adb shell cmd location providers set-test-provider-enabled network true; } > "$OUT/network-positions.txt" 2>&1
-  ( k=0; while :; do adb shell cmd location providers set-test-provider-location network --location "12.97$((16 + k % 80)),77.5946" --accuracy 40 >> "$OUT/network-positions.txt" 2>&1; k=$((k + 1)); sleep 5; done ) &
-  NET_PID=$!
-  for i in $(seq 1 9); do [ "$(locsvc stopped)" = stopped ] && break; done
-  say "    readings once the phone had network positions: $(( $(readings) - R1 )) $(sort "$OUT/network-positions.txt" | uniq -c | head -2 | tr -d '\r' | paste -sd' ' - | cut -c1-200)"
+  MAPS=com.google.android.apps.maps
+  adb shell pm grant $MAPS android.permission.ACCESS_FINE_LOCATION > /dev/null 2>&1
+  adb shell pm grant $MAPS android.permission.ACCESS_COARSE_LOCATION > /dev/null 2>&1
+  adb shell am start -n $MAPS/com.google.android.maps.MapsActivity > "$OUT/maps.txt" 2>&1; sleep 25
+  # Its first screens (sign in) stand in front of the map: press Skip or the like, never an agreement.
+  for i in 1 2 3; do
+    adb shell uiautomator dump /sdcard/maps.xml > /dev/null 2>&1; adb shell cat /sdcard/maps.xml > "$OUT/maps-$i.xml" 2>/dev/null
+    at=$(python3 - "$OUT/maps-$i.xml" <<'PY'
+import re, sys
+for t, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', open(sys.argv[1], errors='ignore').read()):
+    if re.fullmatch(r'(?i)skip|got it|not now|no thanks', t.strip()):
+        print((int(x1) + int(x2)) // 2, (int(y1) + int(y2)) // 2); break
+PY
+)
+    [ -z "$at" ] && break
+    adb shell input tap $at; sleep 6
+  done
+  say "    Maps shows: $(grep -oE 'text="[^"]+"' "$OUT/maps-$i.xml" 2>/dev/null | head -6 | paste -sd' ' - | cut -c1-200)"
+  for i in $(seq 1 6); do [ "$(locsvc stopped)" = stopped ] && break; done
+  say "    readings while Maps used the GPS: $(( $(readings) - R1 )); gps:$(gpsuse)"
 fi
 expect "Live link ran out with the app off the screen: location goes off by itself" "$(svcnow)" stopped
-adb shell dumpsys jobscheduler $PKG 2>/dev/null | tr -d '\r' > "$OUT/jobs-live-end.txt"
-adb logcat -d 2>/dev/null | grep -E "TaskService|LocationTask" | grep -vE "[0-9]{2}\.[0-9]{4,}" | tail -12 | cut -c1-220 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
+adb logcat -d 2>/dev/null | grep -E "TaskService *: |LocationTask" | grep wayfare | grep -vE "[0-9]{2}\.[0-9]{4,}" | tail -10 | cut -c1-200 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5
 expect "... and stays off when the app comes back" "$(locsvc stopped)" stopped
-if [ -n "${NET_PID:-}" ]; then
-  kill "$NET_PID" 2>/dev/null || true
-  adb shell cmd location providers remove-test-provider network > /dev/null 2>&1
-fi
+adb shell am force-stop com.google.android.apps.maps
 adb shell am force-stop $PKG; phone_clock 0
+if [ "$CHECKS" != live-away ]; then
 # 3. It runs out while a route is recording: the route goes on, and the notification follows.
 flow precise-route-2 30a-precise-route.yaml
 flow live-with-route 37a-live-on-with-route.yaml
@@ -307,9 +322,10 @@ expect "... and the notification no longer names the live link" "$(locnote)" "Re
 phone_clock 0
 flow route-off-again 39-route-off-again.yaml
 expect "Location service stopped after that route" "$(locsvc stopped)" stopped
+fi  # CHECKS
 adb shell am force-stop $PKG
 adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
-if [ "$CHECKS" = live-end ]; then
+if [ "$CHECKS" != all ]; then
   flow delete-account 99-delete-account.yaml
   if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
   kill "$GPS_PID" 2>/dev/null || true
