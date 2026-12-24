@@ -164,8 +164,11 @@ for d, items in enumerate(plan):
             sync_status='pending', updated_at=stamp())
 spend(H, '2026-12-20', 'transport', 18400, 'Flights to Hanoi')
 spend(H, '2026-12-21', 'permit', 2150, 'E-visa')
-for i, (label, packed) in enumerate([('Passport and e-visa', 1), ('Licence and permit', 1), ('Rain jacket', 1), ('Riding gloves', 0), ('Power bank', 0), ('Cash in dong', 0)]):
-    add('packing_items', id=uid(f'pack{i}'), trip_id=H, label=label, packed=packed, sort_order=i, sync_status='pending', updated_at=stamp())
+LONG = ['Phone charger', 'Power bank', 'ID card', 'Passport', 'Wallet', 'Toothbrush', 'Toiletries', 'Clothes for each day', 'Jacket',
+        'Comfortable shoes', 'Water bottle', 'Medicines', 'First-aid kit', 'Sunscreen', 'Sunglasses', 'Laundry bag']
+for t, ready in ((K, LONG + ['Change of clothes']), (H, ['Passport', 'ID card', 'Wallet', 'Jacket', 'Medicines', 'First-aid kit'])):
+    for i, label in enumerate(ready):
+        add('packing_items', id=uid(f'pack{t}{i}'), trip_id=t, label=label, packed=1, sort_order=i, sync_status='pending', updated_at=stamp())
 
 for key, title, kind, dest, a, b, lat, lng, region, body, mood in [
     ('varkala_gold', 'Varkala, slow days', 'beach', 'Varkala, Kerala', '2026-11-06', '2026-11-09', 8.7379, 76.7163, 'Kerala', 'The cliff turned gold and everyone went quiet.', '😮 Wow'),
