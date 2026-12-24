@@ -4,22 +4,24 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 ## Now (24 Dec 2026)
 
-- **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server. All
-  database scripts have run. Phones with builds 8 to 11 (version 1.0.0) got the last fix over the air on 24 December:
-  the launch-audit fixes, the new Google sign-in, journals that open without signal, and a live location link that
-  stops the phone's location when its time is up. Build only from `main`.
+- **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
+  version of TwoTickets there is the one with the new People tab (#110). All database scripts have run. Phones with
+  builds 8 to 11 (version 1.0.0) got the last fix over the air on 24 December: the launch-audit fixes, the new Google
+  sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
+  up. Build only from `main`.
 - **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:**
+  - Wayfare, **when a phone's clock is wrong or was set back** (by hand after a flight, say): moments could disappear
+    from the phone for hours, though they were safe in the cloud. They stay now. A live location link lasts as long as
+    it says, "3 days" is no longer refused on a phone whose clock is a second ahead, and the backup and the app lock
+    don't wait for the clock to catch up.
   - Wayfare: "Stop sharing" stops at once on a phone without signal too (it could take half a minute), and someone who
     is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
-    highest point as the number above it, and a route recorded for months still opens. All of this fits the builds on
-    phones, so no store build is needed.
-  - Website: the new web version of TwoTickets, which its Android app needs so that Google sign-in works the first time
-    in every phone's browser; more exact words in Wayfare's privacy policy about a live link that has ended; and a line in
-    TwoTickets' privacy policy on what is looked at when someone is reported.
+    highest point as the number above it, and a route recorded for months still opens.
+  - Website: more exact words in Wayfare's privacy policy about a live link that has ended.
+  - All of this fits the builds on phones, so no store build is needed.
 - **To put it live, in this order:**
-  1. Merge it to `main`, right after the branch with the same name in `prasadamal/letterboxd-dating-app`. Close pull
-     request #108 without merging: its TwoTickets web version is older and would take a fix back.
+  1. Merge it to `main`.
   2. Send the app fix to phones, from `apps/wayfare-mobile`:
      `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
 - **Google Cloud for the new sign-in: done.** Checked from outside on 24 December: Google opens its sign-in page for

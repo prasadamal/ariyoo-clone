@@ -22,7 +22,14 @@ sleep 20
 adb logcat -c
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 0; fi
 
+phone_here() {  # the virtual phone itself can switch off; "adb logcat" then waits for it until the run's time is up
+  [ "$(timeout 20 adb get-state 2>/dev/null | tr -d '\r')" = device ] && return
+  say "- The virtual phone switched itself off, so nothing after this was checked. Run it again: FAIL"
+  say "    NOTE: ${CI_EMAIL:-the test account} may still exist; remove it in the admin console."
+  kill "${GPS_PID:-}" 2>/dev/null; exit 1
+}
 crashlog() {  # after a failed step: why the app died or misbehaved (native crash, JS error), from logcat
+  phone_here
   adb logcat -d > "$OUT/logcat-$1.txt" 2>/dev/null
   if grep -qE "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)|AndroidRuntime: Process: $PKG|Force finishing activity $PKG|Process $PKG.*has died" "$OUT/logcat-$1.txt"; then
     grep -B2 -A14 -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)" "$OUT/logcat-$1.txt" | head -50 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
