@@ -1784,127 +1784,143 @@
           "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 87,
+          "line": 89,
           "text": "const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));"
         },
         {
-          "line": 94,
+          "line": 96,
           "text": "const [rates, setRates] = useState<RatesSnapshot | null>(null);"
         },
         {
-          "line": 100,
+          "line": 102,
           "text": "const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);"
         },
         {
-          "line": 101,
+          "line": 103,
           "text": "const [stats, setStats] = useState<TripStats | null>(null);"
         },
         {
-          "line": 102,
+          "line": 104,
           "text": "const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');"
         },
         {
-          "line": 103,
+          "line": 105,
           "text": "const [menu, setMenu] = useState(false);"
         },
         {
-          "line": 104,
+          "line": 106,
           "text": "const [shareOpen, setShareOpen] = useState(false);"
         },
         {
-          "line": 105,
-          "text": "const [crew, setCrew] = useState<CrewPerson[]>([]);"
-        },
-        {
-          "line": 106,
-          "text": "const [coverUri, setCoverUri] = useState<string | null>(null);"
+          "line": 107,
+          "text": "const [friendsOpen, setFriendsOpen] = useState(false);"
         },
         {
           "line": 108,
-          "text": "const [coverUris, setCoverUris] = useState<string[] | null>(null);"
+          "text": "const [friends, setFriends] = useState<TripFriendsState | null>(null);"
         },
         {
           "line": 109,
-          "text": "const [titleInHeader, setTitleInHeader] = useState(false);"
+          "text": "const [answering, setAnswering] = useState(false);"
+        },
+        {
+          "line": 110,
+          "text": "const [crew, setCrew] = useState<CrewPerson[]>([]);"
         },
         {
           "line": 111,
-          "text": "const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);"
+          "text": "const [coverUri, setCoverUri] = useState<string | null>(null);"
         },
         {
           "line": 113,
+          "text": "const [coverUris, setCoverUris] = useState<string[] | null>(null);"
+        },
+        {
+          "line": 114,
+          "text": "const [titleInHeader, setTitleInHeader] = useState(false);"
+        },
+        {
+          "line": 116,
+          "text": "const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);"
+        },
+        {
+          "line": 118,
           "text": "const [stopPending, setStopPending] = useState(false);"
         },
         {
-          "line": 119,
+          "line": 124,
           "text": "const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);"
         },
         {
-          "line": 120,
+          "line": 125,
           "text": "const [pinned, setPinnedState] = useState(false);"
         },
         {
-          "line": 145,
+          "line": 150,
           "text": "setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8), animated: true }), 60);"
         },
         {
-          "line": 180,
+          "line": 185,
           "text": "const [journalDraft, setJournalDraft] = useState(false);"
         },
         {
-          "line": 183,
+          "line": 188,
           "text": "const [completing, setCompleting] = useState(false);"
         },
         {
-          "line": 217,
+          "line": 202,
+          "text": "const friendsWanted = TRIP_FRIENDS_ENABLED && Boolean(trip && user && canConnect && !offlineMode && trip.visibility === 'link' && !trip.owner_id && !isEverydayTrip(trip));"
+        },
+        {
+          "line": 251,
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 237,
+          "line": 271,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 293,
+          "line": 327,
           "text": "const linkOn = trip.visibility === 'link';"
         },
         {
-          "line": 366,
+          "line": 405,
           "text": "trip.status === 'completed'"
         },
         {
-          "line": 370,
+          "line": 409,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 372,
+          "line": 411,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 374,
+          "line": 413,
           "text": ": phase === 'past'"
         },
         {
-          "line": 381,
+          "line": 420,
           "text": "{ icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },"
         },
         {
-          "line": 388,
+          "line": 427,
           "text": "...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')"
         },
         {
-          "line": 403,
+          "line": 442,
           "text": "? [trip.status === 'completed'"
         },
         {
-          "line": 412,
+          "line": 451,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 520,
+          "line": 559,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         },
         {
-          "line": 589,
+          "line": 642,
           "text": "active={journalShown}"
         }
       ]
@@ -3654,6 +3670,43 @@
         {
           "line": 473,
           "text": "const [busy, setBusy] = useState(false);"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/features/trip/TripFriendsSheet.tsx",
+      "evidence": [
+        {
+          "line": 1,
+          "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
+        },
+        {
+          "line": 36,
+          "text": "const [state, setState] = useState<TripFriendsState | null>(null);"
+        },
+        {
+          "line": 37,
+          "text": "const [error, setError] = useState<string | null>(null);"
+        },
+        {
+          "line": 38,
+          "text": "const [busy, setBusy] = useState<string | null>(null);"
+        },
+        {
+          "line": 39,
+          "text": "const [adding, setAdding] = useState(false);"
+        },
+        {
+          "line": 40,
+          "text": "const [handle, setHandle] = useState('');"
+        },
+        {
+          "line": 41,
+          "text": "const [found, setFound] = useState<Traveller | null | undefined>(undefined);"
+        },
+        {
+          "line": 63,
+          "text": "const t = setTimeout(() => findTraveller(clean).then(r => alive && setFound(r)).catch(() => alive && setFound(undefined)), 350);"
         }
       ]
     },
@@ -5884,6 +5937,63 @@
         {
           "line": 199,
           "text": "where t.user_id = (select auth.uid()) and t.visibility = 'link' and storage.objects.name = t.share_id || '.jpg'"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261225090000_trip_friends.sql",
+      "evidence": [
+        {
+          "line": 21,
+          "text": "add constraint trip_members_role_check check (role in ('admin', 'member', 'editor'));"
+        },
+        {
+          "line": 31,
+          "text": "status text not null default 'pending' check (status in ('pending', 'declined')),"
+        },
+        {
+          "line": 37,
+          "text": "create index if not exists trip_edit_requests_pending_idx on public.trip_edit_requests (trip_id) where status = 'pending';"
+        },
+        {
+          "line": 62,
+          "text": "with check (user_id = (select auth.uid()) and public.trip_role(trip_id) in ('owner', 'admin', 'editor'))$f$,"
+        },
+        {
+          "line": 68,
+          "text": "with check (public.trip_role(trip_id) in ('owner', 'admin')"
+        },
+        {
+          "line": 104,
+          "text": "with check (user_id = (select auth.uid()) and public.trip_role(trip_id) in ('owner', 'admin', 'member'));"
+        },
+        {
+          "line": 170,
+          "text": "on conflict (trip_id, user_id) do update set status = 'declined', decided_at = now();"
+        },
+        {
+          "line": 306,
+          "text": "where t.share_id = p_share_id and t.visibility = 'link' and t.trip_type <> 'everyday'"
+        },
+        {
+          "line": 356,
+          "text": "where t.share_id = p_share_id and t.visibility = 'link' and t.trip_type <> 'everyday'"
+        },
+        {
+          "line": 377,
+          "text": "if (select count(*) from public.trip_edit_requests r where r.trip_id = v_trip.id and r.status = 'pending') >= 20 then"
+        },
+        {
+          "line": 406,
+          "text": "where r.trip_id = p_trip and r.status = 'pending'"
+        },
+        {
+          "line": 467,
+          "text": "update public.trip_edit_requests set status = 'declined', decided_at = now()"
+        },
+        {
+          "line": 525,
+          "text": "and t.visibility = 'link'"
         }
       ]
     }

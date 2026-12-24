@@ -130,7 +130,7 @@ select tests.check((select count(*) from public.trip_members where trip_id = tes
 select tests.expect_error(format($$select * from public.add_trip_member(%L, 'nobody_here', 'member')$$, tests.id('trip')), 'No traveller');
 select tests.expect_error(format($$select * from public.add_trip_member(%L, 'sam_t', 'member')$$, tests.id('trip')), 'No traveller');
 select tests.expect_error(format($$select * from public.add_trip_member(%L, 'olivia_t', 'member')$$, tests.id('trip')), 'your own');
-select tests.expect_error(format($$select * from public.add_trip_member(%L, 'ed_t', 'editor')$$, tests.id('trip')), 'admin or member');
+select tests.expect_error(format($$select * from public.add_trip_member(%L, 'ed_t', 'owner')$$, tests.id('trip')), 'Choose admin');
 select tests.expect_error(format(
   $$insert into public.trip_members (trip_id, user_id, role) values (%L, %L, 'admin')$$,
   tests.id('trip'), tests.uid('sam@share.test')), 'permission denied');

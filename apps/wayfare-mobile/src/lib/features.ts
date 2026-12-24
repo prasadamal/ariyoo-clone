@@ -11,6 +11,10 @@ export const CREW_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_CREW === '1';
 // Clips added before stay and play. EXPO_PUBLIC_WAYFARE_VIDEO=1 turns adding them back on.
 export const VIDEO_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1';
 
+// Trip friends (someone from the trip adds their moments from the trip link page, after the owner
+// switches it on and allows them) is built but off. Turn it on with EXPO_PUBLIC_WAYFARE_TRIP_FRIENDS=1.
+export const TRIP_FRIENDS_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_TRIP_FRIENDS === '1';
+
 /** Screens that only exist for crew (invite links). */
 export const CREW_ROUTES = new Set(['invite']);
 

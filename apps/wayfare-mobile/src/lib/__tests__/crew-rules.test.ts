@@ -13,6 +13,8 @@ test('owner and admins change things, members only look', () => {
   assert.equal(canEditTrip({ my_role: null }), true);
   assert.equal(canEditTrip({ my_role: 'admin' }), true);
   assert.equal(canEditTrip({ my_role: 'member' }), false);
+  // A trip friend adds only their own moments, from the web page; the app never edits for them.
+  assert.equal(canEditTrip({ my_role: 'editor' }), false);
 });
 
 test('shared means someone else started it, or it has crew besides you', () => {

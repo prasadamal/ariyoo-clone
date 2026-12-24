@@ -19,7 +19,7 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <!-- Only this site, Supabase and Google Fonts: no other scripts, images or connections. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <style>
     :root { --ink: #1c1917; --muted: #52525b; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --soft: #f6effb; }
     @media (prefers-color-scheme: dark) { :root { --ink: #f3eef8; --muted: #a89fb5; --bg: #110d16; --card: #1b1622; --line: #33124a; --accent: #c77dff; --soft: #241a2e; } }
@@ -104,6 +104,8 @@
     <div class="count" id="viewer-count" aria-live="polite"></div>
   </div>
   <script src="/wayfare/web/wayfare-config.js"></script>
+  <!-- Trip friends: quiet unless the owner switched it on (see the file). -->
+  <script src="/wayfare/web/wayfare-friends.js"></script>
   <script>
     (async function () {
       const el = window.wayfareEl;
@@ -191,7 +193,8 @@
         if (cover) $('hero').style.backgroundImage = bg(cover);
       }
 
-      if (!moments.length) return story.replaceChildren(el('p', { class: 'note', text: 'No moments yet. Check back soon.' }));
+      const ready = () => window.dispatchEvent(new CustomEvent('wayfare:story', { detail: { share, data } }));
+      if (!moments.length) { story.replaceChildren(el('p', { class: 'note', text: 'No moments yet. Check back soon.' })); return ready(); }
 
       // Day 1, Day 2… from the start date (or the first moment); days outside the trip by date.
       const localDay = iso => { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -211,7 +214,9 @@
           const when = new Date(m.recorded_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
           const text = (m.body || '').replace(/^\u{1F4F7}$/u, '').trim();
           const photos = (m.photos || []).filter(p => urls[p]);
-          section.append(el('article', { class: 'moment' },
+          const attrs = { class: 'moment', 'data-id': m.id };
+          if (m.by) attrs['data-by'] = m.by; // a trip friend's moment
+          section.append(el('article', attrs,
             el('time', { text: when + (m.mood ? ' · ' + m.mood : '') }),
             photos.length ? el('div', { class: 'photos' }, ...photos.map((p, i) => {
               all.push(p);
@@ -225,6 +230,7 @@
         out.push(section);
       }
       story.replaceChildren(...out);
+      ready();
       if (!all.length) return;
       story.querySelectorAll('.photos button').forEach(b => b.setAttribute('aria-label', 'Open photo ' + (Number(b.dataset.index) + 1) + ' of ' + all.length));
 

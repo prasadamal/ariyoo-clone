@@ -23,6 +23,8 @@ import { loadPins, setPinned } from '../../src/lib/pins';
 import { BudgetTab } from '../../src/features/trip/BudgetTab';
 import { CrewTab } from '../../src/features/trip/CrewTab';
 import { TripCrew } from '../../src/features/trip/TripCrew';
+import { TripFriendsSheet } from '../../src/features/trip/TripFriendsSheet';
+import { answerRequest, friendName, friendsError, loadTripFriends, type TripFriendsState } from '../../src/lib/tripFriends';
 import { cachedCrew, canEditTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
 import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
@@ -51,7 +53,7 @@ import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { TabStrip, type TabItem } from '../../src/ui/TabStrip';
-import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
+import { CREW_ENABLED, SOCIAL_ENABLED, TRIP_FRIENDS_ENABLED } from '../../src/lib/features';
 import { BudgetBar } from '../../src/ui/BudgetBar';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { splitSpend } from '../../src/lib/currencyMath';
@@ -102,6 +104,9 @@ export default function TripDetailScreen() {
   const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');
   const [menu, setMenu] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [friends, setFriends] = useState<TripFriendsState | null>(null);
+  const [answering, setAnswering] = useState(false);
   const [crew, setCrew] = useState<CrewPerson[]>([]);
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // The cover's pictures when it is a collage.
@@ -191,6 +196,35 @@ export default function TripDetailScreen() {
     void makeCard(trip);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip?.share_id, trip?.visibility, trip?.updated_at, trip?.cover_uri, trip?.cover_layout, photoCount, user?.id, offlineMode, makeCard]);
+
+  // Trip friends: waiting requests show on the journey when the owner opens it (there are no phone
+  // alerts for them). Only for the owner of a journey whose link is on, and only in builds with it on.
+  const friendsWanted = TRIP_FRIENDS_ENABLED && Boolean(trip && user && canConnect && !offlineMode && trip.visibility === 'link' && !trip.owner_id && !isEverydayTrip(trip));
+  useFocusEffect(
+    useCallback(() => {
+      if (!friendsWanted) return;
+      let alive = true;
+      loadTripFriends(tripId).then(s => alive && setFriends(s)).catch(() => undefined);
+      return () => {
+        alive = false;
+      };
+    }, [friendsWanted, tripId])
+  );
+  const answerFirst = async (allow: boolean) => {
+    const first = friends?.requests[0];
+    if (!first || answering) return;
+    setAnswering(true);
+    try {
+      const r = await answerRequest(tripId, first.user_id, allow);
+      toast(r === 'allowed' ? `${friendName(first)} can add moments now` : `${friendName(first)} can't ask again`);
+      setFriends(await loadTripFriends(tripId));
+      load();
+    } catch (e) {
+      toast(friendsError(e));
+    } finally {
+      setAnswering(false);
+    }
+  };
 
   if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!trip) {
@@ -291,6 +325,8 @@ export default function TripDetailScreen() {
   // Story link for family: owner only. The page reads the cloud copy, so it asks to sign in or back up first.
   const canLink = role === 'owner' && !everyday && !offlineMode;
   const linkOn = trip.visibility === 'link';
+  // Trip friends: only for the owner of a journey whose link is on, and only while switched on in this build.
+  const friendsHere = TRIP_FRIENDS_ENABLED && canLink && Boolean(user) && linkOn && canConnect;
 
   const sendLink = async () => {
     // A guest gets the sign-in question from ensureBackup (it was skipped before, so the sheet just closed).
@@ -355,6 +391,9 @@ export default function TripDetailScreen() {
       : []),
     ...(canLink && user && !linkOn && stopPending
       ? [{ icon: 'link-variant-off', label: 'Old link still shared', hint: 'It stops as soon as Wayfare is online. Tap to try now.', onPress: () => { setShareOpen(false); void retryStop(); } }]
+      : []),
+    ...(friendsHere
+      ? [{ icon: 'account-multiple-plus-outline', label: 'Who can add', hint: friends?.can_ask ? `Trip friends can add · ${friends.editors.length} can add now` : 'Let someone from the trip add their moments', onPress: () => { setShareOpen(false); setFriendsOpen(true); } }]
       : []),
     ...(canLink && user && linkOn
       ? [{ icon: 'link-variant-off', label: 'Turn off the trip link', hint: 'The link stops working for everyone', danger: true, onPress: () => { setShareOpen(false); turnOffLink(); } }]
@@ -571,6 +610,20 @@ export default function TripDetailScreen() {
         </View>
       ) : null}
 
+      {friendsHere && friends?.requests.length ? (
+        <View style={{ marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: colors.primaryContainer }}>
+          <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>
+            {friendName(friends.requests[0])} wants to add moments{friends.requests.length > 1 ? ` · ${friends.requests.length - 1} more asked` : ''}
+          </Text>
+          {friends.requests[0].username ? <Text style={{ color: colors.onPrimaryContainer, fontSize: 13 }}>@{friends.requests[0].username}</Text> : null}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            <Button mode="contained" compact disabled={answering} onPress={() => answerFirst(true)}>Allow</Button>
+            <Button mode="outlined" compact disabled={answering} onPress={() => answerFirst(false)}>Not now</Button>
+            {friends.requests.length > 1 ? <Button compact onPress={() => setFriendsOpen(true)}>See all</Button> : null}
+          </View>
+        </View>
+      ) : null}
+
       <View style={{ marginVertical: 14 }}>
         {/* Crew opens from the person button on the cover; its tab shows only while you're on it. */}
         <TabStrip tabs={tabs.filter(t => t.value !== 'crew' || tab === 'crew')} value={tabs.some(t => t.value === tab) ? tab : 'journal'} onChange={setTab} />
@@ -652,6 +705,7 @@ export default function TripDetailScreen() {
       <Sheet visible={shareOpen} onDismiss={() => setShareOpen(false)} title="Share this journey">
         <SheetActions actions={shareActions} />
       </Sheet>
+      {friendsHere ? <TripFriendsSheet trip={trip} visible={friendsOpen} onDismiss={() => setFriendsOpen(false)} onChanged={setFriends} /> : null}
       {cardMaker}
     </Screen>
   );
