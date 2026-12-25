@@ -6,11 +6,12 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
-  (#111); its admin page is https://ariyoo.app/twotickets-admin/. All database scripts have run. Phones with
-  builds 8 to 11 (version 1.0.0) got the last fix over the air on 24 December: the launch-audit fixes, the new Google
+  (#111); its admin page is https://ariyoo.app/twotickets-admin/. All database scripts have run. Wayfare's phones with
+  builds 8 to 11 (version 1.0.0) get its fixes over the air: on 24 December the launch-audit fixes, the new Google
   sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
-  up. Build only from `main`.
-- **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:**
+  up. The ones below were sent on 25 December (`.eas/workflows/wayfare-ota.yml`, from `main`), after full phone checks on
+  Android 14 and 16. A phone loads them at one start and uses them from the next. Build only from `main`.
+- **New on 25 December 2026** (live on the website, sent to Wayfare's phones):
   - Wayfare, **when a phone's clock is wrong or was set back** (by hand after a flight, say): moments could disappear
     from the phone for hours, though they were safe in the cloud. They stay now. A live location link lasts as long as
     it says, "3 days" is no longer refused on a phone whose clock is a second ahead, and the backup and the app lock
@@ -33,17 +34,12 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     a moment, Supabase's own error texts never show, and Meet people has its corrections ("Meet people, checked line by
     line" in that repository's `CHANGELOG.md`).
   - Website: TwoTickets' terms say that India's law applies, in the same words as Wayfare's. They carry the date
-    27 December 2026: when it is merged later, set the day of the merge here and in TwoTickets' own copy.
+    27 December 2026.
   - Website: a link to ariyoo.app no longer says "on Google Play in December 2026" in chats. Links show a new picture
     without a date, Wayfare's its Google Play banner, TwoTickets' its own. (Facebook and WhatsApp may keep the old one for
     some days; Facebook's Sharing Debugger fetches it anew.) The screens on the home page and on Wayfare's page are of
     today's app, no longer those of 2 December.
-  - All of Wayfare's part above fits the builds on phones, so no store build is needed. Two more repairs come with the
-    next store build by themselves (further down).
-- **To put it live, in this order:**
-  1. Merge it to `main`.
-  2. Send the app fix to phones, from `apps/wayfare-mobile`:
-     `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
+  - Two more repairs of Wayfare come with the next store build by themselves (further down).
 - **Google Cloud for the new sign-in: done.** Checked from outside on 24 December: Google opens its sign-in page for
   `https://ariyoo.app/wayfare/google/`, and refuses an address nobody registered (`redirect_uri_mismatch`). How to
   check it again: `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6.
@@ -89,18 +85,14 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - It goes live by itself after each merge. Its own checks and the browser checks pass.
 - **Pull request #106** (TwoTickets' privacy policy: the app asks Expo for updates) is for the day before TwoTickets'
   first Play build with quick updates (#74 in `prasadamal/letterboxd-dating-app`), not earlier. Set its date first.
-- **On launch day, when an app is public** (not before: these lines are right as long as the tests
-  run), change what still says "closed test" and link to the app on Google Play:
-  - Home (`index.html`): the two descriptions at the top, the first paragraph, and the label on each app.
-  - Wayfare's page (`wayfare/index.html`): the two descriptions, the label "Closed test now", and the
-    part about joining the test (who can join, and in which countries).
-  - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
-  - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
-  - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
+- **On launch day, when an app is public** (not before: the pages are right as long as the tests run): in
+  `apps/corporate-web` run `node tools/launch-day.mjs wayfare` or `node tools/launch-day.mjs twotickets`, then the checks,
+  and merge. It takes "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
+  app on Google Play. Tried in every order, with all checks (25 December 2026).
   - TwoTickets' web version asks Google Search to leave it out while it is tested. When TwoTickets is public, take the
     line with `noindex` out of `mobile/public/index.html` in `prasadamal/letterboxd-dating-app`, build and copy the web
     version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`.
-- **Once Meet people opens in TwoTickets:** the home page says that it "opens soon" (`index.html`, TwoTickets' card).
+- **Once Meet people opens in TwoTickets:** `node tools/launch-day.mjs meeting` (the home page says that it "opens soon").
 - **Someone has to read support@ariyoo.app, several times a day:** every policy and store listing names it. The
   policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down
   within 2 hours.
@@ -114,6 +106,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - *Lines that lose their last word on Android 15 and newer* (`withWholeLines`): a line that starts with a small "j"
     ("jaipur trip") could, and so could other alphabets and handwriting. React Native's coming versions do the same, so
     this step can go once Wayfare uses one.
+- **Also with it:** a tapped reminder opens its page on a phone that is slow at the start too, where Journeys could replace
+  it (`useNotificationRouting`; in `main` since 25 December, and it can go over the air as well).
 - **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
   `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
   right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.

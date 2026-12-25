@@ -302,7 +302,7 @@
       "flow": "Notification permission / registration",
       "sources": "`src/lib/notifications.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`",
       "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used",
-      "decision": "Native permission, preference and server token are distinct states. A tapped notification opens its page once. Keep; device/account-switch testing remains.",
+      "decision": "Native permission, preference and server token are distinct states. A tapped notification opens its page once, after the start page has sent the person on (it would replace a page opened at the same moment). Keep; device/account-switch testing remains.",
       "inventory": "WAYFARE.md"
     },
     {

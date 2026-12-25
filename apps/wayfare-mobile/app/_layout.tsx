@@ -215,6 +215,12 @@ function LocationResume() {
   return null;
 }
 
+/** A tapped reminder opens its page, once the start page has sent the person on. */
+function NotificationRouter() {
+  useNotificationRouting((useSegments() as string[]).length > 0);
+  return null;
+}
+
 function PushRegistrar() {
   const { user } = useAuth();
   useEffect(() => {
@@ -228,7 +234,6 @@ function RootStack() {
   const [exitError, setExitError] = useState<string | null>(null);
   const { paperTheme } = useWayfareTheme();
   const c = paperTheme.colors;
-  useNotificationRouting();
   const blocked = loading || !journalReady;
   return (
     <View style={{ flex: 1 }}>
@@ -236,6 +241,7 @@ function RootStack() {
     <SocialRouteGuard />
     <AuthRouteGuard />
     <ShareIntentRouter />
+    <NotificationRouter />
     <MediaTidy />
     <UnsavedMoment />
     <AppShortcuts />
