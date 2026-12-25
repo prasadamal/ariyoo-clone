@@ -4,11 +4,11 @@ import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type Dia
 import { crashReportsEnabled, setCrashReportsEnabled, setTelemetryEnabled, telemetryEnabled } from '../src/lib/telemetry';
 import { ChipSelect } from '../src/ui/ChipSelect';
 import { Children, useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, Pressable, View } from 'react-native';
+import { Alert, Keyboard, Platform, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
-import { PLAY_STORE_URL, PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
+import { APP_STORE_ID, PLAY_STORE_URL, PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
 import { useAppLock } from '../src/context/AppLockContext';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
 import { useSync } from '../src/context/SyncContext';
@@ -38,6 +38,8 @@ import { DataCredit } from '../src/ui/DataCredit';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
+import { PHONE } from '../src/lib/phoneWords';
+import { rateLink } from '../src/lib/phoneWordsRules';
 import { canCopyToGallery, copyFilesToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
@@ -58,6 +60,9 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     </View>
   );
 }
+
+/** This phone's own store (none on iPhone until Wayfare is in the App Store). */
+const RATE_LINK = rateLink(Platform.OS, PLAY_STORE_URL, APP_STORE_ID);
 
 function RowIcon({ icon, danger }: { icon: string; danger?: boolean }) {
   const { colors } = useAppTheme();
@@ -204,7 +209,7 @@ export default function SettingsScreen() {
       if (ok || !on) return;
       // Not switched on: either the phone has no screen lock at all, or the person cancelled the check.
       const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
-      if (level === LocalAuthentication.SecurityLevel.NONE) toast('Set a screen lock (PIN, pattern, fingerprint or face) on this phone first.');
+      if (level === LocalAuthentication.SecurityLevel.NONE) toast(PHONE.noLock);
     } catch (e) {
       toast(userMessage(e, 'Could not change the lock'));
     }
@@ -479,7 +484,7 @@ export default function SettingsScreen() {
       </View>
 
       <Group title="Privacy and security">
-        <ToggleRow icon="fingerprint" title="App lock" body="Fingerprint, face or phone PIN to open your journal." value={lockEnabled} onChange={toggleLock} />
+        <ToggleRow icon={PHONE.lockIcon} title="App lock" body={PHONE.lockHint} value={lockEnabled} onChange={toggleLock} />
         {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
             crew and social updates, so the switch shows only when one of them is on. */}
         {CREW_ENABLED || SOCIAL_ENABLED ? (
@@ -548,7 +553,7 @@ export default function SettingsScreen() {
 
       <Group title="Help">
         <LinkRow icon="message-text-outline" title="Send feedback" onPress={() => router.push('/feedback' as never)} />
-        <LinkRow icon="star-outline" title="Rate Wayfare" onPress={() => openLink(PLAY_STORE_URL)} />
+        {RATE_LINK ? <LinkRow icon="star-outline" title="Rate Wayfare" onPress={() => openLink(RATE_LINK)} /> : null}
         <LinkRow icon="email-outline" title="Contact support" body={SUPPORT_EMAIL} onPress={() => openLink(`mailto:${SUPPORT_EMAIL}?subject=Wayfare%20support`)} />
         <LinkRow icon="file-document-outline" title="Privacy policy" onPress={() => openLink(PRIVACY_URL)} />
         <LinkRow icon="scale-balance" title="Terms of use" onPress={() => openLink(TERMS_URL)} />

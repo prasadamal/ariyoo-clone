@@ -37,6 +37,7 @@ import { Pill } from '../src/ui/Pill';
 import { Screen } from '../src/ui/Screen';
 import { SectionHeader } from '../src/ui/SectionHeader';
 import { userMessage } from '../src/lib/userMessage';
+import { PHONE } from '../src/lib/phoneWords';
 
 const LIVE_HOURS = [1, 4, 12, 24, 72];
 const CHECKIN_OPTIONS = [
@@ -323,7 +324,7 @@ export default function SafetyScreen() {
         <Notice tone="info" text="Live location links need a free Wayfare account. SOS texts and check-ins work without one." />
       )}
 
-      <SectionHeader title="Check-in timer" subtitle="A reminder to tell your people you are OK, and a nudge to send SOS if you don't. Android may show it a few minutes late." />
+      <SectionHeader title="Check-in timer" subtitle={`A reminder to tell your people you are OK, and a nudge to send SOS if you don't.${PHONE.lateReminder}`} />
       {checkIn ? (
         <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.secondaryContainer }}>
           <Text style={{ color: colors.onSecondaryContainer, fontWeight: '700' }}>

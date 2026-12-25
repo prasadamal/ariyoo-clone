@@ -1,0 +1,14 @@
+appId: app.ariyoo.wayfare
+name: Add an expense with the keyboard open
+---
+- runFlow: open-trip.yaml
+- tapOn: "Budget"
+- tapOn:
+    text: "Add expense"
+    index: 0
+- extendedWaitUntil:
+    visible: "Amount.*"
+    timeout: 10000
+- inputText: "500"
+- waitForAnimationToEnd
+- takeScreenshot: 05-expense-typing

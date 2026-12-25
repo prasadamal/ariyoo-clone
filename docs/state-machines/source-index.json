@@ -1629,59 +1629,59 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 62,
+          "line": 63,
           "text": "const [contacts, setContacts] = useState<EmergencyContact[]>([]);"
         },
         {
-          "line": 63,
+          "line": 64,
           "text": "const [newName, setNewName] = useState('');"
         },
         {
-          "line": 64,
+          "line": 65,
           "text": "const [newPhone, setNewPhone] = useState('');"
         },
         {
-          "line": 65,
+          "line": 66,
           "text": "const [phoneMissing, setPhoneMissing] = useState(false);"
         },
         {
-          "line": 66,
+          "line": 67,
           "text": "const [name, setName] = useState('');"
         },
         {
-          "line": 67,
+          "line": 68,
           "text": "const [live, setLive] = useState<LiveShareState | null>(null);"
         },
         {
-          "line": 68,
+          "line": 69,
           "text": "const [liveHours, setLiveHours] = useState(4);"
         },
         {
-          "line": 69,
+          "line": 70,
           "text": "const [checkIn, setCheckInState] = useState<CheckIn | null>(null);"
         },
         {
-          "line": 70,
+          "line": 71,
           "text": "const [countryCode, setCountryCode] = useState<string | null>(deviceCountry());"
         },
         {
-          "line": 71,
+          "line": 72,
           "text": "const [tripTitle, setTripTitle] = useState<string | null>(null);"
         },
         {
-          "line": 72,
+          "line": 73,
           "text": "const [busy, setBusy] = useState<string | null>(null);"
         },
         {
-          "line": 98,
+          "line": 99,
           "text": "const timer = setTimeout(load, Math.max(0, new Date(liveUntil).getTime() - Date.now()) + 1000);"
         },
         {
-          "line": 111,
+          "line": 112,
           "text": "const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), 8000));"
         },
         {
-          "line": 170,
+          "line": 171,
           "text": "const state = await startLiveSharing(liveHours, tripTitle);"
         }
       ]
@@ -1723,55 +1723,55 @@
           "text": "import { Children, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 112,
+          "line": 117,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 115,
+          "line": 120,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 116,
+          "line": 121,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 128,
+          "line": 133,
           "text": "const [telemetryOn, setTelemetryOn] = useState(false);"
         },
         {
-          "line": 129,
+          "line": 134,
           "text": "const [crashOn, setCrashOn] = useState(true);"
         },
         {
-          "line": 154,
+          "line": 159,
           "text": "const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);"
         },
         {
-          "line": 168,
+          "line": 173,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 169,
+          "line": 174,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 170,
+          "line": 175,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 171,
+          "line": 176,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 221,
+          "line": 226,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 246,
+          "line": 251,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 247,
+          "line": 252,
           "text": "const [signOutBusy, setSignOutBusy] = useState(false);"
         }
       ]
@@ -2535,23 +2535,23 @@
           "text": "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 18,
+          "line": 19,
           "text": "const [enabled, setEnabledState] = useState(false);"
         },
         {
-          "line": 19,
+          "line": 20,
           "text": "const [unlocked, setUnlocked] = useState(true);"
         },
         {
-          "line": 20,
+          "line": 21,
           "text": "const [checking, setChecking] = useState(true);"
         },
         {
-          "line": 24,
+          "line": 25,
           "text": "const [noSecurity, setNoSecurity] = useState(false);"
         },
         {
-          "line": 81,
+          "line": 82,
           "text": "const [covered, setCovered] = useState(false);"
         }
       ]

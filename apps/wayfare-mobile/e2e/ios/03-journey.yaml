@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: Start a journey
+---
+- tapOn: "Start a journey"
+- tapOn:
+    id: "journey-title"
+- inputText: "Device test trip"
+- pressKey: Enter
+- waitForAnimationToEnd
+- takeScreenshot: 03-new-journey
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "Plan"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 03-journey

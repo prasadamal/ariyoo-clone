@@ -1,0 +1,33 @@
+appId: app.ariyoo.wayfare
+name: Delete the account, as Apple's reviewers do
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "You"
+    timeout: 60000
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Delete account.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Delete account.*"
+- extendedWaitUntil:
+    visible: "Delete your account\\?"
+    timeout: 10000
+- assertVisible:
+    text: "Delete forever"
+    enabled: false
+- tapOn: "Type \"DELETE\" to confirm"
+- inputText: "DELETE"
+- waitForAnimationToEnd
+- takeScreenshot: 09-delete-typing
+- pressKey: Enter
+- tapOn: "Delete forever"
+- extendedWaitUntil:
+    visible: "Account deleted"
+    timeout: 60000
+- takeScreenshot: 09-deleted

@@ -1,0 +1,13 @@
+appId: app.ariyoo.wayfare
+name: Stop recording
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000
+- takeScreenshot: 07-route-recorded
+- tapOn: "Stop recording"
+- extendedWaitUntil:
+    visible: "Start recording"
+    timeout: 30000

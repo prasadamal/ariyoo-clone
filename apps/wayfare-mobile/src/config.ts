@@ -54,6 +54,8 @@ export const DELETE_ACCOUNT_URL = `${SITE_BASE}/wayfare/delete-account/`;
 export const SUPPORT_EMAIL = 'support@ariyoo.app';
 /** Wayfare's Google Play page (Settings → Rate Wayfare). */
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.ariyoo.wayfare';
+/** Wayfare's number in App Store Connect (App Information → Apple ID). Empty until it exists: iPhones then show no "Rate Wayfare". */
+export const APP_STORE_ID = '';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 

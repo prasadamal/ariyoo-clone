@@ -1,0 +1,18 @@
+appId: app.ariyoo.wayfare
+name: Record a route
+---
+- runFlow: open-trip.yaml
+- tapOn: "Route"
+- runFlow: ../maestro/sub/route-button.yaml
+- tapOn: "Start recording"
+- tapOn:
+    text: "Allow While Using App"
+    optional: true
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 06-route-recording
+# On the Home Screen the recording shows in the Dynamic Island.
+- pressKey: Home
+- waitForAnimationToEnd

@@ -1,0 +1,17 @@
+appId: app.ariyoo.wayfare
+name: Write a moment with the keyboard open
+---
+- tapOn: "What happened.*"
+- inputText: "Tea by the lake"
+- waitForAnimationToEnd
+- takeScreenshot: 04-moment-typing
+- scrollUntilVisible:
+    element: "Save moment"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save moment"
+- extendedWaitUntil:
+    visible: "Tea by the lake"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 04-moment-saved

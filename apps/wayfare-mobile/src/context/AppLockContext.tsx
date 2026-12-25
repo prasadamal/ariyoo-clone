@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { isLockHeld, shouldLockOnReturn } from '../lib/lockHold';
 import { msSince } from '../lib/phoneClock';
+import { PHONE } from '../lib/phoneWords';
 import { ActivityIndicator, Button, Portal, Text } from 'react-native-paper';
 import { getBiometricLockEnabled, setBiometricLockEnabled } from '../lib/settings';
 import { useAppTheme } from '../theme';
@@ -132,16 +133,14 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
           Wayfare is locked
         </Text>
         <Text style={{ textAlign: 'center', color: colors.muted, marginBottom: 24 }}>
-          {noSecurity
-            ? 'This phone has no screen lock, fingerprint or face set up any more, so Wayfare can\u2019t check it\u2019s you. Set one up in your phone\u2019s settings, then come back.'
-            : 'Use your fingerprint, face or phone PIN to open your travel journal.'}
+          {noSecurity ? PHONE.lockGone : PHONE.unlock}
         </Text>
         {noSecurity ? (
           <Button mode="outlined" icon="cog-outline" onPress={() => void Linking.openSettings()} style={{ marginBottom: 10 }}>
             Open phone settings
           </Button>
         ) : null}
-        <Button mode="contained" icon="fingerprint" onPress={promptUnlock}>
+        <Button mode="contained" icon={PHONE.lockIcon} onPress={promptUnlock}>
           {noSecurity ? 'Try again' : 'Unlock'}
         </Button>
       </View>

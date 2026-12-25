@@ -1,0 +1,21 @@
+appId: app.ariyoo.wayfare
+name: The welcome, and the ways to sign in
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "Skip"
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 01-welcome
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Continue with Google"
+    timeout: 30000
+# Apple's button must stand beside Google's (App Store guideline 4.8).
+- extendedWaitUntil:
+    visible: ".*Apple.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 01-sign-in
