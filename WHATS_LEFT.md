@@ -106,8 +106,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - *Lines that lose their last word on Android 15 and newer* (`withWholeLines`): a line that starts with a small "j"
     ("jaipur trip") could, and so could other alphabets and handwriting. React Native's coming versions do the same, so
     this step can go once Wayfare uses one.
-- **Merge the branch `claude/zealous-brahmagupta-8dxz1z` first:** a tapped reminder then opens its page also on a phone that
-  is slow at the start, where Journeys could replace it (`useNotificationRouting`; it is JavaScript, so it can go over the air too).
+- **Also with it:** a tapped reminder opens its page on a phone that is slow at the start too, where Journeys could replace
+  it (`useNotificationRouting`; in `main` since 25 December, and it can go over the air as well).
 - **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
   `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
   right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.
