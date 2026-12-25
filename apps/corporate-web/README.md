@@ -8,7 +8,7 @@ from `main`), with the domain on Cloudflare.
 
 | Address | File | What it is |
 | --- | --- | --- |
-| `/` | `index.html` | Ariyoo: Wayfare (closed test on Google Play), TwoTickets (closed test on Google Play), Ariyoo (2027), about us |
+| `/` | `index.html` | Ariyoo: Wayfare, TwoTickets, Ariyoo (2027), about us |
 | `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
 | `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
@@ -45,6 +45,18 @@ changes, update its effective date and tell users in the app.
 | `assets/brand/` | Ariyoo, Wayfare and TwoTickets marks |
 | `assets/og-image.png` | The picture chat apps show for a link (drawn by `tools/link-pictures.mjs`; no dates in it) |
 | `assets/og-wayfare.jpg` | The same for Wayfare's pages: its Google Play banner |
+
+## On launch day
+
+When an app is public on Google Play, one command takes "closed test" off the pages and links to the app instead (home,
+Wayfare's page, shared trips and invites, support):
+
+```bash
+node tools/launch-day.mjs wayfare    # or: twotickets, or: meeting (Meet people has opened in TwoTickets)
+```
+
+Then run the checks below, look at the pages and merge. It works in any order, and the unit test tries every order, so it
+says so when a sentence was changed on its page only.
 
 ## Preview and checks
 

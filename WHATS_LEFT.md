@@ -85,18 +85,14 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - It goes live by itself after each merge. Its own checks and the browser checks pass.
 - **Pull request #106** (TwoTickets' privacy policy: the app asks Expo for updates) is for the day before TwoTickets'
   first Play build with quick updates (#74 in `prasadamal/letterboxd-dating-app`), not earlier. Set its date first.
-- **On launch day, when an app is public** (not before: these lines are right as long as the tests
-  run), change what still says "closed test" and link to the app on Google Play:
-  - Home (`index.html`): the two descriptions at the top, the first paragraph, and the label on each app.
-  - Wayfare's page (`wayfare/index.html`): the two descriptions, the label "Closed test now", and the
-    part about joining the test (who can join, and in which countries).
-  - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
-  - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
-  - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
+- **On launch day, when an app is public** (not before: the pages are right as long as the tests run): in
+  `apps/corporate-web` run `node tools/launch-day.mjs wayfare` or `node tools/launch-day.mjs twotickets`, then the checks,
+  and merge. It takes "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
+  app on Google Play. Tried in every order, with all checks (25 December 2026).
   - TwoTickets' web version asks Google Search to leave it out while it is tested. When TwoTickets is public, take the
     line with `noindex` out of `mobile/public/index.html` in `prasadamal/letterboxd-dating-app`, build and copy the web
     version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`.
-- **Once Meet people opens in TwoTickets:** the home page says that it "opens soon" (`index.html`, TwoTickets' card).
+- **Once Meet people opens in TwoTickets:** `node tools/launch-day.mjs meeting` (the home page says that it "opens soon").
 - **Someone has to read support@ariyoo.app, several times a day:** every policy and store listing names it. The
   policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down
   within 2 hours.
