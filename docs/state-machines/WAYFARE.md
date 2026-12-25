@@ -373,8 +373,8 @@ have it.
 
 - **From the icon or the list of recent apps**: made anew → what opened it the last time is dropped → Journeys.
 - **By something new** (a share, a link, a shortcut, a widget, a notification, Google's answer from the browser): made anew
-  → the old one is dropped → the new one arrives before the first `onResume` → it counts as what opened the app, and its
-  page opens. Expo lost it: its start screen passes nothing on until the stored fix over the air is loaded.
+  → the old one is dropped → the new one arrives before the app is loaded → it counts as what opened the app, and its page
+  opens. Expo lost it: its start screen passes nothing on until the app's code, with the last fix over the air, is loaded.
 - **While Wayfare is open or still in memory**: as before, the libraries hand it on.
 - **Text or display size changed in Android's settings**: the screen is made anew too, and opens on Journeys.
 

@@ -50,35 +50,21 @@ const withoutGwpAsan: ConfigPlugin = c =>
  */
 const withFreshStart: ConfigPlugin = c =>
   withMainActivity(c, cfg => {
-    const put = (line: string, after: string) => {
-      const { contents } = cfg.modResults;
-      if (!contents.includes(line)) throw new Error(`Expo's MainActivity changed, there is no "${line}" in it: see withFreshStart in app.config.ts`);
-      cfg.modResults.contents = contents.replace(line, () => line + after);
-    };
-    put('class MainActivity : ReactActivity() {', `
-  private var shown = false
-
-  override fun onResume() {
-    super.onResume()
-    shown = true
-  }
-
-  override fun onNewIntent(intent: android.content.Intent) {
-    super.onNewIntent(intent)
-    if (shown) return
-    // Each library looks again at what opened the app.
-    setIntent(intent)
-    intent.data?.let { expo.modules.linking.ExpoLinkingModule.initialURL = it }
-    expo.modules.quickactions.QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)
-    expo.modules.shareintent.ExpoShareIntentReactActivityLifecycleListener(this).onCreate(this, null)
-    expo.modules.notifications.service.delegates.ExpoNotificationLifecycleListener().onCreate(this, null)
-  }
-`);
-    put('override fun onCreate(savedInstanceState: Bundle?) {', `
+    const start = 'override fun onCreate(savedInstanceState: Bundle?) {';
+    if (!cfg.modResults.contents.includes(start)) throw new Error(`Expo's MainActivity changed, there is no "${start}" in it: see withFreshStart in app.config.ts`);
+    cfg.modResults.contents = cfg.modResults.contents.replace(start, () => `${start}
     val fromRecents = (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
     if (savedInstanceState != null || fromRecents) {
       intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
       expo.modules.linking.ExpoLinkingModule.initialURL = null
+    }
+    // Only what Expo did not take comes here, because the app was not loaded yet: the libraries look at it as at a start.
+    addOnNewIntentListener {
+      intent = it
+      it.data?.let { url -> expo.modules.linking.ExpoLinkingModule.initialURL = url }
+      expo.modules.quickactions.QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)
+      expo.modules.shareintent.ExpoShareIntentReactActivityLifecycleListener(this).onCreate(this, null)
+      expo.modules.notifications.service.delegates.ExpoNotificationLifecycleListener().onCreate(this, null)
     }`);
     return cfg;
   });

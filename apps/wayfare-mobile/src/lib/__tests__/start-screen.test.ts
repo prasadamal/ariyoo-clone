@@ -25,15 +25,19 @@ test('a share, link or shortcut from before Android closed the app is dropped, a
     assert.ok(places.every((place, i) => place > (places[i - 1] ?? -1)), `${parts.join(' … ')} in ${after}`);
   };
   order('override fun onCreate(', 'if (savedInstanceState != null || fromRecents) {', 'intent = android.content.Intent(android.content.Intent.ACTION_MAIN)', 'super.onCreate(null)');
-  order('override fun onNewIntent(', 'super.onNewIntent(intent)', 'if (shown) return', 'setIntent(intent)', 'initialURL = it', 'QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)');
+  order('addOnNewIntentListener {', 'intent = it', 'initialURL = url', 'QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)', 'super.onCreate(null)');
   // Nothing of Expo's own start screen is lost.
   for (const line of before.split('\n').filter(l => l.trim())) assert.ok(after.includes(line), line);
   // A coming Expo that writes it differently stops the build with a reason, not silently without the repair.
-  await assert.rejects(run('mainActivity', { path: 'MainActivity.kt', language: 'kt', contents: before.replace('ReactActivity() {', 'ReactActivity()\n{') }), /Expo's MainActivity changed/);
+  await assert.rejects(run('mainActivity', { path: 'MainActivity.kt', language: 'kt', contents: before.replace('savedInstanceState: Bundle?', 'state: Bundle?') }), /Expo's MainActivity changed/);
 });
 
-test('the libraries still look at what opened the app where the start screen asks them to', () => {
+test('Expo and the libraries still do what the start screen counts on', () => {
   const source = (file: string) => fs.readFileSync(path.join(root, 'node_modules', file), 'utf8');
+  // What Expo takes never reaches the start screen's own listener, and what it doesn't take always does.
+  assert.match(source('expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt'), /fun onNewIntent\(intent: Intent\?\): Boolean \{\s+if \(!loadAppReady\.isCompleted\) \{\s+return false\s+\}/);
+  assert.match(source('expo-linking/android/src/main/java/expo/modules/linking/LinkingReactActivityLifecycleListener.kt'), /fun onNewIntent\(intent: Intent\?\): Boolean \{\s+onReceiveURL\(intent\?\.data\)\s+return true/);
+  assert.match(source('react-native/ReactAndroid/src/main/java/com/facebook/react/ReactActivity.java'), /void onNewIntent\(Intent intent\) \{\s+if \(!mDelegate\.onNewIntent\(intent\)\) \{\s+super\.onNewIntent\(intent\);/);
   assert.match(source('expo-linking/android/src/main/java/expo/modules/linking/ExpoLinkingModule.kt'), /companion object \{\s+var initialURL: Uri\? = null/);
   const onCreate = (file: string) => {
     const code = source(file);
