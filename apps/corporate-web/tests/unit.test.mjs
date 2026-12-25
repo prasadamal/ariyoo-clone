@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { launch, missing, PAGES, STEPS, stepsDone } from '../tools/launch-day.mjs';
 import { htmlPages, root, urlOf } from '../tools/pages.mjs';
 
 const EMAIL = 'support@ariyoo.app';
@@ -75,7 +76,8 @@ test('nothing is loaded from other sites, and no scripts at all', () => {
     const h = p === '404.html' ? read(p).replace(NOT_FOUND_SCRIPT, '') : read(p);
     assert.doesNotMatch(h, /<script/i, p);
     for (const [, ref] of h.matchAll(/\s(?:src|href)="(https?:[^"]+)"/g)) {
-      assert.ok(ref.startsWith('https://ariyoo.app/'), `${p}: outside link in src/href ${ref}`);
+      // From launch day on, a page may link to one of our apps on Google Play.
+      assert.ok(/^https:\/\/(ariyoo\.app\/|play\.google\.com\/store\/apps\/details\?id=app\.ariyoo\.[a-z]+$)/.test(ref), `${p}: outside link in src/href ${ref}`);
     }
   }
 });
@@ -85,11 +87,27 @@ test('the home page names all three apps with their timing; only Wayfare has its
   // Google Play links to, under /legal/twotickets/.
   const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html', 'legal/twotickets/delete-account/index.html', 'legal/twotickets/child-safety/index.html'];
   const h = read('index.html');
-  assert.match(h, /Wayfare[\s\S]*Closed test · Google Play/);
-  assert.match(h, /TwoTickets<\/h3>[\s\S]*Join the Android test/);
-  assert.match(h, /twotickets-mark[\s\S]*Closed test · Google Play[\s\S]*TwoTickets<\/h3>/);
+  assert.match(h, /wayfare-mark[\s\S]*(Closed test ·|On) Google Play<[\s\S]*Wayfare<\/h3>/);
+  assert.match(h, /twotickets-mark[\s\S]*(Closed test ·|On) Google Play<[\s\S]*TwoTickets<\/h3>[\s\S]*(Join the Android test|id=app\.ariyoo\.twotickets)/);
   assert.match(h, /Ariyoo[\s\S]*2027 · Our flagship/);
   assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p) && !TWOTICKETS_POLICIES.includes(p)));
+});
+
+test('the launch-day switch (tools/launch-day.mjs) fits the pages, in whatever order the launches come', () => {
+  const now = Object.fromEntries(PAGES.map(p => [p, read(p)]));
+  const done = stepsDone(now);
+  assert.deepEqual(missing(now, done), [], 'these sentences were changed on their page only: change them in tools/launch-day.mjs too');
+  const orders = left => (left.length ? left.flatMap(step => orders(left.filter(s => s !== step)).map(rest => [step, ...rest])) : [[]]);
+  for (const order of orders(STEPS.filter(step => !done[step]))) {
+    let files = now;
+    for (const step of order) {
+      const before = stepsDone(files);
+      files = launch(files, step);
+      assert.deepEqual(stepsDone(files), { ...before, [step]: true }, order.join(', '));
+      assert.deepEqual(missing(files, stepsDone(files)), [], order.join(', '));
+    }
+    for (const p of PAGES) assert.doesNotMatch(files[p], /closed test|tester|in testing|the (android )?test\b|opens soon/i, `${p}: once everything is out`);
+  }
 });
 
 test('the Wayfare policies say who runs Wayfare and how to reach the Grievance Officer', () => {

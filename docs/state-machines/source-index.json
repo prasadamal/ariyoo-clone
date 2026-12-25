@@ -519,7 +519,7 @@
           "text": "if (state === 'active') {"
         },
         {
-          "line": 228,
+          "line": 234,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -4364,15 +4364,6 @@
         {
           "line": 19,
           "text": "const failed: string[] = [];"
-        }
-      ]
-    },
-    {
-      "path": "apps/wayfare-mobile/src/lib/notifications.ts",
-      "evidence": [
-        {
-          "line": 170,
-          "text": "setTimeout(() => router.push(url as never), handled ? 0 : 400);"
         }
       ]
     },

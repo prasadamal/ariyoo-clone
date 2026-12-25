@@ -156,19 +156,21 @@ export async function setAppBadge(count: number) {
   await Notifications.setBadgeCountAsync(Math.max(0, count)).catch(() => undefined);
 }
 
-/** Opens the screen a tapped notification points to (also on cold start), once for each notification. */
-export function useNotificationRouting() {
+/**
+ * Opens the screen a tapped notification points to (also on cold start), once for each notification.
+ * `started`: the start page (app/index.tsx) has sent the person on. It asks for the next page each time
+ * it is drawn, so a screen opened at the same moment would be replaced by Journeys.
+ */
+export function useNotificationRouting(started: boolean) {
   useEffect(() => {
     configureNotifications();
+    if (!started) return;
     let live = true;
-    let handled = false;
     const go = async (resp: Notifications.NotificationResponse | null) => {
       const url = resp?.notification.request.content.data?.url;
       if (!resp || typeof url !== 'string' || !url.startsWith('/')) return;
       if (!(await firstOpening(resp)) || !live) return;
-      // Give the navigator a moment to mount on cold start.
-      setTimeout(() => router.push(url as never), handled ? 0 : 400);
-      handled = true;
+      router.push(url as never);
     };
     try {
       void go(Notifications.getLastNotificationResponse());
@@ -180,5 +182,5 @@ export function useNotificationRouting() {
       live = false;
       sub.remove();
     };
-  }, []);
+  }, [started]);
 }
