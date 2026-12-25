@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SMS from 'expo-sms';
 import { Linking, Platform } from 'react-native';
 import { uuid } from './id';
+import { createJournalGate } from './journalGate';
 import { cancelLocal, scheduleLocal } from './notifications';
 import { linkProblem, openLink } from './openLink';
 
@@ -80,33 +81,53 @@ export async function getCheckIn(): Promise<CheckIn | null> {
   }
 }
 
+/**
+ * One change to the check-in at a time. Two quick taps used to set two pairs of reminders and save only the
+ * second, so "Overdue check-in" still rang after you had said you were safe.
+ */
+const withCheckInLock = createJournalGate();
+
 /** Schedules a reminder at the check-in time and a louder one 30 minutes after. */
-export async function startCheckIn(minutes: number, label: string | null) {
-  await cancelCheckIn();
-  const due = new Date(Date.now() + minutes * 60_000);
-  const first = await scheduleLocal({
-    title: 'Time to check in',
-    body: `${label ? `${label}: ` : ''}let your people know you are safe.`,
-    at: due,
-    url: '/safety',
-    channelId: 'safety',
+export function startCheckIn(minutes: number, label: string | null) {
+  return withCheckInLock(async () => {
+    await cancelSavedCheckIn();
+    const due = new Date(Date.now() + minutes * 60_000);
+    const notificationIds: string[] = [];
+    try {
+      notificationIds.push(await scheduleLocal({
+        title: 'Time to check in',
+        body: `${label ? `${label}: ` : ''}let your people know you are safe.`,
+        at: due,
+        url: '/safety',
+        channelId: 'safety',
+      }));
+      notificationIds.push(await scheduleLocal({
+        title: 'Overdue check-in',
+        body: 'You have not checked in. Tap to check in — or send an SOS if you need help.',
+        at: new Date(due.getTime() + 30 * 60_000),
+        url: '/safety',
+        channelId: 'safety',
+      }));
+      const state: CheckIn = { dueAt: due.toISOString(), label, notificationIds };
+      await AsyncStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
+      return state;
+    } catch (e) {
+      // Not set after all: a reminder left behind would ring with no check-in in the app to cancel.
+      for (const id of notificationIds) await cancelLocal(id);
+      throw e;
+    }
   });
-  const second = await scheduleLocal({
-    title: 'Overdue check-in',
-    body: 'You have not checked in. Tap to check in — or send an SOS if you need help.',
-    at: new Date(due.getTime() + 30 * 60_000),
-    url: '/safety',
-    channelId: 'safety',
-  });
-  const state: CheckIn = { dueAt: due.toISOString(), label, notificationIds: [first, second] };
-  await AsyncStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
-  return state;
 }
 
-export async function cancelCheckIn() {
+/** Only while holding the lock. */
+async function cancelSavedCheckIn() {
   const current = await getCheckIn();
   for (const id of current?.notificationIds ?? []) await cancelLocal(id);
   await AsyncStorage.removeItem(CHECKIN_KEY);
+}
+
+export function cancelCheckIn() {
+  return withCheckInLock(cancelSavedCheckIn);
 }
 
 /** Forgets emergency contacts, the SOS name and any check-in (when journals are removed from this phone). */
