@@ -2111,55 +2111,55 @@
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 48,
+          "line": 49,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [stats, setStats] = useState<TripStats | null>(null);"
         },
         {
-          "line": 51,
+          "line": 52,
           "text": "const [cover, setCover] = useState<string[]>([]);"
         },
         {
-          "line": 52,
+          "line": 53,
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 53,
+          "line": 54,
           "text": "const [linking, setLinking] = useState(false);"
         },
         {
-          "line": 55,
+          "line": 56,
           "text": "const [withLink, setWithLink] = useState(false);"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [burst, setBurst] = useState(0);"
         },
         {
-          "line": 58,
+          "line": 59,
           "text": "const [gone, setGone] = useState<'missing' | 'failed' | null>(null);"
         },
         {
-          "line": 64,
+          "line": 65,
           "text": "const [sendingLink, setSendingLink] = useState(false);"
         },
         {
-          "line": 71,
+          "line": 72,
           "text": "setWithLink(t.visibility === 'link' && Boolean(t.share_id));"
         },
         {
-          "line": 82,
+          "line": 83,
           "text": "const timer = setTimeout(() => void maybeAskForReview(), 4000);"
         },
         {
-          "line": 86,
+          "line": 87,
           "text": "const linkUrl = trip && trip.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;"
         },
         {
-          "line": 168,
+          "line": 169,
           "text": "if (gone) return <JourneyGone failed={gone === 'failed'} />;"
         }
       ]
@@ -4425,8 +4425,8 @@
       "path": "apps/wayfare-mobile/src/lib/safety.ts",
       "evidence": [
         {
-          "line": 101,
-          "text": "const state: CheckIn = { dueAt: due.toISOString(), label, notificationIds: [first, second] };"
+          "line": 111,
+          "text": "const state: CheckIn = { dueAt: due.toISOString(), label, notificationIds };"
         }
       ]
     },
@@ -4678,15 +4678,15 @@
           "text": "status: string;"
         },
         {
-          "line": 139,
+          "line": 148,
           "text": "const addState = (country: string, state: string) => {"
         },
         {
-          "line": 146,
+          "line": 155,
           "text": "const addPlace = (country: string, state: string, place: string | null | undefined) => {"
         },
         {
-          "line": 213,
+          "line": 222,
           "text": "completedTrips: trips.filter(t => t.status === 'completed').length,"
         }
       ]

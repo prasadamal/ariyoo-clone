@@ -18,13 +18,14 @@ import { tripRole } from '../../../src/lib/crewRules';
 import { isEverydayTrip } from '../../../src/lib/everydayMemories';
 import { shareTripStory } from '../../../src/lib/shareTrip';
 import { sharedMessage } from '../../../src/lib/storyLink';
-import { dayCount, formatDateRange, formatKm } from '../../../src/lib/format';
+import { formatDateRange, formatKm } from '../../../src/lib/format';
 import { getTrip, type LocalTrip } from '../../../src/lib/localDb';
 import { recapCaption, recapFacts } from '../../../src/lib/recapRules';
 import { track } from '../../../src/lib/telemetry';
 import { tripCoverPictures } from '../../../src/lib/tripCover';
 import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
 import { CoverCollage } from '../../../src/ui/CoverCollage';
+import { daysSoFar } from '../../../src/lib/travelStats';
 import { computeTripStats, type TripStats } from '../../../src/lib/tripStats';
 import { useAppTheme } from '../../../src/theme';
 import { Confetti } from '../../../src/ui/Confetti';
@@ -170,7 +171,7 @@ export default function TripRecapScreen() {
   // Only the owner can make the link; it asks to sign in or back up first (the page reads the cloud copy).
   const canLink = !offlineMode && Boolean(user) && tripRole(trip) === 'owner' && !isEverydayTrip(trip);
   const facts = recapFacts({
-    days: Math.max(dayCount(trip.starts_on, trip.ends_on), 1),
+    days: Math.max(daysSoFar(trip.starts_on, trip.ends_on, stats.lastEntryAt), 1),
     moments: stats.entryCount,
     photos: stats.photoCount,
     km: stats.distanceKm >= 0.5 ? formatKm(stats.distanceKm) : null,

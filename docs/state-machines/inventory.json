@@ -294,7 +294,7 @@
       "flow": "Check-in scheduling",
       "sources": "`src/lib/safety.ts`",
       "transitions": "off → reminders scheduled → due → overdue → checked-in/cancelled",
-      "decision": "This is a local reminder, not an emergency monitoring service. Follow-up: handle partial scheduling failures.",
+      "decision": "This is a local reminder, not an emergency monitoring service. **Changed (Dec 2026):** one start or cancel at a time, so two quick taps leave one check-in and none that rings after you checked in; a timer that can't be set in full takes its first reminder back (`src/lib/__tests__/check-in.test.ts`).",
       "inventory": "WAYFARE.md"
     },
     {

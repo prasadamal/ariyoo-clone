@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { computeBadges, sortBadges } from '../badges';
 import { cleanTrack, elevationProfile, elevationStats, regionFor, smoothAltitudes, trackDistanceKm, type TrackPoint } from '../geo';
 import { sketchPath } from '../routeSketch';
-import { computeTravelStats, countryPlaces, countrySummary, flagEmoji, longestStreak, stateWord } from '../travelStats';
+import { computeTravelStats, countryPlaces, countrySummary, daysSoFar, flagEmoji, longestStreak, stateWord, tripDays } from '../travelStats';
 import { buildWrapped, whereYouWent } from '../wrapped';
 
 function climb(n: number, start = Date.parse('2026-12-21T02:00:00Z')): TrackPoint[] {
@@ -127,6 +127,19 @@ const input = {
   photos: 3,
   voiceNotes: 1,
 };
+
+test('a journey without an end date lasts until the last day written in it', () => {
+  const at = (day: string) => new Date(`${day}T20:00:00`).toISOString();
+  const trip = { id: 'on', title: 'Ladakh', destination: null, place_key: null, starts_on: '2026-06-01', ends_on: null, status: 'active' };
+  const note = (day: string) => ({ trip_id: 'on', recorded_at: at(day), mood: null, place_name: null, weather: null });
+  assert.equal(tripDays(trip, []), 1);
+  assert.equal(tripDays(trip, [note('2026-06-09'), note('2026-06-03'), { ...note('2026-08-01'), trip_id: 'another' }]), 9);
+  assert.equal(tripDays(trip, [note('2026-05-20')]), 1, 'notes from before it started');
+  // Its own dates count when it has them, and the days written when it has none.
+  assert.equal(tripDays({ ...trip, ends_on: '2026-06-04' }, [note('2026-06-09')]), 4);
+  assert.equal(tripDays({ ...trip, starts_on: null }, [note('2026-06-03'), note('2026-06-03'), note('2026-06-09')]), 2);
+  assert.equal(daysSoFar(trip.starts_on, trip.ends_on, at('2026-06-09')), 9, 'the recap picture counts the same');
+});
 
 test('travel stats + badges', () => {
   const stats = computeTravelStats(input, '2026-12-31');

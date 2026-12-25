@@ -29,7 +29,7 @@ import {
   type EmergencyContact,
 } from '../src/lib/safety';
 import { buildCheckInMessage, buildSosMessage, STALE_FIX_MS, fixAge } from '../src/lib/sosMessage';
-import { tripPhase } from '../src/lib/format';
+import { plural, tripPhase } from '../src/lib/format';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Notice } from '../src/ui/Notice';
@@ -170,7 +170,7 @@ export default function SafetyScreen() {
         const state = await startLiveSharing(liveHours, tripTitle);
         setLive(state);
         const { web } = buildLiveShareUrls(state.id);
-        await Share.share({ message: `Follow my live location on Wayfare for the next ${liveHours} hours:\n${web}` });
+        await Share.share({ message: `Follow my live location on Wayfare for the next ${liveHours === 72 ? '3 days' : plural(liveHours, 'hour')}:\n${web}` });
       }
     } catch (e) {
       toast(userMessage(e, 'Could not update live location'));
