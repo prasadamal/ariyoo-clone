@@ -4,8 +4,10 @@
  * copies sit in the cache. Pure so it can be tested without a device.
  */
 export const MEDIA_FOLDERS = ['journal', 'covers', 'voice', 'video'] as const;
-/** Temporary copies made by the photo picker, image resizer and voice recorder. Best effort. */
-export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio', 'Print'] as const;
+/** Our own copies of photos that other apps share into Wayfare (see sharedFiles.ts). */
+export const SHARED_FOLDER = 'Shared';
+/** Temporary copies made by the photo picker, image resizer and voice recorder, and of shared photos. Best effort. */
+export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio', 'Print', SHARED_FOLDER] as const;
 
 export type WipeFs = {
   deleteAsync: (uri: string, opts: { idempotent: true }) => Promise<void>;
@@ -48,8 +50,8 @@ export const LEFTOVER_AGE_MS = 60 * 60 * 1000;
 
 /**
  * Copies made only to hand to a share sheet (route .gpx files, and journal PDFs
- * left in the cache's Print folder by older versions) would otherwise sit on the phone with the journal's words and photos inside. Once per launch,
- * the ones older than an hour are deleted. Returns how many went. Best effort: never throws.
+ * left in the cache's Print folder by older versions) would otherwise sit on the phone with the journal's words and photos inside, and so
+ * would our copies of shared photos. Once per launch, the ones older than an hour are deleted. Returns how many went. Best effort: never throws.
  */
 export async function clearShareLeftovers(fs: LeftoverFs, cacheDir: string | null, now = Date.now()) {
   if (!cacheDir) return 0;
@@ -73,5 +75,6 @@ export async function clearShareLeftovers(fs: LeftoverFs, cacheDir: string | nul
   };
   await sweep(`${cacheDir}Print/`, name => !name.toLowerCase().endsWith('.pdf'));
   await sweep(cacheDir, name => !name.toLowerCase().endsWith('.gpx'));
+  await sweep(`${cacheDir}${SHARED_FOLDER}/`, () => false);
   return removed;
 }

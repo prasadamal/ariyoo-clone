@@ -18,6 +18,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
     highest point as the number above it, and a route recorded for months still opens.
+  - Wayfare: two different photos with the same file name ("image.jpg"), shared into Wayfare together, were both saved as
+    the second one, and a photo with a %, # or ? in its file name couldn't be saved. Both are kept now, over the air.
   - Wayfare's first pages, on Android 15 and newer: two handwritten notes lost their last word ("no signal? still"
     instead of "no signal? still saved"). They are whole now.
   - Website: more exact words in Wayfare's privacy policy about a live link that has ended; Wayfare's shared pages and
@@ -111,10 +113,9 @@ would stop fitting the builds that are on phones now.
   style switches that rule off, as React Native's coming versions do: take `mobile/plugins/text-widths.cjs` and its test
   from `prasadamal/letterboxd-dating-app` and name it in `app.json` under `plugins`. (The notes on the first pages are
   repaired without it.)
-- **Photos from other apps** (`expo-share-intent` 8.0.1): two different photos with the same file name,
-  shared together, are both saved as the second one, and a file from an app that gives no name or type
-  for it isn't received. Adukku's `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward`
-  repairs both for its version of the library.
+- **Photos from other apps** (`expo-share-intent` 8.0.1): a photo from an app that gives no type for it isn't
+  received. Adukku's `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the
+  library. (Two photos with the same file name are repaired without it.)
 
 ## Earlier (4 Dec 2026)
 

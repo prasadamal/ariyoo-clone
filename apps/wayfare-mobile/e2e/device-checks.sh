@@ -392,31 +392,35 @@ flow settings 26-settings.yaml
 # ---- Photos of every kind shared in from another app (Gallery, Files, WhatsApp...): a camera JPEG
 # held upright (EXIF-rotated), a screenshot PNG, WebP, an animated GIF, an iPhone HEIC, AVIF and a
 # 12000 px panorama. Each goes into the phone's gallery, is shared to Wayfare and saved as a moment.
-share_photo() {  # file in e2e/fixtures/photos, its type
-  local name="wf-$1" id
+save_shared() {  # name for the pictures and logs, what to call it: saves what was just shared as a moment
+  unstick
+  if maestro test -e PHOTO="$1" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
+    say "- Shared $2 saved as a moment: PASS"; return 0
+  fi
+  say "- Shared $2 saved as a moment: FAIL"
+  grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
+  say "    on screen: $(texts) · app running: $(alive)"
+  crashlog "share-$1"
+  return 1
+}
+share_photo() {  # file in e2e/fixtures/photos, its type, its name in the phone's gallery when it isn't the file's
+  local name="${3:-wf-$1}" shot="${1%%.*}${3:+-odd-name}" id
   adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$name" > /dev/null 2>&1
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$name" > /dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")" > /dev/null 2>&1
   for i in $(seq 1 15); do
     id=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$name" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)
     [ -n "$id" ] && break; sleep 1
   done
-  if [ -z "$id" ]; then say "- Shared $1: FAIL (it never reached the phone's gallery)"; return 1; fi
+  if [ -z "$id" ]; then say "- Shared $1${3:+ named $3}: FAIL (it never reached the phone's gallery)"; return 1; fi
   adb shell am force-stop $PKG; sleep 1
   # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
   # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
   local uri="content://media/external/images/media/$id"
   adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
-    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-$1-start.txt" 2>&1
-  grep -iE "error|exception" "$OUT/share-$1-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
-  unstick
-  if maestro test -e PHOTO="${1%%.*}" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
-    say "- Shared $1 saved as a moment: PASS"; return 0
-  fi
-  say "- Shared $1 saved as a moment: FAIL"
-  grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
-  say "    on screen: $(texts) · app running: $(alive)"
-  crashlog "share-$1"
-  return 1
+    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-$shot-start.txt" 2>&1
+  grep -iE "error|exception" "$OUT/share-$shot-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
+  save_shared "$shot" "$1${3:+ named $3}"
 }
 shared=0
 for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp image/webp" "animated.gif image/gif" \
@@ -424,6 +428,24 @@ for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp
   set -- $p
   share_photo "$1" "$2" && shared=$((shared + 1))
 done
+# A name that an address can't carry as it is.
+share_photo camera-portrait.jpg image/jpeg 'wf-50%-#1.jpg' && shared=$((shared + 1))
+# Two different photos at once, both called image.jpg. `am start` shares only one, so a small gallery app made for this does.
+kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
+if bash "$E2E/test-gallery/build.sh" "$OUT/test-gallery.apk" > "$OUT/test-gallery.txt" 2>&1 && adb install -r "$OUT/test-gallery.apk" >> "$OUT/test-gallery.txt" 2>&1; then
+  kept_photos > "$OUT/kept-before.txt"
+  adb shell am force-stop $PKG; sleep 1
+  adb shell am start -W -n app.wayfare.testgallery/.Gallery >> "$OUT/test-gallery.txt" 2>&1
+  if save_shared two-with-one-name "two photos, both called image.jpg,"; then
+    shared=$((shared + 2))
+    kept_photos > "$OUT/kept-after.txt"
+    new=$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt")
+    expect "Both are in the journal, each its own picture" "$(echo "$new" | grep -c .) files, $(echo "$new" | awk 'NF {print $1}' | sort -u | grep -c .) different" "2 files, 2 different"
+  fi
+  adb uninstall app.wayfare.testgallery > /dev/null 2>&1
+else
+  say "- Two photos with the same file name: FAIL (the test's own gallery app couldn't be made: $(tail -1 "$OUT/test-gallery.txt"))"
+fi
 # ---- Trip link: made while those photos are still going up, it opens for anyone who has it, and
 # closes at once when it is turned off or its journey is deleted.
 story() { python3 "$E2E/live_check.py" story "$1" 2>&1; }
