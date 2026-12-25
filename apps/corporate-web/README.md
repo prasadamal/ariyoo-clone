@@ -42,7 +42,8 @@ changes, update its effective date and tell users in the app.
 | `css/site.css` | All styles: Wayfare's purple, lavender and stone colours, light and dark |
 | `assets/wayfare/` | Real app screenshots (from the demo account) |
 | `assets/brand/` | Ariyoo, Wayfare and TwoTickets marks |
-| `assets/og-image.png` | The picture shown when a link is shared |
+| `assets/og-image.png` | The picture chat apps show for a link (drawn by `tools/link-pictures.mjs`; no dates in it) |
+| `assets/og-wayfare.jpg` | The same for Wayfare's pages: its Google Play banner |
 
 ## Preview and checks
 

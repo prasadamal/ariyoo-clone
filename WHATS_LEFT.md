@@ -25,6 +25,10 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     (the test is open in a few other countries too); the home page says that meeting people in TwoTickets opens soon and
     that you can count yourself in; and TwoTickets' web version 1.6.9, with the corrections to Meet people ("Meet people,
     checked line by line" in that repository's `CHANGELOG.md`).
+  - Website: a link to ariyoo.app no longer says "on Google Play in December 2026" in chats. Links show a new picture
+    without a date, Wayfare's its Google Play banner, TwoTickets' its own. (Facebook and WhatsApp may keep the old one for
+    some days; Facebook's Sharing Debugger fetches it anew.) The screens on the home page and on Wayfare's page are of
+    today's app, no longer those of 2 December.
   - All of Wayfare's part fits the builds on phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Merge it to `main`.
