@@ -9,9 +9,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   (#111); its admin page is https://ariyoo.app/twotickets-admin/. All database scripts have run. Wayfare's phones with
   builds 8 to 11 (version 1.0.0) get its fixes over the air: on 24 December the launch-audit fixes, the new Google
   sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
-  up. The ones below follow from `main` with `.eas/workflows/wayfare-ota.yml`, once their full phone check on Android 16
-  has passed. Build only from `main`.
-- **New in `main` on 25 December 2026** (the website's part is live):
+  up. The ones below were sent on 25 December (`.eas/workflows/wayfare-ota.yml`, from `main`), after full phone checks on
+  Android 14 and 16. A phone loads them at one start and uses them from the next. Build only from `main`.
+- **New on 25 December 2026** (live on the website, sent to Wayfare's phones):
   - Wayfare, **when a phone's clock is wrong or was set back** (by hand after a flight, say): moments could disappear
     from the phone for hours, though they were safe in the cloud. They stay now. A live location link lasts as long as
     it says, "3 days" is no longer refused on a phone whose clock is a second ahead, and the backup and the app lock
@@ -110,6 +110,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - *Lines that lose their last word on Android 15 and newer* (`withWholeLines`): a line that starts with a small "j"
     ("jaipur trip") could, and so could other alphabets and handwriting. React Native's coming versions do the same, so
     this step can go once Wayfare uses one.
+- **Merge the branch `claude/zealous-brahmagupta-8dxz1z` first:** a tapped reminder then opens its page also on a phone that
+  is slow at the start, where Journeys could replace it (`useNotificationRouting`; it is JavaScript, so it can go over the air too).
 - **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
   `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
   right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.

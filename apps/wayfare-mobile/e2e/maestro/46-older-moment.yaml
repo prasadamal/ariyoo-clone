@@ -1,5 +1,5 @@
 appId: app.ariyoo.wayfare
-name: Moments - an older day of a journey under way (opens When did it happen?)
+name: Moments - an older day of a journey under way (opens the calendar page)
 ---
 # device-checks.sh has just opened "New journey" with the dates filled in: today is day 10 of 15.
 - scrollUntilVisible:
