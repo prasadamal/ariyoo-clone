@@ -55,10 +55,24 @@ done
 say "- Cold start (ms, 3 launches):$times"
 crashlog cold-start
 
-# The first two pages a new person sees, for a look at them: small pictures of these go into the run's log.
+# A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
+# step, and on a busy phone it lifts the finger far from where it last was, and nothing moves.
+finger() {  # height, then each place (x) it passes: down at the first, lifted at the last
+  local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift 2
+  for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
+  adb shell "$way; input motionevent UP $x $y"
+}
+texts() {  # what is on screen now, for the log when a step fails
+  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
+  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
+}
+
+# The first two pages a new person sees: small pictures of these go into the run's log.
 adb exec-out screencap -p > "$OUT/screens/00-first-page.png"
-adb shell input swipe 900 1100 150 1100 250; sleep 3
+finger 1100 900 880 780 640 500 360 240 150; sleep 3
 adb exec-out screencap -p > "$OUT/screens/00-second-page.png"
+now=$(texts)
+if echo "$now" | grep -q "A page for every day" && ! echo "$now" | grep -q "Every trip, kept as it happened"; then say "- The introduction turns its page under a finger: PASS"; else say "- The introduction turns its page under a finger: FAIL (on screen: $now)"; fi
 
 # The release build is shrunk (unused code and resources removed): the two home-screen widgets and
 # the long-press shortcuts (set when the app opens) must still be there.
@@ -70,10 +84,6 @@ adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' > "$OUT/shortcuts.txt"
 ns=$(awk -v pkg="Package: $PKG" '/Package: / { inpkg = (index($0, pkg " ") > 0 || substr($0, length($0) - length(pkg) + 1) == pkg) } inpkg && /ShortcutInfo \{/ { n++ } END { print n + 0 }' "$OUT/shortcuts.txt")
 if [ "$ns" -ge 4 ]; then say "- Long-press shortcuts set ($ns): PASS"; else say "- Long-press shortcuts set: FAIL (found $ns, wanted 4)"; fi
 
-texts() {  # what is on screen now, for the log when a step fails
-  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
-  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
-}
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 waitnet() {  # network back on and really online (Android's own internet check passed); one retry
   adb shell svc wifi enable; adb shell svc data enable
@@ -154,7 +164,7 @@ swipe_row() {  # what it is, its labels (regex), the label that a finger must br
   before=$(row row "$2")
   for i in 1 2 3 4 5; do
     at=$(row at "$2"); [ -n "$at" ] || break
-    adb shell input swipe 900 "${at#* }" 250 "${at#* }" 400; sleep 1
+    finger "${at#* }" 900 880 780 680 580 480 380 300 250; sleep 1
     found=$(row at "$2" "$3"); [ -n "$found" ] && break
   done
   if [ -n "$found" ]; then say "- $1 move under a finger: PASS ($before -> $(row row "$2"))"
