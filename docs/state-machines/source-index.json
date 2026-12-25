@@ -3461,11 +3461,15 @@
           "text": "const [title, setTitle] = useState('');"
         },
         {
-          "line": 41,
+          "line": 42,
+          "text": "const [other, setOther] = useState(false);"
+        },
+        {
+          "line": 43,
           "text": "const [text, setText] = useState('');"
         },
         {
-          "line": 42,
+          "line": 44,
           "text": "const [saving, setSaving] = useState(false);"
         }
       ]
@@ -5030,19 +5034,19 @@
           "text": "const state = RNTextInput.State as unknown as { currentlyFocusedInput?: () => unknown; currentlyFocusedField?: () => unknown };"
         },
         {
-          "line": 48,
+          "line": 54,
           "text": "const [turn, setTurn] = useState(visible ? 1 : 0);"
         },
         {
-          "line": 49,
+          "line": 55,
           "text": "const [wasVisible, setWasVisible] = useState(visible);"
         },
         {
-          "line": 71,
+          "line": 77,
           "text": "const [Frame] = useState(() => function SheetFrame({ children: panel }: { children?: ReactNode }) {"
         },
         {
-          "line": 90,
+          "line": 96,
           "text": "const t = setTimeout(present, 220);"
         }
       ]

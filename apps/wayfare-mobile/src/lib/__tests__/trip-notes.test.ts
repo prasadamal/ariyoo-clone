@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addSharedNote, changeNote, isPlaceNote, MAX_NOTES_TEXT, noteIcon, notesFit, parseNotes as parseStored, serializeNotes, type TripNote } from '../tripNotes';
+import { addSharedNote, changeNote, isPlaceNote, MAX_NOTES_TEXT, NOTE_KINDS, noteIcon, noteKind, notesFit, parseNotes as parseStored, serializeNotes, type TripNote } from '../tripNotes';
 
 /** Notes as read, without the stored text each keeps (checked on its own below). */
 const parseNotes = (raw: string | null | undefined): TripNote[] => parseStored(raw).map(({ raw: _raw, ...n }) => n);
@@ -23,6 +23,14 @@ test('notes saved before (free text, shared links) stay, as notes without a titl
   assert.deepEqual(parseNotes('  \n\n '), []);
   // Windows line ends and several empty lines between notes.
   assert.deepEqual(parseNotes('A: one\r\n\r\n\r\nB: two'), [{ title: 'A', text: 'one' }, { title: 'B', text: 'two' }]);
+});
+
+test('every kind shows as chosen once it is picked, "Other" too', () => {
+  for (const k of NOTE_KINDS.filter(kind => kind !== 'Other')) assert.equal(noteKind(k, false), k);
+  assert.equal(noteKind('', true), 'Other'); // tapped: it has no title of its own
+  assert.equal(noteKind('Parking', false), 'Other'); // a title you typed yourself
+  assert.equal(noteKind('address ', true), 'Address'); // typed by hand, or picked after "Other"
+  assert.equal(noteKind('  ', false), null); // a new note: nothing picked yet
 });
 
 test('a title line with the text on the next lines keeps it', () => {

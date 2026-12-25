@@ -19,6 +19,17 @@ export const MAX_NOTE_TITLE = 40;
 
 /** Kinds offered as chips when adding a note; each fills the title. */
 export const NOTE_KINDS = ['Wi-Fi password', 'Address', 'Check-in', 'Phone', 'Other'] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
+/**
+ * The kind that shows as chosen: the one the title names, else "Other" once it was tapped or a title of
+ * your own is typed. Nothing on a new note that has no title yet.
+ */
+export function noteKind(title: string, other: boolean): NoteKind | null {
+  const typed = title.trim().toLowerCase();
+  const named = NOTE_KINDS.find(k => k !== 'Other' && k.toLowerCase() === typed);
+  return named ?? (other || typed ? 'Other' : null);
+}
 
 const TITLE_LINE = /^([^:\n/]{1,40}):[ \t]*(.*)$/;
 

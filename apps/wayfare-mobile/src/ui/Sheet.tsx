@@ -24,6 +24,12 @@ if (Platform.OS === 'web') {
 /** A tap outside this soon after opening is the second half of a double tap, not a wish to close. */
 const DOUBLE_TAP_MS = 400;
 
+/**
+ * The sheet follows a finger only once it has gone this far up or down. Without it, the sheet took every
+ * swipe on Android, also a sideways one: the rows inside (the days, the kinds of expense) never moved.
+ */
+const UP_OR_DOWN: [number, number] = [-10, 10];
+
 type SheetProps = {
   visible: boolean;
   /** Called when the person closes the sheet: swiped down, tapped outside, or pressed back. */
@@ -147,6 +153,7 @@ function Panel({ visible, onDismiss, title, subtitle, children }: SheetProps) {
         if (latest.current.visible) latest.current.onDismiss();
       }}
       enableDynamicSizing
+      activeOffsetY={UP_OR_DOWN}
       backdropComponent={backdrop}
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: 28 }}
       handleIndicatorStyle={{ backgroundColor: colors.outline, width: 40 }}

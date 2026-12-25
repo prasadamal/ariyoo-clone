@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { useAppTheme } from '../theme';
@@ -10,10 +11,14 @@ type Multi<T extends string> = { multi: true; value: T[]; onChange: (v: T[]) => 
 
 type Props<T extends string> = { options: ChipOption<T>[]; scroll?: boolean } & (Single<T> | Multi<T>);
 
+/** `scroll`: one row to swipe sideways. It opens with the chosen chip in sight, however far along it is. */
 export function ChipSelect<T extends string>(props: Props<T>) {
   const { colors } = useAppTheme();
+  const row = useRef<ScrollView>(null);
+  const opened = useRef(false);
   const isSelected = (v: T) => (props.multi ? props.value.includes(v) : props.value === v);
   const toggle = (v: T) => {
+    opened.current = true; // the row never moves by itself under your finger
     if (props.multi) {
       props.onChange(props.value.includes(v) ? props.value.filter(x => x !== v) : [...props.value, v]);
     } else if (props.value === v && props.allowDeselect) {
@@ -40,8 +45,20 @@ export function ChipSelect<T extends string>(props: Props<T>) {
   ));
   if (props.scroll) {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-        {chips}
+      <ScrollView ref={row} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+        {chips.map((chip, i) => (
+          <View
+            key={chip.key}
+            onLayout={e => {
+              if (opened.current || !isSelected(props.options[i].value)) return;
+              opened.current = true;
+              // A little of the one before it stays in sight, so the row looks like one that moves.
+              row.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 32), animated: false });
+            }}
+          >
+            {chip}
+          </View>
+        ))}
       </ScrollView>
     );
   }

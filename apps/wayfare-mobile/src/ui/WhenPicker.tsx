@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { Chip, Text } from 'react-native-paper';
 import { typeTime } from '../lib/timeInput';
-import { dayChoices } from '../lib/whenRules';
+import { dayChoices, dayLabel } from '../lib/whenRules';
 import { useAppTheme } from '../theme';
 import { ChipSelect } from './ChipSelect';
 import { SheetTextInput } from './Sheet';
@@ -22,12 +22,14 @@ type Props = {
 /**
  * Which day something happened (the journey's days, newest first, plus today) and, for a moment, at
  * what time. Sits inside a Sheet: written up after the trip, it still lands on the right day.
+ * A moment has only days up to today; money can also go on a day still to come (a hotel paid ahead).
  */
 export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeError }: Props) {
   const { colors } = useAppTheme();
-  const choices = useMemo(() => dayChoices(startsOn, endsOn), [startsOn, endsOn]);
+  const soFar = Boolean(onTime);
+  const choices = useMemo(() => dayChoices(startsOn, endsOn, new Date(), { soFar }), [startsOn, endsOn, soFar]);
   // A day saved before that isn't among the chips (outside the journey's dates) stays choosable.
-  const options = choices.some(c => c.day === day) ? choices : [{ day, label: day }, ...choices];
+  const options = !day || choices.some(c => c.day === day) ? choices : [{ day, label: dayLabel(day, startsOn, endsOn) }, ...choices];
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontWeight: '700' }}>Day</Text>

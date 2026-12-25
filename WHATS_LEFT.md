@@ -18,6 +18,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
     highest point as the number above it, and a route recorded for months still opens.
+  - Wayfare: in "When did it happen?" the row of days couldn't be swiped and began with days still to come, so an older
+    day was out of reach. It moves now, begins with today and shows the day you chose. The kinds of expense and
+    "Paid by" can be swiped now too. In a new note, "Other" shows as chosen like the other labels.
   - Wayfare: two different photos with the same file name ("image.jpg"), shared into Wayfare together, were both saved as
     the second one, and a photo with a %, # or ? in its file name couldn't be saved. Both are kept now, over the air.
   - Wayfare's first pages, on Android 15 and newer: two handwritten notes lost their last word ("no signal? still"

@@ -383,3 +383,20 @@ have it.
 **Checks**: `start-screen.test.ts` (on Expo's own start screen, and on what the libraries read); on the phone
 (`device-checks.sh`): a used link and a used share are a normal start, a photo shared and a shortcut tapped right after
 Android closed the app arrive.
+
+## Rows inside a panel (25 December 2026)
+
+- **Panels leave sideways swipes to their rows** (`src/ui/Sheet.tsx`, `activeOffsetY`): a finger on a panel → 10 points up
+  or down → the panel follows and may close; sideways → the row under it moves. Before, the panel took every movement on
+  Android, so no row inside one could be swiped: the days in "When did it happen?" and "Add expense", the kinds of
+  expense, "Paid by".
+- **A row opens at what is chosen** (`src/ui/ChipSelect.tsx`, `scroll`): opened → the chosen label is brought into sight
+  once → from the first tap on it stays where your finger left it.
+- **Days for a moment** (`dayChoices` with `soFar`, `whenRules.ts`): today, then back to day 1. Days still to come aren't
+  offered (a moment there was refused anyway) and no longer stand in front of the ones you want. Money keeps every day of
+  the journey: a hotel can be paid ahead.
+- **Label of a note** (`noteKind`, `tripNotes.ts`): none → Wi-Fi password, Address, Check-in or Phone when the title names
+  it → "Other" once it is tapped or a title of your own is typed. "Other" clears the name of another label and keeps a
+  title you typed.
+- **Checks**: `when-rules.test.ts`, `trip-notes.test.ts`; on the phone (`device-checks.sh`, also alone with
+  `CHECKS=rows`): flows 46 to 48.
