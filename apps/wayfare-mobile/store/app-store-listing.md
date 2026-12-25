@@ -73,8 +73,9 @@ Primary: Travel · Secondary: Lifestyle
 ## Age rating (App Store Connect questionnaire)
 Answer "None" or "No" for violence, sexual content, profanity, drugs, gambling, horror and medical
 treatment. "Unrestricted web access": No. "User-generated content": Yes (a story link the owner
-shares). "Messaging and chat": No (switched off in this version). "Location sharing": Yes (live
-links the person starts). The result is about the content; the Terms separately require users
+shares). "Messaging and chat": No (switched off in this version). "Shared location" (asked since
+November 2026; Brazil then shows 16+): Yes (live links the person starts). "Dating and
+relationships" (new too): No. The result is about the content; the Terms separately require users
 to be 18 or older for an account.
 
 ## App Privacy ("nutrition labels" in App Store Connect → App Privacy)

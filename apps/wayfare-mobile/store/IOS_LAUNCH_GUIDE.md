@@ -4,6 +4,8 @@ Plain steps, in order. You do not need a Mac. Never paste passwords, keys or cod
 the steps below say exactly where each one goes. Things that cost money are marked 💳.
 
 Time needed: about 1 hour of your time, plus 1–2 days waiting for Apple to approve the account.
+Parts 1 and 2 count for TwoTickets too; its own steps are in the letterboxd-dating-app repository,
+`docs/store/app-store/IPHONE_LAUNCH.md`.
 
 ---
 
@@ -41,7 +43,7 @@ everything on Expo's servers, so every future iPhone build runs from the cloud.
 1. Install **Node.js**: open **https://nodejs.org**, download the **LTS** version, install it
    with all the default options.
 2. Download the iPhone code: open
-   **https://github.com/prasadamal/ariyoo-clone/archive/refs/heads/claude/wayfare-ios.zip**
+   **https://github.com/prasadamal/ariyoo-clone/archive/refs/heads/main.zip**
    (sign in to GitHub if asked), then unzip it.
 3. Open a terminal **in the app folder**:
    - Windows: open the unzipped folder, then `apps` → `wayfare-mobile`. Click the address bar,
@@ -82,7 +84,8 @@ everything on Expo's servers, so every future iPhone build runs from the cloud.
 3. Tap **Create**.
 4. Open **App Information** (left side). Copy the **Apple ID** number (10 digits, like `6745123456`).
 
-**Tell me that 10-digit number.** Not a secret either.
+**Tell me that 10-digit number.** Not a secret either. It also turns on "Rate Wayfare" in the iPhone app's Settings
+(`APP_STORE_ID` in `src/config.ts`); until then iPhones don't show that row.
 
 ---
 
