@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: Moments - an older day of a journey under way (opens "When did it happen?")
+---
+# device-checks.sh has just opened "New journey" with the dates filled in: today is day 10 of 15.
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 30000
+- tapOn: "What happened.*"
+- inputText: "An older moment"
+- hideKeyboard
+- tapOn: "Set when it happened"
+- extendedWaitUntil:
+    visible: "When did it happen?"
+    timeout: 10000
+- waitForAnimationToEnd

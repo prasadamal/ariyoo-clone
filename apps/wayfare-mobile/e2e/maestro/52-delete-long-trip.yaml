@@ -1,0 +1,22 @@
+appId: app.ariyoo.wayfare
+name: Delete the long journey again (the other checks count on the first one)
+---
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000
+- assertVisible: "Long test trip"
+- tapOn: "Journey options"
+- extendedWaitUntil:
+    visible: "Delete journey"
+    timeout: 10000
+- tapOn: "Delete journey"
+- extendedWaitUntil:
+    visible: "Delete journey\\?"
+    timeout: 10000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Start a new journey|Start a journey"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Long test trip"
+    timeout: 10000

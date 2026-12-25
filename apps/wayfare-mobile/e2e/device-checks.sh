@@ -3,7 +3,8 @@
 # geometry, cold start, Google's monkey stress test, crash/ANR scan, memory. Writes summary.md.
 # CHECKS=live-end runs only the checks that move the phone's clock: a live link that runs out by itself, and
 # the clock set back by hand (plus sign-up and delete);
-# CHECKS=live-away only the one that ends while the app is off the screen.
+# CHECKS=live-away only the one that ends while the app is off the screen;
+# CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
@@ -126,6 +127,72 @@ keyboard() {  # label, button regex
   say "- $r"
   case "$r" in *UNKNOWN*) grep -iE "type=ime|ITYPE_IME|InputMethod" "$OUT/$1-window.txt" | head -6 | cut -c1-220 | sed 's/^/    /' | tee -a "$SUM" > /dev/null;; esac
 }
+expect() {  # label, actual, wanted (regex)
+  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else
+    say "- $1: FAIL (got: $2, wanted: $3)"
+    case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
+  fi
+}
+
+# ---- Rows of labels inside a panel (docs/state-machines/WAYFARE.md, "Rows inside a panel"). Until December 2026 the
+# panel took every sideways movement on Android for itself, so an older day was out of reach, and "Other" never showed as
+# chosen in a new note. The finger moves along the row itself here: Maestro's own swipes go by the whole screen.
+DAYS='^Day [0-9]+ · '; KINDS='^(Food|Stay|Transport|Others|Permits|Activities)$'; LABELS='^(Wi-Fi password|Address|Check-in|Phone|Other)$'
+row() {  # row | chosen | at, labels (regex), one of them: what row_check.py reads from the screen as it is now
+  for _ in 1 2 3; do
+    adb shell uiautomator dump /sdcard/row.xml > /dev/null 2>&1; adb shell cat /sdcard/row.xml > "$OUT/row.xml" 2>/dev/null
+    grep -q "<node" "$OUT/row.xml" && break; sleep 2
+  done
+  python3 "$E2E/row_check.py" "$1" "$OUT/row.xml" "$2" "${3:-}"
+}
+press() {  # labels, one of them (regex)
+  local at; at=$(row at "$1" "$2")
+  if [ -n "$at" ]; then adb shell input tap $at; sleep 1; else say "    (not in sight, so not tapped: $2)"; fi
+}
+swipe_row() {  # what it is, its labels (regex), the label that a finger must bring into sight (regex)
+  local before at found="" i
+  before=$(row row "$2")
+  for i in 1 2 3 4 5; do
+    at=$(row at "$2"); [ -n "$at" ] || break
+    adb shell input swipe 900 "${at#* }" 250 "${at#* }" 400; sleep 1
+    found=$(row at "$2" "$3"); [ -n "$found" ] && break
+  done
+  if [ -n "$found" ]; then say "- $1 move under a finger: PASS ($before -> $(row row "$2"))"
+  else say "- $1 move under a finger: FAIL ($before -> $(row row "$2"))"; fi
+}
+picture() { adb exec-out screencap -p > "$OUT/screens/$1.png"; }
+rows_in_panels() {
+  local today start end
+  today=$(adb shell date +%F | tr -d '\r'); start=$(date -d "$today -9 days" +%F); end=$(date -d "$today +5 days" +%F)
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$start&endsOn=$end' $PKG" > /dev/null 2>&1
+  flow older-moment 46-older-moment.yaml
+  expect "The days of a moment begin with today" "$(row row "$DAYS")" 'Day 10 · Today( \|.*)?'
+  swipe_row "The days of a moment" "$DAYS" '^Day 3 · '
+  press "$DAYS" '^Day 3 · '
+  expect "An older day shows as chosen" "$(row chosen "$DAYS")" 'Day 3 · .*'
+  picture 46-older-day
+  flow older-moment-saved 47-older-moment-saved.yaml
+  expect "Changing it, the panel opens with that day in sight" "$(row row "$DAYS")" '(.* \| )?Day 3 · .*'
+  expect "... and chosen" "$(row chosen "$DAYS")" 'Day 3 · .*'
+  picture 47-older-day-again
+  flow expense-kinds 48-expense-kinds.yaml
+  expect "The kinds of an expense begin with Food" "$(row row "$KINDS")" 'Food \| Stay( \|.*)?'
+  swipe_row "The kinds of an expense" "$KINDS" '^Activities$'
+  press "$KINDS" '^Activities$'
+  expect "A kind from further along shows as chosen" "$(row chosen "$KINDS")" 'Activities'
+  picture 48-expense-kind
+  flow expense-kind-saved 49-expense-kind-saved.yaml
+  expect "Changing it, the panel opens with that kind in sight" "$(row row "$KINDS")" '(.* \| )?Activities'
+  flow note-labels 50-note-labels.yaml
+  press '^Address$' '^Address$'
+  expect "A note's label shows as chosen" "$(row chosen "$LABELS")" 'Address'
+  press '^Other$' '^Other$'
+  expect "... and so does Other" "$(row chosen "$LABELS")" 'Other'
+  picture 50-note-other
+  flow note-own-title 51-note-own-title.yaml
+  flow delete-long-trip 52-delete-long-trip.yaml
+}
 
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
 # password never printed) and deletes it at the end through Settings, which tests both screens.
@@ -161,6 +228,14 @@ approve_test_accounts() {
 }
 approve_test_accounts
 flow sign-up 00-signup.yaml
+short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
+  flow delete-account 99-delete-account.yaml
+  if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
+  kill "${GPS_PID:-}" 2>/dev/null
+  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
+  [ "$fails" = 0 ]; exit
+}
+if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
 flow plan 01-plan.yaml
 if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'
@@ -212,12 +287,6 @@ locsvc() {  # wanted state -> the location service's state, given up to 20 s to 
   echo "$s"
 }
 liveview() { python3 "$E2E/live_check.py" view "$1" 2>&1; }
-expect() {  # label, actual, wanted (regex)
-  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else
-    say "- $1: FAIL (got: $2, wanted: $3)"
-    case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
-  fi
-}
 if [ "$CHECKS" = all ]; then
 # Off means Google's "turn on location accuracy" pop-up comes first (sub/live-on.yaml answers it).
 say "    network location: $(adb shell dumpsys location 2>/dev/null | tr -d '\r' | awk '/network provider/ {p=1} p && /enabled=|\[u0\]|enabled:/ {print; exit}' | cut -c1-120), allowed: $(adb shell cmd location providers 2>/dev/null | tr -d '\r' | head -3 | paste -sd' ' -)"
@@ -350,13 +419,7 @@ adb shell am force-stop $PKG; phone_clock 0
 fi  # CHECKS
 adb shell am force-stop $PKG
 adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
-if [ "$CHECKS" != all ]; then
-  flow delete-account 99-delete-account.yaml
-  if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
-  kill "$GPS_PID" 2>/dev/null || true
-  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
-  [ "$fails" = 0 ]; exit
-fi
+if [ "$CHECKS" != all ]; then short_run_ends; fi
 
 # ---- Play Console video (Foreground service: location). Records the screen while a journey's
 # route is started, the phone goes to the home screen with the notification showing, the screen
@@ -386,6 +449,7 @@ adb shell am force-stop $PKG
 flow budget-edit 22-budget-edit.yaml
 flow pack 23-pack.yaml
 flow moment-when 24-moment-when.yaml
+rows_in_panels
 flow plan-move 25-plan-move.yaml
 flow settings 26-settings.yaml
 

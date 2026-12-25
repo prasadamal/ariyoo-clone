@@ -399,4 +399,4 @@ Android closed the app arrive.
   it → "Other" once it is tapped or a title of your own is typed. "Other" clears the name of another label and keeps a
   title you typed.
 - **Checks**: `when-rules.test.ts`, `trip-notes.test.ts`; on the phone (`device-checks.sh`, also alone with
-  `CHECKS=rows`): flows 46 to 48.
+  `CHECKS=rows`): flows 46 to 52, with a finger that moves along the row itself (`row_check.py` reads what is in sight).
