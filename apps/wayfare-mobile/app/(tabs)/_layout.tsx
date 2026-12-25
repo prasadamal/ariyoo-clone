@@ -28,6 +28,8 @@ export default function TabsLayout() {
         headerTintColor: colors.onSurface,
         headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
+        // An iPhone would centre it, squeezed against the three buttons on the Journeys tab.
+        headerTitleAlign: 'left',
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >

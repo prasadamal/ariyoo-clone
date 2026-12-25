@@ -40,6 +40,7 @@ import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
+import { PHONE } from '../../lib/phoneWords';
 import { userMessage } from '../../lib/userMessage';
 
 /** `everyday` is the private journal for ordinary days: no "Day n" counter, a daily prompt. */
@@ -465,7 +466,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         kept.push(p);
         continue;
       }
-      const problem = videoProblem(p.video);
+      const problem = videoProblem(p.video, PHONE.gallery);
       if (problem) {
         toast(problem);
         continue;

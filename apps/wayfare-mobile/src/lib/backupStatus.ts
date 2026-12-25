@@ -64,11 +64,11 @@ export function phoneOnlyNote(p: PhoneOnly | null | undefined): string | null {
 }
 
 /** Said before journals are removed from this phone, when some files were never backed up. */
-export function phoneOnlyWarning(p: PhoneOnly | null | undefined): string | null {
+export function phoneOnlyWarning(p: PhoneOnly | null | undefined, gallery = 'your gallery'): string | null {
   const what = phoneOnlyWhat(p);
   if (!what) return null;
   const n = (p?.covers ?? 0) + (p?.clips ?? 0);
-  return `${what} ${n === 1 ? 'is' : 'are'} kept on this phone only and never backed up. Removing journals from this phone deletes ${n === 1 ? 'it' : 'them'} for good. Save ${n === 1 ? 'it' : 'them'} to your gallery first, or keep your journals here.`;
+  return `${what} ${n === 1 ? 'is' : 'are'} kept on this phone only and never backed up. Removing journals from this phone deletes ${n === 1 ? 'it' : 'them'} for good. Save ${n === 1 ? 'it' : 'them'} to ${gallery} first, or keep your journals here.`;
 }
 
 export type BackupLineInput = BackupInput & {

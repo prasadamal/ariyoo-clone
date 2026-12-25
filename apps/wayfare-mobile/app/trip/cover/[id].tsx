@@ -14,6 +14,7 @@ import { getTrip, setTripCover, updateTrip, type LocalTrip } from '../../../src/
 import { persistCoverPhoto } from '../../../src/lib/media';
 import { pushTripNow } from '../../../src/lib/sync';
 import { asCoverPhotos, listTripPhotos, photoUris, tripCoverUri, type TripPhoto } from '../../../src/lib/tripCover';
+import { PHONE } from '../../../src/lib/phoneWords';
 import { userMessage } from '../../../src/lib/userMessage';
 import { useAppTheme } from '../../../src/theme';
 import { coverArtFor } from '../../../src/ui/coverArt';
@@ -208,7 +209,7 @@ export default function TripCoverScreen() {
                 onPress={() => tap(p.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={p.id === GALLERY ? 'Photo from your gallery' : 'Journey photo'}
+                accessibilityLabel={p.id === GALLERY ? `Photo from ${PHONE.gallery}` : 'Journey photo'}
                 style={{ width: tile, height: tile, borderRadius: 12, overflow: 'hidden', borderWidth: 3, borderColor: on ? colors.primary : 'transparent' }}
               >
                 <Image source={{ uri: p.uri }} style={{ flex: 1 }} contentFit="cover" recyclingKey={p.uri} />
@@ -230,7 +231,7 @@ export default function TripCoverScreen() {
 
       {style === 'photo' ? (
         <Button icon="image-plus" onPress={() => void fromGallery()} style={{ alignSelf: 'flex-start', marginTop: 8 }}>
-          Choose from your gallery
+          Choose from {PHONE.gallery}
         </Button>
       ) : null}
       {style === 'photo' && picked[0] === GALLERY ? (

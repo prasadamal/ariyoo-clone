@@ -25,7 +25,7 @@ name: Delete the account, as Apple's reviewers do
 - inputText: "DELETE"
 - waitForAnimationToEnd
 - takeScreenshot: 09-delete-typing
-- pressKey: Enter
+# The keyboard is still open: if it covered the button, this tap would land on a key.
 - tapOn: "Delete forever"
 - extendedWaitUntil:
     visible: "Account deleted"

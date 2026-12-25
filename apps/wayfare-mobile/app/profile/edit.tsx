@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../../src/ui/Icon';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { SOCIAL_ENABLED } from '../../src/lib/features';
+import { PHONE } from '../../src/lib/phoneWords';
 import { userMessage } from '../../src/lib/userMessage';
 
 export default function EditProfileScreen() {
@@ -102,7 +103,7 @@ export default function EditProfileScreen() {
   const hasPhoto = !removeAvatar && Boolean(avatarUri || profile.avatar_path);
   const photoActions: SheetAction[] = [
     { icon: 'camera-outline', label: 'Take a photo', onPress: () => { setPhotoSheet(false); void takeAvatar().catch(e => toast(userMessage(e, 'Could not open the camera'))); } },
-    { icon: 'image-outline', label: 'Choose from gallery', onPress: () => { setPhotoSheet(false); void pickAvatar().catch(e => toast(userMessage(e, 'Could not open your photos'))); } },
+    { icon: 'image-outline', label: PHONE.pickPhoto, onPress: () => { setPhotoSheet(false); void pickAvatar().catch(e => toast(userMessage(e, 'Could not open your photos'))); } },
     ...(hasPhoto
       ? [{ icon: 'delete-outline', label: 'Remove photo', hint: 'Your initials show instead', danger: true, onPress: () => { setPhotoSheet(false); setAvatarUri(null); setRemoveAvatar(true); } }]
       : []),

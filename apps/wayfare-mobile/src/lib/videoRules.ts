@@ -8,8 +8,8 @@ export const MAX_VIDEOS_PER_MOMENT = 3;
 export type PickedVideo = { uri: string; durationMs?: number | null; fileSize?: number | null; mimeType?: string | null; width?: number; height?: number };
 
 /** Why a picked clip can't be added, in plain words (null when it's fine). */
-export function videoProblem(v: Pick<PickedVideo, 'durationMs' | 'fileSize'>): string | null {
-  if (v.durationMs != null && v.durationMs > (MAX_VIDEO_SECONDS + 1) * 1000) return `Clips can be up to ${MAX_VIDEO_SECONDS} seconds. Trim it in your gallery and add it again.`;
+export function videoProblem(v: Pick<PickedVideo, 'durationMs' | 'fileSize'>, gallery = 'your gallery'): string | null {
+  if (v.durationMs != null && v.durationMs > (MAX_VIDEO_SECONDS + 1) * 1000) return `Clips can be up to ${MAX_VIDEO_SECONDS} seconds. Trim it in ${gallery} and add it again.`;
   if (v.fileSize != null && v.fileSize > MAX_VIDEO_MB * 1024 * 1024) return `That clip is over ${MAX_VIDEO_MB} MB. Try a shorter one.`;
   return null;
 }

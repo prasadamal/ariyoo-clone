@@ -32,7 +32,7 @@ jobs:
       # When only the checks changed, the app built before is used again.
       - name: The app, if this very code was built before
         id: app
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ios-app
           key: wayfare-ios-app-${{ hashFiles('apps/wayfare-mobile/**', '!apps/wayfare-mobile/e2e/**', '!apps/wayfare-mobile/store/**', '!apps/wayfare-mobile/**/__tests__/**', '!apps/wayfare-mobile/**/*.md', '!apps/wayfare-mobile/PROMPT_ME.txt', '.github/workflows/wayfare-ios-check.yml') }}
@@ -78,6 +78,12 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/ios-app"
           cp -R build/Build/Products/Release-iphonesimulator/Wayfare.app "$GITHUB_WORKSPACE/ios-app/"
           du -sh "$GITHUB_WORKSPACE/ios-app/Wayfare.app"
+      # Kept at once, so that a check that finds something doesn't cost another build.
+      - uses: actions/cache/save@v4
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: ios-app
+          key: ${{ steps.app.outputs.cache-primary-key }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

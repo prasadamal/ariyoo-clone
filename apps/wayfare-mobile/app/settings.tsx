@@ -5,7 +5,7 @@ import { crashReportsEnabled, setCrashReportsEnabled, setTelemetryEnabled, telem
 import { ChipSelect } from '../src/ui/ChipSelect';
 import { Children, useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, Pressable, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { APP_STORE_ID, PLAY_STORE_URL, PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
@@ -172,6 +172,7 @@ export default function SettingsScreen() {
   };
   const [push, setPush] = useState<PushPreference>('unset');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const iphoneKeyboard = useKeyboardState(k => (Platform.OS === 'ios' && k.isVisible ? k.height : 0));
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -222,17 +223,17 @@ export default function SettingsScreen() {
 
   // Covers and video clips live on this phone only. Before journals are removed from it, the person
   // can copy them to the gallery (they're named in the sign-out box and the remove question).
-  const phoneOnlyText = phoneOnlyWarning(phoneOnly);
+  const phoneOnlyText = phoneOnlyWarning(phoneOnly, PHONE.gallery);
   const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);
   const savePhoneOnly = async () => {
     setSavingPhoneOnly(true);
     try {
       const uris = await listPhoneOnlyMediaUris();
       const saved = await copyFilesToGallery(uris);
-      toast(saved === uris.length ? `Saved ${saved} to your gallery` : `Saved ${saved} of ${uris.length} to your gallery`);
+      toast(saved === uris.length ? `Saved ${saved} to ${PHONE.gallery}` : `Saved ${saved} of ${uris.length} to ${PHONE.gallery}`);
       return saved === uris.length;
     } catch (e) {
-      toast(userMessage(e, 'Could not save them to your gallery'));
+      toast(userMessage(e, `Could not save them to ${PHONE.gallery}`));
       return false;
     } finally {
       setSavingPhoneOnly(false);
@@ -287,7 +288,7 @@ export default function SettingsScreen() {
           </Button>
           {backupVerified && phoneOnlyText && canCopyToGallery() ? (
             <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || signOutBusy} onPress={() => void savePhoneOnly()}>
-              Save them to my gallery
+              {PHONE.saveThem}
             </Button>
           ) : null}
           {backupVerified ? (
@@ -366,7 +367,7 @@ export default function SettingsScreen() {
     Alert.alert('Remove journals from this phone?', phoneOnlyText ? `${base}\n\n${phoneOnlyText}` : base, [
       { text: 'Cancel', style: 'cancel' },
       ...(offerSave
-        ? [{ text: 'Save to gallery, then remove', onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
+        ? [{ text: PHONE.saveThenRemove, onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
         : []),
       { text: 'Remove', style: 'destructive' as const, onPress: () => void removeFromPhone() },
     ]);
@@ -454,8 +455,8 @@ export default function SettingsScreen() {
         {canCopyToGallery() ? (
           <ToggleRow
             icon="image-move"
-            title="Save photos to gallery"
-            body="Photos you take in Wayfare are copied to your gallery when you save the moment."
+            title={PHONE.savePhotos}
+            body={PHONE.savePhotosHint}
             value={galleryCopy}
             onChange={toggleGalleryCopy}
           />
@@ -588,10 +589,11 @@ export default function SettingsScreen() {
       </View>
 
       <Portal>
-        {/* Lifts the dialog above the keyboard: with the longer warning, the keyboard covered "Delete forever". */}
+        {/* Lifts the dialog above the keyboard: with the longer warning, the keyboard covered "Delete forever". On an
+            iPhone the room made around it does nothing (the dialog fills the screen by itself), so it moves up itself. */}
         {deleteOpen && (
           <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} pointerEvents="box-none">
-            <Dialog visible={deleteOpen} onDismiss={() => !deleting && setDeleteOpen(false)}>
+            <Dialog visible={deleteOpen} onDismiss={() => !deleting && setDeleteOpen(false)} style={{ marginBottom: iphoneKeyboard }}>
           <Dialog.Title>Delete your account?</Dialog.Title>
           <Dialog.Content>
             <Text style={{ lineHeight: 21 }}>

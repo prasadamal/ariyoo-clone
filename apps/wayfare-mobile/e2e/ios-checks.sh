@@ -14,6 +14,8 @@ SUM="$OUT/summary.md"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
 export PATH="$PATH:$HOME/.maestro/bin"
 export MAESTRO_CLI_NO_ANALYTICS=1
+# These machines are sometimes slow to start the part of Maestro that taps (it gives up after two minutes otherwise).
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
 CRASHES="$HOME/Library/Logs/DiagnosticReports"; mkdir -p "$CRASHES"
 touch "$OUT/start"
 
@@ -60,9 +62,17 @@ for frame in thread.get('frames', [])[:10]:
     print('    |', images[frame['imageIndex']].get('name', '?') if images else '?', frame.get('symbol', frame.get('imageOffset')))
 PY
 }
+tap() {  # name, file: runs one file of taps; once more when Maestro itself did not start (nothing was tapped then)
+  local try
+  for try in 1 2; do
+    maestro --device "$UDID" test --format junit --output "$OUT/$1.xml" --test-output-dir "$OUT/screens" "$2" > "$OUT/$1.log" 2>&1 && return 0
+    grep -qE "driver not ready|IOSDriverTimeoutException" "$OUT/$1.log" || return 1
+  done
+  return 1
+}
 flow() {  # what it shows, file (in e2e/ios)
   local name="$2"
-  if maestro --device "$UDID" test --format junit --output "$OUT/$name.xml" --test-output-dir "$OUT/screens" "$E2E/ios/$name.yaml" > "$OUT/$name.log" 2>&1; then
+  if tap "$name" "$E2E/ios/$name.yaml"; then
     say "- $1: PASS"; crashed "$1"; return 0
   fi
   say "- $1: FAIL"
