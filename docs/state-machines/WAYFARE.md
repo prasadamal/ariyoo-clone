@@ -293,8 +293,10 @@ after closing it to free memory. The page behind it opened again, long after the
 - **Money in a moment** (`JournalTab.tsx`, `attachMoney`): the number of its expense is kept with the moment before it is
   written, so a Save that was cut short and repeated adds it once.
 - **Checks**: `launch-once.test.ts`, `quick-actions.test.ts`, `widget-view.test.ts`; on the phone (`device-checks.sh`):
-  a used shortcut and a used notification after Android closed the app, with an unmarked link as the comparison; a
-  double tap with Wayfare open in the background.
+  a used shortcut and a used notification after Android closed the app; a double tap with Wayfare open in the background.
+
+These marks work in every build. Store builds after build 11 also have the start screen below, which drops what is old
+before the app's code sees it.
 
 ## Photos upload one at a time (23 December 2026)
 
@@ -361,3 +363,23 @@ this state inside the app:
 - **Crew count** (`refreshCount`): when the account can't be looked up, the journey's owner is left as it is.
 
 **Checks**: `live-share-no-signal.test.ts` (the app's own code and sign-in client on a stand-in phone), `supabase/tests/http`.
+
+## Opened again after Android closed the app (25 December 2026)
+
+Android keeps the place of an app that it closed to free memory. Opening it again, it makes the start screen anew with
+what opened the app the last time, then hands over what was tapped just now, and only then does the app's own code start.
+`withFreshStart` (`app.config.ts`) puts this into Expo's `MainActivity`; it needs a store build, and builds up to 11 don't
+have it.
+
+- **From the icon or the list of recent apps**: made anew → what opened it the last time is dropped → Journeys.
+- **By something new** (a share, a link, a shortcut, a widget, a notification, Google's answer from the browser): made anew
+  → the old one is dropped → the new one arrives before the first `onResume` → it counts as what opened the app, and its
+  page opens. Expo lost it: its start screen passes nothing on until the stored fix over the air is loaded.
+- **While Wayfare is open or still in memory**: as before, the libraries hand it on.
+- **Text or display size changed in Android's settings**: the screen is made anew too, and opens on Journeys.
+
+`withWholeLines` keeps the last word of lines on Android 15 and newer, also from the next store build on.
+
+**Checks**: `start-screen.test.ts` (on Expo's own start screen, and on what the libraries read); on the phone
+(`device-checks.sh`): a used link and a used share are a normal start, a photo shared and a shortcut tapped right after
+Android closed the app arrive.

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ExpoConfig, ConfigContext } from 'expo/config';
-import { ConfigPlugin, withAndroidManifest, withInfoPlist } from 'expo/config-plugins';
+import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withInfoPlist, withMainActivity } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'app.ariyoo.wayfare';
 const BG = '#ffffff';
@@ -38,8 +38,68 @@ const withoutGwpAsan: ConfigPlugin = c =>
     return cfg;
   });
 
+// The next two change how Android's own part behaves, not what a fix over the air can call. Written here, they stay out of
+// the fingerprint, so fixes keep reaching the store builds made before them. In a file of their own they would count.
+
+/**
+ * Android closes apps in the background to free memory. Opening one again, it first repeats what the app was opened with
+ * the last time (a share, a link, a shortcut, a notification), and hands over what was tapped just now a moment later,
+ * before Wayfare's own code runs. Expo's start screen takes the first for new and loses the second, Google's answer from
+ * the browser included. Here the first is dropped, and the second counts as what opened the app. Opened from the list of
+ * recent apps, there is nothing new either.
+ */
+const withFreshStart: ConfigPlugin = c =>
+  withMainActivity(c, cfg => {
+    const put = (line: string, after: string) => {
+      const { contents } = cfg.modResults;
+      if (!contents.includes(line)) throw new Error(`Expo's MainActivity changed, there is no "${line}" in it: see withFreshStart in app.config.ts`);
+      cfg.modResults.contents = contents.replace(line, () => line + after);
+    };
+    put('class MainActivity : ReactActivity() {', `
+  private var shown = false
+
+  override fun onResume() {
+    super.onResume()
+    shown = true
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    if (shown) return
+    // Each library looks again at what opened the app.
+    setIntent(intent)
+    intent.data?.let { expo.modules.linking.ExpoLinkingModule.initialURL = it }
+    expo.modules.quickactions.QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)
+    expo.modules.shareintent.ExpoShareIntentReactActivityLifecycleListener(this).onCreate(this, null)
+    expo.modules.notifications.service.delegates.ExpoNotificationLifecycleListener().onCreate(this, null)
+  }
+`);
+    put('override fun onCreate(savedInstanceState: Bundle?) {', `
+    val fromRecents = (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+    if (savedInstanceState != null || fromRecents) {
+      intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+      expo.modules.linking.ExpoLinkingModule.initialURL = null
+    }`);
+    return cfg;
+  });
+
+/**
+ * React Native makes a line's box as wide as its letters' official widths. Since Android 15 a text also asks for room for
+ * ink that leans over its edge ("jaipur trip", handwriting), and then moves its last word to a second line that nobody sees.
+ * This keeps the way of Android 14, as React Native's coming versions do (ReactTextView, setUseBoundsForWidth).
+ */
+const withWholeLines: ConfigPlugin = c =>
+  withAndroidStyles(c, cfg => {
+    const style = (name: string, parent: string | undefined, item: string, value: string) => {
+      cfg.modResults = AndroidConfig.Styles.assignStylesValue(cfg.modResults, { add: true, parent: { name, parent }, name: item, value });
+    };
+    style('AppText', 'Widget.AppCompat.TextView', 'android:useBoundsForWidth', 'false');
+    style('AppTheme', undefined, 'android:textViewStyle', '@style/AppText');
+    return cfg;
+  });
+
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withoutGwpAsan(withOnlyLocationBackgroundMode({
+  withWholeLines(withFreshStart(withoutGwpAsan(withOnlyLocationBackgroundMode({
     ...config,
     name: 'Wayfare',
     slug: 'wayfare',
@@ -299,4 +359,4 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
-  }));
+  }))));

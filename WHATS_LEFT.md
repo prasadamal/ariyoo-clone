@@ -33,7 +33,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     without a date, Wayfare's its Google Play banner, TwoTickets' its own. (Facebook and WhatsApp may keep the old one for
     some days; Facebook's Sharing Debugger fetches it anew.) The screens on the home page and on Wayfare's page are of
     today's app, no longer those of 2 December.
-  - All of Wayfare's part fits the builds on phones, so no store build is needed.
+  - All of Wayfare's part above fits the builds on phones, so no store build is needed. Two more repairs come with the
+    next store build by themselves (further down).
 - **To put it live, in this order:**
   1. Merge it to `main`.
   2. Send the app fix to phones, from `apps/wayfare-mobile`:
@@ -97,25 +98,18 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down
   within 2 hours.
 
-### For the next store build (can't be sent over the air)
+### The next store build
 
-Don't add any of this before the next store build: it changes the native code, and fixes over the air
-would stop fitting the builds that are on phones now.
-
-- **Reopening after Android closed the app:** the last "Save to Wayfare" page can show again, and
-  something shared (or a shortcut tapped) right after Android closed the app can get lost; doing it
-  again works. Expo's `MainActivity` calls `super.onCreate(null)`, so no library can tell a reopened
-  screen from a new one. It needs a small config plugin for `MainActivity`: drop the old launch when
-  Android recreates the screen, and keep the one that arrives before the app has started.
-- **Lines that lose their last word on Android 15 and newer:** React Native makes a line's box as wide as its letters'
-  official widths, and since Android 15 a text also needs room for ink that leans over its edge. A line that starts with a
-  small "j" ("jaipur trip") can lose its last word, and so can other alphabets and handwriting. One line in the app's text
-  style switches that rule off, as React Native's coming versions do: take `mobile/plugins/text-widths.cjs` and its test
-  from `prasadamal/letterboxd-dating-app` and name it in `app.json` under `plugins`. (The notes on the first pages are
-  repaired without it.)
-- **Photos from other apps** (`expo-share-intent` 8.0.1): a photo from an app that gives no type for it isn't
-  received. Adukku's `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the
-  library. (Two photos with the same file name are repaired without it.)
+- **Comes with it, nothing to add** (`app.config.ts`; fixes over the air go on reaching the builds that are on phones now):
+  - *Reopening after Android closed the app* (`withFreshStart`). Android closes apps in the background to free memory. A
+    photo shared, a link or shortcut tapped, or Google's answer from the browser could get lost when it came right after
+    that, and the last "Save to Wayfare" page could show again. Both are repaired in the app's start screen.
+  - *Lines that lose their last word on Android 15 and newer* (`withWholeLines`): a line that starts with a small "j"
+    ("jaipur trip") could, and so could other alphabets and handwriting. React Native's coming versions do the same, so
+    this step can go once Wayfare uses one.
+- **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
+  `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
+  right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.
 
 ## Earlier (4 Dec 2026)
 

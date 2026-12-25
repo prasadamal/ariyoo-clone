@@ -403,22 +403,27 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
   crashlog "share-$1"
   return 1
 }
+gallery_id() {  # the phone's number for the photo with this name in its gallery
+  adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
+}
+# A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
+# start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
+send_photo() {  # its number there, its type: shares it to Wayfare
+  local uri="content://media/external/images/media/$1"
+  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
+    --grant-read-uri-permission -n $PKG/.MainActivity 2>&1
+}
 share_photo() {  # file in e2e/fixtures/photos, its type, its name in the phone's gallery when it isn't the file's
   local name="${3:-wf-$1}" shot="${1%%.*}${3:+-odd-name}" id
   adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$name" > /dev/null 2>&1
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")" > /dev/null 2>&1
   for i in $(seq 1 15); do
-    id=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$name" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)
-    [ -n "$id" ] && break; sleep 1
+    id=$(gallery_id "$name"); [ -n "$id" ] && break; sleep 1
   done
   if [ -z "$id" ]; then say "- Shared $1${3:+ named $3}: FAIL (it never reached the phone's gallery)"; return 1; fi
   adb shell am force-stop $PKG; sleep 1
-  # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
-  # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
-  local uri="content://media/external/images/media/$id"
-  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
-    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-$shot-start.txt" 2>&1
+  send_photo "$id" "$2" > "$OUT/share-$shot-start.txt"
   grep -iE "error|exception" "$OUT/share-$shot-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
   save_shared "$shot" "$1${3:+ named $3}"
 }
@@ -508,9 +513,10 @@ else
   say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
 fi
 
-# When Android reopens an app it closed, it hands over the tap that opened it all over again. A used
-# shortcut or widget tap must then be a normal start, and a used notification must not open its page a
-# second time.
+# When Android reopens an app it closed, it first repeats what the app was opened with the last time: a
+# used link, share, shortcut, widget tap or notification must then be a normal start. What was tapped just
+# now comes right after that, before the app's own code runs, and must arrive. Both are the start screen's
+# work (withFreshStart in app.config.ts).
 shows() {  # pattern: waits up to about half a minute for it
   for _ in $(seq 1 10); do texts | grep -qE "$1" && return 0; sleep 1; done
   return 1
@@ -532,12 +538,25 @@ old_tap() {  # what, pattern of the page it opened: closed by Android and opened
   if journeys_and_not "$2"; then say "- $1: PASS"; else say "- $1: FAIL · on screen: $(texts)"; crashlog old-tap; fi
 }
 DIARY="My diary|rename your diary"
-# A link without a mark first: it shows whether Android hands old taps over here at all.
 link "wayfare://quick/moment"
-if shows "$DIARY" && closed_by_android; then
-  icon
-  if journeys_and_not "$DIARY"; then say "- Note: this phone doesn't hand old taps over, so the next line proves little"; else say "- Android hands an old tap over again after closing the app (a link without a mark shows it)"; fi
-fi
+old_tap "A used link is a normal start later" "$DIARY"
+adb shell am force-stop $PKG; sleep 1; send_photo "$(gallery_id wf-screenshot.png)" image/png > /dev/null
+old_tap "A share from before is a normal start later" "Save moment"
+# The list of recent apps starts an app that was left with Back again with its old link, and says so with this flag.
+adb shell am force-stop $PKG; adb shell am start -W -f 0x10100000 -a android.intent.action.VIEW -d "wayfare://quick/moment" $PKG > /dev/null 2>&1
+if journeys_and_not "$DIARY"; then say "- From the list of recent apps, a used link is a normal start: PASS"; else say "- From the list of recent apps, a used link is a normal start: FAIL · on screen: $(texts)"; crashlog recents; fi
+arrives() {  # what, pattern of the page it opens, command: Android has just closed the app when this comes in
+  local what="$1" page="$2"; shift 2
+  adb shell am force-stop $PKG; icon
+  if ! shows "Device test trip" || ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $what"; return; fi
+  "$@" > /dev/null 2>&1
+  if shows "$page"; then say "- $what: PASS"; else say "- $what: FAIL · on screen: $(texts)"; crashlog arrives; fi
+}
+arrives "A photo shared right after Android closed the app arrives" "Save moment" send_photo "$(gallery_id wf-screenshot.png)" image/png
+arrives "A shortcut tapped right after Android closed the app works" "$DIARY" adb shell am start -a android.intent.action.VIEW -d "wayfare://quick/moment?k=$(mark)" $PKG
+arrives "A notification tapped right after Android closed the app opens its page" "Appearance" \
+  adb shell "am start -n $PKG/.MainActivity --es google.message_id device-check-0 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'"
+# Shortcuts, widgets and notifications also carry marks that work once: builds up to 11 have no such start screen.
 used=$(mark)
 if [ -z "$used" ]; then
   say "- Shortcuts carry a mark that works once: FAIL (no mark on them)"
