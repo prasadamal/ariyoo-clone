@@ -78,7 +78,7 @@ are still asked for first (crash reports are on unless turned off); say so in th
   is measured, and nothing is personalised. Answer that the app has no health features; if the
   form asks about health or medical *information* content, tick the closest
   "medical reference / education" option rather than leaving it out.
-- App access: reviewers sign in with any Google account (see `APP_REVIEW_NOTES.md`).
+- App access: the demo email login, or any Google account (see `APP_REVIEW_NOTES.md`).
 
 ## Export compliance
 

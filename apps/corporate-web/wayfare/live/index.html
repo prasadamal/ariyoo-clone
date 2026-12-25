@@ -36,17 +36,17 @@
     <h1 id="name">Loading…</h1>
     <div id="label" class="muted"></div>
     <div id="status" class="status" role="status" aria-live="polite"></div>
-    <div id="map" role="img" aria-label="Map with the shared position" hidden></div>
+    <div id="map" role="group" aria-label="Map with the shared position" hidden></div>
     <div class="actions">
       <a id="gmaps" class="btn" href="#" target="_blank" rel="noopener" hidden>Open in Google Maps</a>
       <a id="app" class="btn secondary" href="#" hidden>Open in Wayfare</a>
     </div>
     <p class="muted">The traveller chose to share this. It updates about once a minute while they move and stops automatically when the link expires.</p>
     <p id="err" class="error" role="alert"></p>
-    <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
-      <span aria-hidden="true">from</span>
+    <p class="from-ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
+      <span>from</span>
       <span aria-hidden="true" style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line,#e5e5ea)"><img src="/wayfare/web/ariyoo-logo.png" width="16" height="16" alt="" /></span>
-      <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
+      <strong style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
     </p>
   </main>
   <script src="/wayfare/web/wayfare-config.js"></script>

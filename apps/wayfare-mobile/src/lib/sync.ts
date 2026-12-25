@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSupabaseConfigured } from '../config';
 import { ENTRY_MEDIA_BUCKET, uploadEntryMedia } from './media';
 import { coverLayoutToRemote } from './coverLayout';
-import { supabase } from './supabase';
+import { signedInSession, supabase } from './supabase';
 import { mayReconcile, neverAnswered, shouldApplyRemote } from './syncRules';
 import { createSyncFlight } from './syncState';
 import { flushStoryStops } from './storyStops';
@@ -24,6 +24,7 @@ import {
   removeSyncedRowsNotIn,
   removeSyncedTripsNotIn,
   setTripShare,
+  syncedIdsNotIn,
   tombstonedIds,
   upsertEntry,
   upsertEntryMedia,
@@ -359,6 +360,27 @@ async function fetchIn(table: string, column: string, ids: string[], excludeUser
   return rows;
 }
 
+/**
+ * Takes off this phone what the cloud no longer has (deleted on another phone); `keep` is what its lists
+ * had. The cloud is asked about exactly the missing rows once more first: whatever was wrong with a
+ * list (once it was an old one, see cloudFetch.ts), a moment that is still in the cloud stays.
+ */
+async function removeGone(table: SyncedTable, keep: Set<string>, userId: string, result: SyncResult) {
+  const missing = await syncedIdsNotIn(table, keep);
+  if (!missing.length) return;
+  try {
+    for (const r of await fetchIn(table, 'id', missing)) keep.add(r.id);
+  } catch (e) {
+    if (e instanceof NoAnswer) throw e;
+    result.errors.push((e as Error).message);
+    return;
+  }
+  // Only if this account is still signed in now: a session that ended during the reads gets empty lists
+  // back, which would remove everything.
+  if (!(await sessionVerified(userId))) return;
+  result.removed += table === 'trips' ? await removeSyncedTripsNotIn(keep) : await removeSyncedRowsNotIn(table, keep);
+}
+
 // --- crew (shared journeys) -------------------------------------------------------
 
 type Share = {
@@ -437,7 +459,7 @@ async function pullTable<T>(
   }
   // An empty set is trusted only once access is proven (see mayReconcile).
   if (mayReconcile(rows.length, accessVerified, complete)) {
-    result.removed += await removeSyncedRowsNotIn(table, new Set(rows.map(r => r.id as string)));
+    await removeGone(table, new Set(rows.map(r => r.id as string)), userId, result);
   }
 }
 
@@ -675,7 +697,7 @@ async function pullEntryMedia(userId: string, result: SyncResult, sharedTripIds:
     });
     result.pulled.media++;
   }
-  if (mayReconcile(rows.length, accessVerified, complete)) result.removed += await removeSyncedRowsNotIn('entry_media', new Set(rows.map(r => r.id as string)));
+  if (mayReconcile(rows.length, accessVerified, complete)) await removeGone('entry_media', new Set(rows.map(r => r.id as string)), userId, result);
 }
 
 /** True only when the auth server confirms this session's token belongs to this account right now. */
@@ -806,11 +828,7 @@ async function replicate(userId: string, result: SyncResult) {
     const keep = new Set([...ownTrips, ...joinedTrips].map(r => r.id as string));
     // Crew unknown this time: keep shared journeys rather than drop them.
     if (!shares) for (const t of await listTrips()) if (t.owner_id) keep.add(t.id);
-    // Removing journeys the cloud no longer lists: only if this account is still signed in now (a
-    // session that ended during the reads gets empty lists back, which would remove every journey).
-    if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified) && (await sessionVerified(userId))) {
-      result.removed += await removeSyncedTripsNotIn(keep);
-    }
+    if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified)) await removeGone('trips', keep, userId, result);
   } catch (e) {
     if (e instanceof NoAnswer) throw e;
     result.errors.push((e as Error).message);
@@ -853,8 +871,7 @@ export function pushWordsNow(userId: string, tripId: string) {
 
 async function pushTripLocked(userId: string, tripId: string) {
   if (!supabase) throw new Error('Cloud sync is not configured');
-  const { data } = await supabase.auth.getSession();
-  if (data.session?.user.id !== userId) throw new Error('Sign in again to sync');
+  if ((await signedInSession('Sign in again to sync')).user.id !== userId) throw new Error('Sign in again to sync');
   const db = await getDb();
   const trip = await db.getFirstAsync<LocalTrip>('SELECT * FROM trips WHERE id = ?', [tripId]);
   if (!trip) throw new Error('Trip not found');

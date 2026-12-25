@@ -69,6 +69,10 @@ Platform → Clients → the **Web application** client → **Authorized redirec
 already there: older copies of the app and the fallback use it. Google can take from 5 minutes to a
 few hours to follow. Without the setting, Google's page says "Access blocked … redirect_uri_mismatch".
 
+**Done:** checked on 24 December 2026. To check it again without a phone, open
+[this sign-in page](https://accounts.google.com/o/oauth2/v2/auth?client_id=534971964929-biga0qvh5e8vjjl88ta0imqckk0stnu3.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Fariyoo.app%2Fwayfare%2Fgoogle%2F&response_type=id_token&scope=openid%20email%20profile&nonce=check):
+it should ask for a Google account.
+
 The app falls back to Supabase's address when `ariyoo.app/wayfare/google/` doesn't answer, when Google
 or Supabase refuses the new way, and after two browser trips in a row that never came back. The
 reason is in the crash reports under `google-website`.

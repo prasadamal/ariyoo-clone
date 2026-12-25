@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs on an Android emulator in CI: install the real APK, scripted flows (Maestro), keyboard
 # geometry, cold start, Google's monkey stress test, crash/ANR scan, memory. Writes summary.md.
-# CHECKS=live-end runs only the checks of a live link that runs out by itself (plus sign-up and delete);
-# CHECKS=live-away only the one that ends while the app is off the screen.
+# CHECKS=live-end runs only the checks that move the phone's clock: a live link that runs out by itself, and
+# the clock set back by hand (plus sign-up and delete);
+# CHECKS=live-away only the one that ends while the app is off the screen;
+# CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
@@ -21,7 +23,14 @@ sleep 20
 adb logcat -c
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 0; fi
 
+phone_here() {  # the virtual phone itself can switch off; "adb logcat" then waits for it until the run's time is up
+  [ "$(timeout 20 adb get-state 2>/dev/null | tr -d '\r')" = device ] && return
+  say "- The virtual phone switched itself off, so nothing after this was checked. Run it again: FAIL"
+  say "    NOTE: ${CI_EMAIL:-the test account} may still exist; remove it in the admin console."
+  kill "${GPS_PID:-}" 2>/dev/null; exit 1
+}
 crashlog() {  # after a failed step: why the app died or misbehaved (native crash, JS error), from logcat
+  phone_here
   adb logcat -d > "$OUT/logcat-$1.txt" 2>/dev/null
   if grep -qE "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)|AndroidRuntime: Process: $PKG|Force finishing activity $PKG|Process $PKG.*has died" "$OUT/logcat-$1.txt"; then
     grep -B2 -A14 -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)" "$OUT/logcat-$1.txt" | head -50 | sed 's/^/    | /' | tee -a "$SUM" > /dev/null
@@ -46,6 +55,25 @@ done
 say "- Cold start (ms, 3 launches):$times"
 crashlog cold-start
 
+# A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
+# step, and on a busy phone it lifts the finger far from where it last was, and nothing moves.
+finger() {  # height, then each place (x) it passes: down at the first, lifted at the last
+  local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift 2
+  for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
+  adb shell "$way; input motionevent UP $x $y"
+}
+texts() {  # what is on screen now, for the log when a step fails
+  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
+  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
+}
+
+# The first two pages a new person sees: small pictures of these go into the run's log.
+adb exec-out screencap -p > "$OUT/screens/00-first-page.png"
+finger 1100 900 880 780 640 500 360 240 150; sleep 3
+adb exec-out screencap -p > "$OUT/screens/00-second-page.png"
+now=$(texts)
+if echo "$now" | grep -q "A page for every day" && ! echo "$now" | grep -q "Every trip, kept as it happened"; then say "- The introduction turns its page under a finger: PASS"; else say "- The introduction turns its page under a finger: FAIL (on screen: $now)"; fi
+
 # The release build is shrunk (unused code and resources removed): the two home-screen widgets and
 # the long-press shortcuts (set when the app opens) must still be there.
 adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' > "$OUT/appwidget.txt"
@@ -56,10 +84,6 @@ adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' > "$OUT/shortcuts.txt"
 ns=$(awk -v pkg="Package: $PKG" '/Package: / { inpkg = (index($0, pkg " ") > 0 || substr($0, length($0) - length(pkg) + 1) == pkg) } inpkg && /ShortcutInfo \{/ { n++ } END { print n + 0 }' "$OUT/shortcuts.txt")
 if [ "$ns" -ge 4 ]; then say "- Long-press shortcuts set ($ns): PASS"; else say "- Long-press shortcuts set: FAIL (found $ns, wanted 4)"; fi
 
-texts() {  # what is on screen now, for the log when a step fails
-  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
-  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
-}
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 waitnet() {  # network back on and really online (Android's own internet check passed); one retry
   adb shell svc wifi enable; adb shell svc data enable
@@ -113,6 +137,72 @@ keyboard() {  # label, button regex
   say "- $r"
   case "$r" in *UNKNOWN*) grep -iE "type=ime|ITYPE_IME|InputMethod" "$OUT/$1-window.txt" | head -6 | cut -c1-220 | sed 's/^/    /' | tee -a "$SUM" > /dev/null;; esac
 }
+expect() {  # label, actual, wanted (regex)
+  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else
+    say "- $1: FAIL (got: $2, wanted: $3)"
+    case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
+  fi
+}
+
+# ---- Rows of labels inside a panel (docs/state-machines/WAYFARE.md, "Rows inside a panel"). Until December 2026 the
+# panel took every sideways movement on Android for itself, so an older day was out of reach, and "Other" never showed as
+# chosen in a new note. The finger moves along the row itself here: Maestro's own swipes go by the whole screen.
+DAYS='^Day [0-9]+ · '; KINDS='^(Food|Stay|Transport|Others|Permits|Activities)$'; LABELS='^(Wi-Fi password|Address|Check-in|Phone|Other)$'
+row() {  # row | chosen | at, labels (regex), one of them: what row_check.py reads from the screen as it is now
+  for _ in 1 2 3; do
+    adb shell uiautomator dump /sdcard/row.xml > /dev/null 2>&1; adb shell cat /sdcard/row.xml > "$OUT/row.xml" 2>/dev/null
+    grep -q "<node" "$OUT/row.xml" && break; sleep 2
+  done
+  python3 "$E2E/row_check.py" "$1" "$OUT/row.xml" "$2" "${3:-}"
+}
+press() {  # labels, one of them (regex)
+  local at; at=$(row at "$1" "$2")
+  if [ -n "$at" ]; then adb shell input tap $at; sleep 1; else say "    (not in sight, so not tapped: $2)"; fi
+}
+swipe_row() {  # what it is, its labels (regex), the label that a finger must bring into sight (regex)
+  local before at found="" i
+  before=$(row row "$2")
+  for i in 1 2 3 4 5; do
+    at=$(row at "$2"); [ -n "$at" ] || break
+    finger "${at#* }" 900 880 780 680 580 480 380 300 250; sleep 1
+    found=$(row at "$2" "$3"); [ -n "$found" ] && break
+  done
+  if [ -n "$found" ]; then say "- $1 move under a finger: PASS ($before -> $(row row "$2"))"
+  else say "- $1 move under a finger: FAIL ($before -> $(row row "$2"))"; fi
+}
+picture() { adb exec-out screencap -p > "$OUT/screens/$1.png"; }
+rows_in_panels() {
+  local today start end
+  today=$(adb shell date +%F | tr -d '\r'); start=$(date -d "$today -9 days" +%F); end=$(date -d "$today +5 days" +%F)
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$start&endsOn=$end' $PKG" > /dev/null 2>&1
+  flow older-moment 46-older-moment.yaml
+  expect "The days of a moment begin with today" "$(row row "$DAYS")" 'Day 10 · Today( \|.*)?'
+  swipe_row "The days of a moment" "$DAYS" '^Day 3 · '
+  press "$DAYS" '^Day 3 · '
+  expect "An older day shows as chosen" "$(row chosen "$DAYS")" 'Day 3 · .*'
+  picture 46-older-day
+  flow older-moment-saved 47-older-moment-saved.yaml
+  expect "Changing it, the panel opens with that day in sight" "$(row row "$DAYS")" '(.* \| )?Day 3 · .*'
+  expect "... and chosen" "$(row chosen "$DAYS")" 'Day 3 · .*'
+  picture 47-older-day-again
+  flow expense-kinds 48-expense-kinds.yaml
+  expect "The kinds of an expense begin with Food" "$(row row "$KINDS")" 'Food \| Stay( \|.*)?'
+  swipe_row "The kinds of an expense" "$KINDS" '^Activities$'
+  press "$KINDS" '^Activities$'
+  expect "A kind from further along shows as chosen" "$(row chosen "$KINDS")" 'Activities'
+  picture 48-expense-kind
+  flow expense-kind-saved 49-expense-kind-saved.yaml
+  expect "Changing it, the panel opens with that kind in sight" "$(row row "$KINDS")" '(.* \| )?Activities'
+  flow note-labels 50-note-labels.yaml
+  press '^Address$' '^Address$'
+  expect "A note's label shows as chosen" "$(row chosen "$LABELS")" 'Address'
+  press '^Other$' '^Other$'
+  expect "... and so does Other" "$(row chosen "$LABELS")" 'Other'
+  picture 50-note-other
+  flow note-own-title 51-note-own-title.yaml
+  flow delete-long-trip 52-delete-long-trip.yaml
+}
 
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
 # password never printed) and deletes it at the end through Settings, which tests both screens.
@@ -148,6 +238,14 @@ approve_test_accounts() {
 }
 approve_test_accounts
 flow sign-up 00-signup.yaml
+short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
+  flow delete-account 99-delete-account.yaml
+  if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
+  kill "${GPS_PID:-}" 2>/dev/null
+  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
+  [ "$fails" = 0 ]; exit
+}
+if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
 flow plan 01-plan.yaml
 if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'
@@ -199,12 +297,6 @@ locsvc() {  # wanted state -> the location service's state, given up to 20 s to 
   echo "$s"
 }
 liveview() { python3 "$E2E/live_check.py" view "$1" 2>&1; }
-expect() {  # label, actual, wanted (regex)
-  if echo "$2" | grep -qE "^($3)\$"; then say "- $1: PASS ($2)"; else
-    say "- $1: FAIL (got: $2, wanted: $3)"
-    case "$2" in running|stopped) grep -iE "ServiceRecord|isForeground|startRequested" "$OUT/services-now.txt" | head -6 | cut -c1-200 | sed 's/^/    svc: /' | tee -a "$SUM" > /dev/null;; esac
-  fi
-}
 if [ "$CHECKS" = all ]; then
 # Off means Google's "turn on location accuracy" pop-up comes first (sub/live-on.yaml answers it).
 say "    network location: $(adb shell dumpsys location 2>/dev/null | tr -d '\r' | awk '/network provider/ {p=1} p && /enabled=|\[u0\]|enabled:/ {print; exit}' | cut -c1-120), allowed: $(adb shell cmd location providers 2>/dev/null | tr -d '\r' | head -3 | paste -sd' ' -)"
@@ -322,16 +414,22 @@ expect "... and the notification no longer names the live link" "$(locnote)" "Re
 phone_clock 0
 flow route-off-again 39-route-off-again.yaml
 expect "Location service stopped after that route" "$(locsvc stopped)" stopped
+# ---- The clock set back by hand, as on arrival in another country. Android then took its old copies of
+# the cloud's answers for new ones: a moment written then left the phone as soon as it was backed up. And
+# a live link that ends by the phone's clock was over before it began.
+flow back-up 44-back-up.yaml
+adb shell am force-stop $PKG; phone_clock -18000
+flow clock-set-back 45-clock-set-back.yaml
+flow live-only-on-3 37-live-only-on.yaml
+LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+expect "A live link made with the clock 5 hours behind is on" "$(liveview "$LIVE_ID")" "active lat=set"
+flow live-stop-3 17-live-stop-online.yaml
+expect "... and off again" "$(liveview "$LIVE_ID")" "ended lat=null"
+adb shell am force-stop $PKG; phone_clock 0
 fi  # CHECKS
 adb shell am force-stop $PKG
 adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
-if [ "$CHECKS" != all ]; then
-  flow delete-account 99-delete-account.yaml
-  if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
-  kill "$GPS_PID" 2>/dev/null || true
-  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
-  [ "$fails" = 0 ]; exit
-fi
+if [ "$CHECKS" != all ]; then short_run_ends; fi
 
 # ---- Play Console video (Foreground service: location). Records the screen while a journey's
 # route is started, the phone goes to the home screen with the notification showing, the screen
@@ -361,37 +459,47 @@ adb shell am force-stop $PKG
 flow budget-edit 22-budget-edit.yaml
 flow pack 23-pack.yaml
 flow moment-when 24-moment-when.yaml
+rows_in_panels
 flow plan-move 25-plan-move.yaml
 flow settings 26-settings.yaml
 
 # ---- Photos of every kind shared in from another app (Gallery, Files, WhatsApp...): a camera JPEG
 # held upright (EXIF-rotated), a screenshot PNG, WebP, an animated GIF, an iPhone HEIC, AVIF and a
 # 12000 px panorama. Each goes into the phone's gallery, is shared to Wayfare and saved as a moment.
-share_photo() {  # file in e2e/fixtures/photos, its type
-  local name="wf-$1" id
-  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$name" > /dev/null 2>&1
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$name" > /dev/null 2>&1
-  for i in $(seq 1 15); do
-    id=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$name" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)
-    [ -n "$id" ] && break; sleep 1
-  done
-  if [ -z "$id" ]; then say "- Shared $1: FAIL (it never reached the phone's gallery)"; return 1; fi
-  adb shell am force-stop $PKG; sleep 1
-  # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
-  # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
-  local uri="content://media/external/images/media/$id"
-  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
-    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-$1-start.txt" 2>&1
-  grep -iE "error|exception" "$OUT/share-$1-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
+save_shared() {  # name for the pictures and logs, what to call it: saves what was just shared as a moment
   unstick
-  if maestro test -e PHOTO="${1%%.*}" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
-    say "- Shared $1 saved as a moment: PASS"; return 0
+  if maestro test -e PHOTO="$1" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
+    say "- Shared $2 saved as a moment: PASS"; return 0
   fi
-  say "- Shared $1 saved as a moment: FAIL"
+  say "- Shared $2 saved as a moment: FAIL"
   grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
   say "    on screen: $(texts) · app running: $(alive)"
   crashlog "share-$1"
   return 1
+}
+gallery_id() {  # the phone's number for the photo with this name in its gallery
+  adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
+}
+# A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
+# start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
+send_photo() {  # its number there, its type: shares it to Wayfare
+  local uri="content://media/external/images/media/$1"
+  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
+    --grant-read-uri-permission -n $PKG/.MainActivity 2>&1
+}
+share_photo() {  # file in e2e/fixtures/photos, its type, its name in the phone's gallery when it isn't the file's
+  local name="${3:-wf-$1}" shot="${1%%.*}${3:+-odd-name}" id
+  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$name" > /dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")" > /dev/null 2>&1
+  for i in $(seq 1 15); do
+    id=$(gallery_id "$name"); [ -n "$id" ] && break; sleep 1
+  done
+  if [ -z "$id" ]; then say "- Shared $1${3:+ named $3}: FAIL (it never reached the phone's gallery)"; return 1; fi
+  adb shell am force-stop $PKG; sleep 1
+  send_photo "$id" "$2" > "$OUT/share-$shot-start.txt"
+  grep -iE "error|exception" "$OUT/share-$shot-start.txt" | head -2 | sed 's/^/    am start: /' | tee -a "$SUM" > /dev/null
+  save_shared "$shot" "$1${3:+ named $3}"
 }
 shared=0
 for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp image/webp" "animated.gif image/gif" \
@@ -399,6 +507,24 @@ for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp
   set -- $p
   share_photo "$1" "$2" && shared=$((shared + 1))
 done
+# A name that an address can't carry as it is.
+share_photo camera-portrait.jpg image/jpeg 'wf-50%-#1.jpg' && shared=$((shared + 1))
+# Two different photos at once, both called image.jpg. `am start` shares only one, so a small gallery app made for this does.
+kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
+if bash "$E2E/test-gallery/build.sh" "$OUT/test-gallery.apk" > "$OUT/test-gallery.txt" 2>&1 && adb install -r "$OUT/test-gallery.apk" >> "$OUT/test-gallery.txt" 2>&1; then
+  kept_photos > "$OUT/kept-before.txt"
+  adb shell am force-stop $PKG; sleep 1
+  adb shell am start -W -n app.wayfare.testgallery/.Gallery >> "$OUT/test-gallery.txt" 2>&1
+  if save_shared two-with-one-name "two photos, both called image.jpg,"; then
+    shared=$((shared + 2))
+    kept_photos > "$OUT/kept-after.txt"
+    new=$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt")
+    expect "Both are in the journal, each its own picture" "$(echo "$new" | grep -c .) files, $(echo "$new" | awk 'NF {print $1}' | sort -u | grep -c .) different" "2 files, 2 different"
+  fi
+  adb uninstall app.wayfare.testgallery > /dev/null 2>&1
+else
+  say "- Two photos with the same file name: FAIL (the test's own gallery app couldn't be made: $(tail -1 "$OUT/test-gallery.txt"))"
+fi
 # ---- Trip link: made while those photos are still going up, it opens for anyone who has it, and
 # closes at once when it is turned off or its journey is deleted.
 story() { python3 "$E2E/live_check.py" story "$1" 2>&1; }
@@ -461,9 +587,10 @@ else
   say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
 fi
 
-# When Android reopens an app it closed, it hands over the tap that opened it all over again. A used
-# shortcut or widget tap must then be a normal start, and a used notification must not open its page a
-# second time.
+# When Android reopens an app it closed, it first repeats what the app was opened with the last time: a
+# used link, share, shortcut, widget tap or notification must then be a normal start. What was tapped just
+# now comes right after that, before the app's own code runs, and must arrive. Both are the start screen's
+# work (withFreshStart in app.config.ts).
 shows() {  # pattern: waits up to about half a minute for it
   for _ in $(seq 1 10); do texts | grep -qE "$1" && return 0; sleep 1; done
   return 1
@@ -485,12 +612,25 @@ old_tap() {  # what, pattern of the page it opened: closed by Android and opened
   if journeys_and_not "$2"; then say "- $1: PASS"; else say "- $1: FAIL · on screen: $(texts)"; crashlog old-tap; fi
 }
 DIARY="My diary|rename your diary"
-# A link without a mark first: it shows whether Android hands old taps over here at all.
 link "wayfare://quick/moment"
-if shows "$DIARY" && closed_by_android; then
-  icon
-  if journeys_and_not "$DIARY"; then say "- Note: this phone doesn't hand old taps over, so the next line proves little"; else say "- Android hands an old tap over again after closing the app (a link without a mark shows it)"; fi
-fi
+old_tap "A used link is a normal start later" "$DIARY"
+adb shell am force-stop $PKG; sleep 1; send_photo "$(gallery_id wf-screenshot.png)" image/png > /dev/null
+old_tap "A share from before is a normal start later" "Save moment"
+# The list of recent apps starts an app that was left with Back again with its old link, and says so with this flag.
+adb shell am force-stop $PKG; adb shell am start -W -f 0x10100000 -a android.intent.action.VIEW -d "wayfare://quick/moment" $PKG > /dev/null 2>&1
+if journeys_and_not "$DIARY"; then say "- From the list of recent apps, a used link is a normal start: PASS"; else say "- From the list of recent apps, a used link is a normal start: FAIL · on screen: $(texts)"; crashlog recents; fi
+arrives() {  # what, pattern of the page it opens, command: Android has just closed the app when this comes in
+  local what="$1" page="$2"; shift 2
+  adb shell am force-stop $PKG; icon
+  if ! shows "Device test trip" || ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $what"; return; fi
+  "$@" > /dev/null 2>&1
+  if shows "$page"; then say "- $what: PASS"; else say "- $what: FAIL · on screen: $(texts)"; crashlog arrives; fi
+}
+arrives "A photo shared right after Android closed the app arrives" "Save moment" send_photo "$(gallery_id wf-screenshot.png)" image/png
+arrives "A shortcut tapped right after Android closed the app works" "$DIARY" adb shell am start -a android.intent.action.VIEW -d "wayfare://quick/moment?k=$(mark)" $PKG
+arrives "A notification tapped right after Android closed the app opens its page" "Appearance" \
+  adb shell "am start -n $PKG/.MainActivity --es google.message_id device-check-0 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'"
+# Shortcuts, widgets and notifications also carry marks that work once: builds up to 11 have no such start screen.
 used=$(mark)
 if [ -z "$used" ]; then
   say "- Shortcuts carry a mark that works once: FAIL (no mark on them)"
@@ -574,6 +714,8 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 adb shell cmd connectivity airplane-mode disable 2>/dev/null || adb shell settings put global airplane_mode_on 0
 adb shell svc wifi enable; adb shell svc data enable
 waitnet
+# They can also sign the test person out. The checks below need them, and their account must not stay on the live database.
+if texts | grep -qE "Use email instead|Continue with Google"; then flow a-back-after-random-taps 12-sign-in-a.yaml; fi
 flow live-on-before-delete 18-live-on-before-delete.yaml
 LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running

@@ -30,9 +30,13 @@ import { countNotBackedUp, getTrip, tidyMediaFilesSoon } from '../src/lib/localD
 import { cameBackFromPicking } from '../src/lib/momentDraft';
 import { listMomentDrafts } from '../src/lib/momentDraftStore';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
+import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
 import { needsAccount } from '../src/lib/accountRoutes';
+
+// Before anything is on screen: the first share can be the one that opened the app.
+noteSharedOriginals();
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.

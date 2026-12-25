@@ -9,29 +9,42 @@ export const MAX_DAY_CHOICES = 60;
 
 export type DayChoice = { day: string; label: string };
 
+/** "Day 2 · Today", "Day 1 · Yesterday", "Day 3 · Fri, 14 Aug"; without "Day" outside the journey's dates. */
+export function dayLabel(day: string, startsOn: string | null | undefined, endsOn: string | null | undefined, now: Date = new Date()): string {
+  const start = parseDay(startsOn);
+  const at = parseDay(day);
+  const index = start && at ? Math.round((at.getTime() - start.getTime()) / 86400000) : -1;
+  const tripDay = index >= 0 && (!endsOn || day <= endsOn) ? `Day ${index + 1} · ` : '';
+  const yesterday = toDayString(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const name =
+    day === toDayString(now) ? 'Today' : day === yesterday ? 'Yesterday' : formatDay(day, { weekday: true, year: day.slice(0, 4) !== String(now.getFullYear()) });
+  return `${tripDay}${name}`;
+}
+
 /**
  * The days to choose from: every day of the journey (an open-ended one runs to today), plus today
  * when it falls outside them. Newest first, so today and the last days are nearest the thumb.
+ *
+ * `soFar`: only days up to today, for a moment. It can't happen in the future, and on a journey you are
+ * on, the days still to come stood in front of the ones you want.
  */
-export function dayChoices(startsOn: string | null | undefined, endsOn: string | null | undefined, now: Date = new Date()): DayChoice[] {
+export function dayChoices(
+  startsOn: string | null | undefined,
+  endsOn: string | null | undefined,
+  now: Date = new Date(),
+  { soFar = false }: { soFar?: boolean } = {}
+): DayChoice[] {
   const today = toDayString(now);
   const start = parseDay(startsOn);
   const days: string[] = [];
   if (start) {
     const lastDay = endsOn ?? (today > toDayString(start) ? today : toDayString(start));
-    const last = parseDay(lastDay) ?? start;
+    const last = parseDay(soFar && lastDay > today ? today : lastDay) ?? start;
     for (let d = new Date(last); d >= start && days.length < MAX_DAY_CHOICES; d.setDate(d.getDate() - 1)) days.push(toDayString(d));
   }
   if (!days.includes(today)) days.unshift(today);
   days.sort((a, b) => b.localeCompare(a));
-  const yesterday = toDayString(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const year = String(now.getFullYear());
-  return days.map(day => {
-    const index = start ? Math.round(((parseDay(day) as Date).getTime() - start.getTime()) / 86400000) : -1;
-    const tripDay = index >= 0 && (!endsOn || day <= endsOn) ? `Day ${index + 1} · ` : '';
-    const name = day === today ? 'Today' : day === yesterday ? 'Yesterday' : formatDay(day, { weekday: true, year: day.slice(0, 4) !== year });
-    return { day, label: `${tripDay}${name}` };
-  });
+  return days.map(day => ({ day, label: dayLabel(day, startsOn, endsOn, now) }));
 }
 
 /** "18:05" → { h: 18, m: 5 }; anything else → null. */

@@ -1,5 +1,5 @@
 import type { PostgrestError } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { signedInSession, supabase } from '../lib/supabase';
 
 export class CommunityError extends Error {}
 
@@ -26,8 +26,7 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
 }
 
 export async function currentUserId() {
-  const { data } = await db().auth.getSession();
-  const id = data.session?.user.id;
-  if (!id) throw new CommunityError('Sign in to connect with travellers.');
-  return id;
+  db();
+  const session = await signedInSession('Sign in to connect with travellers.').catch((e: Error) => { throw new CommunityError(friendly(e)); });
+  return session.user.id;
 }

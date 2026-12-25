@@ -2,6 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { isLockHeld, shouldLockOnReturn } from '../lib/lockHold';
+import { msSince } from '../lib/phoneClock';
 import { ActivityIndicator, Button, Portal, Text } from 'react-native-paper';
 import { getBiometricLockEnabled, setBiometricLockEnabled } from '../lib/settings';
 import { useAppTheme } from '../theme';
@@ -104,7 +105,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
         const left = leftAt.current;
         leftAt.current = null;
         setCovered(false);
-        if (left && shouldLockOnReturn(Date.now() - left.at, left.held || isLockHeld())) {
+        if (left && shouldLockOnReturn(msSince(left.at), left.held || isLockHeld())) {
           setUnlocked(false);
           promptUnlock();
         }

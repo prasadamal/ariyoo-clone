@@ -1,9 +1,10 @@
 import 'react-native-url-polyfill/auto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
-import { neverAsNobody, parseKeptSession } from './keptSession';
+import { straightFromServer, withTokenRenewed } from './cloudFetch';
+import { neverAsNobody, parseKeptSession, sessionOrWhy } from './keptSession';
 import { withTimeLimit } from './timeLimit';
 
 export const authStorage = {
@@ -27,8 +28,8 @@ export const authStorage = {
   },
 };
 
-/** Every request to the server gives up after a minute instead of waiting for ever. */
-const requestInTime = withTimeLimit((input, init) => fetch(input, init));
+/** Every request to the server gives up after a minute instead of waiting for ever, and is answered by the server itself. */
+const requestInTime = straightFromServer(withTimeLimit((input, init) => fetch(input, init)), Platform.OS === 'web');
 
 /** Where the signed-in session is kept. The name supabase-js picks by itself: changing it signs everyone out. */
 const SESSION_STORAGE_KEY = isSupabaseConfigured ? `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token` : '';
@@ -38,12 +39,32 @@ export async function keptSession() {
   return SESSION_STORAGE_KEY ? parseKeptSession(await authStorage.getItem(SESSION_STORAGE_KEY)) : null;
 }
 
+/** A token the server takes again: the one another request got meanwhile, or a new one. */
+async function renewedToken(refused: string) {
+  const { data } = await supabase!.auth.getSession();
+  if (data.session && data.session.access_token !== refused) return data.session.access_token;
+  const { data: renewed, error } = await supabase!.auth.refreshSession();
+  if (error && isAuthRetryableFetchError(error)) throw new TypeError('Network request failed');
+  return renewed.session?.access_token ?? null;
+}
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: { storage: authStorage, storageKey: SESSION_STORAGE_KEY, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
-      global: { fetch: neverAsNobody({ fetch: requestInTime, publicKey: supabaseAnonKey, signedIn: async () => (await keptSession()) !== null }) },
+      global: {
+        fetch: withTokenRenewed({
+          fetch: neverAsNobody({ fetch: requestInTime, publicKey: supabaseAnonKey, signedIn: async () => (await keptSession()) !== null }),
+          renew: renewedToken,
+        }),
+      },
     })
   : null;
+
+/** The signed-in account, or an error a person can act on: no connection, or `signInFirst`. */
+export async function signedInSession(signInFirst: string) {
+  if (!supabase) throw new Error(signInFirst);
+  return sessionOrWhy(supabase.auth, keptSession, signInFirst);
+}
 
 /**
  * A second client used only for "Continue with Google". It uses the code-exchange flow (PKCE): the

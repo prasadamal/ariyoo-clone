@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput as RNTextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { msSince } from '../lib/phoneClock';
 import { TextInput } from './TextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme';
@@ -22,6 +23,12 @@ if (Platform.OS === 'web') {
 
 /** A tap outside this soon after opening is the second half of a double tap, not a wish to close. */
 const DOUBLE_TAP_MS = 400;
+
+/**
+ * The sheet follows a finger only once it has gone this far up or down. Without it, the sheet took every
+ * swipe on Android, also a sideways one: the rows inside (the days, the kinds of expense) never moved.
+ */
+const UP_OR_DOWN: [number, number] = [-10, 10];
 
 type SheetProps = {
   visible: boolean;
@@ -128,7 +135,7 @@ function Panel({ visible, onDismiss, title, subtitle, children }: SheetProps) {
           accessibilityRole="button"
           accessibilityLabel="Close"
           onPress={() => {
-            if (Date.now() - openedAt.current > DOUBLE_TAP_MS) latest.current.onDismiss();
+            if (msSince(openedAt.current) > DOUBLE_TAP_MS) latest.current.onDismiss();
           }}
         />
       </BottomSheetBackdrop>
@@ -146,6 +153,7 @@ function Panel({ visible, onDismiss, title, subtitle, children }: SheetProps) {
         if (latest.current.visible) latest.current.onDismiss();
       }}
       enableDynamicSizing
+      activeOffsetY={UP_OR_DOWN}
       backdropComponent={backdrop}
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: 28 }}
       handleIndicatorStyle={{ backgroundColor: colors.outline, width: 40 }}

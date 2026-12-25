@@ -23,9 +23,9 @@ on:
         type: string
         default: ''
       checks:
-        description: 'all, or live-end for only the checks of a live link that runs out by itself (about 15 minutes); live-away for only the one that ends off screen'
+        description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes)'
         type: choice
-        options: ['all', 'live-end', 'live-away']
+        options: ['all', 'live-end', 'live-away', 'rows']
         default: all
 
 permissions:
@@ -126,6 +126,24 @@ jobs:
         run: |
           { echo '```'; cat audit.txt; echo '```'; cat device-results/summary.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
           echo "===== REPORT ====="; cat audit.txt; cat device-results/summary.md 2>/dev/null
+      - name: The first pages and the rows in panels, as small pictures in the log
+        if: always()
+        run: |
+          pip install --quiet pillow && python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob('device-results/screens/00-*.png') + glob.glob('device-results/screens/4[678]-*.png') + glob.glob('device-results/screens/5*-*.png')):
+              try:
+                  picture = Image.open(path).convert('RGB')
+              except OSError:
+                  continue
+              picture.thumbnail((540, 1200))
+              out = io.BytesIO()
+              picture.save(out, 'JPEG', quality=60)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 8000):
+                  print(f'PIC {os.path.basename(path)} {i // 8000} {text[i:i + 8000]}')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

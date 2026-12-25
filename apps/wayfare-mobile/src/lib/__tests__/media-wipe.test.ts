@@ -48,7 +48,7 @@ test('second run after a partial failure succeeds (idempotent)', async () => {
   assert.deepEqual(await removeMediaFolders(fs, doc, cache), []);
 });
 
-test('share leftovers: old journal PDFs and route files go, fresh ones and everything else stay', async () => {
+test('share leftovers: old journal PDFs, route files and copies of shared photos go, fresh ones and everything else stay', async () => {
   const now = Date.UTC(2026, 11, 9, 12);
   const hourAgo = (h: number) => (now - h * 3600_000) / 1000;
   const files: Record<string, number> = {
@@ -57,6 +57,8 @@ test('share leftovers: old journal PDFs and route files go, fresh ones and every
     [`${cache}Print/notes.txt`]: hourAgo(5),
     [`${cache}Goa.gpx`]: hourAgo(2),
     [`${cache}photo.jpg`]: hourAgo(9),
+    [`${cache}Shared/yesterday.jpg`]: hourAgo(20),
+    [`${cache}Shared/just-now.jpg`]: hourAgo(0.1),
   };
   const deleted: string[] = [];
   const fs = {
@@ -70,8 +72,8 @@ test('share leftovers: old journal PDFs and route files go, fresh ones and every
       deleted.push(uri);
     },
   };
-  assert.equal(await clearShareLeftovers(fs, cache, now), 2);
-  assert.deepEqual(deleted.sort(), [`${cache}Goa.gpx`, `${cache}Print/old.pdf`]);
+  assert.equal(await clearShareLeftovers(fs, cache, now), 3);
+  assert.deepEqual(deleted.sort(), [`${cache}Goa.gpx`, `${cache}Print/old.pdf`, `${cache}Shared/yesterday.jpg`]);
   assert.equal(await clearShareLeftovers(fs, null, now), 0);
 });
 

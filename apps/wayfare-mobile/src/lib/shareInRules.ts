@@ -9,6 +9,11 @@ export type SharedIn = {
   files?: { path: string; mimeType?: string | null; size?: number | null; duration?: number | null; width?: number | null; height?: number | null }[] | null;
 };
 
+export type SharedFile = NonNullable<SharedIn['files']>[number];
+
+/** A shared file as the phone reports it: where the other app keeps it, and the copy made of it. */
+export type SharedOriginal = { contentUri?: string | null; filePath?: string | null };
+
 const MAX_SHARED_TEXT = 5000;
 
 /** The words to start the moment or note with: the shared text, with the page's title before a bare link. */
@@ -29,6 +34,27 @@ export function sharedMedia(s: SharedIn, videos = VIDEO_ENABLED) {
 /** Clips that came along but can't be kept while video is on hold. */
 export function heldClips(s: SharedIn, videos = VIDEO_ENABLED) {
   return videos ? 0 : (s.files ?? []).filter(f => /^video\//.test(f.mimeType ?? '')).length;
+}
+
+/** The files in the phone's report of a share. The library hands them on in this order, but without `contentUri`. */
+export function sharedOriginals(report: unknown): SharedOriginal[] {
+  const files = (report as { files?: unknown } | null | undefined)?.files;
+  return Array.isArray(files) ? files.filter(f => f?.path || f?.contentUri) : [];
+}
+
+/**
+ * The library copies every shared file into one folder, under the name it came with. So the second of two photos called
+ * "image.jpg" overwrites the first, and a copy with %, # or ? in its name can't be opened by its address. For each file:
+ * where to read the original again, or null when the library's copy is fine.
+ */
+export function originalsToReadAgain(files: SharedFile[], originals: SharedOriginal[]): (string | null)[] {
+  if (originals.length !== files.length) return files.map(() => null); // not the same share
+  return files.map((f, i) => {
+    const { contentUri, filePath } = originals[i];
+    if (!contentUri || f.path !== `file://${filePath}`) return null;
+    const overwritten = files.filter(other => other.path === f.path).length > 1;
+    return overwritten || /[%#?]/.test(f.path) ? contentUri : null;
+  });
 }
 
 type TripLike = { id: string; title: string; status: string; starts_on: string | null; ends_on: string | null; trip_type?: string | null; updated_at?: string | null };

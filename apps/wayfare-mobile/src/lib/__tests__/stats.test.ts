@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { computeBadges, sortBadges } from '../badges';
 import { cleanTrack, elevationProfile, elevationStats, regionFor, smoothAltitudes, trackDistanceKm, type TrackPoint } from '../geo';
+import { sketchPath } from '../routeSketch';
 import { computeTravelStats, countryPlaces, countrySummary, flagEmoji, longestStreak, stateWord } from '../travelStats';
 import { buildWrapped, whereYouWent } from '../wrapped';
 
@@ -51,13 +52,15 @@ test('a lone GPS height jump is not the highest point', () => {
   assert.ok(elev.gainM < 50, `gain ${elev.gainM}`);
 });
 
+/** A walk north with these heights, one reading a minute. */
+const flat = (alts: number[]): TrackPoint[] => alts.map((a, i) => ({
+  recorded_at: new Date(Date.parse('2026-01-01T00:00:00Z') + i * 60_000).toISOString(),
+  latitude: 10.08 + i * 0.0005,
+  longitude: 77.06,
+  altitude_m: a,
+}));
+
 test('a GPS height jump on the first or last reading is dropped too, and the chart matches', () => {
-  const flat = (alts: number[]): TrackPoint[] => alts.map((a, i) => ({
-    recorded_at: new Date(Date.parse('2026-01-01T00:00:00Z') + i * 60_000).toISOString(),
-    latitude: 10.08 + i * 0.0005,
-    longitude: 77.06,
-    altitude_m: a,
-  }));
   const first = elevationStats(flat([2400, 1500, 1501, 1502, 1503, 1504]));
   assert.ok(first.maxM! < 1600, `first ${first.maxM}`);
   assert.ok(first.lossM < 50, `loss ${first.lossM}`);
@@ -69,6 +72,27 @@ test('a GPS height jump on the first or last reading is dropped too, and the cha
   assert.ok(Math.max(...profile.map(p => p.alt)) < 1600, 'the chart has no spike either');
   // A real climb keeps its ends.
   assert.deepEqual(smoothAltitudes([1000, 1100, 1200, 1300]), [1000, 1100, 1200, 1300]);
+});
+
+test('the drawing of a long route keeps its highest and lowest point', () => {
+  // Over a pass and down again: 1,000 points, of which about 120 are drawn.
+  const points = flat(Array.from({ length: 1000 }, (_, i) => (i <= 500 ? 3000 + i * 4 : 5000 - (i - 500) * 5)));
+  const profile = elevationProfile(points);
+  const stats = elevationStats(points);
+  assert.ok(profile.length <= 122);
+  // "High" and "Low" under the drawing say the same as "High point" above it.
+  assert.equal(Math.max(...profile.map(p => p.alt)), stats.maxM);
+  assert.equal(Math.min(...profile.map(p => p.alt)), stats.minM);
+  // Still in the order of the road.
+  assert.deepEqual(profile.map(p => p.km), profile.map(p => p.km).sort((a, b) => a - b));
+});
+
+test('a route recorded for months still opens', () => {
+  // 150,000 readings: about three months of cycling at one every 15 seconds.
+  const points = flat(Array.from({ length: 150_000 }, (_, i) => 500 + (i % 400)));
+  assert.ok(elevationStats(points).maxM! > 800);
+  assert.ok(elevationProfile(points).length <= 122);
+  assert.ok(sketchPath(points.map((p, i) => ({ ...p, latitude: 10 + (i % 1000) / 1000 })), 320, 200));
 });
 
 test('regionFor pads and enforces a minimum zoom', () => {
