@@ -640,6 +640,8 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 adb shell cmd connectivity airplane-mode disable 2>/dev/null || adb shell settings put global airplane_mode_on 0
 adb shell svc wifi enable; adb shell svc data enable
 waitnet
+# They can also sign the test person out. The checks below need them, and their account must not stay on the live database.
+if texts | grep -qE "Use email instead|Continue with Google"; then flow a-back-after-random-taps 12-sign-in-a.yaml; fi
 flow live-on-before-delete 18-live-on-before-delete.yaml
 LIVE_ID2=$(python3 "$E2E/live_check.py" latest 2>&1)
 expect "Location service running before delete" "$(locsvc running)" running
