@@ -85,10 +85,13 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
   - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
   - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
+  - TwoTickets' web version asks Google Search to leave it out while it is tested. When TwoTickets is public, take the
+    line with `noindex` out of `mobile/public/index.html` in `prasadamal/letterboxd-dating-app`, build and copy the web
+    version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`.
 - **Once Meet people opens in TwoTickets:** the home page says that it "opens soon" (`index.html`, TwoTickets' card).
-- **Someone has to read support@ariyoo.app, several times a day.** First send it a message from another address
-  and see that it arrives: every policy and store listing names it. The policies promise an answer to a
-  complaint within 24 hours, and that intimate or impersonating content comes down within 2 hours.
+- **Someone has to read support@ariyoo.app, several times a day:** every policy and store listing names it. The
+  policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down
+  within 2 hours.
 
 ### For the next store build (can't be sent over the air)
 
