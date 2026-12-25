@@ -34,8 +34,8 @@ A private travel journal that works offline: moments, photos, plans and costs.
 
 ## Full description
 Wayfare is a private travel journal for treks, road trips and holidays, built for places where
-the signal disappears. Everything works offline and stays on your phone; a free account backs it
-up so you can restore it on a new phone.
+the signal disappears. You sign in with Google once. After that everything works offline and
+stays on your phone, and with the backup switched on you can restore it on a new phone.
 
 **Your journey, day by day**
 • Moments with photos, voice notes, mood, weather and a place name
