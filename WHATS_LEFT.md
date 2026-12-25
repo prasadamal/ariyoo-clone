@@ -161,6 +161,26 @@ branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) 
 - Small: a shared file opened as a link goes home instead of "not found"; "1 photo" not "1 photos"
   for screen readers; the APK audit prints the signing SHA-1.
 
+## Wayfare on iPhone
+
+On the branch `claude/inspiring-turing-7l5vk1`, together with everything in `main` up to 25 December; not merged. On an
+iPhone 17 simulator (`wayfare-ios-check.yml`) the app installs, opens and stays open, its widget and Apple's privacy file
+are inside, and signing in with email and deleting the account work. Repaired after that run, but not seen on an iPhone again yet: the keyboard over
+"Delete forever", the squeezed logo, Android's words ("gallery", "fingerprint") and icon names read out by VoiceOver.
+Starting a journey, a moment, an expense, a route and dark mode are still to be seen on an iPhone.
+
+What an App Store version needs from Amal:
+
+1. **Join the Apple Developer Program** ($99 a year, once for Wayfare and TwoTickets), then
+   `apps/wayfare-mobile/store/IOS_LAUNCH_GUIDE.md`, step by step. A build for the iPhone costs credits at Expo, so it is
+   made only after a yes.
+2. **A yes to two live settings:** Apple sign-in switched on in Wayfare's Supabase project, and the function
+   `apple-revoke` (it ends Sign in with Apple when an account is deleted).
+3. **A decision:** Wayfare opens only with an account since 23 December (#103). Apple's rule 5.1.1(v) asks apps to work
+   without one where they can, so the reviewer may object. Either the iPhone gets "Continue without an account" back, or
+   the review notes explain why an account is needed. `apps/wayfare-mobile/store/APP_STORE_REVIEW_NOTES.md` still
+   describes the way without an account and has to follow the decision.
+
 ## What's left
 
 ### Needs you
@@ -177,7 +197,7 @@ branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) 
 ### Still manual (can't be automated on the CI emulator)
 6. **Voice notes:** microphone permission, quick start/stop, saving (the emulator has no audio).
 7. **TalkBack** focus order on a real phone.
-8. **iOS:** nothing has been run on an iPhone; the builds and checks are Android only.
+8. **iOS:** ran on an iPhone simulator for the first time on 25 December ("Wayfare on iPhone" below).
 
 ### Known limits (fine for now, worth knowing)
 - Video clips are on hold (photos, words, voice notes and money work).
