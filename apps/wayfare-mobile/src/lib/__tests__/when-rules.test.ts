@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toDayString } from '../format';
 import { routeRecordingState } from '../routeRules';
-import { clockOf, dayChoices, defaultExpenseDay, MAX_DAY_CHOICES, momentAt, parseClock, resolveMomentTime, whenProblem } from '../whenRules';
+import { clockOf, dayChoices, dayLabel, defaultExpenseDay, MAX_DAY_CHOICES, momentAt, parseClock, resolveMomentTime, whenProblem } from '../whenRules';
 
 const NOW = new Date(2026, 11, 4, 9, 30); // Fri 4 Dec 2026, 9:30 am on the phone's clock
 
@@ -25,6 +25,26 @@ test('a journey without dates offers today; a coming one offers its days and tod
   assert.deepEqual(dayChoices(null, null, NOW).map(d => d.label), ['Today']);
   const coming = dayChoices('2026-12-20', '2026-12-21', NOW).map(d => d.day);
   assert.deepEqual(coming, ['2026-12-21', '2026-12-20', '2026-12-04']);
+});
+
+test('a moment on a journey you are on: today first, then back to day 1, and no day still to come', () => {
+  const days = dayChoices('2026-12-01', '2026-12-10', NOW, { soFar: true });
+  assert.deepEqual(days.map(d => d.day), ['2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01']);
+  assert.equal(days[0].label, 'Day 4 · Today');
+  assert.equal(days[1].label, 'Day 3 · Yesterday');
+  // On its first day, and before it starts, there is only today; over or open-ended, nothing changes.
+  assert.deepEqual(dayChoices('2026-12-04', '2026-12-10', NOW, { soFar: true }).map(d => d.label), ['Day 1 · Today']);
+  assert.deepEqual(dayChoices('2026-12-20', '2026-12-21', NOW, { soFar: true }).map(d => d.label), ['Today']);
+  assert.deepEqual(dayChoices('2026-08-12', '2026-08-14', NOW, { soFar: true }), dayChoices('2026-08-12', '2026-08-14', NOW));
+  assert.deepEqual(dayChoices('2026-12-02', null, NOW, { soFar: true }), dayChoices('2026-12-02', null, NOW));
+  // Money can be for a day still to come (a hotel paid ahead): every day of the journey stays there.
+  assert.equal(dayChoices('2026-12-01', '2026-12-10', NOW).length, 10);
+});
+
+test('a day outside the journey is named too, without a day number', () => {
+  assert.equal(dayLabel('2026-12-20', '2026-12-01', '2026-12-10', NOW), 'Sun, 20 Dec');
+  assert.equal(dayLabel('2026-11-30', '2026-12-01', '2026-12-10', NOW), 'Mon, 30 Nov');
+  assert.equal(dayLabel('2026-12-05', '2026-12-01', '2026-12-10', NOW), 'Day 5 · Sat, 5 Dec');
 });
 
 test('a very long journey offers at most its last 60 days (plus today)', () => {

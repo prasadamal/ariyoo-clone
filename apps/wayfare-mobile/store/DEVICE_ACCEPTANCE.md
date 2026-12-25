@@ -12,6 +12,7 @@ Record the build version, device/OS, account aliases, result and failure recover
 6. End a live link online. Its public API/viewer immediately reports inactive and has null latitude/longitude/accuracy. Retry ending in airplane mode: failure remains visible and local retry information is retained. Sign back into its owner account if RLS denies revocation from a different account.
 7. Sign out, delete the account and remove device data while sync/recording is active (separate runs). Native activity shuts down before destructive cleanup. Force each preflight failure; the app must not report completion or wipe first. After success, foreground/restart the app and confirm no late route points or voice clips recreate wiped rows.
 8. Check normal sign-in/sign-out, recovery from ownership errors, deep links and modal screens for navigation-before-root-mount errors. Verify screen-reader focus does not enter covered journal content.
+9. Set the phone's clock back five hours by hand, as on arrival in another country. A moment written then is still there once it is backed up, and a live link opens with a position and ends after the hours it says.
 
 The local SQLite journal is shared by the installation rather than physically partitioned per account. Separate background JS runtimes and native callbacks require these explicit tests. Production release stays blocked until results are recorded.
 

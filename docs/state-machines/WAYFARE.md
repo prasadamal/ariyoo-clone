@@ -23,7 +23,7 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W15 Photo picking / viewing / removal | `src/features/trip/photoPicker.ts`, `src/components/EntryMediaStrip.tsx`, `src/ui/PhotoGrid.tsx` | permission → pick/cancel → persist → attach; viewer closed/open; remove → pending sync | Keep local durable file before metadata. Device/storage failure tests remain required. |
 | W16 Voice recording / playback | `src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx` | idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended | Audio recorder lifecycle is native; leave APIs unchanged. Follow-up: cancellation/audio-mode cleanup and single recorder ownership. |
 | W17 Route recording | `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx` | stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared | Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen. |
-| W18 Shared location service | `src/lib/locationTask.ts` | off / trip-only / live-only / trip-and-live | One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. |
+| W18 Shared location service | `src/lib/locationTask.ts` | off / trip-only / live-only / trip-and-live | One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. A live link that runs out moves live-only → off and trip-and-live → trip-only by itself (`settleLocation`). |
 | W19 Live link lifecycle | `src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html` | creating → active → expired/ended; location → throttled push → updated / retry | Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards. |
 | W20 Route export | `src/lib/geoExport.ts`, `src/features/trip/RouteTab.tsx` | building → file written → native share / fallback → complete/cancel/error | Export is not automatic publishing. Keep. |
 | W21 Budget / currency / splits | `src/features/trip/BudgetTab.tsx`, `src/lib/currency.ts`, `src/lib/split.ts`, `app/tools/currency.tsx` | editing → local saved; rates cached → fetching → fresh / stale/error; debt derived → settlement suggestion | Keep deterministic money arithmetic and explicit missing rates. Independent inputs do not need machines. |
@@ -184,7 +184,7 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **Username kept as chosen** (`20261128100000_username_keeps_dots.sql`, `register.tsx`): `generate_username` keeps dots, so a free "amal.p" is saved as "amal.p" (it used to become "amalp"); a taken one still gets a short suffix. The username box only changes while you're typing in it; autofill (the phone filling your email) can't overwrite it (`autoComplete="off"`, `importantForAutofill="no"`).
 - **Open-ended journeys** (`DateRangeField`, `tripPhase`): "No end date yet" keeps only the start. Such a journey is on the road from its start day until you end it ("Day 9 · on the road" on the tile, "From 20 Nov 2026 · no end date"); "End journey (back home)" in the menu sets the last day to today.
 - **Video clips, on this phone only** (`video.ts`, `videoRules.ts`, `MediaThumb`, `VideoClip`): the moment box offers "Record a clip" and the library picker allows clips; up to 60 s, 150 MB and 3 clips a moment (others are refused with the reason). Clips are saved with `sync_status = 'local'`, which push, pull and reconcile never touch, so they are never uploaded and survive syncs; a still frame is saved beside each clip for its tile (play badge). The viewer plays clips (`expo-video`). Covers, posts and photo counts leave clips out; removing a clip deletes it for good (no cloud copy). "Remove journals from this phone" deletes the `video` folder.
-- **Share into Wayfare** (Android, `expo-share-intent`, `shared.tsx`): text, links, photos and clips from any app open "Save to Wayfare": pick the journey (on the road first, then coming up, finished, the diary last), then **Moment** (saved, then back to the app you came from) or **Note** (added to the journey's notes, which open). Notes are for the owner and admins; clips stay on the phone.
+- **Share into Wayfare** (Android, `expo-share-intent`, `shared.tsx`): text, links, photos and clips from any app open "Save to Wayfare": pick the journey (on the road first, then coming up, finished, the diary last), then **Moment** (saved, then back to the app you came from) or **Note** (added to the journey's notes, which open). Notes are for the owner and admins; clips stay on the phone. The library copies every shared file into one folder under the name it came with, so of two photos called `image.jpg` one was lost, and a name with %, # or ? made an address that opens nothing: such files are read again from the app that shares them, each into a file of its own (`sharedFiles.ts`, `originalsToReadAgain`), before they are shown and saved.
 - **Notes card** (`TripNotes`, top of Pack): replaced by the Notes tab (December 2026, below).
 - **App-icon shortcuts** (`expo-quick-actions`): New moment, Start a journey, Record a voice note, Trip notes. They and the widgets open `wayfare://quick/<action>` (`quickActions.ts`): the journey you're on, ready to type (`start=compose`) or recording (`start=record`); with none on the road a moment goes to the diary; guests starting a journey go to sign-up. Each tap counts once (see "A tap counts once").
 - **Home-screen widgets** (`react-native-android-widget`, `src/widgets`): *Wayfare journey* (2×2: the journey you're on, else the countdown to the next) and *Wayfare quick actions* (4×2, stretches to 4×4: Add moment, Moments, Notes, Record). Adding or long-press → reconfiguring asks which journey to show ("The journey I'm on" follows along). They read a small copy of the journeys' titles and dates (`widget-snapshot.json`) refreshed by Journeys; signing out or removing journals empties it.
@@ -293,8 +293,10 @@ after closing it to free memory. The page behind it opened again, long after the
 - **Money in a moment** (`JournalTab.tsx`, `attachMoney`): the number of its expense is kept with the moment before it is
   written, so a Save that was cut short and repeated adds it once.
 - **Checks**: `launch-once.test.ts`, `quick-actions.test.ts`, `widget-view.test.ts`; on the phone (`device-checks.sh`):
-  a used shortcut and a used notification after Android closed the app, with an unmarked link as the comparison; a
-  double tap with Wayfare open in the background.
+  a used shortcut and a used notification after Android closed the app; a double tap with Wayfare open in the background.
+
+These marks work in every build. Store builds after build 11 also have the start screen below, which drops what is old
+before the app's code sees it.
 
 ## Photos upload one at a time (23 December 2026)
 
@@ -328,3 +330,73 @@ link, and ended in "Couldn't publish the story": nearly every first link, becaus
 - **Google in the browser** (`googleWebRules.ts`, `googleSignIn.ts`, `corporate-web/wayfare/google/`): idle → trip kept in SecureStore (`state`, `rawNonce`, time) → Google → ariyoo.app page → `wayfare://auth-callback?id_token&state` → `signInWithIdToken` → signed in / cancelled / error. An answer whose `state` isn't this phone's trip, or older than 30 minutes, is ignored. The return link still arrives twice on Android; `finishing` is keyed by `state` (or Supabase's code). Fallback to Supabase's own redirect: page not up, refused once, or two trips unanswered.
 - **Signed in with no signal** (`keptSession.ts`, `AuthContext`): the auth client says "nobody" when an expired token can't be renewed (after about 25 s of tries). The app now opens at once with the session kept on the phone; a session event replaces it, and only `SIGNED_OUT` (the server refused it, or the person signed out) ends it. `neverAsNobody` turns a request that would go out with the public key while an account is kept into "Network request failed", so a half-working connection can't read as an empty journal.
 - **Checks**: `google-web.test.ts`, `kept-session.test.ts`, `account-routes.test.ts`; device `e2e/signin-checks.sh`.
+
+## A live link that runs out by itself (24 December 2026)
+
+Nobody taps "Stop sharing" when a link's time is up. `getLiveShareState` forgot the link, but nothing told the phone's
+location service, so its notification and readings went on (nothing was sent or saved). `settleLocation` now makes the
+service follow, from the first of these that happens:
+
+- **A reading arrives** (`WAYFARE_LOCATION_TASK`), also off screen. On Android a live link alone asks for one every minute
+  even when the phone lies still (`distanceInterval` 0); only movement of 25 m or more is sent (`movedSince`), as before.
+  A phone in deep sleep hands readings over later, so there the stop comes later too.
+- **The alarm for the link's end** goes off: app on screen, or iPhone.
+- **The app comes back to the screen**, or **opens** (`resumeLocationOnLaunch` switches off what was left on).
+
+Live-only → expired → stopped. Trip-and-live → expired → trip-only: the service is never stopped and started again for
+this, because Android refuses a start from the background and the route would be lost; its notification changes once the
+app is on screen. **Checks**: `location-lifecycle.test.ts`; device checks put the phone's clock ahead (flows 37 to 39).
+
+## Without signal, signed in since more than an hour (24 December 2026)
+
+The sign-in token lasts an hour; without signal it can't be renewed, and the auth client answers "nobody is signed in"
+after trying for about 25 seconds. Since the app opens with the account kept on the phone (`keptSession.ts`), people meet
+this state inside the app:
+
+- **Live link, stop.** A position on its way (`pushLiveLocation`) no longer holds the live-link queue: only the note that it
+  arrived takes its turn. Tapping "Stop sharing" cancels it and stops the phone's location at once; before, the tap waited
+  behind it (24 seconds in the test). Each request gives up after 20 seconds in all, waiting for the sign-in included.
+- **Live link, end on the server.** The link ends by the server's clock (`expires_at: 'now'`), so a phone that runs fast no
+  longer leaves it open for the difference.
+- **Asking for the account** (`signedInSession`, rule `sessionOrWhy`): account on the phone → "no connection"; no account →
+  "Sign in to …". Used by live location, uploads, saving one journey, and the profile.
+- **Crew count** (`refreshCount`): when the account can't be looked up, the journey's owner is left as it is.
+
+**Checks**: `live-share-no-signal.test.ts` (the app's own code and sign-in client on a stand-in phone), `supabase/tests/http`.
+
+## Opened again after Android closed the app (25 December 2026)
+
+Android keeps the place of an app that it closed to free memory. Opening it again, it makes the start screen anew with
+what opened the app the last time, then hands over what was tapped just now, and only then does the app's own code start.
+`withFreshStart` (`app.config.ts`) puts this into Expo's `MainActivity`; it needs a store build, and builds up to 11 don't
+have it.
+
+- **From the icon or the list of recent apps**: made anew → what opened it the last time is dropped → Journeys.
+- **By something new** (a share, a link, a shortcut, a widget, a notification, Google's answer from the browser): made anew
+  → the old one is dropped → the new one arrives before the app is loaded → it counts as what opened the app, and its page
+  opens. Expo lost it: its start screen passes nothing on until the app's code, with the last fix over the air, is loaded.
+- **While Wayfare is open or still in memory**: as before, the libraries hand it on.
+- **Text or display size changed in Android's settings**: the screen is made anew too, and opens on Journeys.
+
+`withWholeLines` keeps the last word of lines on Android 15 and newer, also from the next store build on.
+
+**Checks**: `start-screen.test.ts` (on Expo's own start screen, and on what the libraries read); on the phone
+(`device-checks.sh`): a used link and a used share are a normal start, a photo shared and a shortcut tapped right after
+Android closed the app arrive.
+
+## Rows inside a panel (25 December 2026)
+
+- **Panels leave sideways swipes to their rows** (`src/ui/Sheet.tsx`, `activeOffsetY`): a finger on a panel → 10 points up
+  or down → the panel follows and may close; sideways → the row under it moves. Before, the panel took every movement on
+  Android, so no row inside one could be swiped: the days in "When did it happen?" and "Add expense", the kinds of
+  expense, "Paid by".
+- **A row opens with what is chosen in sight** (`src/ui/ChipSelect.tsx`, `scroll`): opened → at its start, or, when
+  nothing of the chosen label would show there, with that label in front → from then on it stays where your finger left it.
+- **Days for a moment** (`dayChoices` with `soFar`, `whenRules.ts`): today, then back to day 1. Days still to come aren't
+  offered (a moment there was refused anyway) and no longer stand in front of the ones you want. Money keeps every day of
+  the journey: a hotel can be paid ahead.
+- **Label of a note** (`noteKind`, `tripNotes.ts`): none → Wi-Fi password, Address, Check-in or Phone when the title names
+  it → "Other" once it is tapped or a title of your own is typed. "Other" clears the name of another label and keeps a
+  title you typed.
+- **Checks**: `when-rules.test.ts`, `trip-notes.test.ts`; on the phone (`device-checks.sh`, also alone with
+  `CHECKS=rows`): flows 46 to 52, with a finger that moves along the row itself (`row_check.py` reads what is in sight).

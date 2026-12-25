@@ -999,18 +999,22 @@ export async function getRowMeta(table: SyncedTable, id: string) {
   );
 }
 
+/** The backed-up rows on this phone that aren't among `keepIds` (what the cloud has). */
+export async function syncedIdsNotIn(table: SyncedTable, keepIds: Set<string>) {
+  const database = await getDb();
+  // A shared journey you lost access to counts even with unsent changes: they can no longer be saved.
+  const rows = await database.getAllAsync<{ id: string }>(
+    `SELECT id FROM ${table} WHERE sync_status = 'synced'${table === 'trips' ? ' OR owner_id IS NOT NULL' : ''}`
+  );
+  return rows.map(r => r.id).filter(id => !keepIds.has(id));
+}
+
 /** Removes synced rows the cloud no longer has (deleted on another device). */
 export async function removeSyncedRowsNotIn(table: Exclude<SyncedTable, 'trips'>, keepIds: Set<string>) {
   const database = await getDb();
-  const rows = await database.getAllAsync<{ id: string }>(`SELECT id FROM ${table} WHERE sync_status = 'synced'`);
-  let removed = 0;
-  for (const r of rows) {
-    if (!keepIds.has(r.id)) {
-      await database.runAsync(`DELETE FROM ${table} WHERE id = ?`, [r.id]);
-      removed++;
-    }
-  }
-  return removed;
+  const gone = await syncedIdsNotIn(table, keepIds);
+  for (const id of gone) await database.runAsync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+  return gone.length;
 }
 
 /** Removes a journey and everything in it from this phone only (nothing is deleted in the cloud). */
@@ -1029,18 +1033,9 @@ export async function forgetTrip(tripId: string) {
 
 /** Trips deleted elsewhere (or a shared journey you left or were removed from): remove them locally. */
 export async function removeSyncedTripsNotIn(keepIds: Set<string>) {
-  const database = await getDb();
-  // A shared journey you lost access to goes even with unsent changes: they can no longer be saved.
-  const rows = await database.getAllAsync<{ id: string }>(
-    "SELECT id FROM trips WHERE sync_status = 'synced' OR owner_id IS NOT NULL"
-  );
-  let removed = 0;
-  for (const r of rows) {
-    if (keepIds.has(r.id)) continue;
-    await forgetTrip(r.id);
-    removed++;
-  }
-  return removed;
+  const gone = await syncedIdsNotIn('trips', keepIds);
+  for (const id of gone) await forgetTrip(id);
+  return gone.length;
 }
 
 /** Moments and photos of one journey still waiting to upload (a story shows them once they're up). */

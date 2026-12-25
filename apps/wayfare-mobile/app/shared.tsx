@@ -11,7 +11,8 @@ import { ensureEverydayTrip } from '../src/lib/everyday';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
-import { heldClips, journeyForDay, sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
+import { separateSharedFiles } from '../src/lib/sharedFiles';
+import { heldClips, journeyForDay, sharedMedia, sharedText, shareTargets, type SharedIn } from '../src/lib/shareInRules';
 import { sharedPhotosTakenAt } from '../src/lib/sharedPhotoTime';
 import { toDayString } from '../src/lib/format';
 import { tripStatus } from '../src/lib/tripList';
@@ -55,7 +56,19 @@ export default function SharedIntoWayfare() {
   useEffect(() => () => resetRef.current(), []);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  const media = sharedMedia(shareIntent);
+  // Two photos with the same file name come as one: each gets a file of its own before it is shown and saved.
+  const [separate, setSeparate] = useState<SharedIn>(shareIntent);
+  const separating = useRef<Promise<SharedIn>>(Promise.resolve(shareIntent));
+  useEffect(() => {
+    let live = true;
+    setSeparate(shareIntent);
+    separating.current = separateSharedFiles(shareIntent);
+    void separating.current.then(s => live && setSeparate(s));
+    return () => {
+      live = false;
+    };
+  }, [shareIntent]);
+  const media = sharedMedia(separate);
   const clipsLeftOut = heldClips(shareIntent);
   // When the photos were taken (the camera writes it into them): the moment goes on that day, and
   // the journey whose dates hold that day is picked for you (until you pick one yourself).
@@ -112,6 +125,7 @@ export default function SharedIntoWayfare() {
     if (busy.current || !trip || nothing) return;
     busy.current = true;
     setSaving(true);
+    const separated = separating.current;
     try {
       if (mode === 'note') {
         if (!text.trim()) throw new Error('Notes keep words and links. Save photos as a moment instead.');
@@ -120,7 +134,7 @@ export default function SharedIntoWayfare() {
         done(false);
         router.replace({ pathname: '/trip/[id]', params: { id: trip.id, tab: 'pack' } });
       } else {
-        const { skipped } = await saveSharedMoment(trip.id, text, shareIntent, takenAt);
+        const { skipped } = await saveSharedMoment(trip.id, text, await separated, takenAt);
         toast(skipped ? `Saved to ${trip.title}. ${skipped} clip${skipped === 1 ? ' was' : 's were'} too long or too big.` : `Saved to ${trip.title}`);
         done(true);
       }

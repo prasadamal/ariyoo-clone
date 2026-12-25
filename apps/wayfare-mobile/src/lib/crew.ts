@@ -132,11 +132,13 @@ async function refreshCount(tripId: string) {
   if (!people) return;
   const me = (await supabase!.auth.getUser()).data.user?.id;
   const mine = people.find(p => p.user_id === me);
+  // Who I am couldn't be looked up: leave it to the next backup, rather than mark my own journey as someone else's.
+  if (!mine) return;
   const owner = people.find(p => p.role === 'owner');
   await setTripShare(tripId, {
-    ownerId: mine?.role === 'owner' ? null : owner?.user_id ?? null,
-    ownerName: mine?.role === 'owner' || !owner ? null : personName(owner),
-    role: mine?.role ?? 'owner',
+    ownerId: mine.role === 'owner' ? null : owner?.user_id ?? null,
+    ownerName: mine.role === 'owner' || !owner ? null : personName(owner),
+    role: mine.role,
     crewCount: people.length > 1 ? people.length : 0,
   });
 }

@@ -1,0 +1,22 @@
+appId: app.ariyoo.wayfare
+name: Notes - opens a new note, with its labels
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Long test trip"
+    timeout: 60000
+- tapOn: "Long test trip"
+- extendedWaitUntil:
+    visible: "Budget"
+    timeout: 30000
+- tapOn: "Notes"
+- scrollUntilVisible:
+    element: "Add a note"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Add a note"
+- extendedWaitUntil:
+    visible: "New note"
+    timeout: 10000
+- waitForAnimationToEnd

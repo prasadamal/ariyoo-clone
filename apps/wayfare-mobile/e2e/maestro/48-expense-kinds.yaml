@@ -1,0 +1,32 @@
+appId: app.ariyoo.wayfare
+name: Budget - an expense whose kind is further along the row (opens Add expense)
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Long test trip"
+    timeout: 60000
+- tapOn: "Long test trip"
+- extendedWaitUntil:
+    visible: "Budget"
+    timeout: 30000
+- tapOn: "Budget"
+- tapOn:
+    text: "Add expense"
+    index: 0
+- extendedWaitUntil:
+    visible: "Amount.*"
+    timeout: 10000
+- inputText: "120"
+- tapOn: "What for (optional)"
+- inputText: "Boat ride"
+# The emulator's typing sometimes drops a key: type it again until it reads right.
+- repeat:
+    times: 3
+    while:
+      notVisible: ".*Boat ride.*"
+    commands:
+      - eraseText: 30
+      - inputText: "Boat ride"
+- hideKeyboard
+- waitForAnimationToEnd

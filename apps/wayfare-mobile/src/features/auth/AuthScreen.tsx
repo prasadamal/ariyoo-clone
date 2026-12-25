@@ -33,8 +33,9 @@ type Mode = 'signin' | 'signup';
  * "Continue with Google" is the same button for new and returning travellers: Google creates the free
  * account the first time and signs you in after that. That is the only way in that people see:
  * using Wayfare without an account is no longer offered (phones that chose it before keep it).
- * Email and password stay for the automated phone checks only: they open /login?email=1
- * (wayfare://login?email=1); nothing in the app links there.
+ * Email and password stay for Google Play's reviewers (ariyoo.app/wayfare/review/, store/APP_REVIEW_NOTES.md)
+ * and the automated phone checks: they open /login?email=1 (wayfare://login?email=1); nothing in the app
+ * links there.
  */
 export function AuthScreen({ initial }: { initial: Mode }) {
   const { signIn, signUp } = useAuth();
@@ -43,7 +44,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
   // reason=journey: opened by "Start a journey" on a phone that journals without an account.
   const { reason, email: emailParam } = useLocalSearchParams<{ reason?: string; email?: string }>();
   const forJourney = reason === 'journey';
-  // Only the automated phone checks open the email form (see above).
+  // Only Google Play's reviewers and the automated phone checks open the email form (see above).
   const useEmail = emailParam === '1';
   const [mode, setMode] = useState<Mode>(initial);
   const [googleBusy, setGoogleBusy] = useState(false);

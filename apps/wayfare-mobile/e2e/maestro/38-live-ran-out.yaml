@@ -1,0 +1,14 @@
+appId: app.ariyoo.wayfare
+name: A live link that ran out by itself is no longer offered as on
+---
+- launchApp:
+    stopApp: false
+- openLink: "wayfare://safety"
+- scrollUntilVisible:
+    element: "Share live for.*|Stop sharing"
+    direction: DOWN
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Share live for.*"
+    timeout: 15000
+- takeScreenshot: 28-live-ran-out

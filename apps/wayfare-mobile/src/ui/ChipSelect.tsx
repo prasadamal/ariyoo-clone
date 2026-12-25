@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { useAppTheme } from '../theme';
@@ -10,10 +11,26 @@ type Multi<T extends string> = { multi: true; value: T[]; onChange: (v: T[]) => 
 
 type Props<T extends string> = { options: ChipOption<T>[]; scroll?: boolean } & (Single<T> | Multi<T>);
 
+/** `scroll`: one row to swipe sideways. It opens with the chosen chip in sight, however far along it is. */
 export function ChipSelect<T extends string>(props: Props<T>) {
   const { colors } = useAppTheme();
+  const row = useRef<ScrollView>(null);
+  const rowWidth = useRef(0);
+  const chosenX = useRef<number | null>(null);
+  // Placed once, when the row opens; from then on it stays where your finger left it.
+  const placed = useRef(false);
+  const showChosen = () => {
+    const x = chosenX.current;
+    if (placed.current || x === null || !rowWidth.current) return;
+    placed.current = true;
+    // Some of it shows already: the row stays at its start.
+    if (x + 24 <= rowWidth.current) return;
+    // Else it comes to the front, with a little of the one before it, so the row looks like one that moves.
+    row.current?.scrollTo({ x: x - 32, animated: false });
+  };
   const isSelected = (v: T) => (props.multi ? props.value.includes(v) : props.value === v);
   const toggle = (v: T) => {
+    placed.current = true; // a tap never moves the row
     if (props.multi) {
       props.onChange(props.value.includes(v) ? props.value.filter(x => x !== v) : [...props.value, v]);
     } else if (props.value === v && props.allowDeselect) {
@@ -40,8 +57,28 @@ export function ChipSelect<T extends string>(props: Props<T>) {
   ));
   if (props.scroll) {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-        {chips}
+      <ScrollView
+        ref={row}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+        onLayout={e => {
+          rowWidth.current = e.nativeEvent.layout.width;
+          showChosen();
+        }}
+      >
+        {chips.map((chip, i) => (
+          <View
+            key={chip.key}
+            onLayout={e => {
+              if (chosenX.current !== null || !isSelected(props.options[i].value)) return;
+              chosenX.current = e.nativeEvent.layout.x;
+              showChosen();
+            }}
+          >
+            {chip}
+          </View>
+        ))}
       </ScrollView>
     );
   }

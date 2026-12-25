@@ -14,7 +14,7 @@ type Refusal = { code: string; message: string };
 
 const TABLES = ['trips', 'entries', 'expenses', 'packing_items', 'itinerary_items', 'track_points', 'entry_media'];
 
-/** What the cloud holds, and the three switches a test can use. */
+/** What the cloud holds, and the switches a test can use. */
 export const cloud = {
   rows: {} as Record<string, Map<string, Row>>,
   files: new Set<string>(),
@@ -23,6 +23,8 @@ export const cloud = {
   signedIn: ME as string | null,
   online: true,
   refuse: (() => null) as (table: string, row: Row) => Refusal | null,
+  /** The phone gets that table's list as it was then (see cloudFetch.ts); a question about certain rows gets today's answer. */
+  oldLists: {} as Record<string, Row[]>,
   has: (table: string) => [...cloud.rows[table].keys()].sort(),
 };
 /** What happens on the phone while the cloud is busy with a call ("upsert entries", "upload photo-1"), once each. */
@@ -50,6 +52,7 @@ function from(table: string) {
   let op = 'select';
   let rows: Row[] = [];
   let patch: Row = {};
+  let certainRows = false;
   const run = async () => {
     await during(`${op} ${table}`);
     if (!cloud.online) return { data: null, error: NO_SIGNAL };
@@ -62,13 +65,14 @@ function from(table: string) {
     }
     if (op === 'update') for (const r of mine()) cloud.rows[table].set(r.id, { ...r, ...patch });
     if (op === 'delete') for (const r of mine()) cloud.rows[table].delete(r.id);
-    return { data: op === 'select' ? mine() : null, error: null };
+    return { data: op !== 'select' ? null : certainRows ? mine() : cloud.oldLists[table] ?? mine(), error: null };
   };
   const query: any = {
     upsert: (r: Row | Row[]) => { op = 'upsert'; rows = [r].flat(); return query; },
     update: (r: Row) => { op = 'update'; patch = r; return query; },
     delete: () => { op = 'delete'; return query; },
     eq: (c: string, v: unknown) => { filters.push(r => r[c] === v); return query; },
+    in: (c: string, v: unknown[]) => { certainRows = true; filters.push(r => v.includes(r[c])); return query; },
     then: (done: (v: unknown) => unknown, failed: (e: unknown) => unknown) => run().then(done, failed),
   };
   for (const same of ['select', 'order', 'range', 'or', 'limit']) query[same] = () => query;
@@ -145,7 +149,14 @@ const standIns: Record<string, unknown> = {
     },
   },
   '../config': { isSupabaseConfigured: true, getShareBaseUrl: () => 'https://example.org/share/', storyLinkUrl: (id: string) => `https://example.org/story/?id=${id}` },
-  './supabase': { supabase },
+  './supabase': {
+    supabase,
+    signedInSession: async (signInFirst: string) => {
+      const account = session();
+      if (!account) throw new Error(signInFirst);
+      return account;
+    },
+  },
   './upload': { uploadFile: async (f: { path: string }) => { cloud.cards.add(f.path.replace('.jpg', '')); return f.path; } },
   './media': {
     ENTRY_MEDIA_BUCKET: 'entry-media',
@@ -213,6 +224,7 @@ export async function freshStart() {
   cloud.online = true;
   cloud.signedIn = ME;
   cloud.refuse = () => null;
+  cloud.oldLists = {};
   meanwhile.clear();
   settings.clear();
   photosOnPhone.clear();

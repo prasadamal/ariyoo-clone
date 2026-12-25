@@ -41,7 +41,9 @@ function Note({ text, font, arrow, style }: { text: string; font?: string; arrow
       <Path d={d[1]} stroke={PURPLE} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
-  const label = <Text style={{ fontFamily: font, fontWeight: font ? undefined : '700', color: PURPLE, fontSize: 17, lineHeight: 21, transform: [{ rotate: '-3deg' }] }}>{text}</Text>;
+  // A fixed space at each end: from Android 15 on, a line also needs room for ink that leans over its edge, as this
+  // handwriting does. Without that room it lost its last word ("no signal? still").
+  const label = <Text style={{ fontFamily: font, fontWeight: font ? undefined : '700', color: PURPLE, fontSize: 17, lineHeight: 21, transform: [{ rotate: '-3deg' }] }}>{`\u00a0${text}\u00a0`}</Text>;
   return (
     <View style={[{ position: 'absolute', flexDirection: 'row', alignItems: arrow === 'down-right' ? 'flex-start' : 'flex-end', gap: 2 }, style]}>
       {arrow === 'up-left' ? (

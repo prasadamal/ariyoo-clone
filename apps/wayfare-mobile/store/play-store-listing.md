@@ -34,8 +34,8 @@ A private travel journal that works offline: moments, photos, plans and costs.
 
 ## Full description
 Wayfare is a private travel journal for treks, road trips and holidays, built for places where
-the signal disappears. Everything works offline and stays on your phone; a free account backs it
-up so you can restore it on a new phone.
+the signal disappears. You sign in with Google once. After that everything works offline and
+stays on your phone, and with the backup switched on you can restore it on a new phone.
 
 **Your journey, day by day**
 • Moments with photos, voice notes, mood, weather and a place name
@@ -91,5 +91,12 @@ https://ariyoo.app/wayfare/delete-account/
 See `DATA_SAFETY_AND_PRIVACY.md`.
 
 ## Screenshots (phone, at least 2, 1080 × 1920 or larger)
-Journeys home · a journey's Journal with photos · Plan / Notes · Budget · Route · Safety.
-Ready-made 1080 × 1920 shots are in `store/screenshots/`. Use the demo account. Don't show other people's real names or numbers.
+Eight ready-made 1080 × 1920 shots are in `store/screenshots/`, in this order: Journeys · Journal with photos · Plan ·
+Budget · Notes · Diary · Safety · Year in travel. They were made on 24 December 2026 from the app's own screens with
+made-up journeys. The ones from 2 December showed the old Pack tab: replace them in Play Console.
+
+A better set, with a caption on each picture and a feature graphic to match, is on the branch `wayfare-play-screenshots`,
+in `apps/wayfare-mobile/store/play-shots/final/`. Take one set or the other, not a mix.
+
+A picture of the Route tab with its map has to come from a phone (the map only draws there). It can take the place of one
+of these; use a made-up journey and don't show other people's real names or numbers.
