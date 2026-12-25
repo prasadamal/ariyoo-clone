@@ -390,8 +390,8 @@ Android closed the app arrive.
   or down → the panel follows and may close; sideways → the row under it moves. Before, the panel took every movement on
   Android, so no row inside one could be swiped: the days in "When did it happen?" and "Add expense", the kinds of
   expense, "Paid by".
-- **A row opens at what is chosen** (`src/ui/ChipSelect.tsx`, `scroll`): opened → the chosen label is brought into sight
-  once → from the first tap on it stays where your finger left it.
+- **A row opens with what is chosen in sight** (`src/ui/ChipSelect.tsx`, `scroll`): opened → at its start, or, when
+  nothing of the chosen label would show there, with that label in front → from then on it stays where your finger left it.
 - **Days for a moment** (`dayChoices` with `soFar`, `whenRules.ts`): today, then back to day 1. Days still to come aren't
   offered (a moment there was refused anyway) and no longer stand in front of the ones you want. Money keeps every day of
   the journey: a hotel can be paid ahead.

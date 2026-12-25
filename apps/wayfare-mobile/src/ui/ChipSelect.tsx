@@ -15,10 +15,22 @@ type Props<T extends string> = { options: ChipOption<T>[]; scroll?: boolean } & 
 export function ChipSelect<T extends string>(props: Props<T>) {
   const { colors } = useAppTheme();
   const row = useRef<ScrollView>(null);
-  const opened = useRef(false);
+  const rowWidth = useRef(0);
+  const chosenX = useRef<number | null>(null);
+  // Placed once, when the row opens; from then on it stays where your finger left it.
+  const placed = useRef(false);
+  const showChosen = () => {
+    const x = chosenX.current;
+    if (placed.current || x === null || !rowWidth.current) return;
+    placed.current = true;
+    // Some of it shows already: the row stays at its start.
+    if (x + 24 <= rowWidth.current) return;
+    // Else it comes to the front, with a little of the one before it, so the row looks like one that moves.
+    row.current?.scrollTo({ x: x - 32, animated: false });
+  };
   const isSelected = (v: T) => (props.multi ? props.value.includes(v) : props.value === v);
   const toggle = (v: T) => {
-    opened.current = true; // the row never moves by itself under your finger
+    placed.current = true; // a tap never moves the row
     if (props.multi) {
       props.onChange(props.value.includes(v) ? props.value.filter(x => x !== v) : [...props.value, v]);
     } else if (props.value === v && props.allowDeselect) {
@@ -45,15 +57,23 @@ export function ChipSelect<T extends string>(props: Props<T>) {
   ));
   if (props.scroll) {
     return (
-      <ScrollView ref={row} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+      <ScrollView
+        ref={row}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+        onLayout={e => {
+          rowWidth.current = e.nativeEvent.layout.width;
+          showChosen();
+        }}
+      >
         {chips.map((chip, i) => (
           <View
             key={chip.key}
             onLayout={e => {
-              if (opened.current || !isSelected(props.options[i].value)) return;
-              opened.current = true;
-              // A little of the one before it stays in sight, so the row looks like one that moves.
-              row.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 32), animated: false });
+              if (chosenX.current !== null || !isSelected(props.options[i].value)) return;
+              chosenX.current = e.nativeEvent.layout.x;
+              showChosen();
             }}
           >
             {chip}
