@@ -23,7 +23,9 @@ const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare
   'adukku/index.html',
   // TwoTickets' web version at /twotickets: an Expo web build (source in the letterboxd-dating-app repo,
   // mobile/: npm run build:web), one copy of its page per screen, plus the Google sign-in return page.
-  ...htmlPages('twotickets')];
+  ...htmlPages('twotickets'),
+  // TwoTickets' admin page (source in the letterboxd-dating-app repo: npm run build:admin).
+  'twotickets-admin/index.html'];
 const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
 
 test('the pages Google Play needs exist', () => {
@@ -129,10 +131,18 @@ test('the pages the app shares load everything from ariyoo.app', () => {
   for (const p of VIEWERS) {
     const h = read(p);
     assert.match(h, /<title>[^<]{5,}<\/title>/, p);
-    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : p.startsWith('adukku/') ? '/adukku/' : p.startsWith('twotickets/') ? '/twotickets/' : '/wayfare/web/'), `${p}: script ${src}`);
+    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : p.startsWith('adukku/') ? '/adukku/' : p.startsWith('twotickets/') ? '/twotickets/' : p.startsWith('twotickets-admin/') ? '/twotickets-admin/assets/' : '/wayfare/web/'), `${p}: script ${src}`);
     for (const [, href] of h.matchAll(/<link[^>]*\shref="([^"]+)"/g)) assert.ok(href.startsWith('/'), `${p}: loads ${href}`);
     for (const [, src] of h.matchAll(/\ssrc="(https?:[^"]+)"/g)) assert.fail(`${p}: loads ${src}`);
   }
+});
+
+test('the TwoTickets admin page stays out of search and talks only to the TwoTickets server', () => {
+  const h = read('twotickets-admin/index.html');
+  assert.match(h, /<meta name="robots" content="noindex, nofollow" \/>/);
+  assert.match(h, /default-src 'none'; script-src 'self'[^"]*connect-src https:\/\/kounpkxjjkuoabbofgay\.supabase\.co;/);
+  assert.doesNotMatch(read('sitemap.xml'), /twotickets-admin/);
+  for (const p of pages) assert.doesNotMatch(read(p), /twotickets-admin/, p);
 });
 
 test('the TwoTickets web version has every icon, font and picture its code asks for', () => {

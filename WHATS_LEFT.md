@@ -5,7 +5,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 ## Now (25 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
-  version of TwoTickets there is the one with the new People tab (#110). All database scripts have run. Phones with
+  version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
+  (#111); its admin page is https://ariyoo.app/twotickets-admin/. All database scripts have run. Phones with
   builds 8 to 11 (version 1.0.0) got the last fix over the air on 24 December: the launch-audit fixes, the new Google
   sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
   up. Build only from `main`.
@@ -28,9 +29,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - Website: more exact words in Wayfare's privacy policy about a live link that has ended; Wayfare's shared pages and
     their maps can be used with a screen reader; Wayfare's page and Support no longer say that a tester must live in India
     (the test is open in a few other countries too); the home page says that meeting people in TwoTickets opens soon and
-    that you can count yourself in; and TwoTickets' web version 1.6.9, in which joining goes on while the server wakes up
-    ("isn't answering right now" until now), with the corrections to Meet people too ("Meet people, checked line by line"
-    in that repository's `CHANGELOG.md`).
+    that you can count yourself in; and TwoTickets' web version 1.6.9, in which joining goes on when its server is away for
+    a moment, Supabase's own error texts never show, and Meet people has its corrections ("Meet people, checked line by
+    line" in that repository's `CHANGELOG.md`).
   - Website: TwoTickets' terms say that India's law applies, in the same words as Wayfare's. They carry the date
     27 December 2026: when it is merged later, set the day of the merge here and in TwoTickets' own copy.
   - Website: a link to ariyoo.app no longer says "on Google Play in December 2026" in chats. Links show a new picture
@@ -66,8 +67,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
   project). The free plan gives every project of the account together
   [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
-  A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. Past the
-  limits, after a warning, Supabase can
+  A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. TwoTickets'
+  server runs there too since 25 December, and its film posters use the same 5 GB and 500,000 calls a month
+  (step 10 in its `WHATS_LEFT.md`). Past the limits, after a warning, Supabase can
   [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
   TwoTickets included. Pro has 100 GB and 250 GB, leaked-password protection, never pauses a project, and makes
   [daily backups](https://supabase.com/docs/guides/platform/backups) of the database; the free plan makes none.
