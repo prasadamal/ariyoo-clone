@@ -25,8 +25,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   - Website: more exact words in Wayfare's privacy policy about a live link that has ended; Wayfare's shared pages and
     their maps can be used with a screen reader; Wayfare's page and Support no longer say that a tester must live in India
     (the test is open in a few other countries too); the home page says that meeting people in TwoTickets opens soon and
-    that you can count yourself in; and TwoTickets' web version 1.6.9, with the corrections to Meet people ("Meet people,
-    checked line by line" in that repository's `CHANGELOG.md`).
+    that you can count yourself in; and TwoTickets' web version 1.6.9, in which joining goes on while the server wakes up
+    ("isn't answering right now" until now), with the corrections to Meet people too ("Meet people, checked line by line"
+    in that repository's `CHANGELOG.md`).
   - Website: TwoTickets' terms say that India's law applies, in the same words as Wayfare's. They carry the date
     27 December 2026: when it is merged later, set the day of the merge here and in TwoTickets' own copy.
   - Website: a link to ariyoo.app no longer says "on Google Play in December 2026" in chats. Links show a new picture
