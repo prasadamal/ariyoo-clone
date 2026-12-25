@@ -19,8 +19,10 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
     highest point as the number above it, and a route recorded for months still opens.
   - Website: more exact words in Wayfare's privacy policy about a live link that has ended; Wayfare's shared pages and
-    their maps can be used with a screen reader; and TwoTickets' web version 1.6.9, with the corrections to Meet people
-    ("Meet people, checked line by line" in that repository's `CHANGELOG.md`).
+    their maps can be used with a screen reader; Wayfare's page and Support no longer say that a tester must live in India
+    (the test is open in a few other countries too); the home page says that meeting people in TwoTickets opens soon and
+    that you can count yourself in; and TwoTickets' web version 1.6.9, with the corrections to Meet people ("Meet people,
+    checked line by line" in that repository's `CHANGELOG.md`).
   - All of Wayfare's part fits the builds on phones, so no store build is needed.
 - **To put it live, in this order:**
   1. Merge it to `main`.
@@ -73,10 +75,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   run), change what still says "closed test" and link to the app on Google Play:
   - Home (`index.html`): the two descriptions at the top, the first paragraph, and the label on each app.
   - Wayfare's page (`wayfare/index.html`): the two descriptions, the label "Closed test now", and the
-    part about joining the test.
+    part about joining the test (who can join, and in which countries).
   - A shared trip (`wayfare/story/index.html`): the button "See Wayfare and how to join the test".
   - Support (`support/index.html`): the two questions about joining a test, and the one about iPhone.
   - `tests/unit.test.mjs` checks the labels on the home page, so it changes with them.
+- **Once Meet people opens in TwoTickets:** the home page says that it "opens soon" (`index.html`, TwoTickets' card).
 - **Someone has to read support@ariyoo.app, several times a day.** First send it a message from another address
   and see that it arrives: every policy and store listing names it. The policies promise an answer to a
   complaint within 24 hours, and that intimate or impersonating content comes down within 2 hours.
