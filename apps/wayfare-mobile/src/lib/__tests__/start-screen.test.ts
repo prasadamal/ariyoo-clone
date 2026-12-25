@@ -26,6 +26,7 @@ test('a share, link or shortcut from before Android closed the app is dropped, a
   };
   order('override fun onCreate(', 'if (savedInstanceState != null || fromRecents) {', 'intent = android.content.Intent(android.content.Intent.ACTION_MAIN)', 'super.onCreate(null)');
   order('addOnNewIntentListener {', 'intent = it', 'initialURL = url', 'QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)', 'super.onCreate(null)');
+  assert.equal(((await run('mainActivity', { path: 'MainActivity.kt', language: 'kt', contents: after })) as { contents: string }).contents, after, 'writing it twice changes nothing more');
   // Nothing of Expo's own start screen is lost.
   for (const line of before.split('\n').filter(l => l.trim())) assert.ok(after.includes(line), line);
   // A coming Expo that writes it differently stops the build with a reason, not silently without the repair.

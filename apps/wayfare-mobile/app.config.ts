@@ -51,6 +51,7 @@ const withoutGwpAsan: ConfigPlugin = c =>
 const withFreshStart: ConfigPlugin = c =>
   withMainActivity(c, cfg => {
     const start = 'override fun onCreate(savedInstanceState: Bundle?) {';
+    if (cfg.modResults.contents.includes('addOnNewIntentListener')) return cfg; // written already
     if (!cfg.modResults.contents.includes(start)) throw new Error(`Expo's MainActivity changed, there is no "${start}" in it: see withFreshStart in app.config.ts`);
     cfg.modResults.contents = cfg.modResults.contents.replace(start, () => `${start}
     val fromRecents = (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
