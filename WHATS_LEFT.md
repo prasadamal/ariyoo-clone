@@ -6,11 +6,12 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
-  (#111); its admin page is https://ariyoo.app/twotickets-admin/. All database scripts have run. Phones with
-  builds 8 to 11 (version 1.0.0) got the last fix over the air on 24 December: the launch-audit fixes, the new Google
+  (#111); its admin page is https://ariyoo.app/twotickets-admin/. All database scripts have run. Wayfare's phones with
+  builds 8 to 11 (version 1.0.0) get its fixes over the air: on 24 December the launch-audit fixes, the new Google
   sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
-  up. Build only from `main`.
-- **Finished on `claude/zealous-brahmagupta-8dxz1z`, not live yet:**
+  up. The ones below follow from `main` with `.eas/workflows/wayfare-ota.yml`, once their full phone check on Android 16
+  has passed. Build only from `main`.
+- **New in `main` on 25 December 2026** (the website's part is live):
   - Wayfare, **when a phone's clock is wrong or was set back** (by hand after a flight, say): moments could disappear
     from the phone for hours, though they were safe in the cloud. They stay now. A live location link lasts as long as
     it says, "3 days" is no longer refused on a phone whose clock is a second ahead, and the backup and the app lock
@@ -33,17 +34,12 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     a moment, Supabase's own error texts never show, and Meet people has its corrections ("Meet people, checked line by
     line" in that repository's `CHANGELOG.md`).
   - Website: TwoTickets' terms say that India's law applies, in the same words as Wayfare's. They carry the date
-    27 December 2026: when it is merged later, set the day of the merge here and in TwoTickets' own copy.
+    27 December 2026.
   - Website: a link to ariyoo.app no longer says "on Google Play in December 2026" in chats. Links show a new picture
     without a date, Wayfare's its Google Play banner, TwoTickets' its own. (Facebook and WhatsApp may keep the old one for
     some days; Facebook's Sharing Debugger fetches it anew.) The screens on the home page and on Wayfare's page are of
     today's app, no longer those of 2 December.
-  - All of Wayfare's part above fits the builds on phones, so no store build is needed. Two more repairs come with the
-    next store build by themselves (further down).
-- **To put it live, in this order:**
-  1. Merge it to `main`.
-  2. Send the app fix to phones, from `apps/wayfare-mobile`:
-     `npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main`
+  - Two more repairs of Wayfare come with the next store build by themselves (further down).
 - **Google Cloud for the new sign-in: done.** Checked from outside on 24 December: Google opens its sign-in page for
   `https://ariyoo.app/wayfare/google/`, and refuses an address nobody registered (`redirect_uri_mismatch`). How to
   check it again: `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6.
