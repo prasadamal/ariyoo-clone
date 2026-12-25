@@ -1,5 +1,5 @@
 appId: app.ariyoo.wayfare
-name: Notes - "Other" with a title of your own is saved
+name: Notes - Other with a title of your own is saved
 ---
 # device-checks.sh has just chosen Other in the open panel.
 - tapOn: "Title"

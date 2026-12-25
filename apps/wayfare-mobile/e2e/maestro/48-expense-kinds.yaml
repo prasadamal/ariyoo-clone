@@ -1,5 +1,5 @@
 appId: app.ariyoo.wayfare
-name: Budget - an expense whose kind is further along the row (opens "Add expense")
+name: Budget - an expense whose kind is further along the row (opens Add expense)
 ---
 - launchApp:
     stopApp: true
