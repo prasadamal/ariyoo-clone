@@ -2,7 +2,7 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## Now (24 Dec 2026)
+## Now (25 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there is the one with the new People tab (#110). All database scripts have run. Phones with
@@ -50,14 +50,15 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   questions about the test. Google's review usually takes up to a week. Keep a few more than 12 testers:
   the number must not drop below it. A new build doesn't start the 14 days again.
 - **Still open for Wayfare:** a look on a real phone (Google sign-in, delete account, live location, voice notes,
-  TalkBack); new pictures in the store listing in Play Console, because the ones made on 2 December show an old version
-  of the app: the best set, with a new feature graphic, is on the branch `wayfare-play-screenshots`, in
-  `apps/wayfare-mobile/store/play-shots/final/` (its photos come from Unsplash, whose
-  [licence](https://unsplash.com/license) allows commercial use; `photo-credits.csv` there names each photographer).
-  A plainer set, the bare screens without captions, is in `apps/wayfare-mobile/store/screenshots/`. Smaller:
-  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database, but not the demo
-  account whose login is in Play Console (App access): Google's reviewers sign in with it; iOS submit IDs (only for an iOS
-  launch). Cancel on Google's sheet opens the browser on purpose, for older phones.
+  TalkBack); the text of the store listing in Play Console, which still sounds as if an account were optional (paste
+  the full description from `apps/wayfare-mobile/store/play-store-listing.md`); new pictures there, because the ones
+  made on 2 December show an old version of the app: the best set, with a new feature graphic, is on the branch
+  `wayfare-play-screenshots`, in `apps/wayfare-mobile/store/play-shots/final/` (its photos come from Unsplash, whose
+  [licence](https://unsplash.com/license) allows commercial use; `photo-credits.csv` there names each photographer). A
+  plainer set, the bare screens without captions, is in `apps/wayfare-mobile/store/screenshots/`. Smaller:
+  `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database, but not the demo account whose
+  login is in Play Console (App access): Google's reviewers sign in with it; iOS submit IDs (only for an iOS launch).
+  Cancel on Google's sheet opens the browser on purpose, for older phones.
 - **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
   project). The free plan gives every project of the account together
   [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
