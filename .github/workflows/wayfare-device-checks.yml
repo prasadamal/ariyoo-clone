@@ -126,6 +126,24 @@ jobs:
         run: |
           { echo '```'; cat audit.txt; echo '```'; cat device-results/summary.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
           echo "===== REPORT ====="; cat audit.txt; cat device-results/summary.md 2>/dev/null
+      - name: The first pages, as small pictures in the log
+        if: always()
+        run: |
+          pip install --quiet pillow && python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob('device-results/screens/00-*.png')):
+              try:
+                  picture = Image.open(path).convert('RGB')
+              except OSError:
+                  continue
+              picture.thumbnail((540, 1200))
+              out = io.BytesIO()
+              picture.save(out, 'JPEG', quality=60)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 8000):
+                  print(f'PIC {os.path.basename(path)} {i // 8000} {text[i:i + 8000]}')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

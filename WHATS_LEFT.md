@@ -18,6 +18,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     is signed in but has no signal reads that Wayfare can't be reached, not "Sign in". A note with a time in it
     ("Check-in 2:00 pm") stays whole instead of being cut in two at the time, the elevation drawing shows the same
     highest point as the number above it, and a route recorded for months still opens.
+  - Wayfare's first pages, on Android 15 and newer: two handwritten notes lost their last word ("no signal? still"
+    instead of "no signal? still saved"). They are whole now.
   - Website: more exact words in Wayfare's privacy policy about a live link that has ended; Wayfare's shared pages and
     their maps can be used with a screen reader; Wayfare's page and Support no longer say that a tester must live in India
     (the test is open in a few other countries too); the home page says that meeting people in TwoTickets opens soon and
@@ -94,6 +96,12 @@ would stop fitting the builds that are on phones now.
   again works. Expo's `MainActivity` calls `super.onCreate(null)`, so no library can tell a reopened
   screen from a new one. It needs a small config plugin for `MainActivity`: drop the old launch when
   Android recreates the screen, and keep the one that arrives before the app has started.
+- **Lines that lose their last word on Android 15 and newer:** React Native makes a line's box as wide as its letters'
+  official widths, and since Android 15 a text also needs room for ink that leans over its edge. A line that starts with a
+  small "j" ("jaipur trip") can lose its last word, and so can other alphabets and handwriting. One line in the app's text
+  style switches that rule off, as React Native's coming versions do: take `mobile/plugins/text-widths.cjs` and its test
+  from `prasadamal/letterboxd-dating-app` and name it in `app.json` under `plugins`. (The notes on the first pages are
+  repaired without it.)
 - **Photos from other apps** (`expo-share-intent` 8.0.1): two different photos with the same file name,
   shared together, are both saved as the second one, and a file from an app that gives no name or type
   for it isn't received. Adukku's `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward`

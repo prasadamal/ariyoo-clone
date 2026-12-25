@@ -1362,11 +1362,11 @@
           "text": "import { useRef, useState, type ReactNode } from 'react';"
         },
         {
-          "line": 240,
+          "line": 242,
           "text": "const [index, setIndex] = useState(0);"
         },
         {
-          "line": 242,
+          "line": 244,
           "text": "const [pageHeight, setPageHeight] = useState(0);"
         }
       ]

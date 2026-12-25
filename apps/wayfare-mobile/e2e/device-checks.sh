@@ -54,6 +54,11 @@ done
 say "- Cold start (ms, 3 launches):$times"
 crashlog cold-start
 
+# The first two pages a new person sees, for a look at them: small pictures of these go into the run's log.
+adb exec-out screencap -p > "$OUT/screens/00-first-page.png"
+adb shell input swipe 900 1100 150 1100 250; sleep 3
+adb exec-out screencap -p > "$OUT/screens/00-second-page.png"
+
 # The release build is shrunk (unused code and resources removed): the two home-screen widgets and
 # the long-press shortcuts (set when the app opens) must still be there.
 adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' > "$OUT/appwidget.txt"
