@@ -14,6 +14,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **New on 26 December 2026** (website): TwoTickets' web version signs everyone in with one Google button, new or coming
   back, on its welcome page. "Trouble signing in?" opens a panel there, with Tester login. New people choose languages and
   genres, or all of them, and pick their top four from a top 10 of those.
+  "Who you'd like to meet" starts with nothing chosen, and no reload button pops up over Explore any more.
 - **New on 25 December 2026** (live on the website, sent to Wayfare's phones):
   - Wayfare, **when a phone's clock is wrong or was set back** (by hand after a flight, say): moments could disappear
     from the phone for hours, though they were safe in the cloud. They stay now. A live location link lasts as long as
