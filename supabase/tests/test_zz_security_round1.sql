@@ -69,6 +69,8 @@ grant execute on all functions in schema tests to anon, authenticated;
 
 -- Social was switched back on for test_social_connect.sql: re-apply the lockdown first.
 \ir ../migrations/20261128090000_security_round1.sql
+-- That file brings back a function a later one removed: remove it again, as in the live database.
+\ir ../migrations/20261201090000_drop_unused_public_readers.sql
 -- Crew is off until it launches (round 2): this round's tests of crew switch it on.
 \ir crew_on.sql
 \o /dev/null
