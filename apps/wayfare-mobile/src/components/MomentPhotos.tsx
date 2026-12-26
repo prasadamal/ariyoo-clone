@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
 import { isAudio, isVideo, resolveMediaUri } from '../lib/media';
 import { useAppTheme } from '../theme';
+import { useSafeAction } from '../context/ToastContext';
 import { Icon } from '../ui/Icon';
 import { PhotoViewer } from '../ui/PhotoGrid';
 import { Glass } from '../ui/Glass';
@@ -16,6 +17,7 @@ import { Glass } from '../ui/Glass';
  */
 export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = true, inset = 12, exclude = [] }: { entryId: string; refreshKey?: number; onChanged?: () => void; canEdit?: boolean; /** Space at the sides (0: as wide as the moment). */ inset?: number; /** Photos shown elsewhere (a diary page shows its photos inside the writing). */ exclude?: string[] }) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [items, setItems] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -49,11 +51,12 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: async () => {
-          await deleteEntryMedia(m.id);
-          await load();
-          onChanged?.();
-        },
+        onPress: () =>
+          tryTo(async () => {
+            await deleteEntryMedia(m.id);
+            await load();
+            onChanged?.();
+          }, undefined, 'Could not remove it. Try again.'),
       },
     ]);
 

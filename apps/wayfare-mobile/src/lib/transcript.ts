@@ -18,6 +18,19 @@ export function bodyWithTranscripts(typed: string, transcripts: readonly (string
   return [text, ...said].filter(Boolean).join('\n');
 }
 
+/** What a moment without words of its own holds as its text: a photo, a clip, a voice note, or money. */
+export const PLACEHOLDER_BODIES: ReadonlySet<string> = new Set(['📷', '🎬', '🎙 Voice note', '💰']);
+
+/**
+ * The words of a moment that its journey's link may show: never a voice note (written out or not) and
+ * never that money was added. The website's page keeps the same rule (corporate-web/wayfare/story).
+ */
+export function wordsForLink(body: string | null, place: string | null) {
+  const text = (body ?? '').trim();
+  if (PLACEHOLDER_BODIES.has(text) || (place && text === `📍 ${place}`)) return '';
+  return splitTranscripts(text).typed;
+}
+
 /** Splits a moment's text into what was typed and the written-out voice lines (for display). */
 export function splitTranscripts(body: string) {
   const lines = body.split('\n');

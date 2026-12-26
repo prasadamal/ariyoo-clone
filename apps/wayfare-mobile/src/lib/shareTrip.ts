@@ -6,6 +6,7 @@ import { getLocalOwner, pushWordsNow, syncAll } from './sync';
 import { supabase } from './supabase';
 import { countTripPendingUploads, deleteTrip, getTrip, updateTrip, type LocalTrip } from './localDb';
 import { storyShareId, type StopOutcome } from './storyLink';
+import { wordsForLink } from './transcript';
 import { addPendingStop } from './storyStopQueue';
 import { flushStoryStops, stopStory } from './storyStops';
 
@@ -60,12 +61,14 @@ export type SharedTripPayload = {
   }>;
 };
 
+/** null: the link was turned off (or never existed). Throws when the server can't be reached. */
 export async function fetchSharedTrip(shareId: string): Promise<SharedTripPayload | null> {
   if (!isSupabaseConfigured || !supabase) return null;
   // Old read-only links share their id with the story link, so they open through the story
   // reader (the older get_shared_trip reader was removed).
   const { data, error } = await supabase.rpc('get_trip_story', { p_share_id: shareId });
-  if (error || !data) return null;
+  if (error) throw error;
+  if (!data) return null;
   const story = data as {
     trip: SharedTripPayload['trip'];
     author?: string | null;
@@ -73,7 +76,7 @@ export async function fetchSharedTrip(shareId: string): Promise<SharedTripPayloa
   };
   const entries = (story.moments ?? []).map(m => ({
     recorded_at: m.recorded_at,
-    body: m.body,
+    body: wordsForLink(m.body, m.place_name),
     mood: m.mood,
     place_name: m.place_name,
   }));

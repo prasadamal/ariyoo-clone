@@ -43,17 +43,17 @@ export function useToast() {
   return ctx.toast;
 }
 
-/** Runs an async action and toasts its error message, returning undefined on failure. */
+/** Runs an async action; if it fails a message says what didn't work (`failed`), and it returns undefined. */
 export function useSafeAction() {
   const toast = useToast();
   return useCallback(
-    async <T,>(fn: () => Promise<T>, success?: string): Promise<T | undefined> => {
+    async <T,>(fn: () => Promise<T>, success?: string, failed = 'Something went wrong'): Promise<T | undefined> => {
       try {
         const out = await fn();
         if (success) toast(success);
         return out;
       } catch (e) {
-        toast(userMessage(e, 'Something went wrong'));
+        toast(userMessage(e, failed));
         return undefined;
       }
     },

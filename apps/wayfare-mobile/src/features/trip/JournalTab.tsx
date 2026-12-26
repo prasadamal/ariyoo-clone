@@ -347,7 +347,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       longitude: coords?.longitude ?? null,
       altitude_m: coords?.altitude ?? null,
       sync_status: 'pending',
-      updated_at: now,
+      // When it was saved, not when it happened: a second try must count as newer than the first.
+      updated_at: new Date().toISOString(),
     };
     await upsertEntry(entry);
     if (withMoney) await attachMoney(entry.id, now);
