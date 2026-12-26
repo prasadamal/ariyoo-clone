@@ -53,6 +53,9 @@ const lightColors = {
   onBubbleMine: '#ffffff',
   bubbleTheirs: '#f0eeec',
   onBubbleTheirs: '#1c1917',
+  // The purple account card in Settings (white text), and dark text on a white button on top of it.
+  card: '#6a01a3',
+  onWhite: '#3f0263',
   heroStart: '#7a14b8',
   heroEnd: '#3f0263',
   tealStart: '#8b2fc9',
@@ -114,6 +117,8 @@ const darkColors: typeof lightColors = {
   onBubbleMine: '#ffffff',
   bubbleTheirs: '#292524',
   onBubbleTheirs: '#fafaf9',
+  card: '#5a0a8f',
+  onWhite: '#3f0263',
   heroStart: '#5a0a8f',
   heroEnd: '#2a0045',
   tealStart: '#0f766e',
