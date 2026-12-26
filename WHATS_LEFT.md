@@ -2,7 +2,7 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## Now (25 Dec 2026)
+## Now (26 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
@@ -11,6 +11,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
   up. The ones below were sent on 25 December (`.eas/workflows/wayfare-ota.yml`, from `main`), after full phone checks on
   Android 14 and 16. A phone loads them at one start and uses them from the next. Build only from `main`.
+- **New on 26 December 2026** (website): TwoTickets' web version signs everyone in with one Google button, new or coming
+  back, on its welcome page. "Trouble signing in?" opens a panel there, with Tester login. New people choose languages and
+  genres, or all of them, and pick their top four from a top 10 of those.
 - **New on 25 December 2026** (live on the website, sent to Wayfare's phones):
   - Wayfare, **when a phone's clock is wrong or was set back** (by hand after a flight, say): moments could disappear
     from the phone for hours, though they were safe in the cloud. They stay now. A live location link lasts as long as
