@@ -18,6 +18,17 @@ Only the owner can do these: the two secrets the database backups wait for (`WAY
 `WAYFARE_BACKUP_PASSPHRASE`, in the backups repository), then one backup by hand; and the website's protective headers, in
 Render's dashboard (Render reads no headers from this repository).
 
+**Two new forms in Play Console,** both with a last day (Google's rules of 2026):
+
+- **By 27 January 2027, for Wayfare: Location permissions** (App content). Every app with precise location needs it. The
+  answers to paste are in `apps/wayfare-mobile/store/DATA_SAFETY_AND_PRIVACY.md`, under "Permissions declarations".
+- **By 1 February 2027, for the whole account, TwoTickets too:
+  [trader status](https://support.google.com/googleplay/android-developer/answer/17594752)** (Manage account, Account
+  details, About you). Without it Google can block updates and take the apps off Play, and a wrong answer can do that too.
+  Whoever offers apps as part of a business is a trader, and plans to earn money with them point that way. From 1 March
+  2027, store pages in the EU and the UK then show the name, address and phone number; without a business, only the email
+  address and the country.
+
 ## Now (26 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web

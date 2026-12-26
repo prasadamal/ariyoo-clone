@@ -54,6 +54,7 @@ tick the declarations.
 - Foreground service permissions → **Location**: tick "user-initiated location sharing / tracking",
   paste the description from `DATA_SAFETY_AND_PRIVACY.md`, and the unlisted YouTube link of
   `fgs-location-video.mp4`
+- Location permissions (new, by 27 January 2027) → paste the two answers from `DATA_SAFETY_AND_PRIVACY.md`
 
 ### 5. Store listing (Grow → Store presence → Main store listing)
 Paste from `play-store-listing.md`; upload the icon, feature graphic and the 8 screenshots.
