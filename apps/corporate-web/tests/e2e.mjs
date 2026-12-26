@@ -81,20 +81,23 @@ const storyData = {
   ],
 };
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const storyPage = async answer => {
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+// `photos`: what the server answers when the page asks for the photos' addresses, per try (1, 2, …).
+const storyPage = async (answer, photos = () => ({ json: { urls: { 'p/one.png': 'https://ref.supabase.co/one.png' } } })) => {
   const visit = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await visit.newPage();
   p.on('pageerror', e => errors.push(`story: ${e.message}`));
+  let tries = 0;
   await p.route('https://*.supabase.co/**', route => {
     const url = route.request().url();
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.endsWith('/rpc/get_trip_story')) return route.fulfill({ json: answer, headers });
-    if (url.endsWith('/story-photos')) return route.fulfill({ json: { urls: { 'p/one.png': 'https://ref.supabase.co/one.png' } }, headers });
-    return route.fulfill({ contentType: 'image/png', body: PIXEL, headers });
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (url.endsWith('/rpc/get_trip_story')) return route.fulfill({ json: answer, headers: CORS });
+    if (url.endsWith('/story-photos')) return route.fulfill({ ...photos(++tries), headers: CORS });
+    return route.fulfill({ contentType: 'image/png', body: PIXEL, headers: CORS });
   });
   await p.goto(SITE + '/wayfare/story/?s=AbCd1234EfGh');
-  await p.waitForTimeout(800);
+  await p.locator('#story > *').first().waitFor({ timeout: 8000 }).catch(() => {}); // the photos are asked for before the words show
+  await p.waitForTimeout(300);
   const said = { text: await p.evaluate(() => document.body.innerText), title: await p.title(), days: await p.locator('.day').count(), moments: await p.locator('.moment').count(), photos: await p.locator('.photos img').count() };
   if (shots && answer) await p.screenshot({ path: `${shots}/story.png`, fullPage: true });
   await visit.close();
@@ -107,6 +110,58 @@ check('story page: a moment with nothing else to show is left out, and not count
 check('story page: a place is named once, and code in a moment stays text', story.text.split('Marine Drive').length === 2 && /<img src=x/.test(story.text) && story.title !== '1');
 const gone = await storyPage(null);
 check('story page: a link that was turned off shows nothing of the journey', gone.moments === 0 && !/Fort Kochi/.test(gone.text));
+const busyOnce = await storyPage(storyData, n => (n === 1 ? { status: 500, json: {} } : { json: { urls: { 'p/one.png': 'https://ref.supabase.co/one.png' } } }));
+check('story page: photos the server could not give the first time are asked for again', busyOnce.photos === 1 && !/could not be loaded/.test(busyOnce.text));
+const noPhotos = await storyPage(storyData, n => ({ status: 500, json: { n } }));
+check('story page: photos that cannot be loaded are said so, with "Try again"', noPhotos.photos === 0 && noPhotos.moments === 4 && /The photos could not be loaded/.test(noPhotos.text) && /Try again/.test(noPhotos.text));
+const fewer = await storyPage(storyData, n => ({ json: { urls: {}, n } }));
+check('story page: photos left out are counted', /1 of 1 photos can’t be shown/.test(fewer.text));
+
+// The live-location page, with slow and late answers from a stand-in server and a clock the test moves on.
+const LIVE = '0b8f7c1e-0000-4000-8000-000000000001';
+const position = (latitude, active = true) => ({ display_name: 'Asha', label: 'On the way', latitude: active ? latitude : null, longitude: active ? 76.24 : null, accuracy_m: 20, active, updated_at: new Date().toISOString() });
+const livePage = async (answer, steps) => {
+  const visit = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await visit.newPage();
+  p.on('pageerror', e => errors.push(`live: ${e.message}`));
+  await p.clock.install();
+  let asked = 0;
+  await p.route(/^https:/, async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (!route.request().url().endsWith('/rpc/get_live_share')) return route.fulfill({ contentType: 'image/png', body: PIXEL, headers: CORS });
+    const json = await answer(++asked);
+    // The page may have given up on it by now.
+    await (json instanceof Error ? route.abort() : route.fulfill({ json, headers: CORS })).catch(() => {});
+  });
+  await p.goto(`${SITE}/wayfare/live/?id=${LIVE}`);
+  const look = async () => {
+    await p.waitForTimeout(300);
+    return { asked, name: await p.locator('#name').textContent(), text: await p.evaluate(() => document.body.innerText), map: await p.locator('#map').isVisible(), maps: await p.locator('#gmaps').isVisible(), href: await p.locator('#gmaps').getAttribute('href') };
+  };
+  const after = async s => { for (let left = s; left > 0; left -= 10) { await p.clock.runFor(Math.min(left, 10) * 1000); await p.waitForTimeout(60); } return look(); };
+  const seen = await steps(look, after);
+  if (shots) await p.screenshot({ path: `${shots}/live-${seen.length}.png` });
+  await visit.close();
+  return seen;
+};
+let late;
+const slow = new Promise(resolve => { late = resolve; });
+const lateAnswer = await livePage(async n => (n === 1 ? position(9.96) : n === 2 ? slow : null), async (look, after) => {
+  const first = await look();
+  await after(30); // the second question, which gets no answer yet
+  const ended = await after(60);
+  late(position(9.97));
+  return [first, ended, await look()];
+});
+check('live page: the position shows, with a link to the map', lateAnswer[0].map && /q=9\.96000,76\.24000/.test(lateAnswer[0].href));
+check('live page: sharing that ended takes the position away', lateAnswer[1].name === 'Link expired' && !lateAnswer[1].map && !lateAnswer[1].maps);
+check('live page: a late answer from before does not bring the position back', lateAnswer[2].name === 'Link expired' && !lateAnswer[2].map && !lateAnswer[2].maps && lateAnswer[2].href === '#');
+const lost = await livePage(async n => (n === 2 ? new Error('no connection') : position(9.96 + n / 100, n < 4)), async (look, after) => {
+  await look();
+  return [await after(30), await after(30), await after(30), await after(90)];
+});
+check('live page: without a connection it keeps the last position, says so, and tries again', lost[0].map && /Could not update the location/.test(lost[0].text) && lost[1].map && !/Could not update/.test(lost[1].text) && /9\.99000/.test(lost[1].href));
+check('live page: once sharing has ended it stops asking', /Sharing ended/.test(lost[2].text) && !lost[2].map && lost[3].asked === lost[2].asked);
 
 check('no page errors, failed requests or requests to other sites', errors.length === 0);
 for (const [s, n] of results) console.log(s, n);

@@ -1,7 +1,8 @@
 # Ariyoo website (ariyoo.app)
 
-Plain HTML and one stylesheet, in Wayfare's look: no framework, no build step, no JavaScript, no
-cookies and nothing loaded from other sites. Hosted on Render (static site `ariyoo-website`, deploys
+Plain HTML and one stylesheet, in Wayfare's look: no framework, no build step, no cookies and nothing
+loaded from other sites. The site's own pages have no JavaScript (only the not-found page has one small
+script); the pages Wayfare shares (`/wayfare/story`, `live`, `invite`) and the apps' web versions do. Hosted on Render (static site `ariyoo-website`, deploys
 from `main`), with the domain on Cloudflare.
 
 ## Pages

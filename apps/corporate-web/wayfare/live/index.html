@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
+  <meta name="referrer" content="strict-origin" />
   <title>Live location · Wayfare</title>
   <link rel="icon" type="image/png" href="/wayfare/web/wayfare-favicon.png" />
   <link rel="apple-touch-icon" href="/wayfare/web/wayfare-touch-icon.png" />
@@ -57,6 +58,7 @@
       const err = document.getElementById('err');
       const status = document.getElementById('status');
       let map, marker, circle, timer;
+      let asking = false, over = false;
 
       const ago = iso => {
         const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -108,25 +110,36 @@
         }
       }
 
+      // One question at a time, each with an end. On a slow connection two could be under way, and an old
+      // answer that came last put the position back on the map after sharing had ended.
+      function stop() {
+        over = true;
+        clearInterval(timer);
+      }
+
       async function refresh() {
+        if (asking || over) return;
+        asking = true;
         try {
-          const d = await window.wayfareRpc('get_live_share', { p_id: id });
+          const d = await window.wayfareRpc('get_live_share', { p_id: id }, 20000);
           if (!d) {
             document.getElementById('name').textContent = 'Link expired';
             status.textContent = 'This live location is no longer shared.';
             err.textContent = '';
             document.getElementById('app').hidden = true;
             clearPosition();
-            clearInterval(timer);
+            stop();
             return;
           }
           err.textContent = '';
           render(d);
-          if (!d.active) clearInterval(timer);
+          if (!d.active) stop();
         } catch (e) {
           const name = document.getElementById('name');
           if (name.textContent === 'Loading…') name.textContent = 'Not loaded yet';
           err.textContent = 'Could not update the location. Check your connection. This page tries again every 30 seconds.';
+        } finally {
+          asking = false;
         }
       }
 
