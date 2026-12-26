@@ -9,7 +9,8 @@ corrections. In this order:
 
 1. **Wayfare's database, by hand:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
    `20261226170000_security_round2.sql`. They delete nothing and fit every version of the app that is on phones.
-2. **Merge the branch.** The website updates itself.
+2. **Merge the branch.** The website updates itself. The privacy policies of Wayfare and TwoTickets say 27 December 2026: if
+   the merge is later, put its day there first (TwoTickets' text is also in its own repository, `docs/legal/`).
 3. **Send Wayfare's corrections over the air** (`.eas/workflows/wayfare-ota.yml`, from `main`) to builds 8 to 11: nothing in
    the branch is native code, so they fit.
 
