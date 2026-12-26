@@ -36,7 +36,7 @@
 </section>
 <section class="section">
   <div class="wrap narrow prose">
-<p><strong>Effective date:</strong> 24 December 2026<br>
+<p><strong>Effective date:</strong> 27 December 2026<br>
   <strong>Who we are:</strong> Wayfare (app ID <code>app.ariyoo.wayfare</code>) is a travel journal from Ariyoo, made by Amal Prasad, India (&quot;we&quot;, &quot;us&quot;). For your data we are the <em>Data Fiduciary</em> under India's Digital Personal Data Protection Act, 2023.<br>
   <strong>Contact and Grievance Officer:</strong> Amal Prasad, <a href="mailto:support@ariyoo.app">support@ariyoo.app</a> (section 11).</p>
 
@@ -45,7 +45,7 @@
   </div>
 
   <h2>1. Using Wayfare without an account</h2>
-  <p>To start using Wayfare you make a free account. If you began earlier without one, you can carry on: your journeys, moments, photos, voice notes, plans, packing lists, expenses and routes stay only on your phone, and we receive none of them. If you sign in later, they move to your account on this phone. The few online lookups the app makes (weather, currency rates, map tiles and app fixes, section 6) reach those providers without your name or account.</p>
+  <p>To start using Wayfare you make a free account. If you began earlier without one, you can carry on: your journeys, moments, photos, voice notes, plans, packing lists, expenses and routes stay only on your phone, and we receive none of them. If you sign in later, they move to your account on this phone. The few online lookups the app makes (weather, place names, currency rates, map tiles and app fixes, section 6) reach those providers without your name or account.</p>
 
   <h2>2. What we collect when you have an account</h2>
   <div class="table" tabindex="0" role="region" aria-label="What we collect, and who can see it"><table>
@@ -84,7 +84,8 @@
   <ul>
     <li><strong>Supabase</strong>: sign-in, database and file storage (Mumbai, India).</li>
     <li><strong>Expo</strong>: delivers push notifications to your phone, and app fixes (section 2, &quot;App fixes&quot;); its update service sees the install ID and your IP address.</li>
-    <li><strong>Open-Meteo</strong>: weather and forecasts; receives coordinates only.</li>
+    <li><strong>Open-Meteo</strong>: weather and forecasts; receives coordinates only, rounded to about a kilometre.</li>
+    <li><strong>Your phone's maps service</strong> (Google on Android, Apple on iPhone): turns a position into a place name when you add your location to a moment; receives that position, never your journal.</li>
     <li><strong>Frankfurter / ExchangeRate-API</strong>: currency rates; receive no personal data.</li>
     <li><strong>OpenFreeMap / OpenStreetMap</strong>: map tiles for the area shown on a map; receives that area and your IP address.</li>
     <li><strong>Render</strong> and <strong>Cloudflare</strong>: host and deliver the web pages for story links and live-location links, and the Ariyoo website with this policy; they see your IP address when you open a page.</li>

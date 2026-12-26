@@ -141,7 +141,15 @@
       const dates = t.starts_on
         ? fmt(day(t.starts_on), { day: 'numeric', month: 'short' }) + (t.ends_on && t.ends_on !== t.starts_on ? ' – ' + fmt(day(t.ends_on), { day: 'numeric', month: 'short', year: 'numeric' }) : ', ' + day(t.starts_on).getFullYear())
         : '';
-      const moments = data.moments || [];
+      // What the app stores for a moment without words of its own, and lines that are a voice note written
+      // out: voice notes and money never show here, and neither does a moment that has nothing else.
+      const STAND_INS = ['\u{1F4F7}', '\u{1F3AC}', '\u{1F4B0}', '\u{1F399} Voice note'];
+      const wordsOf = m => {
+        const body = (m.body || '').trim();
+        if (STAND_INS.includes(body) || (m.place_name && body === '\u{1F4CD} ' + m.place_name)) return '';
+        return body.split('\n').filter(line => !line.startsWith('\u{1F399} ')).join('\n').trim();
+      };
+      const moments = (data.moments || []).filter(m => wordsOf(m) || m.mood || m.place_name || (m.photos || []).length);
       const photoCount = moments.reduce((n, m) => n + (m.photos || []).length, 0);
       $('sub').textContent = [t.destination, dates, moments.length + (moments.length === 1 ? ' moment' : ' moments'), photoCount ? photoCount + (photoCount === 1 ? ' photo' : ' photos') : '']
         .filter(Boolean).join(' · ');
@@ -209,7 +217,7 @@
         const section = el('section', { class: 'day' }, el('h2', { text: label(d) + ' · ' + fmt(day(d), { weekday: 'short', day: 'numeric', month: 'short' }) }));
         for (const m of list) {
           const when = new Date(m.recorded_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-          const text = (m.body || '').replace(/^\u{1F4F7}$/u, '').trim();
+          const text = wordsOf(m);
           const photos = (m.photos || []).filter(p => urls[p]);
           section.append(el('article', { class: 'moment' },
             el('time', { text: when + (m.mood ? ' · ' + m.mood : '') }),
