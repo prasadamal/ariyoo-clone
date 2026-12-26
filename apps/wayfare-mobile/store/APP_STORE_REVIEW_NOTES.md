@@ -1,4 +1,4 @@
-# App Review notes: Wayfare 0.9, first release (iPhone)
+# App Review notes: Wayfare 1.0, first release (iPhone)
 
 > **Before an iPhone release (23 Dec 2026):** "Continue without an account" was removed from the app, so
 > these notes are out of date where they mention it. Apple's guideline 5.1.1(v) asks apps whose main

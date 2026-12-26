@@ -229,7 +229,7 @@ App Store guideline 4.8 requires Sign in with Apple beside Google. On iPhone onl
 - **Unsaved moment across tabs** (`trip/[id].tsx`, `JournalTab`): the journal stays mounted, hidden, while another tab is open, so the composer's words, photos, voice notes and money survive. `onDraftChange` feeds `useDiscardGuard`: leaving the journey with a draft asks first; deleting or leaving the journey goes through `leave` and is not asked. Returning to the journal (`active` false → true) reloads moments and the photo grid.
 - **Moment save retry** (`JournalTab.save`): the first Save of an attempt fixes `{ entryId, expenseId }` in `saveAttempt` (ref, set before any await; `saveLock` still drops a second tap). A failed try keeps the draft; the next Save upserts the same moment and expense, deletes the expense when the money was taken off, and only adds photos not yet stored. Success clears the attempt, and so does emptying the composer (`hasDraft` false): a new moment written after a failed one gets new ids instead of replacing the half-saved moment.
 - **Plan's empty days** survive a tab switch (`extraDaysByTrip`, in memory per journey, until the app closes).
-- **Sign-out vs sync** (`AuthContext.signOut`): `auth.signOut()` runs under `withJournalLock`, after a running sync. `runSync` removes journeys the cloud no longer lists only if `sessionVerified` still holds after the reads.
+- **Sign-out vs sync** (`AuthContext.signOut`): `signOutThisPhone()` runs under `withJournalLock`, after a running sync. `runSync` removes journeys the cloud no longer lists only if `sessionVerified` still holds after the reads.
 - **Share-in screen** (`shared.tsx`): unmounting (back, swipe, Cancel, Save) calls the latest `resetShareIntent`, so the screen doesn't reopen; a second share while it is open replaces the words.
 - **Diary day** (`journal.tsx`): `AppState` → `active` on a new day reopens today's page.
 - **Pull rule** (`syncRules.shouldApplyRemote`): an unsynced local row always stays; a synced row follows the cloud whenever the timestamps differ (older or newer), so the last push reaches every phone. Unparseable remote time: keep local.
@@ -400,3 +400,29 @@ Android closed the app arrive.
   title you typed.
 - **Checks**: `when-rules.test.ts`, `trip-notes.test.ts`; on the phone (`device-checks.sh`, also alone with
   `CHECKS=rows`): flows 46 to 52, with a finger that moves along the row itself (`row_check.py` reads what is in sight).
+
+## Final audit (26 December 2026)
+
+- **Sign-out is this phone's, and always ends** (`signOutHere.ts`, `signOutThisPhone`): signed in → `/logout?scope=local`
+  (other phones stay signed in) → signed out here. The server gets 5 s; with no answer the stored session is removed and
+  the phone is signed out anyway. An access token that has run out can't sign the person back in afterwards.
+- **"Sign out, keep journals here"** (`settings.tsx`, `signOutBusy`: null | keep | wipe): the box stays open with a
+  spinner until it is done, and stays open with the reason when it failed.
+- **A new day with an unsaved diary page** (`journal.tsx` `open`): what was typed yesterday is saved on yesterday's page
+  first; the pages turn to today only when nothing is left unsaved.
+- **Opened on a day** (`/journal?day=YYYY-MM-DD`): Search and "On this day" open the diary on the day they found, once;
+  the parameter is then cleared, so turning pages or coming back doesn't jump again.
+- **Diary reminder** (`diaryReminder.ts`): permission is asked before the old reminder is taken away, so a "no" leaves
+  what was set. Removing the journals from the phone also removes the reminder.
+- **Failures say so** (`useSafeAction(…, failed)`): deleting a photo, voice note, moment or plan stop, ticking a plan or
+  packing item, and renaming the diary show a message instead of silently doing nothing.
+- **New profile photo** (`profile/edit.tsx`): the old picture is removed only once the profile points at the new one.
+- **A moment's `updated_at`** is when it was saved, not when it happened, also on its first save.
+- **Journey opened by its link, in the app** (`share/[shareId].tsx`): loading → journey | "Journey not found" (the link
+  is off) | "Couldn't open this journey" with Try again (no answer from the server).
+- **What a link never shows** (`wordsForLink` in the app, `wordsOf` on the website's page): voice notes, written out or
+  not, and that money was added. A moment with nothing else to show is left out and not counted.
+- **Feedback of a deleted account** (migration `20261226150000`, waits for the founder's go-ahead on the live database):
+  the account's id and the reply address go; the message stays.
+- **Checks**: `sign-out.test.ts`, `diary-reminder.test.ts`, `transcript.test.ts`, the website's `tests/e2e.mjs` (also in
+  Firefox and Safari's engine on GitHub), `supabase/tests/test_zz_feedback_forgets_accounts.sql`.

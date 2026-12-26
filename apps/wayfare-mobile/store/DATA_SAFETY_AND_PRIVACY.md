@@ -12,7 +12,8 @@ matching) are switched off in this release, so they are not declared.
   (You → Settings → Delete account) and on the web.
 - **Delete account URL:** `https://ariyoo.app/wayfare/delete-account/`
 - **Is data shared with third parties?** No. Supabase, Expo, Open-Meteo and OpenFreeMap process
-  data on our behalf (service providers), which Play does not count as sharing.
+  data on our behalf (service providers), which Play does not count as sharing. Place names come from
+  the phone's own maps service (Google on Android, Apple on iPhone).
 
 | Data type | Collected | Required or optional | Purposes | What it is |
 | --- | --- | --- | --- | --- |
