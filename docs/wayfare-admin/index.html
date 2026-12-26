@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="../wayfare-favicon.png" />
   <link rel="apple-touch-icon" href="../wayfare-touch-icon.png" />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" />
   <style>
@@ -126,6 +127,18 @@
       const json = text ? JSON.parse(text) : null;
       if (!res.ok) throw new Error((json && json.message) || 'Request failed (' + res.status + ')');
       return json;
+    }
+    // A story link's preview picture is a public file of its own: turning the link off doesn't remove it.
+    // True when there was one and it is gone now.
+    async function removeStoryPicture(id, retried) {
+      const res = await fetch(cfg.supabaseUrl + '/storage/v1/object/story-cards', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ prefixes: [id + '.jpg'] }),
+      });
+      if (res.status === 401 && !retried) { await refresh(); return removeStoryPicture(id, true); }
+      if (!res.ok) throw new Error('The link is off, but its preview picture could not be removed. Press the button again.');
+      return ((await res.json().catch(() => [])) || []).length > 0;
     }
 
     // ---- Small view helpers (text only; nothing user-written goes through innerHTML) ----
@@ -340,7 +353,13 @@
           if (id.length < 8) { result.textContent = 'Paste the whole link or its id.'; return; }
           if (!confirm('Turn off this story link now? Anyone opening it will see "not available". The owner can share the journey again later, which makes a new link.')) return;
           e.target.disabled = true;
-          try { const title = await rpc('admin_disable_story', { p_share_id: id }); result.textContent = 'Turned off: ' + title + '.'; link.value = ''; }
+          try {
+            // Off already (pressed twice, or the owner stopped it): the picture may still be there.
+            const title = await rpc('admin_disable_story', { p_share_id: id }).catch(x => { if (/No story with that link/.test(x.message)) return null; throw x; });
+            const picture = await removeStoryPicture(id);
+            result.textContent = title ? 'Turned off: ' + title + '.' : picture ? 'The link was off already. Its preview picture is removed now.' : 'No story with that link.';
+            if (title || picture) link.value = '';
+          }
           catch (x) { result.textContent = x.message; }
           finally { e.target.disabled = false; }
         }, 'danger');
