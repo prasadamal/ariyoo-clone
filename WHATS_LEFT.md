@@ -2,6 +2,21 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Waiting for a yes: the final audit of 26 December 2026
+
+The branch `claude/audit-dec26` has the corrections for Wayfare and the website, and TwoTickets' web version with its own
+corrections. In this order:
+
+1. **Wayfare's database, by hand:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
+   `20261226170000_security_round2.sql`. They delete nothing and fit every version of the app that is on phones.
+2. **Merge the branch.** The website updates itself.
+3. **Send Wayfare's corrections over the air** (`.eas/workflows/wayfare-ota.yml`, from `main`) to builds 8 to 11: nothing in
+   the branch is native code, so they fit.
+
+Only the owner can do these: the two secrets the database backups wait for (`WAYFARE_DB_URL` and
+`WAYFARE_BACKUP_PASSPHRASE`, in the backups repository), then one backup by hand; and the website's protective headers, in
+Render's dashboard (Render reads no headers from this repository).
+
 ## Now (26 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
