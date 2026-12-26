@@ -6077,6 +6077,19 @@
           "text": "update public.live_shares set expires_at = expires_at where expires_at <= now() and latitude is not null;"
         }
       ]
+    },
+    {
+      "path": "supabase/migrations/20261226090000_no_uploads_after_account_deleted.sql",
+      "evidence": [
+        {
+          "line": 21,
+          "text": "with check ("
+        },
+        {
+          "line": 37,
+          "text": "with check ("
+        }
+      ]
     }
   ]
 }
