@@ -16,7 +16,7 @@ on:
         type: string
         default: ''
       old_apk_run:
-        description: 'Sign-in checks: also update from the older APK of this run, over a journal kept without an account'
+        description: 'Sign-in checks: also update from the older APK of this run, over the journal made with it'
         type: string
         default: ''
 

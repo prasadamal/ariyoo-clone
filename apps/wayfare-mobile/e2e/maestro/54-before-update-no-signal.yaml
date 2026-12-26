@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: (Older app) write a moment without a signal, still waiting when the update comes
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "What happened.*"
+- inputText: "Written without a signal"
+- hideKeyboard
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: ".*Written without a signal.*"
+    direction: DOWN
+    timeout: 20000
