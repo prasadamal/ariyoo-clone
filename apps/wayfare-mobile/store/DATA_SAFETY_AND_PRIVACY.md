@@ -55,11 +55,12 @@ are still asked for first (crash reports are on unless turned off); say so in th
     its distance and climb. 2. Live location: the user can create a private link that shows their position to
     the people they send it to, until they stop it or its time is up. A notification is shown the whole time."
   - *Why isn't ACCESS_COARSE_LOCATION or the location button sufficient?* "A route is a line through many
-    points, taken every 15 seconds or 10 metres while the user moves and the screen is off. With approximate
-    location the path, its distance and its climb would be wrong, and someone who follows a live link for
-    safety could not find the user. The location button gives a position for a one-time need; these features
-    need positions for as long as the recording runs. Both start only when the user starts them. Wayfare
-    doesn't ask for background location."
+    points, taken while the user moves and the screen is off: every 15 seconds or 10 metres in Precise mode,
+    about every minute or 25 metres in Battery saver. Approximate location only says which few square
+    kilometres the user is in, so the path, its distance and its climb would be wrong, and someone who
+    follows a live link for safety could not find the user. The location button gives a position for a
+    one-time need; these features need positions for as long as the recording or the link runs. Both start
+    only when the user starts them. Wayfare doesn't ask for background location."
   - Later, when the app targets Android 17: a single position, such as the place on a moment, must then come
     from Android's location button.
 - **Foreground service — Location (`FOREGROUND_SERVICE_LOCATION`):** declare it.
