@@ -81,3 +81,64 @@ test('a position is sent once the sign-in can be renewed, and a minute has to pa
   await pass(5000, () => done === 3);
   assert.equal(net.sent.length, 2);
 });
+
+/** A server that makes links ("link-1", "link-2") and ends them, on a connection the test can break. */
+function server(t: TestContext) {
+  const net = { ending: 'works' as 'works' | 'fails' | 'hangs', made: 0, ended: [] as string[] };
+  const { live: app, pass } = openApp(t, async (url, init) => {
+    if (init.method === 'PATCH') {
+      if (net.ending === 'hangs') return new Promise(() => undefined);
+      if (net.ending === 'fails') throw new TypeError('Network request failed');
+      net.ended.push(new URL(url).searchParams.get('id')!.replace('eq.', ''));
+      return Response.json({ id: 'x' });
+    }
+    if (init.method === 'POST') net.made += 1;
+    return Response.json(init.method === 'POST' ? { id: `link-${net.made}` } : []);
+  }, account(80_000));
+  /** Waits for the work while time goes by. */
+  const soon = async <T>(work: Promise<T>) => {
+    let done = false;
+    void work.then(() => { done = true; }, () => { done = true; });
+    await pass(60_000, () => done);
+    return work;
+  };
+  return { app, net, pass, soon };
+}
+const nothing = async () => undefined;
+
+test('two links stopped one after the other without an answer: both end once there is signal', async t => {
+  const { app, net, pass, soon } = server(t);
+  for (const link of ['link-1', 'link-2']) {
+    assert.equal((await soon(app.createLiveShare({ hours: 8, label: null, ...HERE }))).id, link);
+    net.ending = 'fails';
+    assert.equal(await soon(app.stopLiveShareHere(nothing)), 'pending');
+  }
+  await pass(20_000);
+  assert.deepEqual(net.ended, []);
+  net.ending = 'works';
+  await pass(60_000, () => net.ended.length === 2);
+  assert.deepEqual(net.ended, ['link-1', 'link-2']);
+  await pass(60_000);
+  assert.equal(net.ended.length, 2, 'and then it stops asking');
+});
+
+test('a double tap on "Share live" makes one link', async t => {
+  const { app, net, soon } = server(t);
+  const start = () => app.createLiveShare({ hours: 8, label: null, ...HERE });
+  const [first, second] = await soon(Promise.all([start(), start()]));
+  assert.deepEqual([first.id, second.id, net.made], ['link-1', 'link-1', 1]);
+});
+
+test('"Stop sharing" does not wait for an older link that is still looking for signal', async t => {
+  const { app, net, pass, soon } = server(t);
+  net.ending = 'hangs';
+  await soon(app.createLiveShare({ hours: 8, label: null, ...HERE }));
+  await soon(app.stopLiveShareHere(nothing));
+  await soon(app.createLiveShare({ hours: 8, label: null, ...HERE }));
+  await pass(16_000); // the next round for the first link is under way
+  const tapped = Date.now();
+  let stopped = 0;
+  void app.stopLiveShareHere(async () => { stopped = Date.now(); });
+  await pass(60_000, () => stopped > 0);
+  assert.ok(stopped - tapped < 1000, `the phone stopped ${(stopped - tapped) / 1000} s after the tap`);
+});

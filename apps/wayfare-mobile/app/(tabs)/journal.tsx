@@ -7,7 +7,6 @@ import {
   AppState,
   Animated,
   PanResponder,
-  Modal,
   Platform,
   Pressable,
   ScrollView,

@@ -12,6 +12,14 @@ async function everydayTrips() {
   return database.getAllAsync<LocalTrip>('SELECT * FROM trips WHERE trip_type = ? ORDER BY id ASC', [EVERYDAY_TRIP_TYPE]);
 }
 
+/** Whether these journals hold any page. A merged one stays, empty: nothing to do, so nothing to wait for. */
+async function pagesIn(trips: LocalTrip[]) {
+  if (!trips.length) return false;
+  const database = await getDb();
+  const ids = trips.map(t => t.id);
+  return Boolean(await database.getFirstAsync(`SELECT id FROM entries WHERE trip_id IN (${ids.map(() => '?').join()}) LIMIT 1`, ids));
+}
+
 /**
  * The private journal for ordinary days, created the first time it is opened.
  *
@@ -23,7 +31,7 @@ export async function ensureEverydayTrip(): Promise<LocalTrip> {
   // Nearly always there already, so no turn to wait for: a running backup holds the journal while it
   // reads and writes, and the diary stayed empty behind it.
   const known = await everydayTrips();
-  if (known.length === 1 && !removingJournals()) return known[0];
+  if (known.length && !removingJournals() && !(await pagesIn(known.slice(1)))) return known[0];
   // A double tap or two screens opening at once must not create two journals. While the journals are
   // being removed, the diary comes after that: a page written now would go with them.
   creating ??= removalDone().then(() => withJournalLock(async () => {

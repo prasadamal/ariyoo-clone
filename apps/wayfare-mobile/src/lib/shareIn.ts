@@ -1,7 +1,7 @@
 import { uuid } from './id';
 import { getTrip, updateTrip, upsertEntry, upsertEntryMedia } from './localDb';
 import { persistJournalPhoto } from './media';
-import { sharedMedia, type SharedIn } from './shareInRules';
+import { MAX_PHOTOS_PER_MOMENT, sharedMedia, type SharedIn } from './shareInRules';
 import { addSharedNote } from './tripNotes';
 import { persistVideo, videoProblem } from './video';
 
@@ -33,7 +33,7 @@ export async function saveSharedMoment(tripId: string, body: string, shared: Sha
     updated_at: now,
   });
   let skipped = 0;
-  for (const f of media.slice(0, 10)) {
+  for (const f of media.slice(0, MAX_PHOTOS_PER_MOMENT)) {
     const id = uuid();
     if (f.mimeType?.startsWith('video')) {
       if (videoProblem({ durationMs: f.duration ?? null, fileSize: f.size ?? null })) {

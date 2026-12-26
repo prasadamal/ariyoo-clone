@@ -92,6 +92,21 @@ test('turning a trip link off waits for no photo at all', async () => {
   assert.equal(await phone.countPendingSync(), 0);
 });
 
+test('the diary opens while a backup runs, also with a second everyday journal that is empty', async () => {
+  const { id } = await ensureEverydayTrip();
+  await phone.upsertTrip({ ...(await phone.getTrip(id))!, id: `${id}-later` });
+  const { backup, second, third } = await backupBusyWithPhotos();
+  assert.equal(await doneSoon(ensureEverydayTrip()), true);
+  assert.equal((await ensureEverydayTrip()).id, id);
+  // With a page in it, the page moves over first.
+  await add.moment('page', `${id}-later`);
+  second.finish();
+  third.finish();
+  await ensureEverydayTrip();
+  assert.deepEqual((await phone.listEntries(id)).map(e => e.id), ['page']);
+  await backup;
+});
+
 /** A journey whose trip link is on, with the public picture chats show for it. */
 async function sharedJourney() {
   await add.moment('first');
@@ -130,6 +145,19 @@ test('the signal drops between the link and its picture: the picture goes later,
   cloud.online = true;
   assert.deepEqual([story(), cloud.cards.size], ['private', 1]);
   assert.deepEqual((await syncAll(ME)).errors, []);
+  assert.deepEqual([story(), cloud.cards.size], ['gone', 0]);
+});
+
+test('a link the server could not turn off yet keeps its journey: gone first, the public picture would stay for good', async () => {
+  const trip = await sharedJourney();
+  const busy = async () => { throw new Error('the server is busy'); };
+  meanwhile.set('update trips', busy);
+  await deleteTripAndLink(trip, ME);
+  await tick();
+  meanwhile.set('update trips', busy);
+  await syncAll(ME);
+  assert.deepEqual([story(), cloud.cards.size, await phone.getTrip('trip')], ['link', 1, null]);
+  await syncAll(ME);
   assert.deepEqual([story(), cloud.cards.size], ['gone', 0]);
 });
 

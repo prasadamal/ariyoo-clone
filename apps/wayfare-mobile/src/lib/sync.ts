@@ -6,6 +6,7 @@ import { coverLayoutToRemote } from './coverLayout';
 import { signedInSession, supabase } from './supabase';
 import { mayReconcile, neverAnswered, shouldApplyRemote } from './syncRules';
 import { createSyncFlight } from './syncState';
+import { isStopPending, listPendingStops } from './storyStopQueue';
 import { flushStoryStops } from './storyStops';
 import { saveUnsavedCopy } from './unsavedChangesStore';
 import {
@@ -23,6 +24,7 @@ import {
   markTrackPointsSynced,
   removeSyncedRowsNotIn,
   removeSyncedTripsNotIn,
+  setTripLink,
   setTripShare,
   syncedIdsNotIn,
   tombstonedIds,
@@ -88,11 +90,9 @@ const tripToRemote = (t: LocalTrip, userId: string) => ({
   destination: t.destination,
   starts_on: t.starts_on || null,
   ends_on: t.ends_on || null,
-  visibility: t.visibility,
   companions: t.companions,
   status: t.status,
   notes: t.notes,
-  share_id: t.share_id,
   place_key: t.place_key,
   open_to_meet: t.open_to_meet === 1,
   currency: t.currency || 'INR',
@@ -100,6 +100,9 @@ const tripToRemote = (t: LocalTrip, userId: string) => ({
   dest_lat: t.dest_lat,
   dest_lng: t.dest_lng,
   updated_at: t.updated_at,
+  // Only when the link was turned on or off here. Sent with every edit, an older copy from another
+  // phone opened a link again that had been stopped (a new journey starts private in the cloud).
+  ...(t.share_changed ? { visibility: t.visibility, share_id: t.share_id } : {}),
   // Only once the cover was set on a phone, so this never clears one set elsewhere.
   ...(t.cover_layout ? { cover_layout: coverLayoutToRemote(t.cover_layout) } : {}),
 });
@@ -281,6 +284,25 @@ async function waitsForParent(row: { trip_id?: string | null; entry_id?: string 
 const foreignOwner = (table: SyncedTable, row: Record<string, any>): string | null =>
   (table === 'trips' ? row.owner_id : row.author_id) ?? null;
 
+/**
+ * Rows with the same fields together, at most PUSH_CHUNK at a time. In one request, a field that only
+ * some of the rows have is saved as empty for the others: a journey sent without a cover next to one
+ * with a cover lost the cover it had in the cloud.
+ */
+function inBatches<T>(rows: T[], toRemote: (row: T) => Record<string, unknown>) {
+  const alike = new Map<string, { row: T; remote: Record<string, unknown> }[]>();
+  for (const row of rows) {
+    const remote = toRemote(row);
+    const fields = Object.keys(remote).sort().join();
+    alike.set(fields, [...(alike.get(fields) ?? []), { row, remote }]);
+  }
+  return [...alike.values()].flatMap(same => {
+    const batches: typeof same[] = [];
+    for (let i = 0; i < same.length; i += PUSH_CHUNK) batches.push(same.slice(i, i + PUSH_CHUNK));
+    return batches;
+  });
+}
+
 async function pushTable<T extends RowWithMeta>(
   table: Exclude<SyncedTable, 'entry_media'>,
   toRemote: (row: T, userId: string) => Record<string, unknown>,
@@ -302,18 +324,17 @@ async function pushTable<T extends RowWithMeta>(
     await markSynced(table, row.id, row.updated_at);
     result.pushed[key]++;
   }
-  for (let i = 0; i < pending.length; i += PUSH_CHUNK) {
-    const chunk = pending.slice(i, i + PUSH_CHUNK);
-    const { error } = await supabase!.from(table).upsert(chunk.map(r => toRemote(r, userId)));
+  for (const batch of inBatches(pending, r => toRemote(r, userId))) {
+    const { error } = await supabase!.from(table).upsert(batch.map(b => b.remote));
     if (!error) {
-      for (const row of chunk) await markSynced(table, row.id, row.updated_at);
-      result.pushed[key] += chunk.length;
+      for (const { row } of batch) await markSynced(table, row.id, row.updated_at);
+      result.pushed[key] += batch.length;
       continue;
     }
     stopIfNoAnswer(error);
     // Isolate the bad row(s) so one invalid record cannot block the rest.
-    for (const row of chunk) {
-      const single = await supabase!.from(table).upsert(toRemote(row, userId));
+    for (const { row, remote } of batch) {
+      const single = await supabase!.from(table).upsert(remote);
       stopIfNoAnswer(single.error);
       if (single.error) {
         if (!(await waitsForParent(row))) result.errors.push(`${key} ${row.id.slice(0, 8)}: ${single.error.message}`);
@@ -470,8 +491,12 @@ async function pushDeletes(userId: string, result: SyncResult) {
   // A deleted journey's trip link and its public picture go first: only its owner can take them
   // away, and only while the cloud still has the journey.
   if (tombstones.some(t => t.table_name === 'trips')) await flushStoryStops(userId);
+  const stops = await listPendingStops(AsyncStorage);
   const storagePaths: { table: SyncedTable; id: string; path: string }[] = [];
   for (const t of tombstones) {
+    // Not off yet (the server refused, or stopped answering): the journey waits for the next backup,
+    // or its public picture would stay for good.
+    if (t.table_name === 'trips' && isStopPending(stops, t.id)) continue;
     if (t.storage_path) storagePaths.push({ table: t.table_name, id: t.id, path: t.storage_path });
     const { error } = await supabase!.from(t.table_name).delete().eq('id', t.id);
     stopIfNoAnswer(error);
@@ -482,14 +507,16 @@ async function pushDeletes(userId: string, result: SyncResult) {
     if (!t.storage_path) await clearTombstone(t.table_name, t.id);
     result.pushed.deletes++;
   }
-  if (storagePaths.length) {
-    const { error } = await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove(storagePaths.map(s => s.path));
+  // A long journey's files go in parts: one request for all of them can be too big.
+  for (let i = 0; i < storagePaths.length; i += PUSH_CHUNK) {
+    const part = storagePaths.slice(i, i + PUSH_CHUNK);
+    const { error } = await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove(part.map(s => s.path));
     stopIfNoAnswer(error);
     if (error) {
       result.errors.push(`delete media files: ${error.message}`);
       return;
     }
-    for (const s of storagePaths) await clearTombstone(s.table, s.id);
+    for (const s of part) await clearTombstone(s.table, s.id);
   }
 }
 
@@ -821,7 +848,7 @@ async function replicate(userId: string, result: SyncResult) {
       if (shouldApplyRemote(local, r.updated_at)) {
         await upsertTrip(tripFromRemote(r));
         result.pulled.trips++;
-      }
+      } else await setTripLink(r.id, r.visibility, r.share_id ?? null);
       const share = shareByTrip.get(r.id);
       if (share) await setTripShare(r.id, shareFields(share));
     }

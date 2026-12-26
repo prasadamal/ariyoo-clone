@@ -10,6 +10,12 @@ test('error text leaves no personal details', () => {
   assert.equal(scrubDetail('x'.repeat(3000))!.length, 1501);
 });
 
+test('error text says nothing about where someone was, or which link they opened', () => {
+  const s = scrubDetail('No route from 9.931233,76.267304 (-33.8567844) wayfare://live/3f2b7c1e?x=1 https://ariyoo.app/wayfare/live/#id=3f2b took 1.25 s on 57.0.7')!;
+  assert.doesNotMatch(s, /9\.93|76\.26|33\.85|3f2b/);
+  assert.match(s, /took 1\.25 s on 57\.0\.7/, 'ordinary numbers stay');
+});
+
 test('the waiting list is capped, oldest dropped first', () => {
   let q: QueuedEvent[] = [];
   for (let i = 0; i < MAX_QUEUE + 5; i++) q = enqueue(q, { kind: 'event', name: `e${i}`, detail: null, at: '' });

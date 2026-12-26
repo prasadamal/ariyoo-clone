@@ -60,7 +60,10 @@ function from(table: string) {
     const mine = () => [...cloud.rows[table].values()].filter(r => filters.every(f => f(r)));
     if (op === 'upsert') {
       const error = rows.map(r => rule(table, r)).find(Boolean) ?? null;
-      if (!error) for (const r of rows) cloud.rows[table].set(r.id, { ...cloud.rows[table].get(r.id), ...r, created_at: AT });
+      // As the real one: a field only some rows of one request have is emptied in the others, and a new journey is private.
+      const fields = [...new Set(rows.flatMap(r => Object.keys(r)))];
+      const fresh = table === 'trips' ? { visibility: 'private', share_id: null } : {};
+      if (!error) for (const r of rows) cloud.rows[table].set(r.id, { ...fresh, ...cloud.rows[table].get(r.id), ...Object.fromEntries(fields.map(f => [f, r[f] ?? null])), created_at: AT });
       return { data: null, error };
     }
     if (op === 'update') for (const r of mine()) cloud.rows[table].set(r.id, { ...r, ...patch });

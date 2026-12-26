@@ -162,6 +162,7 @@ for (const [name, off] of [['right', 0], ['two seconds ahead', 2000], ['five hou
       // The phone's own timers and "Sharing until" go by the phone's clock.
       assert.ok(Math.abs(Date.parse(state.expiresAt) - Date.now() - hours * HOUR) < 5000);
       assert.ok(serverTime() - cloud.link!.made < 5000);
+      await run(live.endLiveShare()); // one link at a time
     }
   });
 }

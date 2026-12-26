@@ -38,7 +38,7 @@
       "flow": "Biometric lock",
       "sources": "`src/context/AppLockContext.tsx`, `src/lib/settings.ts`",
       "transitions": "checking → disabled / locked → authenticating → unlocked / cancelled; background → locked",
-      "decision": "Hardware/enrolment/prompt are asynchronous. Follow-up: fail-closed policy for unavailable hardware and overlapping prompts requires device tests.",
+      "decision": "Hardware/enrolment/prompt are asynchronous. A setting or a phone that doesn't answer keeps it closed (Dec 2026).",
       "inventory": "WAYFARE.md"
     },
     {
@@ -54,7 +54,7 @@
       "flow": "Row replication / merge",
       "sources": "`src/lib/localDb.ts`, `src/lib/sync.ts`, `src/lib/syncRules.ts`",
       "transitions": "pending → pushed → synced; remote newer → merged; pending local edit → protected",
-      "decision": "Preserve updated_at guarded acknowledgement and pending-edit precedence. No DB schema/merge semantics changed.",
+      "decision": "Preserve updated_at guarded acknowledgement and pending-edit precedence. A trip link goes up only when it was changed on this phone.",
       "inventory": "WAYFARE.md"
     },
     {

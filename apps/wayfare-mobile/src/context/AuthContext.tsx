@@ -6,7 +6,7 @@ import { stopDeviceActivity, stopLocalDeviceActivity } from '../lib/deviceActivi
 import { withJournalLock } from '../lib/journalGate';
 import { resolveJournalOwnership } from '../lib/ownership';
 import { countTrips } from '../lib/localDb';
-import { wipeDevice } from '../lib/wipeDevice';
+import { wipeDevice, wipeLeftovers } from '../lib/wipeDevice';
 import { clearWidgets } from '../widgets/widgetStore';
 import { endGuestMode, isGuestMode } from '../lib/session';
 import { keptSession, signOutThisPhone, supabase } from '../lib/supabase';
@@ -115,7 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setOwnership({ userId, phase: 'checking' });
     void withJournalLock(async () => {
       const outcome = await resolveJournalOwnership(userId, current, {
-        owner: getLocalOwner, count: countTrips, adopt: setLocalOwner,
+        owner: getLocalOwner, count: countTrips, clear: wipeLeftovers, adopt: setLocalOwner,
       });
       if (!current() || outcome === 'stale') return;
       if (outcome === 'ready') {

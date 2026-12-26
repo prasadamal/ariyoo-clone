@@ -16,6 +16,7 @@ import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
+import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
 import { MAX_VIDEOS_PER_MOMENT, persistVideo, videoProblem } from '../../lib/video';
 import { VOICE_NOTE_PRESET, cancelVoiceRecording, startVoiceRecording, stopVoiceRecordingToDraft, type VoiceDraft } from '../../lib/voiceNote';
 import { earliestTakenAt } from '../../lib/photoTime';
@@ -68,7 +69,6 @@ type Props = {
 /** A journey's moments load this many at a time as you scroll. */
 const MOMENTS_PER_PAGE = 5;
 /** What one moment holds: photos, voice notes, and how long one recording may run. */
-const MAX_PHOTOS_PER_MOMENT = 10;
 const MAX_VOICE_PER_MOMENT = 5;
 const MAX_RECORDING_MS = 8 * 60 * 1000;
 

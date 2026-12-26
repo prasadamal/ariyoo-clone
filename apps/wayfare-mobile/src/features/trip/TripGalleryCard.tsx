@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '../../context/ToastContext';
@@ -9,6 +9,7 @@ import { addTripPhotos, askGalleryAccess, findTripPhotos, galleryAccess, snoozeT
 import type { LocalTrip } from '../../lib/localDb';
 import { daysLabel, photosByDay, type GalleryPhoto } from '../../lib/tripGallery';
 import { useAppTheme } from '../../theme';
+import { AppModal } from '../../ui/AppModal';
 import { Icon } from '../../ui/Icon';
 import { userMessage } from '../../lib/userMessage';
 
@@ -148,7 +149,7 @@ export function TripGalleryCard({ trip, onAdded }: { trip: LocalTrip; onAdded: (
         </Button>
       </View>
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <AppModal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 }}>
             <IconButton icon="close" onPress={() => setOpen(false)} accessibilityLabel="Close" />
@@ -174,7 +175,7 @@ export function TripGalleryCard({ trip, onAdded }: { trip: LocalTrip; onAdded: (
             </Button>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }

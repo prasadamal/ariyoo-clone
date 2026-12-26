@@ -41,6 +41,7 @@ import { pickPhotos } from '../../src/features/trip/photoPicker';
 import { TripCover } from '../../src/ui/TripCover';
 import { coverArtFor } from '../../src/ui/coverArt';
 import { getActiveTrackingTripId, stopTripTracking } from '../../src/lib/locationTask';
+import { takeRecordPass } from '../../src/lib/recordPass';
 import { pushTripNow } from '../../src/lib/sync';
 import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
 import { explainVerified } from '../../src/ui/Verified';
@@ -83,8 +84,10 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
 
 export default function TripDetailScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: string; start?: string; open?: string }>();
-  // From a shortcut or widget: open ready to write a moment, or recording a voice note.
-  const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));
+  // From a shortcut or widget: open ready to write a moment, or recording a voice note (never from a link).
+  const [startRequest] = useState(() =>
+    params.start === 'compose' || (params.start === 'record' && takeRecordPass(String(params.id))) ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined
+  );
   const tripId = String(params.id);
   const { colors } = useAppTheme();
   const { user, profile, offlineMode } = useAuth();

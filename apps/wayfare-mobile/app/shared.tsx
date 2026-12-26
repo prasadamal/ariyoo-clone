@@ -12,7 +12,7 @@ import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
 import { separateSharedFiles } from '../src/lib/sharedFiles';
-import { heldClips, journeyForDay, sharedMedia, sharedText, shareTargets, type SharedIn } from '../src/lib/shareInRules';
+import { heldClips, journeyForDay, MAX_PHOTOS_PER_MOMENT, sharedMedia, sharedText, shareTargets, type SharedIn } from '../src/lib/shareInRules';
 import { sharedPhotosTakenAt } from '../src/lib/sharedPhotoTime';
 import { toDayString } from '../src/lib/format';
 import { tripStatus } from '../src/lib/tripList';
@@ -193,10 +193,18 @@ export default function SharedIntoWayfare() {
 
       {media.length && mode === 'moment' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 14 }}>
-          {media.slice(0, 10).map((f, i) => (
+          {media.slice(0, MAX_PHOTOS_PER_MOMENT).map((f, i) => (
             <MediaThumb key={f.path + i} uri={f.path} style={{ width: 84, height: 84, borderRadius: 12, backgroundColor: colors.surfaceVariant }} small />
           ))}
         </ScrollView>
+      ) : null}
+      {media.length > MAX_PHOTOS_PER_MOMENT && mode === 'moment' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+          <Icon name="information-outline" size={16} color={colors.muted} />
+          <Text style={{ color: colors.muted, flex: 1 }}>
+            {`A moment holds up to ${MAX_PHOTOS_PER_MOMENT}. The first ${MAX_PHOTOS_PER_MOMENT} of ${media.length} are saved; share the others again for a second moment.`}
+          </Text>
+        </View>
       ) : null}
       {media.length && mode === 'note' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>

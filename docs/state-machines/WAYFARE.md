@@ -10,9 +10,9 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W02 Auth / guest / confirmation / reset | `src/context/AuthContext.tsx`, `app/login.tsx`, `app/register.tsx`, `app/forgot-password.tsx`, `src/lib/session.ts`, `src/lib/googleSignIn.ts`, `src/lib/appleSignIn.ts` | restoring → signed-out / guest (older phones only) / signed-in (also with a token that can't be renewed yet) / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error | Keep Supabase authority. One provider sign-in at a time (synchronous guard on the auth screen). Follow-up: hydration errors, reset recovery deep link, stale account profile responses. |
 | W03 Local journal ownership | `src/context/AuthContext.tsx`, `src/lib/sync.ts` | unowned → adopted; owned-by-self → allowed; owned-by-other → conflict → explicit wipe/signout | Never silently adopt another user's journal. Sync run has its own owner/session check. Follow-up: coordinate ownership resolution, wipe and all in-flight writes across account changes. |
 | W04 Profile / community consent | `src/components/GuidelinesGate.tsx`, `src/social/profiles.ts`, `app/guidelines.tsx` | unknown → fetched / offline-cached; guidelines missing → accepted | RLS/RPC remains authoritative. Follow-up: explicitly represent profile loading before showing community forms. |
-| W05 Biometric lock | `src/context/AppLockContext.tsx`, `src/lib/settings.ts` | checking → disabled / locked → authenticating → unlocked / cancelled; background → locked | Hardware/enrolment/prompt are asynchronous. Follow-up: fail-closed policy for unavailable hardware and overlapping prompts requires device tests. |
+| W05 Biometric lock | `src/context/AppLockContext.tsx`, `src/lib/settings.ts` | checking → disabled / locked → authenticating → unlocked / cancelled; background → locked | Hardware/enrolment/prompt are asynchronous. A setting or a phone that doesn't answer keeps it closed (Dec 2026). |
 | W06 Sync orchestration and status | `src/context/SyncContext.tsx`, `src/lib/syncState.ts`, `src/lib/sync.ts` | paused / idle → syncing → success / partial / error → retry | **Changed:** one explicit status model; same-account callers share work, other-account callers do not receive its result, stale account/attempt completions ignored, partial errors do not update successful-backup time. Existing context booleans retained as projections. |
-| W07 Row replication / merge | `src/lib/localDb.ts`, `src/lib/sync.ts`, `src/lib/syncRules.ts` | pending → pushed → synced; remote newer → merged; pending local edit → protected | Preserve updated_at guarded acknowledgement and pending-edit precedence. No DB schema/merge semantics changed. |
+| W07 Row replication / merge | `src/lib/localDb.ts`, `src/lib/sync.ts`, `src/lib/syncRules.ts` | pending → pushed → synced; remote newer → merged; pending local edit → protected | Preserve updated_at guarded acknowledgement and pending-edit precedence. A trip link goes up only when it was changed on this phone. |
 | W08 Deletion / tombstone | `src/lib/localDb.ts`, `src/lib/sync.ts` | local delete → tombstone pending → remote delete → tombstone cleared | Deletes precede pushes; failed deletion remains retryable. Keep. |
 | W09 Track sync cursor / pages | `src/lib/sync.ts` | starting cursor → page fetched → locally inserted → cursor advanced → next page / complete | Cursor uses created_at + id; preserve owner reset and page boundaries. Keep. |
 | W10 Media replication | `src/lib/media.ts`, `src/lib/sync.ts`, `src/lib/upload.ts` | local file → upload → storage path → metadata write → synced; failure → retry path | Uploaded bytes and metadata commit are separate states. Keep existing metadata retry; follow-up: coordinate concurrent local edits and cleanup. |
@@ -426,3 +426,31 @@ Android closed the app arrive.
   the account's id and the reply address go; the message stays.
 - **Checks**: `sign-out.test.ts`, `diary-reminder.test.ts`, `transcript.test.ts`, the website's `tests/e2e.mjs` (also in
   Firefox and Safari's engine on GitHub), `supabase/tests/test_zz_feedback_forgets_accounts.sql`.
+
+## Second round of the launch audit: what the outside reports found (26 December 2026)
+
+- **Photos belong to their moment's journey** (migration `20261226170000`, waits for the founder's go-ahead on the live
+  database): a photo row can't point at a moment in someone else's journey (your own two everyday journals may still
+  merge), only its author changes its file, and a trip link, its cover and its preview use the journey's own photos only.
+- **Crew is off on the server too** until it launches (same migration): adding a traveller by username, looking one up and
+  the invite links are refused. Before crew launches, grant them again as `supabase/tests/crew_on.sql` does.
+- **Trip link**: private → on → off. Off is final for that link id: the database refuses to open it again and gives the
+  journey a new time, so a phone that still thought it was on takes the change. A moderator's "Turn off story link" also
+  removes the public preview picture.
+- **What an edit sends** (`sync.ts`): the link goes up only when it was turned on or off on this phone since the last
+  backup (`trips.share_changed`, phone database version 7); the phone takes the link's state from the cloud otherwise.
+  Rows go up in batches with the same fields, so one journey's missing field never empties another's.
+- **A deleted journey** stays in the cloud until its link is off there: only then can its picture still be removed.
+- **Live links stopped without an answer** (`liveShare.ts`): a list (it was one place), each tried every 15 s for 30
+  minutes and whenever the app opens, for a week. The retries don't hold up starting or stopping. "Share live" while one
+  is on gives that one.
+- **Another account on a phone whose journal is empty** (`ownership.ts`, `wipeLeftovers`): checking → last person's details
+  removed (emergency contacts, UPI IDs, packing lists, pins, drafts, unsent deletions) → adopted. If they can't be
+  removed, it says so and can be tried again.
+- **App lock**: windows of their own (full-screen photos, calendars) close while the app is locked or covered
+  (`AppModal`); a lock setting that can't be read counts as on; turning the lock off needs the check unless the phone says
+  for certain it has none; 10 minutes away with the camera or a picker open locks too.
+- **A voice note starts by itself** only for a tap on Wayfare's own shortcut or widget (`recordPass.ts`), never from a link.
+- **Password reset link**: checking → whose link it is → for another account than the one signed in here: refused.
+- **Checks**: `two-phones.test.ts`, `live-share-no-signal.test.ts`, `ownership.test.ts`, `lock-hold.test.ts`,
+  `app-modal.test.ts`, `record-pass.test.ts`, `supabase/tests/test_zz_security_round2.sql`.

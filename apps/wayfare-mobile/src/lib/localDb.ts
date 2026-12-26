@@ -9,7 +9,7 @@ import { clearMomentDraft, momentDraftFiles } from './momentDraftStore';
 import { addressAfterMove } from './movedFolder';
 
 /** Bump when adding a migration step in `migrate()`. */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 export type LocalTrip = {
   id: string;
@@ -45,6 +45,8 @@ export type LocalTrip = {
   my_role?: string | null;
   /** People in the journey including the owner; 0 when it isn't shared. */
   crew_count?: number | null;
+  /** 1: its trip link was turned on or off here since the last backup. Only then does the link go up with it. */
+  share_changed?: number | null;
 };
 
 /** Rows anyone in a shared journey can see carry their author; null means you wrote it. */
@@ -171,11 +173,12 @@ async function followMovedFiles(database: SQLite.SQLiteDatabase) {
   }
 }
 
+/** True when it was missing. */
 async function addColumnIfMissing(database: SQLite.SQLiteDatabase, table: string, column: string, ddl: string) {
   const cols = await database.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
-  if (!cols.some(c => c.name === column)) {
-    await database.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
-  }
+  if (cols.some(c => c.name === column)) return false;
+  await database.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  return true;
 }
 
 async function migrate(database: SQLite.SQLiteDatabase) {
@@ -322,6 +325,12 @@ async function migrate(database: SQLite.SQLiteDatabase) {
   // v6: the cover from the journey's own photos (one photo or a collage), synced.
   await addColumnIfMissing(database, 'trips', 'cover_layout', 'TEXT');
 
+  // v7: whether a journey's trip link was changed here since the last backup. Edits already waiting
+  // can't say, so their link goes up with them, as before.
+  if (await addColumnIfMissing(database, 'trips', 'share_changed', 'INTEGER NOT NULL DEFAULT 0')) {
+    await database.execAsync("UPDATE trips SET share_changed = 1 WHERE sync_status = 'pending'");
+  }
+
   await database.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -345,8 +354,8 @@ export async function upsertTrip(trip: LocalTrip) {
   const database = await getDb();
   await database.runAsync(
     `INSERT INTO trips (id, title, trip_type, destination, starts_on, ends_on, visibility, companions, status, notes,
-       share_id, place_key, open_to_meet, currency, budget_total, dest_lat, dest_lng, sync_status, updated_at, cover_layout)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       share_id, place_key, open_to_meet, currency, budget_total, dest_lat, dest_lng, sync_status, updated_at, cover_layout, share_changed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        title=excluded.title, trip_type=excluded.trip_type, destination=excluded.destination,
        starts_on=excluded.starts_on, ends_on=excluded.ends_on, visibility=excluded.visibility,
@@ -354,7 +363,7 @@ export async function upsertTrip(trip: LocalTrip) {
        share_id=excluded.share_id, place_key=excluded.place_key, open_to_meet=excluded.open_to_meet,
        currency=excluded.currency, budget_total=excluded.budget_total, dest_lat=excluded.dest_lat,
        dest_lng=excluded.dest_lng, sync_status=excluded.sync_status, updated_at=excluded.updated_at,
-       cover_layout=COALESCE(excluded.cover_layout, trips.cover_layout)`,
+       cover_layout=COALESCE(excluded.cover_layout, trips.cover_layout), share_changed=excluded.share_changed`,
     [
       trip.id,
       trip.title,
@@ -377,6 +386,7 @@ export async function upsertTrip(trip: LocalTrip) {
       trip.updated_at,
       // Null keeps the saved cover: a copy from an app or cloud that doesn't know covers never erases it.
       trip.cover_layout ?? null,
+      trip.share_changed ? 1 : 0,
     ]
   );
 }
@@ -385,7 +395,8 @@ export async function upsertTrip(trip: LocalTrip) {
 export async function updateTrip(id: string, patch: Partial<LocalTrip>) {
   const trip = await getTrip(id);
   if (!trip) return null;
-  const next: LocalTrip = { ...trip, ...patch, id, sync_status: 'pending', updated_at: now() };
+  const share_changed = trip.share_changed || 'visibility' in patch || 'share_id' in patch ? 1 : 0;
+  const next: LocalTrip = { ...trip, ...patch, id, share_changed, sync_status: 'pending', updated_at: now() };
   await upsertTrip(next);
   return next;
 }
@@ -614,6 +625,18 @@ export async function setTripCover(tripId: string, uri: string | null) {
   if (before?.cover_uri && before.cover_uri !== uri) await deleteUnusedFiles([before.cover_uri], mediaUrisInUse);
 }
 
+/**
+ * A journey's trip link as the cloud has it: another phone may have turned it off (or a moderator),
+ * whatever else was edited here since. A change made here that still waits stays.
+ */
+export async function setTripLink(tripId: string, visibility: string, shareId: string | null) {
+  const database = await getDb();
+  await database.runAsync(
+    'UPDATE trips SET visibility = ?, share_id = ? WHERE id = ? AND share_changed = 0 AND (visibility IS NOT ? OR share_id IS NOT ?)',
+    [visibility, shareId, tripId, visibility, shareId]
+  );
+}
+
 /** Crew details from the cloud. Separate from upsertTrip so a local edit can never change them. */
 export async function setTripShare(
   tripId: string,
@@ -655,7 +678,7 @@ export async function pendingRowsInTrip(tripId: string) {
 
 export async function discardPendingInTrip(tripId: string) {
   const database = await getDb();
-  await database.runAsync("UPDATE trips SET sync_status = 'synced', updated_at = '1970-01-01T00:00:00.000Z' WHERE id = ? AND sync_status = 'pending'", [tripId]);
+  await database.runAsync("UPDATE trips SET sync_status = 'synced', share_changed = 0, updated_at = '1970-01-01T00:00:00.000Z' WHERE id = ? AND sync_status = 'pending'", [tripId]);
   for (const table of ['entries', 'expenses', 'itinerary_items', 'entry_media']) {
     await database.runAsync(
       `UPDATE ${table} SET sync_status = 'synced', updated_at = '1970-01-01T00:00:00.000Z' WHERE trip_id = ? AND sync_status = 'pending'`,
@@ -956,13 +979,14 @@ export async function listPendingTrackPoints(limit = 500, skipTripIds: string[] 
 /** Marks a row synced only if it was not edited again while the upload was in flight. */
 export async function markSynced(table: SyncedTable, id: string, updatedAt?: string) {
   const database = await getDb();
+  const done = table === 'trips' ? "sync_status = 'synced', share_changed = 0" : "sync_status = 'synced'";
   if (updatedAt) {
-    await database.runAsync(`UPDATE ${table} SET sync_status = 'synced' WHERE id = ? AND updated_at = ?`, [
+    await database.runAsync(`UPDATE ${table} SET ${done} WHERE id = ? AND updated_at = ?`, [
       id,
       updatedAt,
     ]);
   } else {
-    await database.runAsync(`UPDATE ${table} SET sync_status = 'synced' WHERE id = ?`, [id]);
+    await database.runAsync(`UPDATE ${table} SET ${done} WHERE id = ?`, [id]);
   }
 }
 
@@ -1132,7 +1156,7 @@ export function wipeLocalData(backup?: Promise<unknown>): Promise<void> {
   const removal = (async () => {
     try {
       await backup;
-      await withJournalLock(wipeLocalDataLocked);
+      await withJournalLock(wipeLocalRows);
     } finally {
       removals -= 1;
     }
@@ -1140,7 +1164,8 @@ export function wipeLocalData(backup?: Promise<unknown>): Promise<void> {
   lastRemoval = removal.catch(() => undefined);
   return removal;
 }
-async function wipeLocalDataLocked() {
+/** The same, for work that already holds the journal. */
+export async function wipeLocalRows() {
   const database = await getDb();
   await database.execAsync(`
     DELETE FROM entry_media;

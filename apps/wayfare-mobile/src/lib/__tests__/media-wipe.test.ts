@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearShareLeftovers, removeMediaFolders, type WipeFs } from '../mediaWipe';
+import { clearShareLeftovers, removeMediaFolders, runEach, type WipeFs } from '../mediaWipe';
 
 function fakeFs(files: string[], opts: { stuck?: string; throws?: string } = {}) {
   const present = new Set(files);
@@ -84,4 +84,12 @@ test('share leftovers never throw when the folder is missing', async () => {
     deleteAsync: async () => undefined,
   };
   assert.equal(await clearShareLeftovers(fs, cache), 0);
+});
+
+test('a step that fails does not stop the ones after it, and is counted', async () => {
+  const done: string[] = [];
+  const step = (name: string) => async () => { done.push(name); };
+  assert.equal(await runEach([step('drafts'), async () => { throw new Error('no'); }, () => { throw new Error('at once'); }, step('contacts')]), 2);
+  assert.deepEqual(done, ['drafts', 'contacts']);
+  assert.equal(await runEach([step('again')]), 0);
 });
