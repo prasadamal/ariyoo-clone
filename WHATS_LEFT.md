@@ -24,10 +24,10 @@ Render's dashboard (Render reads no headers from this repository).
   answers to paste are in `apps/wayfare-mobile/store/DATA_SAFETY_AND_PRIVACY.md`, under "Permissions declarations".
 - **By 1 February 2027, for the whole account, TwoTickets too:
   [trader status](https://support.google.com/googleplay/android-developer/answer/17594752)** (Manage account, Account
-  details, About you). Without it Google can block updates and take the apps off Play, and a wrong answer can do that too.
-  Whoever offers apps as part of a business is a trader, and plans to earn money with them point that way. From 1 March
-  2027, store pages in the EU and the UK then show the name, address and phone number; without a business, only the email
-  address and the country.
+  details, About you; a trader then confirms it for each app, under App content). Without it Google can block updates and
+  take the apps off Play, and a wrong answer can do that too. Whoever offers apps as part of a business is a trader, and
+  plans to earn money with them point that way. From 1 March 2027, store pages in the EU and the UK then show the name,
+  address and phone number; without a business, only the email address and the country.
 
 ## Now (26 Dec 2026)
 
