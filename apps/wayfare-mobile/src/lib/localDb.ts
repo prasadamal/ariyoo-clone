@@ -401,11 +401,12 @@ export async function updateTrip(id: string, patch: Partial<LocalTrip>) {
   return next;
 }
 
-async function tombstone(table: SyncedTable, id: string, storagePath: string | null = null) {
+export async function tombstone(table: SyncedTable, id: string, storagePath: string | null = null) {
   const database = await getDb();
   await database.runAsync(
     `INSERT INTO deleted_records (table_name, id, storage_path, deleted_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(table_name, id) DO UPDATE SET deleted_at = excluded.deleted_at`,
+     ON CONFLICT(table_name, id) DO UPDATE SET deleted_at = excluded.deleted_at,
+       storage_path = COALESCE(excluded.storage_path, storage_path)`,
     [table, id, storagePath, now()]
   );
 }

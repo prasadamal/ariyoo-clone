@@ -147,7 +147,7 @@ export default function SettingsScreen() {
   const canConnect = useCanConnect();
   const { mode, setMode } = useWayfareTheme();
   const { enabled: lockEnabled, setEnabled: setLock } = useAppLock();
-  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, setCloudOn, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, noAnswer, setCloudOn, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
@@ -210,7 +210,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
+  const backup = { syncing, errors: lastErrors, noAnswer, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
   // In plain words: the sync's own notes name tables and error codes.
   const backupProblems = [...new Set(lastErrors.map(e => userMessage(e, 'Some changes aren’t backed up yet. They are safe on this phone, and Wayfare tries again by itself.')))].slice(0, 2).join(' ');
@@ -414,7 +414,7 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </View>
-      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
+      {signedIn && backupState(backup) === 'error' ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
 
       <Group title="Journal">
         <ToggleRow

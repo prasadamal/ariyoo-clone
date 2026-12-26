@@ -21,6 +21,8 @@ export const cloud = {
   /** The public pictures of trip links, by link id. */
   cards: new Set<string>(),
   signedIn: ME as string | null,
+  /** The sign-in on the phone is over an hour old: it has to be renewed first. */
+  oldToken: false,
   online: true,
   refuse: (() => null) as (table: string, row: Row) => Refusal | null,
   /** The phone gets that table's list as it was then (see cloudFetch.ts); a question about certain rows gets today's answer. */
@@ -95,7 +97,7 @@ const supabase = {
   from,
   rpc,
   auth: {
-    getSession: async () => ({ data: { session: session() }, error: null }),
+    getSession: async () => (cloud.oldToken && !cloud.online ? { data: { session: null }, error: NO_SIGNAL } : { data: { session: session() }, error: null }),
     getUser: async () => ({ data: { user: session()?.user ?? null }, error: null }),
   },
   storage: {
@@ -130,7 +132,9 @@ function sqlite() {
 }
 
 const settings = new Map<string, string>();
-const photosOnPhone = new Set<string>();
+export const photosOnPhone = new Set<string>();
+/** The picture at which the phone's storage is full. */
+export const fullPhone = { at: null as string | null };
 const standIns: Record<string, unknown> = {
   'expo-sqlite': { openDatabaseAsync: async () => sqlite() },
   'expo-file-system/legacy': {
@@ -172,7 +176,14 @@ const standIns: Record<string, unknown> = {
       cloud.files.add(path);
       return path;
     },
+    persistJournalPhoto: async (uri: string, id: string) => {
+      if (uri === fullPhone.at) throw new Error('No space left on device');
+      const stored = `file:///phone/journal/${id}.jpg`;
+      photosOnPhone.add(stored);
+      return { uri: stored, mimeType: 'image/jpeg' };
+    },
   },
+  './video': {},
 };
 
 // Only while these load: every other test sees the real modules.
@@ -183,6 +194,7 @@ export const { syncAll, pushTripNow, backupFinished, withBackupStopped } = requi
 export const { shareTripStory, stopTripStory, deleteTripAndLink } = require('../shareTrip') as typeof import('../shareTrip');
 export const { uploadStoryCard } = require('../storyCard') as typeof import('../storyCard');
 export const { ensureEverydayTrip } = require('../everyday') as typeof import('../everyday');
+export const { saveSharedMoment } = require('../shareIn') as typeof import('../shareIn');
 export const phone = require('../localDb') as typeof import('../localDb');
 loader._load = realLoad;
 
@@ -226,11 +238,13 @@ export async function freshStart() {
   cloud.cards.clear();
   cloud.online = true;
   cloud.signedIn = ME;
+  cloud.oldToken = false;
   cloud.refuse = () => null;
   cloud.oldLists = {};
   meanwhile.clear();
   settings.clear();
   photosOnPhone.clear();
+  fullPhone.at = null;
   shared.length = 0;
   const db = await phone.getDb();
   for (const t of [...TABLES, 'deleted_records']) await db.execAsync(`DELETE FROM ${t}`);

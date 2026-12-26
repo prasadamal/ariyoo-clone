@@ -27,6 +27,7 @@ import {
   setTripLink,
   setTripShare,
   syncedIdsNotIn,
+  tombstone,
   tombstonedIds,
   upsertEntry,
   upsertEntryMedia,
@@ -51,6 +52,8 @@ export type SyncResult = {
   errors: string[];
   /** True when the local journal belongs to a different account (nothing was synced). */
   ownerConflict?: boolean;
+  /** True when the server stopped answering: what is left goes with the next sync. */
+  noAnswer?: boolean;
 };
 
 const OWNER_KEY = 'wayfare_local_owner_v1';
@@ -624,10 +627,20 @@ async function pullTrackPoints(userId: string, result: SyncResult) {
 
 // --- media ------------------------------------------------------------------------
 
-/** A photo deleted on the phone during its upload: its cloud row and file go too (best effort). */
+/**
+ * A photo deleted on the phone while it went up: out of the cloud again. It is noted as a deletion
+ * first, so the next backup does it when the connection is gone just now.
+ */
 async function dropUploadedMedia(id: string, storagePath: string) {
-  await supabase!.from('entry_media').delete().eq('id', id).then(() => undefined, () => undefined);
-  await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove([storagePath]).then(() => undefined, () => undefined);
+  await tombstone('entry_media', id, storagePath);
+  try {
+    const row = await supabase!.from('entry_media').delete().eq('id', id);
+    if (row.error) return;
+    const file = await supabase!.storage.from(ENTRY_MEDIA_BUCKET).remove([storagePath]);
+    if (!file.error) await clearTombstone('entry_media', id);
+  } catch {
+    // With the next backup.
+  }
 }
 
 /** One photo or voice note: its file, then its row. */
@@ -779,6 +792,7 @@ async function runSync(userId: string): Promise<SyncResult> {
     if (await withJournalLock(() => syncRows(userId, result))) await pushEntryMedia(userId, result);
   } catch (e) {
     if (!(e instanceof NoAnswer)) throw e;
+    result.noAnswer = true;
     result.errors.push(e.message);
   }
   return result;
@@ -798,7 +812,8 @@ async function syncRows(userId: string, result: SyncResult): Promise<boolean> {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionData.session?.user.id !== userId) {
     // Offline with an old token isn't "signed out": it renews by itself once there is signal.
-    result.errors.push(sessionError && neverAnswered(sessionError) ? sessionError.message : 'Sign in again to sync');
+    stopIfNoAnswer(sessionError);
+    result.errors.push('Sign in again to sync');
     return false;
   }
 

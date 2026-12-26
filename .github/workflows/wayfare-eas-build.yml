@@ -12,6 +12,9 @@ on:
       - 'apps/wayfare-mobile/**'
       - '.github/workflows/wayfare-eas-build.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

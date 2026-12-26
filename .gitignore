@@ -8,6 +8,9 @@ coverage/
 .env
 .env.*
 !.env.example
+# Firebase settings of a phone app hold its keys.
+google-services.json
+GoogleService-Info.plist
 .DS_Store
 uploads/
 *.tsbuildinfo

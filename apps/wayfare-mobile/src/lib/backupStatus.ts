@@ -1,13 +1,18 @@
+import { neverAnswered } from './syncRules';
+
 /**
  * One answer to "is my journal safely backed up?", shared by Settings, Home and the sign-out dialog.
  * "verified" only when the last sync finished cleanly AND we positively counted zero waiting changes.
  * An unknown count, a failed sync or no sync yet is never reported as backed up.
+ * "offline": the server stopped answering and refused nothing. The app tries again by itself, so it is no alarm.
  */
-export type BackupState = 'syncing' | 'error' | 'waiting' | 'unknown' | 'verified' | 'unverified';
+export type BackupState = 'syncing' | 'error' | 'offline' | 'waiting' | 'unknown' | 'verified' | 'unverified';
 
 export type BackupInput = {
   syncing: boolean;
   errors: string[];
+  /** The last try ended because the server stopped answering (see SyncResult). */
+  noAnswer?: boolean;
   /** Changes not yet uploaded; null when they couldn't be counted. */
   pending: number | null;
   lastSyncAt: string | null;
@@ -15,7 +20,7 @@ export type BackupInput = {
 
 export function backupState(i: BackupInput): BackupState {
   if (i.syncing) return 'syncing';
-  if (i.errors.length) return 'error';
+  if (i.errors.length) return i.noAnswer && i.errors.every(message => neverAnswered({ message })) ? 'offline' : 'error';
   if (i.pending == null) return 'unknown';
   if (i.pending > 0) return 'waiting';
   return i.lastSyncAt ? 'verified' : 'unverified';
@@ -25,6 +30,7 @@ export function backupLabel(i: BackupInput): string {
   switch (backupState(i)) {
     case 'syncing': return 'Syncing…';
     case 'error': return 'Backup needs attention — try syncing again';
+    case 'offline': return i.pending ? `${i.pending} change${i.pending === 1 ? '' : 's'} waiting for a connection` : 'No connection · saved on this phone';
     case 'unknown': return 'Backup status unknown — try syncing again';
     case 'waiting': return `${i.pending} change${i.pending === 1 ? '' : 's'} waiting to sync`;
     case 'verified': return 'Backed up';
@@ -96,6 +102,7 @@ export function backupLine(i: BackupLineInput): string {
       break;
     case 'waiting':
     case 'error':
+    case 'offline':
     case 'unknown':
       line = [backupLabel(i), last].filter(Boolean).join(' · ');
       break;

@@ -6,10 +6,12 @@ export type SyncState = {
   phase: 'paused' | 'idle' | 'syncing' | 'success' | 'partial' | 'error';
   lastSyncAt: string | null;
   errors: string[];
+  /** The last try ended because the server stopped answering (see SyncResult). */
+  noAnswer: boolean;
 };
 
 export function initialSyncState(scope: string | null): SyncState {
-  return { scope, request: 0, phase: scope ? 'idle' : 'paused', lastSyncAt: null, errors: [] };
+  return { scope, request: 0, phase: scope ? 'idle' : 'paused', lastSyncAt: null, errors: [], noAnswer: false };
 }
 
 type Event =
@@ -24,16 +26,16 @@ export function syncReducer(state: SyncState, event: Event): SyncState {
   if (event.scope !== state.scope) return state;
   if (event.type !== 'start' && event.request !== state.request) return state;
   switch (event.type) {
-    case 'start': return { ...state, request: event.request, phase: 'syncing', errors: [] };
+    case 'start': return { ...state, request: event.request, phase: 'syncing', errors: [], noAnswer: false };
     case 'finished': {
       const failed = event.result.errors.length > 0 || event.result.ownerConflict;
       return {
-        ...state, phase: failed ? 'partial' : 'success', errors: event.result.errors,
+        ...state, phase: failed ? 'partial' : 'success', errors: event.result.errors, noAnswer: event.result.noAnswer === true,
         // A partial attempt must not be advertised as the last successful sync.
         lastSyncAt: failed ? state.lastSyncAt : event.at,
       };
     }
-    case 'failed': return { ...state, phase: 'error', errors: [event.error] };
+    case 'failed': return { ...state, phase: 'error', errors: [event.error], noAnswer: false };
   }
 }
 
