@@ -88,3 +88,20 @@ export async function retryPendingEnds(deps: {
   }
   return (await deps.readPending()).length === 0;
 }
+
+/**
+ * For a page that asks again every half minute: on a slow connection an older answer can come last, and would put a
+ * position back after sharing had ended. Call it when asking; what it gives says whether the answer is still news.
+ */
+export function answersInOrder(): () => () => boolean {
+  let asked = 0;
+  let answered = 0;
+  return () => {
+    const mine = ++asked;
+    return () => {
+      if (mine < answered) return false;
+      answered = mine;
+      return true;
+    };
+  };
+}

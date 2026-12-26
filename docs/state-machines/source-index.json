@@ -17,11 +17,11 @@
       "path": "apps/corporate-web/wayfare/live/index.html",
       "evidence": [
         {
-          "line": 58,
+          "line": 59,
           "text": "const status = document.getElementById('status');"
         },
         {
-          "line": 141,
+          "line": 154,
           "text": "timer = setInterval(refresh, 30000);"
         }
       ]
@@ -1338,18 +1338,18 @@
       "evidence": [
         {
           "line": 2,
-          "text": "import { useCallback, useEffect, useState } from 'react';"
+          "text": "import { useCallback, useEffect, useMemo, useState } from 'react';"
         },
         {
-          "line": 17,
+          "line": 18,
           "text": "const [data, setData] = useState<LiveShareView | null | undefined>(undefined);"
         },
         {
-          "line": 19,
+          "line": 20,
           "text": "const [offline, setOffline] = useState(false);"
         },
         {
-          "line": 33,
+          "line": 37,
           "text": "const t = setInterval(load, 30_000);"
         }
       ]

@@ -452,5 +452,9 @@ Android closed the app arrive.
   for certain it has none; 10 minutes away with the camera or a picker open locks too.
 - **A voice note starts by itself** only for a tap on Wayfare's own shortcut or widget (`recordPass.ts`), never from a link.
 - **Password reset link**: checking → whose link it is → for another account than the one signed in here: refused.
+- **Live page** (website and app): one question at a time, given up after 20 s; ended is final. A late answer from before
+  it ended can't bring the position back (`answersInOrder` in the app).
+- **A journey's public page**: photos asked for → shown | asked once more → shown | "The photos could not be loaded" with
+  Try again; photos beyond what the server signs (500) are counted in a line instead of missing silently.
 - **Checks**: `two-phones.test.ts`, `live-share-no-signal.test.ts`, `ownership.test.ts`, `lock-hold.test.ts`,
   `app-modal.test.ts`, `record-pass.test.ts`, `supabase/tests/test_zz_security_round2.sql`.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { revokeLiveShare, acknowledgeLivePush, parsePendingEnds, retryPendingEnds, stopLiveHere } from '../liveShareLifecycle';
+import { acknowledgeLivePush, answersInOrder, parsePendingEnds, retryPendingEnds, revokeLiveShare, stopLiveHere } from '../liveShareLifecycle';
 
 type State = { id: string; lastPushAt?: string };
 test('failed revocation keeps the link for retry', async () => {
@@ -73,4 +73,15 @@ test('the kept list: the older form was one id, and after a week there is nothin
   assert.deepEqual(parsePendingEnds('3f2b7c1e-0000-4000-8000-000000000001', now), [{ id: '3f2b7c1e-0000-4000-8000-000000000001', since: now }]);
   assert.deepEqual(parsePendingEnds(JSON.stringify([{ id: 'old', since: now - 8 * day }, { id: 'new', since: now - day }, { id: 5 }, null]), now), [{ id: 'new', since: now - day }]);
   assert.deepEqual(parsePendingEnds('{"id":"x"}', now), []);
+});
+
+test('a live page that asks every half minute: an older answer that comes last is no news', () => {
+  const ask = answersInOrder();
+  const first = ask();
+  const second = ask();
+  const third = ask();
+  assert.equal(first(), true);
+  assert.equal(third(), true); // "Link expired"
+  assert.equal(second(), false, 'the position from before it ended stays away');
+  assert.equal(ask()(), true);
 });
