@@ -114,10 +114,16 @@ export async function refreshPushRegistration() {
   }
 }
 
-/** Unregisters this device from the current account before sign-out. */
+/** Unregisters this device from the current account before sign-out, which it holds up for 5 seconds at most. */
 export async function forgetPushToken() {
   const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
-  if (token) await removePushToken(token).catch(() => undefined);
+  if (!token) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    removePushToken(token).catch(() => undefined),
+    new Promise<void>(resolve => { timer = setTimeout(resolve, 5_000); }),
+  ]);
+  clearTimeout(timer);
 }
 
 export async function scheduleLocal(params: {

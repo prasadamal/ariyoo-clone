@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
 import { straightFromServer, withTokenRenewed } from './cloudFetch';
 import { neverAsNobody, parseKeptSession, sessionOrWhy } from './keptSession';
+import { signOutHere } from './signOutHere';
 import { withTimeLimit } from './timeLimit';
 
 export const authStorage = {
@@ -59,6 +60,11 @@ export const supabase = isSupabaseConfigured
       },
     })
   : null;
+
+/** Signs this phone out, also without signal. The person's other phones stay signed in. */
+export async function signOutThisPhone() {
+  if (supabase) await signOutHere(supabase.auth, () => authStorage.removeItem(SESSION_STORAGE_KEY));
+}
 
 /** The signed-in account, or an error a person can act on: no connection, or `signInFirst`. */
 export async function signedInSession(signInFirst: string) {

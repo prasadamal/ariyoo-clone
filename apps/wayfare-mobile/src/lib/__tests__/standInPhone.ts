@@ -14,7 +14,7 @@ const standIns: Record<string, unknown> = {
   '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async (k: string) => stored.get(k) ?? null, setItem: async (k: string, v: string) => void stored.set(k, v), removeItem: async (k: string) => void stored.delete(k) } },
   '../config': { isSupabaseConfigured: true, supabaseUrl: 'https://ref.supabase.co', supabaseAnonKey: 'public-key', getLiveShareBaseUrl: () => 'https://example.org/live/' },
 };
-const own = ['../phoneClock', '../cloudFetch', '../supabase', '../locationState', '../liveShare'].map(m => require.resolve(m));
+const own = ['../phoneClock', '../cloudFetch', '../signOutHere', '../supabase', '../locationState', '../liveShare'].map(m => require.resolve(m));
 
 /** An account as the phone keeps it, with that long left on its token. */
 export const account = (expiresInSec: number, access_token = 'h.p.s') =>
@@ -39,14 +39,14 @@ export function phone(t: TestContext, connection: Connection, session: string | 
   forget();
   try {
     const live = require('../liveShare') as typeof import('../liveShare');
-    const { supabase } = require('../supabase') as typeof import('../supabase');
+    const { supabase, signOutThisPhone } = require('../supabase') as typeof import('../supabase');
     const pass = async (ms: number, until: () => boolean = () => false) => {
       for (let at = 0; at < ms && !until(); at += 100) {
         for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve));
         t.mock.timers.tick(100);
       }
     };
-    return { live, supabase: supabase!, pass };
+    return { live, supabase: supabase!, signOutThisPhone, pass };
   } finally {
     loader._load = realLoad;
     forget();
