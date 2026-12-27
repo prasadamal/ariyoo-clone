@@ -8,6 +8,7 @@
 # CHECKS=dead-line-away only the one that dies while the app is off the screen;
 # CHECKS=dead-line-ways-out what helps a version without the second line: closing the app, flight mode on and off;
 # CHECKS=clock-route only a route that is being recorded while the phone's clock is set back by hand;
+# CHECKS=allowance only a long route without a charger: what it uses of the time Android 16 allows (DEAD_WAIT: seconds without signal);
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -458,9 +459,10 @@ dead_line_ways_out() {  # what helps in a version without the second line: closi
 # then carries an earlier time than the last one. How many came from Android, and how many were handed on to Wayfare?
 heard() {  # label, seconds
   adb logcat -c; sleep "$2"; adb logcat -d > "$OUT/logcat-heard.txt" 2>/dev/null
-  CAME=$(grep -c "Handling intent with task name 'wayfare-trip-tracking'" "$OUT/logcat-heard.txt")
-  REACHED=$(grep -c "Handling job with task name 'wayfare-trip-tracking'" "$OUT/logcat-heard.txt")
-  say "    $1: in $2 seconds $CAME positions came, $REACHED reached Wayfare"
+  # One position is announced up to three times within a few thousandths of a second, and handed on once.
+  CAME=$(grep "Handling intent with task name 'wayfare-trip-tracking'" "$OUT/logcat-heard.txt" | cut -c1-14 | sort -u | grep -c .)
+  REACHED=$(grep "Handling job with task name 'wayfare-trip-tracking'" "$OUT/logcat-heard.txt" | cut -c1-14 | sort -u | grep -c .)
+  say "    $1: in $2 seconds $CAME positions came, $REACHED reached Wayfare${3:+$("$3")}"
 }
 goes_on() {  # label: at least half of what came since the last heard() reached Wayfare
   if [ "$CAME" -ge 3 ] && [ $((REACHED * 2)) -ge "$CAME" ]; then say "- $1: PASS ($REACHED of $CAME)"; else say "- $1: FAIL ($REACHED of $CAME)"; fi
@@ -478,6 +480,75 @@ clock_back_route() {
   goes_on "The route goes on after the clock was set back with Wayfare closed"
   flow route-off-clock 39-route-off-again.yaml
 }
+# ---- Android's allowance. An app that isn't on the screen gets half an hour a day for "expedited jobs", and since
+# Android 16 also while its location service runs (developer.android.com/about/versions/16/behavior-changes-all). Expo
+# hands every position to Wayfare in such a job. Once the time is used up, Android refuses the next one without a word,
+# and the route has a hole. What counts is how long Wayfare holds on to each position. A charging phone has no limit,
+# and an emulator counts as charging: so it is unplugged here, and the allowance made half as long to be there sooner.
+used() {  # how long Wayfare held on to the positions of the last heard(), and what Android has counted so far
+  adb shell dumpsys jobscheduler 2>/dev/null | tr -d '\r' > "$OUT/jobs-now.txt"
+  python3 - "$OUT/logcat-heard.txt" "$OUT/jobs-now.txt" "$PKG" <<'PY'
+import re, sys
+from datetime import datetime
+at = lambda text: datetime.strptime('2026-' + text, '%Y-%m-%d %H:%M:%S.%f').timestamp()
+begun, spans, last = {}, [], 0
+for line in open(sys.argv[1], errors='ignore'):
+    if not re.match(r'\d\d-\d\d \d\d:', line): continue
+    last = at(line[:18])
+    m = re.search(r'(Started|Finished) headless task (\d+)', line)
+    if m and m[1] == 'Started': begun[m[2]] = last
+    elif m and m[2] in begun: spans.append((begun.pop(m[2]), last))
+spans = sorted(spans + [(b, last) for b in begun.values()])
+held, end = 0.0, 0.0
+for b, e in spans:
+    held += max(0.0, e - max(b, end)); end = max(end, e)
+jobs = open(sys.argv[2], errors='ignore').read()
+after = jobs[jobs.rfind('EJ debits'):] if 'EJ debits' in jobs else ''
+tally = re.search(re.escape(sys.argv[3]) + r'[^\n]*?tally: (\d+)', after)
+print(f', which held on to them for {held:.1f} s; Android has counted ' + (f'{int(tally[1]) / 1000:.0f} s so far' if tally else 'nothing it says'))
+PY
+}
+silence() {  # -I: nothing Wayfare sends arrives any more, and nobody says so; -D: the signal is back
+  local uid t; uid=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -oE '(userId|appId|uid)=[0-9]+' | head -1 | cut -d= -f2)
+  for t in iptables ip6tables; do adb shell "$t -w $1 OUTPUT -m owner --uid-owner $uid -j DROP" >> "$OUT/cut-lines.txt" 2>&1; done
+}
+allowance() {
+  local since n=0 refused=0
+  adb logcat -G 8M > /dev/null 2>&1
+  adb shell settings put system screen_off_timeout 2147483647; adb shell dumpsys deviceidle disable > /dev/null 2>&1
+  adb shell cmd jobscheduler monitor-battery on > /dev/null 2>&1; adb shell dumpsys battery unplug
+  adb shell device_config set_sync_disabled_for_tests persistent > /dev/null 2>&1
+  for n in active working; do adb shell device_config put jobscheduler "qc_ej_limit_${n}_ms" 900000 > /dev/null 2>&1; done
+  flow precise-route-allowance 30a-precise-route.yaml
+  adb shell input keyevent KEYCODE_HOME; sleep 5
+  heard "A route, with a good signal" 120 used
+  say "    charging, as Android sees it: $(adb shell cmd jobscheduler get-battery-charging 2>&1 | tr -d '\r' | head -1); the allowance: $(grep -oE 'ej_limit_active_ms[=: ]+[0-9]+' "$OUT/jobs-now.txt" | head -1); Wayfare's group: $(adb shell am get-standby-bucket $PKG | tr -d '\r')"
+  cp "$OUT/jobs-now.txt" "$OUT/jobs-route.txt"
+  goes_on "A route goes on without a charger"
+  flow live-with-route-allowance 37a-live-on-with-route.yaml
+  adb shell input keyevent KEYCODE_HOME; sleep 5
+  heard "With a live link, good signal" 180 used
+  silence -I; since=$SECONDS; n=0
+  while [ $((SECONDS - since)) -lt "${DEAD_WAIT:-2400}" ] && [ "$refused" -lt 3 ]; do
+    n=$((n + 1)); heard "Without signal, minute $n" 58 used
+    if [ "$CAME" -ge 2 ] && [ "$REACHED" = 0 ]; then refused=$((refused + 1)); else refused=0; fi
+  done
+  cp "$OUT/jobs-now.txt" "$OUT/jobs-silence.txt"
+  goes_on "After $(((SECONDS - since) / 60)) minutes without signal, the route goes on"
+  silence -D
+  heard "The signal is back, Wayfare still off the screen" 60 used
+  adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5; heard "Wayfare on the screen" 45 used
+  adb shell input keyevent KEYCODE_HOME; sleep 75; heard "Off the screen again" 60 used
+  flow live-stop-allowance 17-live-stop-online.yaml
+  flow route-off-allowance 39-route-off-again.yaml
+  for n in active working; do adb shell device_config delete jobscheduler "qc_ej_limit_${n}_ms" > /dev/null 2>&1; done
+  adb shell dumpsys battery reset; adb shell cmd jobscheduler monitor-battery off > /dev/null 2>&1; adb shell dumpsys deviceidle enable > /dev/null 2>&1
+}
+if [ "$CHECKS" = allowance ]; then
+  allowance
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
 if [ "$CHECKS" = clock-route ]; then
   clock_back_route
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
