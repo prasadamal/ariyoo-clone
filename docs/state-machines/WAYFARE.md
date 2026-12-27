@@ -477,6 +477,6 @@ close the connection under it, so every retry went into the same dead one, and b
 - **Off the screen** Android stops the app's timers, but not while a reading is being worked on (`expo-task-manager`), so
   the limits hold there too.
 - **Photos** go up with `expo-file-system`, which has a time limit of its own that lets Android notice a dead connection.
-- Android only: iPhones and browsers notice by themselves.
+- For Android, where this was reproduced. An iPhone has not been checked for it.
 - **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line` and
   `dead-line-away`, which cut exactly the app's open connections.
