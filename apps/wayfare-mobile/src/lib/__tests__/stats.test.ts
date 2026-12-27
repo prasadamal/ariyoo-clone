@@ -87,6 +87,21 @@ test('the drawing of a long route keeps its highest and lowest point', () => {
   assert.deepEqual(profile.map(p => p.km), profile.map(p => p.km).sort((a, b) => a - b));
 });
 
+test('the drawing of a route is as long as its distance', () => {
+  // Two walks of 5 km with a flight of 2,000 km in between, three hours without a position.
+  const walk = climb(6);
+  const landed = climb(6, Date.parse(walk[5].recorded_at) + 3 * 3_600_000).map(p => ({ ...p, latitude: p.latitude - 18 }));
+  const flown = [...walk, ...landed];
+  const km = trackDistanceKm(flown);
+  assert.ok(km > 9.9 && km < 10.1, `distance ${km}`);
+  assert.equal(elevationProfile(flown).at(-1)!.km, km);
+  // Positions without a height (found through Wi-Fi in a town) are part of the way too.
+  const bends = climb(11).map((p, i) => (i % 2 ? { ...p, longitude: p.longitude + 0.01, altitude_m: null } : p));
+  const profile = elevationProfile(bends);
+  assert.equal(profile.length, 6);
+  assert.equal(profile.at(-1)!.km, trackDistanceKm(bends));
+});
+
 test('a route recorded for months still opens', () => {
   // 150,000 readings: about three months of cycling at one every 15 seconds.
   const points = flat(Array.from({ length: 150_000 }, (_, i) => 500 + (i % 400)));

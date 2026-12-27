@@ -1,0 +1,11 @@
+appId: app.ariyoo.wayfare
+name: Route - the drawing of the heights is as long as the distance above it
+---
+# The route began 11 km away (device-checks.sh). A jump like that is a flight: it counts neither as distance nor in the
+# drawing. Until 27 December 2026 the drawing counted it.
+- copyTextFrom:
+    text: "[0-9.,]+ k?m"
+    above: "Distance"
+- assertVisible:
+    text: ${maestro.copiedText}
+    below: "Elevation"

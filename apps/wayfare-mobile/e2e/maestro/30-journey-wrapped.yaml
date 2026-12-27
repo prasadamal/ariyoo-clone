@@ -6,6 +6,7 @@ name: A journey with a recorded route has its own wrapped story
 - runFlow: sub/to-trip-route.yaml
 - runFlow: sub/route-stop.yaml
 - takeScreenshot: 30-precise-route
+- runFlow: sub/route-numbers.yaml
 - launchApp:
     stopApp: true
 - extendedWaitUntil:

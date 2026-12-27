@@ -470,6 +470,15 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 ( lat=12.9716; i=0
   while :; do adb emu geo fix "77.$((5946 + i))" "$lat" > /dev/null 2>&1; i=$(( (i + 3) % 900 )); sleep 5; done ) &
 GPS_PID=$!
+walk_after_a_flight() {  # 40 s at a place 11 km away, then ~55 m every 5 s for 80 s (about 0.9 km); what the emulator answers is kept
+  local k at
+  kill -STOP "$GPS_PID"  # the slow walk stands still meanwhile, or the positions of both would mix; its caller lets it go on
+  for k in $(seq 0 23); do
+    if [ "$k" -lt 8 ]; then at="77.$((7000 + k * 2))"; else at="77.$((6000 + (k - 8) * 5))"; fi
+    { printf 'geo %s: ' "$k"; adb emu geo fix "$at" 12.9750 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
+    sleep 5
+  done
+}
 svcnow() {
   adb shell dumpsys activity services $PKG 2>/dev/null | tr -d '\r' > "$OUT/services-now.txt"
   # Running = Wayfare's location service is a foreground service (the notification people see).
@@ -513,12 +522,8 @@ sleep 3
 expect "Location service stopped with nothing active" "$(locsvc stopped)" stopped
 # Journey wrapped needs a tracked journey: record a Precise route for a while, then open the story.
 flow precise-route 30a-precise-route.yaml
-# Step the position ~55 m every 5 s for 80 s (about 0.9 km), logging what the emulator answers.
-for k in $(seq 0 15); do
-  { printf 'geo %s: ' "$k"; adb emu geo fix "77.$((6000 + k * 5))" 12.9750 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
-  sleep 5
-done
-flow journey-wrapped 30-journey-wrapped.yaml
+walk_after_a_flight
+flow journey-wrapped 30-journey-wrapped.yaml; kill -CONT "$GPS_PID"
 if grep -q "Flow journey-wrapped: FAIL" "$SUM"; then head -3 "$OUT/geo-fix.txt" 2>/dev/null | cut -c1-160 | sed 's/^/    gps: /' | tee -a "$SUM" > /dev/null; fi
 sleep 3
 expect "Location service stopped after the Precise route" "$(locsvc stopped)" stopped
@@ -759,10 +764,11 @@ fi
 # dozens of times: the page said "No route yet" over a recorded route until it asked again, twelve seconds later, and
 # recording from there changed Precise to Battery saver. The route has to be there from the first reading.
 open_route_again() {
-  local n k
+  local n
   flow precise-route-open 30a-precise-route.yaml
-  for k in $(seq 0 15); do adb emu geo fix "77.$((6000 + k * 5))" 12.9750 > /dev/null 2>&1; sleep 5; done
-  flow route-off-open 39-route-off-again.yaml
+  walk_after_a_flight
+  flow route-off-open 39-route-off-again.yaml; kill -CONT "$GPS_PID"
+  flow route-numbers sub/route-numbers.yaml
   for n in $(seq 1 "${DEAD_WAIT:-8}"); do flow "open-route-again-$n" 58-open-route-again.yaml; done
 }
 if [ "$CHECKS" = open-route ]; then

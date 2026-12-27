@@ -11,7 +11,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
   (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
   "Wayfare 1.0.0+01a2b576".
-- **Found while testing it, 27 December.** All four repairs are on the branch `claude/audit-dec26`. They have no native
+- **Found while testing it, 27 December.** Five repairs are on the branch `claude/audit-dec26`. They have no native
   code, so phones get them over the air after the merge:
   - *A dead connection.* After a tunnel or a stretch without signal the phone can be online while the connection Wayfare
     has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
@@ -32,6 +32,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     can lose a letter: "Taxi to the fort" became "Txi to the fort". On a test phone with Android 16 that happened in 18 of
     45 texts. With the repair ("Typing in a panel or a question", in the same paper) every text was right. Boxes on a
     normal page were never affected, and TwoTickets isn't either.
+  - *A flight in a route,* a small one. The drawing of the heights under a route counted a flight as distance: "10.0 km"
+    above it, "2016.5 km" under it. Both leave it out now.
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.

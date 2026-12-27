@@ -46,17 +46,23 @@ export function cleanTrack<T extends TrackPoint>(points: T[]): T[] {
   });
 }
 
+/** How far along a cleaned track each of its points is, in metres. A flight, or a gap faster than MAX_SPEED_KMH, adds nothing. */
+function metersAlong(clean: TrackPoint[]) {
+  let meters = 0;
+  return clean.map((p, i) => {
+    const dt = i ? seconds(clean[i - 1].recorded_at, p.recorded_at) : 0;
+    if (dt > 0) {
+      const d = haversineM(clean[i - 1], p);
+      if ((d / dt) * 3.6 <= MAX_SPEED_KMH) meters += d;
+    }
+    return meters;
+  });
+}
+
 /** Distance along a cleaned track, ignoring flights / gaps faster than MAX_SPEED_KMH. */
 export function trackDistanceKm(points: TrackPoint[]) {
-  const clean = cleanTrack(points);
-  let meters = 0;
-  for (let i = 1; i < clean.length; i++) {
-    const dt = seconds(clean[i - 1].recorded_at, clean[i].recorded_at);
-    if (dt <= 0) continue;
-    const d = haversineM(clean[i - 1], clean[i]);
-    if ((d / dt) * 3.6 <= MAX_SPEED_KMH) meters += d;
-  }
-  return meters / 1000;
+  const along = metersAlong(cleanTrack(points));
+  return (along[along.length - 1] ?? 0) / 1000;
 }
 
 export type ElevationStats = {
@@ -125,17 +131,14 @@ export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationS
   return { gainM: Math.round(gain), lossM: Math.round(loss), minM, maxM };
 }
 
-/** Cumulative-distance vs altitude series for an elevation chart. */
+/** Cumulative-distance vs altitude series for an elevation chart, as long as the route's distance above it (trackDistanceKm). */
 export function elevationProfile(points: TrackPoint[], maxSamples = 120) {
-  const clean = cleanTrack(points).filter(p => saneAltitude(p.altitude_m));
+  const clean = cleanTrack(points);
+  const along = metersAlong(clean);
+  const heights = clean.flatMap((p, i) => (saneAltitude(p.altitude_m) ? [{ km: along[i] / 1000, alt: p.altitude_m }] : []));
   // The same smoothing as the stats, so the chart never shows a spike the "highest point" left out.
-  const alts = smoothAltitudes(clean.map(p => p.altitude_m as number));
-  const series: { km: number; alt: number }[] = [];
-  let meters = 0;
-  for (let i = 0; i < clean.length; i++) {
-    if (i > 0) meters += haversineM(clean[i - 1], clean[i]);
-    series.push({ km: meters / 1000, alt: alts[i] });
-  }
+  const alts = smoothAltitudes(heights.map(p => p.alt));
+  const series = heights.map((p, i) => ({ km: p.km, alt: alts[i] }));
   if (!series.length) return series;
   // The highest and the lowest point always stay, so "High" under the drawing is the "High point" above it.
   const keep = new Set(downsample(series, maxSamples));
