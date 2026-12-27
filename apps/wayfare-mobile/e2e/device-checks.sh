@@ -14,7 +14,8 @@
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
 # CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
-# CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back.
+# CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
+# CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -408,6 +409,72 @@ typing() {
 }
 if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
 flow plan 01-plan.yaml
+# ---- Android's own questions. Maestro's launchApp allows an app everything, so no flow that uses it ever sees one: for these
+# checks the script opens Wayfare. Everybody's first voice note, first photo and first route comes with such a question.
+may_use() { adb shell dumpsys package $PKG | tr -d '\r' | grep -oE "ACCESS_(FINE|COARSE)_LOCATION: granted=(true|false)" | sort -u | paste -sd' ' -; }
+take_back() {  # permissions: taken back, and Android forgets what was answered. This ends the app
+  local p
+  for p in "$@"; do
+    adb shell pm revoke $PKG "android.permission.$p" > /dev/null 2>&1
+    adb shell pm clear-permission-flags $PKG "android.permission.$p" user-set user-fixed > /dev/null 2>&1
+  done
+  sleep 5; say "    taken back: $*; its process runs: $(alive)"
+}
+open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
+microphone() {  # on | off: does Android say that Wayfare is listening right now? (the green dot at the top)
+  adb shell dumpsys appops --package $PKG | tr -d '\r' > "$OUT/appops-now.txt"
+  awk '/^ +[A-Z_]+ \(/ { mic = /RECORD_AUDIO/ } mic && /Running/ { on = 1 } END { print on ? "on" : "off" }' "$OUT/appops-now.txt"
+}
+media_kept() {  # what the diary on the phone has: kind and size of every file of a moment
+  local at f line; at=$(mktemp -d)  # not beside the results: those can be downloaded
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  python3 - "$at/wayfare.db" > "$at/files.txt" <<'PY'
+import sqlite3, sys
+try:
+    for kind, uri in sqlite3.connect(sys.argv[1]).execute('SELECT mime_type, local_uri FROM entry_media ORDER BY updated_at'): print(kind, uri)
+except sqlite3.Error as e: print('no answer:', e)
+PY
+  while read -r kind uri; do
+    f="${uri#file://}"; case "$f" in /*) ;; *) f="/data/data/$PKG/files/$f" ;; esac
+    echo "$kind $(adb shell stat -c %s "$f" 2>/dev/null < /dev/null | tr -d '\r') bytes"
+  done < "$at/files.txt"
+  rm -rf "$at"
+}
+camera_takes() {  # the phone's own camera app: its first questions, the shutter, then the tick
+  local i at
+  for i in $(seq 1 25); do
+    adb shell uiautomator dump /sdcard/cam.xml > /dev/null 2>&1; adb shell cat /sdcard/cam.xml > "$OUT/cam.xml" 2>/dev/null
+    if grep -q "package=\"$PKG\"" "$OUT/cam.xml"; then say "    back in Wayfare after $i looks at the camera"; return; fi
+    at=$(python3 "$E2E/camera_check.py" "$OUT/cam.xml")
+    say "    camera: ${at:-nothing to tap}"
+    [ $i = 1 ] && picture 70-camera
+    if [ -n "$at" ]; then adb shell input tap ${at%% :*}; fi
+    sleep 3
+  done
+}
+first_time() {
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  take_back RECORD_AUDIO CAMERA POST_NOTIFICATIONS; open_wayfare
+  flow voice-refused 65-voice-refused.yaml
+  flow voice-note 66-voice-note.yaml
+  sleep 6; expect "While a voice note records, the microphone is on" "$(microphone)" on
+  flow voice-note-kept 67-voice-note-kept.yaml
+  expect "... and off again afterwards" "$(microphone)" off
+  adb shell am force-stop $PKG; open_wayfare
+  flow voice-left 68-voice-left.yaml
+  sleep 3; expect "Left while recording: the microphone goes off" "$(microphone)" off
+  adb shell am force-stop $PKG; open_wayfare
+  flow camera-refused 69-camera-refused.yaml
+  flow camera-allowed 70-camera-allowed.yaml
+  camera_takes
+  flow photo-kept 71-photo-kept.yaml
+  adb shell am force-stop $PKG; open_wayfare
+  flow reminder-asks 72-reminder-asks.yaml
+  media_kept > "$OUT/media-kept.txt"; sed 's/^/    kept: /' "$OUT/media-kept.txt" | tee -a "$SUM"
+  expect "The diary keeps one voice note and one photo, each with its file" \
+    "$(awk '$2 > 500 { print $1 }' "$OUT/media-kept.txt" | cut -d/ -f1 | sort | paste -sd' ' -)" "audio image"
+}
+if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
 if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'
 flow expense 02-expense.yaml
@@ -823,18 +890,7 @@ if [ "$CHECKS" = ended ]; then
 fi
 # ---- The permission for the location, given the way people give it. Android's question also offers "Approximate": positions a
 # kilometre or two off, and no route can be drawn from those. "Only this time" ends with the use of the app. And anyone can
-# take the permission back in the phone's settings while a route records. Maestro's launchApp allows an app everything, so no
-# other check ever sees Android's question, and none of the flows here may use it.
-may_use() { adb shell dumpsys package $PKG | tr -d '\r' | grep -oE "ACCESS_(FINE|COARSE)_LOCATION: granted=(true|false)" | sort -u | paste -sd' ' -; }
-take_back() {  # permissions: taken back, and Android forgets what was answered. This ends the app
-  local p
-  for p in "$@"; do
-    adb shell pm revoke $PKG "android.permission.$p" > /dev/null 2>&1
-    adb shell pm clear-permission-flags $PKG "android.permission.$p" user-set user-fixed > /dev/null 2>&1
-  done
-  sleep 5; say "    taken back ($*): its process runs: $(alive); its location service: $(svcnow); $(may_use)"
-}
-open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
+# take the permission back in the phone's settings while a route records.
 last_minute() {  # what a route gets in a minute from now: how many positions, and how exact they are
   local from; from=$(date +%s); sleep 60
   points "$from" "$(date +%s)" > "$OUT/last-minute.txt"

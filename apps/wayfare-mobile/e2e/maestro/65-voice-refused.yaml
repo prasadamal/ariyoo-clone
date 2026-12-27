@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: Somebody's first voice note, with a no to Android's question
+---
+# device-checks.sh opens the app: Maestro's launchApp would allow it everything.
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Record a voice note"
+    timeout: 30000
+- tapOn: "Record a voice note"
+- extendedWaitUntil:
+    visible: "While using the app"
+    timeout: 20000
+- takeScreenshot: 65-android-asks-for-the-microphone
+- tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "Microphone permission is required for voice notes."
+    timeout: 10000
