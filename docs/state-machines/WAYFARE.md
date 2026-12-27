@@ -422,15 +422,15 @@ Android closed the app arrive.
   is off) | "Couldn't open this journey" with Try again (no answer from the server).
 - **What a link never shows** (`wordsForLink` in the app, `wordsOf` on the website's page): voice notes, written out or
   not, and that money was added. A moment with nothing else to show is left out and not counted.
-- **Feedback of a deleted account** (migration `20261226150000`, waits for the founder's go-ahead on the live database):
+- **Feedback of a deleted account** (migration `20261226150000`, on the live database since 27 December 2026):
   the account's id and the reply address go; the message stays.
 - **Checks**: `sign-out.test.ts`, `diary-reminder.test.ts`, `transcript.test.ts`, the website's `tests/e2e.mjs` (also in
   Firefox and Safari's engine on GitHub), `supabase/tests/test_zz_feedback_forgets_accounts.sql`.
 
 ## Second round of the launch audit: what the outside reports found (26 December 2026)
 
-- **Photos belong to their moment's journey** (migration `20261226170000`, waits for the founder's go-ahead on the live
-  database): a photo row can't point at a moment in someone else's journey (your own two everyday journals may still
+- **Photos belong to their moment's journey** (migration `20261226170000`, on the live database since 27 December
+  2026): a photo row can't point at a moment in someone else's journey (your own two everyday journals may still
   merge), only its author changes its file, and a trip link, its cover and its preview use the journey's own photos only.
 - **Crew is off on the server too** until it launches (same migration): adding a traveller by username, looking one up and
   the invite links are refused. Before crew launches, grant them again as `supabase/tests/crew_on.sql` does.
