@@ -444,14 +444,31 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 ( lat=12.9716; i=0
   while :; do adb emu geo fix "77.$((5946 + i))" "$lat" > /dev/null 2>&1; i=$(( (i + 3) % 900 )); sleep 5; done ) &
 GPS_PID=$!
-walk_after_a_flight() {  # 40 s at a place 11 km away and 900 m up, then ~55 m every 5 s for 80 s (0.9 km, 75 m up); the emulator's answers are kept
-  local k at
+gps_at() {  # longitude, latitude, height: the emulator's next position. geo-fix.txt keeps its answer and what the phone then knows
+  { printf '%s geo %s: ' "$(date -u +%H:%M:%S)" "$*"; adb emu geo fix "$@" 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
+  sleep 5
+  adb shell dumpsys location 2>/dev/null | tr -d '\r' | grep -oE "Location\[(gps|fused|network) [^]]*" | sort -u | cut -c1-220 | sed 's/^/    /' >> "$OUT/geo-fix.txt"
+}
+walk_after_a_flight() {  # low, then 11 km away and 900 m up; then location off, and on again 11 km further and 2,000 m up
+  local k
   kill -STOP "$GPS_PID"  # the slow walk stands still meanwhile, or the positions of both would mix; its caller lets it go on
-  for k in $(seq 0 23); do
-    if [ "$k" -lt 8 ]; then at="77.$((7000 + k * 2)) 12.9750 900"; else at="77.$((6000 + (k - 8) * 5)) 12.9750 $((10 + (k - 8) * 5))"; fi
-    { printf 'geo %s: ' "$k"; adb emu geo fix $at 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
-    sleep 5
-  done
+  for k in $(seq 0 7); do gps_at "77.$((5900 + k * 5))" 12.9750 "$((10 + k * 2))"; done
+  for k in $(seq 0 13); do gps_at "77.$((7000 + k * 5))" 12.9750 "$((900 + k * 5))"; done
+  echo "location off: $(adb shell cmd location set-location-enabled false 2>&1 | tr -d '\r')" >> "$OUT/geo-fix.txt"; sleep 2
+  gps_at 77.8000 12.9750 2000; gps_at 77.8000 12.9750 2000
+  echo "location on: $(adb shell cmd location set-location-enabled true 2>&1 | tr -d '\r')" >> "$OUT/geo-fix.txt"
+  for k in $(seq 0 13); do gps_at "77.$((8000 + k * 5))" 12.9750 "$((2000 + k * 5))"; done
+}
+route_points() {  # every position in the diary on the phone: time, place, height, accuracy
+  local at f; at=$(mktemp -d)  # not beside the results: those can be downloaded
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  python3 - "$at/wayfare.db" <<'PY'
+import sqlite3, sys
+try:
+    for row in sqlite3.connect(sys.argv[1]).execute('SELECT substr(recorded_at, 12, 8), latitude, longitude, altitude_m, accuracy_m FROM track_points ORDER BY recorded_at'): print(*row)
+except sqlite3.Error as e: print('no answer:', e)
+PY
+  rm -rf "$at"
 }
 svcnow() {
   adb shell dumpsys activity services $PKG 2>/dev/null | tr -d '\r' > "$OUT/services-now.txt"
@@ -742,6 +759,7 @@ open_route_again() {
   flow precise-route-open 30a-precise-route.yaml
   walk_after_a_flight
   flow route-off-open 39-route-off-again.yaml; kill -CONT "$GPS_PID"
+  route_points > "$OUT/route-points.txt"
   flow route-numbers sub/route-numbers.yaml
   for n in $(seq 1 "${DEAD_WAIT:-8}"); do flow "open-route-again-$n" 58-open-route-again.yaml; done
 }
