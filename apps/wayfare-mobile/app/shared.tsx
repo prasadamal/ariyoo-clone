@@ -151,7 +151,7 @@ export default function SharedIntoWayfare() {
       <Text style={{ color: colors.muted, marginBottom: 14 }}>Pick the journey, then keep it as a moment or a note.</Text>
 
       <Text style={{ fontWeight: '700', marginBottom: 8 }}>Journey</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
         {trips.map(t => {
           const on = t.id === tripId;
           const everyday = t.trip_type === 'everyday';

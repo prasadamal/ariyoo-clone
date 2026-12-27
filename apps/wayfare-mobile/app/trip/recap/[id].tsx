@@ -29,6 +29,7 @@ import { daysSoFar } from '../../../src/lib/travelStats';
 import { computeTripStats, type TripStats } from '../../../src/lib/tripStats';
 import { useAppTheme } from '../../../src/theme';
 import { Confetti } from '../../../src/ui/Confetti';
+import { PictureText } from '../../../src/ui/PictureText';
 import { coverArtFor } from '../../../src/ui/coverArt';
 import { userMessage } from '../../../src/lib/userMessage';
 
@@ -200,28 +201,28 @@ export default function TripRecapScreen() {
             />
             <View style={{ position: 'absolute', top: 26 * s, left: 24 * s, flexDirection: 'row', alignItems: 'center', gap: 7 * s }}>
               <Image source={LOGO} style={{ width: 30 * s, height: 17 * s }} tintColor="#ffffff" contentFit="contain" />
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 * s }}>Wayfare</Text>
+              <PictureText style={{ color: '#fff', fontWeight: '800', fontSize: 15 * s }}>Wayfare</PictureText>
             </View>
             <View style={{ position: 'absolute', left: 24 * s, right: 24 * s, bottom: 30 * s }}>
-              {place ? <Text style={{ color: '#ffffffd9', fontSize: 14 * s, marginBottom: 6 * s }} numberOfLines={1}>{place}</Text> : null}
-              <Text style={{ color: '#fff', fontSize: 42 * s, lineHeight: 45 * s, fontWeight: '900', letterSpacing: -0.5 * s }} numberOfLines={3}>
+              {place ? <PictureText style={{ color: '#ffffffd9', fontSize: 14 * s, marginBottom: 6 * s }} numberOfLines={1}>{place}</PictureText> : null}
+              <PictureText style={{ color: '#fff', fontSize: 42 * s, lineHeight: 45 * s, fontWeight: '900', letterSpacing: -0.5 * s }} numberOfLines={3}>
                 {trip.title}
-              </Text>
+              </PictureText>
               <View style={{ height: 1, backgroundColor: '#ffffff40', marginTop: 20 * s, marginBottom: 16 * s }} />
               <View style={{ flexDirection: 'row' }}>
                 {facts.map(f => (
                   <View key={f.label} style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 28 * s, fontWeight: '900', color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>
+                    <PictureText style={{ fontSize: 28 * s, fontWeight: '900', color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>
                       {f.value}
-                    </Text>
-                    <Text style={{ fontSize: 12 * s, color: '#ffffffcc' }} numberOfLines={1}>{f.label}</Text>
+                    </PictureText>
+                    <PictureText style={{ fontSize: 12 * s, color: '#ffffffcc' }} numberOfLines={1}>{f.label}</PictureText>
                   </View>
                 ))}
               </View>
               {stats.topMood ? (
-                <Text style={{ color: '#ffffffd9', fontSize: 13 * s, marginTop: 14 * s }}>Mood of the trip: {stats.topMood}</Text>
+                <PictureText style={{ color: '#ffffffd9', fontSize: 13 * s, marginTop: 14 * s }}>Mood of the trip: {stats.topMood}</PictureText>
               ) : null}
-              <Text style={{ color: '#ffffffb3', fontSize: 12 * s, marginTop: 18 * s }}>Journaled on Wayfare</Text>
+              <PictureText style={{ color: '#ffffffb3', fontSize: 12 * s, marginTop: 18 * s }}>Journaled on Wayfare</PictureText>
             </View>
           </View>
         </View>
@@ -239,10 +240,10 @@ export default function TripRecapScreen() {
         ) : null}
         {withLink && linkUrl ? (
           <>
-            <Button mode="contained" icon="link-variant" onPress={() => void sendLink()} loading={sendingLink} disabled={sendingLink || sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+            <Button mode="contained" icon="link-variant" onPress={() => void sendLink()} loading={sendingLink} disabled={sendingLink || sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ minHeight: 48 }}>
               Send link
             </Button>
-            <Button mode="outlined" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking || sendingLink} style={{ marginTop: 8, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+            <Button mode="outlined" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking || sendingLink} style={{ marginTop: 8, alignSelf: 'stretch' }} contentStyle={{ minHeight: 48 }}>
               Share story picture
             </Button>
             <Text style={{ color: colors.muted, fontSize: 13, marginTop: 8, textAlign: 'center' }}>
@@ -250,7 +251,7 @@ export default function TripRecapScreen() {
             </Text>
           </>
         ) : (
-          <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+          <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ minHeight: 48 }}>
             Share
           </Button>
         )}

@@ -37,7 +37,8 @@ function Stat({ icon, value, label }: { icon: string; value: string; label: stri
       <Text style={{ fontWeight: '900', fontSize: 18, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={{ color: colors.muted, fontSize: 12 }}>{label}</Text>
+      {/* Three columns: larger than this, "Distance" broke in the middle of the word on a small phone. */}
+      <Text style={{ color: colors.muted, fontSize: 12 }} maxFontSizeMultiplier={1.5}>{label}</Text>
     </View>
   );
 }
@@ -220,7 +221,7 @@ export function RouteTab({ trip, onChanged }: Props) {
 
       {/* A recorded route makes a "journey wrapped" story (also in ⋯ on the cover). */}
       {!tracking && isTrackedJourney({ gpsPoints: clean.length, distanceKm: km }) ? (
-        <Button mode="contained-tonal" icon="creation-outline" onPress={() => router.push(`/trip/wrapped/${trip.id}` as never)} style={{ marginTop: 12 }} contentStyle={{ height: 46 }}>
+        <Button mode="contained-tonal" icon="creation-outline" onPress={() => router.push(`/trip/wrapped/${trip.id}` as never)} style={{ marginTop: 12 }} contentStyle={{ minHeight: 46 }}>
           See journey wrapped
         </Button>
       ) : null}
@@ -256,7 +257,7 @@ export function RouteTab({ trip, onChanged }: Props) {
         disabled={busy}
         buttonColor={tracking ? colors.danger : undefined}
         style={{ marginTop: 12 }}
-        contentStyle={{ height: 48 }}
+        contentStyle={{ minHeight: 48 }}
       >
         {tracking ? 'Stop recording' : 'Start recording'}
       </Button>

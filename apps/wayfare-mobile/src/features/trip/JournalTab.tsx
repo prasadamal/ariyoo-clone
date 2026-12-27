@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
-import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
@@ -33,6 +33,7 @@ import { useLeftWhileRecording } from './useLeftWhileRecording';
 import { emptyDraft, writtenAt } from '../../lib/momentDraft';
 import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { Pill } from '../../ui/Pill';
+import { pillRowHeight } from '../../ui/TabStrip';
 import { useScreenOn } from '../../ui/useScreenOn';
 import { DayPill } from '../../ui/DayPill';
 import { AFTER_TRIP, datePills, dayBucket, PRE_TRIP, swipeDay, tripDayLabel } from './dayStripCells';
@@ -85,6 +86,7 @@ async function currentFix() {
 
 export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange }: Props) {
   const { colors } = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const toast = useToast();
   const canConnect = useCanConnect();
   const social = useSocial();
@@ -766,10 +768,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         // One row above the moments: the day pills (tap, or swipe the moments sideways), then the
         // grid / list switch and the order.
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-          <View style={{ flex: 1, height: 44 }}>
+          <View style={{ flex: 1, height: Math.max(44, pillRowHeight(fontScale)) }}>
             {pills.length && allDays.length ? (
               // A fixed height keeps the sideways list from stretching inside the page on Android.
-              <ScrollView ref={pillsRef} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingRight: 8 }} accessibilityRole="tablist" accessibilityLabel="Days of this journey. Swipe the moments sideways to change day">
+              <ScrollView ref={pillsRef} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingRight: 8 }} accessibilityRole="tablist" accessibilityLabel="Days of this journey. Swipe the moments sideways to change day">
                 <Pill label="All days" selected={!dayFilter} onPress={() => pickDay(null)} />
                 {pills.map(p => (
                   <View key={p.day} onLayout={e => (pillX.current[p.day] = e.nativeEvent.layout.x)}>

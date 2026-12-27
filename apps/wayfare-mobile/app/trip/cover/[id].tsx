@@ -256,7 +256,7 @@ export default function TripCoverScreen() {
         </View>
       ) : null}
 
-      <Button mode="contained" onPress={() => void save()} loading={saving} disabled={!canSave || saving} style={{ marginTop: 20 }} contentStyle={{ height: 48 }}>
+      <Button mode="contained" onPress={() => void save()} loading={saving} disabled={!canSave || saving} style={{ marginTop: 20 }} contentStyle={{ minHeight: 48 }}>
         Save cover
       </Button>
       {!canSave && style === 'collage' ? <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6, textAlign: 'center' }}>Pick at least 2 photos for a collage.</Text> : null}

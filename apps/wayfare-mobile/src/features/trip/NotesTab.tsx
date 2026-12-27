@@ -213,7 +213,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
       )}
 
       {canEdit ? (
-        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 8 }} contentStyle={{ height: 50 }}>
+        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 8 }} contentStyle={{ minHeight: 50 }}>
           Add a note
         </Button>
       ) : null}
@@ -242,7 +242,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
         </View>
         <SheetTextInput mode="outlined" label="Title" value={title} onChangeText={setTitle} maxLength={MAX_NOTE_TITLE} />
         <SheetTextInput mode="outlined" label="Note" value={text} onChangeText={setText} multiline maxLength={4000} style={{ marginTop: 10, minHeight: 96, maxHeight: 220 }} />
-        <Button mode="contained" onPress={save} loading={saving} disabled={saving || !text.trim()} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>
+        <Button mode="contained" onPress={save} loading={saving} disabled={saving || !text.trim()} style={{ marginTop: 14 }} contentStyle={{ minHeight: 48 }}>
           Save note
         </Button>
         {sheet?.original ? (

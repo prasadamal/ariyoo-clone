@@ -234,7 +234,7 @@ export default function EditEntryScreen() {
           }}
           timeError={whenError}
         />
-        <Button mode="contained" onPress={applyWhen} style={{ marginTop: 16 }} contentStyle={{ height: 44 }}>
+        <Button mode="contained" onPress={applyWhen} style={{ marginTop: 16 }} contentStyle={{ minHeight: 44 }}>
           Set time
         </Button>
       </Sheet>

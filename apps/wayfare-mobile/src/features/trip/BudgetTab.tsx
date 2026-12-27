@@ -347,7 +347,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       </Pressable>
 
       {readOnly ? null : (
-        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>
+        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 14 }} contentStyle={{ minHeight: 48 }}>
           Add expense
         </Button>
       )}
@@ -480,7 +480,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
         ) : CREW_ENABLED && !editing ? (
           <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10 }}>Add companions to this journey (Edit) to split costs.</Text>
         ) : null}
-        <Button mode="contained" icon="check" onPress={add} disabled={parseAmount(amount) === null || (!editing && companions.length > 0 && !splitWith.length)} style={{ marginTop: 16 }} contentStyle={{ height: 48 }}>
+        <Button mode="contained" icon="check" onPress={add} disabled={parseAmount(amount) === null || (!editing && companions.length > 0 && !splitWith.length)} style={{ marginTop: 16 }} contentStyle={{ minHeight: 48 }}>
           {editing ? 'Save' : 'Add'} {parseAmount(amount) !== null ? formatMoney(parseAmount(amount)!, editing?.currency ?? currency, { exact: true }) : 'expense'}
         </Button>
         {editing ? (
@@ -501,7 +501,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
           error={Boolean(amountProblem(budgetText))}
         />
         {amountProblem(budgetText) ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 6 }}>{amountProblem(budgetText)}</Text> : null}
-        <Button mode="contained" onPress={saveBudget} style={{ marginTop: 14 }} contentStyle={{ height: 46 }}>
+        <Button mode="contained" onPress={saveBudget} style={{ marginTop: 14 }} contentStyle={{ minHeight: 46 }}>
           Save budget
         </Button>
       </Sheet>

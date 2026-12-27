@@ -198,7 +198,7 @@ export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit =
                 accessibilityRole="button"
                 accessibilityLabel={`Playback speed ${rate} times`}
                 hitSlop={6}
-                style={{ paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: `${colors.primary}1f` }}
+                style={{ paddingHorizontal: 7, minHeight: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: `${colors.primary}1f` }}
               >
                 <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>{`${rate}×`}</Text>
               </Pressable>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Chip, Text } from 'react-native-paper';
 import { typeTime } from '../lib/timeInput';
 import { dayChoices, dayLabel } from '../lib/whenRules';
@@ -26,6 +26,7 @@ type Props = {
  */
 export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeError }: Props) {
   const { colors } = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const soFar = Boolean(onTime);
   const choices = useMemo(() => dayChoices(startsOn, endsOn, new Date(), { soFar }), [startsOn, endsOn, soFar]);
   // A day saved before that isn't among the chips (outside the journey's dates) stays choosable.
@@ -38,18 +39,21 @@ export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeErr
         <>
           <Text style={{ fontWeight: '700', marginTop: 4 }}>Time</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <SheetTextInput
-              mode="outlined"
-              label="24-hour"
-              placeholder="18:05"
-              value={time ?? ''}
-              onChangeText={t => onTime(typeTime(t))}
-              keyboardType="number-pad"
-              maxLength={5}
-              error={Boolean(timeError)}
-              style={{ width: 110 }}
-              accessibilityLabel="Time, 24-hour"
-            />
+            {/* The box needs this plain one around it. On its own, it grew as high as the whole row as soon as the chips took a
+                second line (every phone 360 wide), and pushed that line down under the panel's buttons. */}
+            <View style={{ width: Math.round(110 * Math.min(1.6, Math.max(1, fontScale))) }}>
+              <SheetTextInput
+                mode="outlined"
+                label="24-hour"
+                placeholder="18:05"
+                value={time ?? ''}
+                onChangeText={t => onTime(typeTime(t))}
+                keyboardType="number-pad"
+                maxLength={5}
+                error={Boolean(timeError)}
+                accessibilityLabel="Time, 24-hour"
+              />
+            </View>
             {[
               { label: 'Morning', t: '08:00' },
               { label: 'Noon', t: '13:00' },
