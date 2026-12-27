@@ -495,8 +495,9 @@ clock_back_route() {
 # ---- Android's allowance. An app that isn't on the screen gets half an hour a day for "expedited jobs", and since
 # Android 16 also while its location service runs (developer.android.com/about/versions/16/behavior-changes-all). Expo
 # hands every position to Wayfare in such a job. Once the time is used up, Android refuses the next one without a word,
-# and the route has a hole. What counts is how long Wayfare holds on to each position. A charging phone has no limit,
-# and an emulator counts as charging: so it is unplugged here, and the allowance made half as long to be there sooner.
+# and the route has a hole. What counts is how long Wayfare holds on to each position. So far it doesn't come to that:
+# each position Android hands over makes Wayfare an exception for some minutes (docs/state-machines/WAYFARE.md). A charging
+# phone has no limit, and an emulator counts as charging: so it is unplugged here, and the allowance made half as long.
 used() {  # how long Wayfare held on to the positions of the last heard(), and what Android has counted so far
   adb shell dumpsys jobscheduler 2>/dev/null | tr -d '\r' > "$OUT/jobs-now.txt"
   python3 - "$OUT/logcat-heard.txt" "$OUT/jobs-now.txt" "$PKG" <<'PY'

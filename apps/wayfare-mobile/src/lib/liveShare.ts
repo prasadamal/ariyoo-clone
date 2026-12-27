@@ -21,8 +21,7 @@ function timeLimit() {
   const controller = new AbortController();
   const stop = () => controller.abort();
   const timer = setTimeout(stop, REQUEST_LIMIT_MS);
-  const began = Date.now();
-  return { signal: controller.signal, stop, over: () => msSince(began) >= REQUEST_LIMIT_MS, done: () => clearTimeout(timer) };
+  return { signal: controller.signal, stop, done: () => clearTimeout(timer) };
 }
 const OFFLINE = "Couldn't reach Wayfare. Check your internet connection and try again.";
 
@@ -107,8 +106,6 @@ let sending: ReturnType<typeof timeLimit> | null = null;
  */
 export async function pushLiveLocation(loc: { latitude: number; longitude: number; accuracy: number | null }, minMoveM = 0) {
   const state = await getLiveShareState();
-  // Off the screen Android stops the app's timers between two positions, and the time limit with them.
-  if (sending?.over()) { sending.stop(); sending = null; }
   if (!state || !supabase || sending) return;
   if (state.lastPushAt && msSince(new Date(state.lastPushAt).getTime()) < PUSH_EVERY_MS) return;
   if (!movedSince(lastSent?.id === state.id ? lastSent : null, loc, minMoveM)) return;
@@ -121,7 +118,7 @@ export async function pushLiveLocation(loc: { latitude: number; longitude: numbe
       .eq('id', state.id).select('id, expires_at').abortSignal(limit.signal).maybeSingle(),
     limit
   );
-  if (sending === limit) sending = null;
+  sending = null;
   if (error || !data) return;
   // Over by the server's time (the phone's clock was set back since): the phone stops as well.
   const over = new Date(data.expires_at).getTime() <= serverNow();

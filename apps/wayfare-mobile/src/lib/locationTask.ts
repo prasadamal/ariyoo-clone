@@ -16,7 +16,6 @@ import {
 } from './locationState';
 import { resumeLocationOnLaunch, settleLocation, stopAllLocation } from './locationLifecycle';
 import { freshPosition } from './position';
-import { createPositionHold } from './positionHold';
 
 const withLocationLock = createJournalGate();
 
@@ -25,21 +24,11 @@ export const WAYFARE_LOCATION_TASK = 'wayfare-trip-tracking';
 /** While only a live link is on, a position closer than this to the last one sent isn't sent. */
 const LIVE_MIN_MOVE_M = 25;
 
-/** Since Android 16 the time a position is held counts, also while the location service runs (positionHold.ts). */
-const heldTimeCounts = Platform.OS === 'android' && Number(Platform.Version) >= 36;
-const hold = createPositionHold();
-
 // Must be defined at module load so background relaunches find it (imported by the root layout).
 TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
   if (error) return;
   const locations = (data as { locations?: Location.LocationObject[] } | undefined)?.locations ?? [];
   if (!locations.length) return;
-  const taken = takePositions(locations);
-  await (heldTimeCounts ? hold(taken) : taken);
-});
-
-/** Writes the positions into the route being recorded, and gives the last one to a live link. */
-async function takePositions(locations: Location.LocationObject[]) {
   await withJournalLock(async () => {
     const tripId = await getActiveTripId();
     if (tripId && await getTrip(tripId)) {
@@ -70,7 +59,7 @@ async function takePositions(locations: Location.LocationObject[]) {
   }, recording ? 0 : LIVE_MIN_MOVE_M).catch(() => undefined);
   // iPhone: distance on the Lock Screen / Dynamic Island (no-op elsewhere; never throws).
   if (Platform.OS === 'ios') await withLocationLock(async () => refreshJourneyActivity(await activityIntent()));
-}
+});
 
 /** What the Live Activity should show: the journey being recorded and when a live link ends. */
 async function activityIntent() {

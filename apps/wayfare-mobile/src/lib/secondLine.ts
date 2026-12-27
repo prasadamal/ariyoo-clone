@@ -3,10 +3,9 @@
  * dies without saying so (a tunnel, a hill road, a network that forgot it), the time limit (timeLimit.ts)
  * ends the request, but not the connection: every retry went into the same dead one and, by using it, kept
  * the phone from closing it. A stopped live link went on showing its last place, and the backup waited,
- * for a quarter of an hour and longer. Now the next requests go over a line of their own until the first
- * is as good as new. Pure, tested in __tests__/second-line.test.ts.
+ * until the app was closed. Now the next requests go over a line of their own until the first is as good
+ * as new. Pure, tested in __tests__/second-line.test.ts.
  */
-import { msSince } from './phoneClock';
 
 type Fetch = typeof globalThis.fetch;
 
@@ -26,26 +25,20 @@ const steadyNow = () => performance.now();
 /** Sends over `first`. Once that was silent, over `second`, until `first` has rested and answers again. */
 export function withSecondLine(first: Fetch, second: Fetch, now = steadyNow): Fetch {
   let silent = false;
+  let waiting = 0;
   let usedAt = 0;
-  /** When each request was asked that still waits for the first line. */
-  const waiting: { at: number }[] = [];
-  // Read from the clock, not told by a timer: off the screen Android stops the app's timers between two positions.
-  const tooLong = (asked: { at: number }) => msSince(asked.at) >= SILENT_MS;
   return async (input, init) => {
-    if (waiting.some(tooLong)) silent = true;
     // After the rest one request tries the first line; the others don't wait for what comes of it.
-    if (silent && (waiting.length > 0 || now() - usedAt < REST_MS)) return second(input, init);
-    const asked = { at: Date.now() };
-    waiting.push(asked);
+    if (silent && (waiting > 0 || now() - usedAt < REST_MS)) return second(input, init);
+    waiting++;
+    const timer = setTimeout(() => { silent = true; }, SILENT_MS);
     try {
       const answer = await first(input, init);
       silent = false;
       return answer;
-    } catch (error) {
-      if (tooLong(asked)) silent = true;
-      throw error;
     } finally {
-      waiting.splice(waiting.indexOf(asked), 1);
+      clearTimeout(timer);
+      waiting--;
       usedAt = now();
     }
   };
