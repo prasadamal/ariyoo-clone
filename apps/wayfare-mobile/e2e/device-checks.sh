@@ -250,6 +250,11 @@ short_run_ends() {  # only some of the checks were wanted: delete the account an
   fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
   [ "$fails" = 0 ]; exit
 }
+if grep -q "Flow sign-up: FAIL" "$SUM"; then
+  say "    Without an account nothing after this can work, so the run ends here. The server makes at most five of these"
+  say "    accounts at a time (supabase/functions/signup): are too many phone checks running at once?"
+  short_run_ends
+fi
 if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
 flow plan 01-plan.yaml
 if [ "$CHECKS" = all ]; then
