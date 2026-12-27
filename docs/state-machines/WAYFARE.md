@@ -552,3 +552,27 @@ service with its notification too. No screen is shown then, so expo-router loads
   again. The route goes on when Wayfare is opened ("Location after reopening"). The phone's battery setting "Unrestricted" for
   Wayfare is there to prevent it.
 - **Checks**: `start-without-screen.test.ts` runs the app's own start file without any screen.
+
+## Typing in a panel or a question (27 December 2026)
+
+Panels (`Sheet.tsx`, through `@gorhom/portal`) and questions (Paper's `Portal`) hand on what they show one step late. At
+every letter React Native compared the box with the screen's old text and put it back to that, and a step later forward
+again. A letter typed in between was lost, and Android started the keyboard anew: "Taxi to the fort" became "Txi to the
+fort". On a page the screen's answer comes in the same step, so boxes there were never affected.
+
+- **Measured** with `CHECKS=typing`: "Taxi to the fort" 45 times in a panel and 45 times on a page, 0.15 to 0.3 seconds
+  between two letters, a third of them while the phone was busy. Texts that came out right:
+
+  | Test phone | On a page | In a panel, before | In a panel, now |
+  | --- | --- | --- | --- |
+  | Android 14 | 45 of 45 | [39 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52115207927) | [45 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52118065117) |
+  | Android 16 | 45 of 45 | [27 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52115222621) | [45 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52118049568) |
+
+- **Now** the box keeps what is typed into it (`src/ui/typedText.ts`): typed → shown at once, told to the screen → the
+  screen says the same: nothing to do | the screen says something of its own (a time that got its colon, a refused sign, a
+  title emptied by another label): that is shown | no answer within 100 ms: the screen's text is shown.
+- **Which box where**: `TextInput` on a page, `SheetTextInput` in a `Sheet`, `DialogTextInput` in a `Dialog`. A test fails
+  when a plain one is put into a panel or a question.
+- **Why it stayed unseen**: the phone test typed a word again when a letter was missing and put that down to the emulator.
+  On pages it never had to (0 of 42), in panels in 9 of 30 cases. Every word is typed once now and has to be right.
+- **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`.
