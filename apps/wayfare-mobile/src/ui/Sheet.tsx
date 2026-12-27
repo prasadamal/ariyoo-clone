@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Rea
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput as RNTextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { msSince } from '../lib/phoneClock';
-import { TextInput } from './TextInput';
+import { DialogTextInput, type TextInput } from './TextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme';
 import { Icon } from './Icon';
@@ -183,7 +183,7 @@ function Panel({ visible, onDismiss, title, subtitle, children }: SheetProps) {
 
 /** A Paper text box that tells the sheet when it is being typed in, so the sheet rises with the keyboard. */
 export function SheetTextInput(props: ComponentProps<typeof TextInput>) {
-  return <TextInput {...props} render={p => <BottomSheetTextInput {...(p as ComponentProps<typeof BottomSheetTextInput>)} />} />;
+  return <DialogTextInput {...props} render={p => <BottomSheetTextInput {...(p as ComponentProps<typeof BottomSheetTextInput>)} />} />;
 }
 
 export type SheetAction = {

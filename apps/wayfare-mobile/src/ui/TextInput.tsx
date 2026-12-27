@@ -1,5 +1,6 @@
 import { forwardRef, type ComponentProps, type ComponentRef } from 'react';
 import { TextInput as PaperTextInput } from 'react-native-paper';
+import { useTypedText } from './typedText';
 
 type Props = ComponentProps<typeof PaperTextInput>;
 
@@ -13,3 +14,8 @@ const Labelled = forwardRef<ComponentRef<typeof PaperTextInput>, Props>(function
 });
 
 export const TextInput = Object.assign(Labelled, { Icon: PaperTextInput.Icon, Affix: PaperTextInput.Affix });
+
+/** The text box for a question (a dialog) and, as SheetTextInput, for a panel: no letter gets lost there (typedText.ts). */
+export function DialogTextInput(props: ComponentProps<typeof Labelled>) {
+  return <Labelled {...props} {...useTypedText(props.value, props.onChangeText)} />;
+}
