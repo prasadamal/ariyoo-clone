@@ -4072,35 +4072,35 @@
           "text": "const timer = setTimeout(stop, REQUEST_LIMIT_MS);"
         },
         {
-          "line": 79,
+          "line": 80,
           "text": "expires_at: new Date(serverNow() + lasts).toISOString(),"
         },
         {
-          "line": 87,
+          "line": 88,
           "text": "const state: LiveShareState = {"
         },
         {
-          "line": 108,
+          "line": 109,
           "text": "const state = await getLiveShareState();"
         },
         {
-          "line": 144,
+          "line": 147,
           "text": ".update({ expires_at: 'now' }).eq('id', id).select('id').abortSignal(limit.signal).maybeSingle(),"
         },
         {
-          "line": 205,
+          "line": 208,
           "text": "retryTimer = setInterval(() => {"
         },
         {
-          "line": 227,
+          "line": 230,
           "text": "new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), STOP_WAIT_MS)),"
         },
         {
-          "line": 244,
+          "line": 247,
           "text": "expires_at: string;"
         },
         {
-          "line": 245,
+          "line": 248,
           "text": "active: boolean;"
         }
       ]
@@ -4376,23 +4376,23 @@
       "path": "apps/wayfare-mobile/src/lib/locationTask.ts",
       "evidence": [
         {
-          "line": 28,
+          "line": 33,
           "text": "TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {"
         },
         {
-          "line": 122,
+          "line": 128,
           "text": "liveEndTimer = setTimeout("
         },
         {
-          "line": 166,
+          "line": 172,
           "text": "const state = await createLiveShare({"
         },
         {
-          "line": 206,
+          "line": 212,
           "text": "AppState.addEventListener('change', state => {"
         },
         {
-          "line": 207,
+          "line": 213,
           "text": "if (state === 'active') void settleLocationUpdates().catch(() => undefined);"
         }
       ]
@@ -4492,15 +4492,6 @@
         {
           "line": 111,
           "text": "const state: CheckIn = { dueAt: due.toISOString(), label, notificationIds };"
-        }
-      ]
-    },
-    {
-      "path": "apps/wayfare-mobile/src/lib/secondLine.ts",
-      "evidence": [
-        {
-          "line": 34,
-          "text": "const timer = setTimeout(() => { silent = true; }, SILENT_MS);"
         }
       ]
     },

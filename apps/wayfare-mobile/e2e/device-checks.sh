@@ -480,6 +480,16 @@ clock_back_route() {
   adb shell am force-stop $PKG; phone_clock 0
   adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 20; heard "Set back while Wayfare was closed, then opened" 60
   goes_on "The route goes on after the clock was set back with Wayfare closed"
+  # What helps someone until then? The phone still had an old position from five hours ahead; by now it has newer ones.
+  adb shell am force-stop $PKG; sleep 2
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 20; heard "Closed and opened once more" 60
+  goes_on "Closing and opening Wayfare once more helps"
+  phone_clock 18000; heard "Five hours ahead, the last time" 45; phone_clock 0
+  adb reboot; sleep 20; adb wait-for-device
+  for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 5; done
+  sleep 40; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; adb logcat -G 8M > /dev/null 2>&1
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 30; heard "The phone restarted, Wayfare opened" 60
+  goes_on "Restarting the phone helps"
   flow route-off-clock 39-route-off-again.yaml
 }
 # ---- Android's allowance. An app that isn't on the screen gets half an hour a day for "expedited jobs", and since
