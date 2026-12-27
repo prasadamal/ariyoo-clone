@@ -491,35 +491,35 @@
           "text": "import { useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 63,
+          "line": 64,
           "text": "const t = setTimeout(() => {"
         },
         {
-          "line": 81,
+          "line": 82,
           "text": "const t = setTimeout(() => router.push('/shared' as never), 0);"
         },
         {
-          "line": 116,
+          "line": 117,
           "text": "const t = setTimeout(async () => {"
         },
         {
-          "line": 144,
+          "line": 145,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 145,
+          "line": 146,
           "text": "const [error, setError] = useState<string | null>(null);"
         },
         {
-          "line": 190,
+          "line": 191,
           "text": "const sub = AppState.addEventListener('change', state => {"
         },
         {
-          "line": 191,
+          "line": 192,
           "text": "if (state === 'active') {"
         },
         {
-          "line": 235,
+          "line": 236,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -1362,12 +1362,16 @@
           "text": "import { useRef, useState, type ReactNode } from 'react';"
         },
         {
-          "line": 242,
+          "line": 246,
           "text": "const [index, setIndex] = useState(0);"
         },
         {
-          "line": 244,
+          "line": 248,
           "text": "const [pageHeight, setPageHeight] = useState(0);"
+        },
+        {
+          "line": 254,
+          "text": "const [rooms, setRooms] = useState<Record<string, number>>({});"
         }
       ]
     },
@@ -1515,59 +1519,59 @@
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 30,
+          "line": 31,
           "text": "const [name, setName] = useState(profile?.display_name ?? '');"
         },
         {
-          "line": 31,
+          "line": 32,
           "text": "const [username, setUsername] = useState(profile?.username ?? '');"
         },
         {
-          "line": 32,
+          "line": 33,
           "text": "const [usernameOk, setUsernameOk] = useState<boolean | null>(true);"
         },
         {
-          "line": 33,
+          "line": 34,
           "text": "const [bio, setBio] = useState(profile?.bio ?? '');"
         },
         {
-          "line": 34,
+          "line": 35,
           "text": "const [region, setRegion] = useState(profile?.home_region ?? '');"
         },
         {
-          "line": 35,
+          "line": 36,
           "text": "const [country, setCountry] = useState(profile?.home_country ?? '');"
         },
         {
-          "line": 36,
+          "line": 37,
           "text": "const [styles, setStyles] = useState<string[]>(profile?.travel_styles ?? []);"
         },
         {
-          "line": 37,
+          "line": 38,
           "text": "const [languages, setLanguages] = useState((profile?.languages ?? []).join(', '));"
         },
         {
-          "line": 38,
+          "line": 39,
           "text": "const [avatarUri, setAvatarUri] = useState<string | null>(null);"
         },
         {
-          "line": 39,
+          "line": 40,
           "text": "const [avatarSize, setAvatarSize] = useState<{ width?: number; height?: number } | undefined>();"
         },
         {
-          "line": 41,
+          "line": 42,
           "text": "const [removeAvatar, setRemoveAvatar] = useState(false);"
         },
         {
-          "line": 44,
+          "line": 45,
           "text": "const [photoSheet, setPhotoSheet] = useState(photo === '1');"
         },
         {
-          "line": 45,
+          "line": 46,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 73,
+          "line": 74,
           "text": "const t = setTimeout("
         }
       ]
@@ -2135,55 +2139,55 @@
           "text": "import { useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 49,
+          "line": 50,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 50,
+          "line": 51,
           "text": "const [stats, setStats] = useState<TripStats | null>(null);"
         },
         {
-          "line": 52,
+          "line": 53,
           "text": "const [cover, setCover] = useState<string[]>([]);"
         },
         {
-          "line": 53,
+          "line": 54,
           "text": "const [sharing, setSharing] = useState(false);"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [linking, setLinking] = useState(false);"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [withLink, setWithLink] = useState(false);"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [burst, setBurst] = useState(0);"
         },
         {
-          "line": 59,
+          "line": 60,
           "text": "const [gone, setGone] = useState<'missing' | 'failed' | null>(null);"
         },
         {
-          "line": 65,
+          "line": 66,
           "text": "const [sendingLink, setSendingLink] = useState(false);"
         },
         {
-          "line": 72,
+          "line": 73,
           "text": "setWithLink(t.visibility === 'link' && Boolean(t.share_id));"
         },
         {
-          "line": 83,
+          "line": 84,
           "text": "const timer = setTimeout(() => void maybeAskForReview(), 4000);"
         },
         {
-          "line": 87,
+          "line": 88,
           "text": "const linkUrl = trip && trip.visibility === 'link' && trip.share_id ? storyLinkUrl(trip.share_id) : null;"
         },
         {
-          "line": 169,
+          "line": 170,
           "text": "if (gone) return <JourneyGone failed={gone === 'failed'} />;"
         }
       ]
@@ -2371,32 +2375,36 @@
           "text": "import { useCallback, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 29,
+          "line": 30,
           "text": "const [clips, setClips] = useState<LocalEntryMedia[]>([]);"
         },
         {
-          "line": 30,
+          "line": 31,
           "text": "const [playing, setPlaying] = useState<string | null>(null);"
         },
         {
-          "line": 31,
+          "line": 32,
           "text": "const [paused, setPaused] = useState(false);"
         },
         {
-          "line": 32,
+          "line": 33,
           "text": "const [pos, setPos] = useState(0);"
         },
         {
-          "line": 33,
+          "line": 34,
           "text": "const [lengths, setLengths] = useState<Record<string, number>>({});"
         },
         {
-          "line": 34,
+          "line": 35,
           "text": "const [rate, setRate] = useState(1);"
         },
         {
-          "line": 35,
+          "line": 36,
           "text": "const [open, setOpen] = useState<Record<string, boolean>>({});"
+        },
+        {
+          "line": 39,
+          "text": "const [heard, setHeard] = useState(false);"
         }
       ]
     },
@@ -2796,7 +2804,7 @@
           "text": "import { createContext, useCallback, useContext, useMemo, useState } from 'react';"
         },
         {
-          "line": 13,
+          "line": 14,
           "text": "const [current, setCurrent] = useState<(Toast & { id: number; visible: boolean }) | null>(null);"
         },
         {
@@ -3217,147 +3225,147 @@
           "text": "import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 84,
+          "line": 87,
           "text": "export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange }: Props) {"
         },
         {
-          "line": 89,
+          "line": 93,
           "text": "const [entries, setEntries] = useState<LocalEntry[]>([]);"
         },
         {
-          "line": 90,
+          "line": 94,
           "text": "const [text, setText] = useState('');"
         },
         {
-          "line": 91,
+          "line": 95,
           "text": "const [mood, setMood] = useState('');"
         },
         {
-          "line": 95,
+          "line": 99,
           "text": "const [dayFilter, setDayFilter] = useState<string | null>(null);"
         },
         {
-          "line": 97,
+          "line": 101,
           "text": "const [newestFirst, setNewestFirst] = useState(() => !everyday && tripStatus(trip) !== 'completed');"
         },
         {
-          "line": 98,
+          "line": 102,
           "text": "const [sortOpen, setSortOpen] = useState(false);"
         },
         {
-          "line": 100,
+          "line": 104,
           "text": "const [grid, setGrid] = useState(false);"
         },
         {
-          "line": 104,
+          "line": 108,
           "text": "const [focusSignal, setFocusSignal] = useState(0);"
         },
         {
-          "line": 105,
+          "line": 109,
           "text": "const [money, setMoney] = useState<MomentMoney | null>(null);"
         },
         {
-          "line": 107,
+          "line": 111,
           "text": "const [typedPlace, setTypedPlace] = useState<FoundPlace | HerePlace | null>(null);"
         },
         {
-          "line": 108,
+          "line": 112,
           "text": "const [placeBusy, setPlaceBusy] = useState(false);"
         },
         {
-          "line": 122,
+          "line": 126,
           "text": "const [expenses, setExpenses] = useState<LocalExpense[]>([]);"
         },
         {
-          "line": 123,
+          "line": 127,
           "text": "const [photos, setPhotos] = useState<PickedPhoto[]>([]);"
         },
         {
-          "line": 125,
+          "line": 129,
           "text": "const [picking, setPicking] = useState<PhotoSource | null>(null);"
         },
         {
-          "line": 128,
+          "line": 132,
           "text": "const [savedPhotos, setSavedPhotos] = useState<number | null>(null);"
         },
         {
-          "line": 130,
+          "line": 134,
           "text": "const [usePhotoTime, setUsePhotoTime] = useState(true);"
         },
         {
-          "line": 133,
+          "line": 137,
           "text": "const [chosenWhen, setChosenWhen] = useState<string | null>(null);"
         },
         {
-          "line": 138,
+          "line": 142,
           "text": "const [useNow, setUseNow] = useState(false);"
         },
         {
-          "line": 145,
+          "line": 149,
           "text": "const [saving, setSaving] = useState(false);"
         },
         {
-          "line": 150,
+          "line": 154,
           "text": "const [voiceBusy, setVoiceBusy] = useState(false);"
         },
         {
-          "line": 151,
+          "line": 155,
           "text": "const [recording, setRecording] = useState(false);"
         },
         {
-          "line": 153,
+          "line": 157,
           "text": "const [voices, setVoices] = useState<VoiceDraft[]>([]);"
         },
         {
-          "line": 157,
+          "line": 161,
           "text": "const [mediaKey, setMediaKey] = useState(0);"
         },
         {
-          "line": 159,
+          "line": 163,
           "text": "const [shownDays, setShownDays] = useState(DAYS_PER_PAGE);"
         },
         {
-          "line": 162,
+          "line": 166,
           "text": "const [limit, setLimit] = useState(MOMENTS_PER_PAGE);"
         },
         {
-          "line": 163,
+          "line": 167,
           "text": "const [total, setTotal] = useState(0);"
         },
         {
-          "line": 164,
+          "line": 168,
           "text": "const [loadingMore, setLoadingMore] = useState(false);"
         },
         {
-          "line": 166,
+          "line": 170,
           "text": "const [times, setTimes] = useState<string[]>([]);"
         },
         {
-          "line": 168,
+          "line": 172,
           "text": "const [jumpTo, setJumpTo] = useState<string | null>(null);"
         },
         {
-          "line": 252,
+          "line": 256,
           "text": "sync_status: 'local',"
         },
         {
-          "line": 266,
+          "line": 270,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 302,
+          "line": 306,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 350,
+          "line": 354,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 428,
+          "line": 432,
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 536,
+          "line": 541,
           "text": "autoStop.current = setTimeout(() => {"
         }
       ]
@@ -3418,7 +3426,7 @@
           "text": "const [whenError, setWhenError] = useState<string | null>(null);"
         },
         {
-          "line": 168,
+          "line": 169,
           "text": "const tool = (icon: string, label: string, onPress: () => void, active = false, disabled = false, name = '') =>"
         }
       ]
@@ -3653,43 +3661,43 @@
           "text": "import { useCallback, useEffect, useMemo, useState } from 'react';"
         },
         {
-          "line": 52,
+          "line": 53,
           "text": "const [points, setPoints] = useState<LocalTrackPoint[]>([]);"
         },
         {
-          "line": 54,
+          "line": 55,
           "text": "const [loaded, setLoaded] = useState(false);"
         },
         {
-          "line": 55,
+          "line": 56,
           "text": "const [tracking, setTracking] = useState(false);"
         },
         {
-          "line": 56,
+          "line": 57,
           "text": "const [mode, setMode] = useState<TrackingMode>('battery');"
         },
         {
-          "line": 57,
+          "line": 58,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 58,
+          "line": 59,
           "text": "const [width, setWidth] = useState(0);"
         },
         {
-          "line": 60,
+          "line": 61,
           "text": "const [momentPins, setMomentPins] = useState<MapPin[]>([]);"
         },
         {
-          "line": 61,
+          "line": 62,
           "text": "const [mapFailed, setMapFailed] = useState(false);"
         },
         {
-          "line": 67,
+          "line": 68,
           "text": "setTracking(active === trip.id);"
         },
         {
-          "line": 78,
+          "line": 79,
           "text": "const t = setInterval(load, 20_000);"
         }
       ]
@@ -3817,12 +3825,25 @@
           "text": "active: boolean;"
         },
         {
-          "line": 89,
+          "line": 90,
           "text": "timer.current = setTimeout(keep, WRITE_AFTER_MS);"
         },
         {
-          "line": 96,
+          "line": 97,
           "text": "const sub = AppState.addEventListener('change', state => {"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/features/trip/useLeftWhileRecording.ts",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "const sub = AppState.addEventListener('change', state => {"
+        },
+        {
+          "line": 15,
+          "text": "if (state === 'background' && latest.current.recording) stopping.current ??= latest.current.stop().catch(() => false);"
         }
       ]
     },

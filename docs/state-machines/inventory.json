@@ -126,7 +126,7 @@
       "flow": "Voice recording / playback",
       "sources": "`src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx`",
       "transitions": "idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended",
-      "decision": "Audio recorder lifecycle is native; leave APIs unchanged. Follow-up: cancellation/audio-mode cleanup and single recorder ownership.",
+      "decision": "Audio recorder lifecycle is native; leave APIs unchanged. One recorder at a time, cancelled cleanly (`recordingLifecycle.ts`). See \"A voice note and the screen\".",
       "inventory": "WAYFARE.md"
     },
     {
