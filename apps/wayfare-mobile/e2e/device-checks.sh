@@ -12,6 +12,8 @@
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note;
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice.
+# UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
+# does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
@@ -66,6 +68,29 @@ for i in 1 2 3; do
 done
 say "- Cold start (ms, 3 launches):$times"
 crashlog cold-start
+
+updates() {  # now: the code the app's last start ran; has <number>: is that update on the phone, complete
+  local at f; at=$(mktemp -d)
+  for f in updates.db updates.db-wal updates.db-shm; do adb pull "/data/data/$PKG/databases/$f" "$at/" > /dev/null 2>&1; done
+  python3 - "$at/updates.db" "$@" <<'PY'
+import sqlite3, sys, time
+READY, EMBEDDED = 1, 5  # expo-updates, db/Converters.kt
+try: rows = sqlite3.connect(sys.argv[1]).execute('SELECT lower(hex(id)), status, last_accessed FROM updates ORDER BY last_accessed DESC').fetchall()
+except sqlite3.Error: rows = []
+if sys.argv[2] == 'has': print('yes' if any(number.startswith(sys.argv[3]) and status == READY for number, status, _ in rows) else 'no')
+elif not rows: print('unknown')
+else: print('as installed' if rows[0][1] == EMBEDDED else f'update {rows[0][0][:8]}', time.strftime('(started %H:%M:%S)', time.localtime(rows[0][2] / 1000)))
+PY
+  rm -rf "$at"
+}
+if [ -n "${UPDATE:-}" ]; then
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  say "    Installed, it runs this code: $(updates now)"
+  for i in $(seq 1 40); do [ "$(updates has "$UPDATE")" = yes ] && break; sleep 6; done
+  sleep 5; adb shell am force-stop $PKG; sleep 2; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 15
+  now=$(updates now)
+  case "$now" in "update $UPDATE"*) say "- The update came over the air and runs: PASS ($now)";; *) say "- The update came over the air and runs: FAIL ($now)";; esac
+fi
 
 # A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
 # step, and on a busy phone it lifts the finger far from where it last was, and nothing moves.
@@ -629,7 +654,7 @@ ended_by_android() {
     process=$(adb shell pidof $PKG | tr -d '\r'); from=$(date +%s); asked=$SECONDS; first="${first:-$from}"
     adb shell kill -9 "$process"
     heard "Ended by Android, time $n" 100; until=$(date +%s); cp "$OUT/logcat-heard.txt" "$OUT/logcat-ended-$n.txt"; sleep 5
-    say "    its process was $process and is now $(adb shell pidof $PKG | tr -d '\r'); its location service: $(svcnow)"
+    say "    its process was $process and is now $(adb shell pidof $PKG | tr -d '\r'); its location service: $(svcnow); it ended at $(date -d "@$from" +%H:%M:%S) and runs this code: $(updates now)"
     grep -E "Scheduling restart of .*$PKG|LocationTask(Service|Consumer)|W TaskService|ForegroundServiceStart|ReactNativeJS" "$OUT/logcat-ended-$n.txt" \
       | cut -c20-240 | sort | uniq -c | sort -rn | head -8 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
     got=$(points "$from" "$until")

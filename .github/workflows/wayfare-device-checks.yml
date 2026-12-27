@@ -22,6 +22,14 @@ on:
         description: 'Take the APK from this run of the APK workflow (the number in its address); empty: the newest one'
         type: string
         default: ''
+      apk_name:
+        description: "The name of that run's file, when it isn't wayfare-apk"
+        type: string
+        default: 'wayfare-apk'
+      update:
+        description: 'With an app that asks for updates: the first signs of an update (as 01a2b576). The app first gets it over the air, and is checked with its code'
+        type: string
+        default: ''
       checks:
         description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes); dead-line for only the connection that dies without a word; dead-line-away for only the one that dies while the app is off the screen; dead-line-ways-out for only what helps an older version then, closing it or flight mode; clock-route for only a route that is recording while the clock is set back by hand; allowance for only a long route without a charger (about an hour); open-route for only the Route page, opened from a closed app again and again; ended for only a route that goes on after Android has ended the app off the screen'
         type: choice
@@ -85,7 +93,7 @@ jobs:
         if: ${{ inputs.apk_run }}
         uses: actions/download-artifact@v4
         with:
-          name: wayfare-apk
+          name: ${{ inputs.apk_name }}
           path: apk
           run-id: ${{ inputs.apk_run }}
           github-token: ${{ github.token }}
@@ -118,6 +126,7 @@ jobs:
           CI_SIGNUP_SECRET: ${{ secrets.WAYFARE_CI_SIGNUP_SECRET }}
           CHECKS: ${{ inputs.checks || 'all' }}
           DEAD_WAIT: ${{ inputs.dead_wait }}
+          UPDATE: ${{ inputs.update }}
         with:
           api-level: ${{ inputs.api_level || 34 }}
           target: google_apis
