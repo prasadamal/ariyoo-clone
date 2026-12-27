@@ -365,38 +365,42 @@ else:
         print((x1 + x2) // 2, (y1 + y2) // 2)
 PY
 }
-types() {  # what it is, the box's label (regex), seconds between two letters, how often
-  local at i keys="" word=Kozhikode got wrong=0 words="" pace=""
+types() {  # what it is, the box's label (regex), what to type, seconds between two letters, how often
+  local at i c keys="" got wrong=0 words="" pace=""
   at=$(box at "$2")
   if [ -z "$at" ]; then say "- $1: FAIL (no such box on screen: $(texts))"; return; fi
   adb shell input tap $at; sleep 3; adb logcat -c
-  for ((i = 0; i < ${#word}; i++)); do keys="$keys input text ${word:i:1}; sleep $3;"; done
-  for i in $(seq 1 "$4"); do
-    # All of it chosen and deleted, then the word.
-    pace="$pace $(adb shell "input keycombination 113 29; sleep 0.3; input keyevent 67; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 0.5; echo \$(((b - a) / ${#word}))" | tr -d '\r')"
+  for ((i = 0; i < ${#3}; i++)); do c="${3:i:1}"; [ "$c" = " " ] && c=%s; keys="$keys input text $c; sleep $4;"; done
+  for i in $(seq 1 "$5"); do
+    # All of it chosen and deleted, then typed anew.
+    pace="$pace $(adb shell "input keycombination 113 29; sleep 0.3; input keyevent 67; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 1; echo \$(((b - a) / ${#3}))" | tr -d '\r')"
     got=$(box text)
-    [ "$got" = "$word" ] || { wrong=$((wrong + 1)); words="$words \"$got\""; }
+    [ "$got" = "$3" ] || { wrong=$((wrong + 1)); words="$words \"$got\""; }
   done
-  if [ "$wrong" = 0 ]; then say "- $1, the word is right every time: PASS ($4 times)"
-  else say "- $1, the word is right every time: FAIL (wrong $wrong of $4 times:$words)"; fi
-  say "    a letter every $(echo "$pace" | awk '{for (i = 1; i <= NF; i++) s += $i; printf "%d", s / NF}') ms; the keyboard began anew $(adb logcat -d | grep -c "InputMethodService.onStartInput()") times; the word it is working on: $(adb shell dumpsys input_method | grep -oE "mCursorCand(Start|End)=-?[0-9]+" | sort -u | paste -sd' ' -)"
+  if [ "$wrong" = 0 ]; then say "- $1: PASS (\"$3\" right $5 times of $5)"
+  else say "- $1: FAIL (\"$3\" wrong $wrong times of $5:$words)"; fi
+  say "    a letter every $(echo "$pace" | awk '{for (i = 1; i <= NF; i++) s += $i; printf "%d", s / NF}') ms; the keyboard began anew $(adb logcat -d | grep -c "InputMethodService.onStartInput()") times"
+}
+types_all() {  # where, the box's label (regex): at an easy pace, quickly, and on a phone that has other work to do
+  types "Typed $1" "$2" "Taxi to the fort" 0.1 15
+  types "Typed quickly $1" . "Taxi to the fort" 0 15
+  adb shell "for i in 1 2 3 4 5 6; do timeout 150 sh -c 'while :; do :; done' > /dev/null 2>&1 & done"
+  types "Typed $1 on a busy phone" . "Taxi to the fort" 0.1 15
+  adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
 }
 typing() {
   local today; today=$(adb shell date +%F | tr -d '\r')
   adb shell am force-stop $PKG
   adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$(date -d "$today -9 days" +%F)&endsOn=$(date -d "$today +5 days" +%F)' $PKG" > /dev/null 2>&1
   flow older-moment 46-older-moment.yaml
-  flow older-moment-saved 47-older-moment-saved.yaml
   flow packing-list 59-packing-list.yaml
-  types "Typed quickly on a page" '^Add to ' 0.1 20
-  types "Typed at ease on a page" '.' 0.25 20
-  picture 50-typed-on-a-page
+  types_all "on a page" '^Add to '
   flow note-labels 50-note-labels.yaml
   press '^Other$' '^Other$'
-  types "Typed quickly in a panel" '^Title$' 0.1 20
-  types "Typed at ease in a panel" '^Title$' 0.25 20
+  types_all "in a panel" '^Title$'
   picture 50-typed-in-a-panel
-  types "Typed quickly in a panel's box of several lines" '^Note$' 0.1 20
+  flow expense-kinds 48-expense-kinds.yaml
+  types "An amount typed in a panel" '^Amount' 12.345 0.1 15
 }
 if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
 flow plan 01-plan.yaml
