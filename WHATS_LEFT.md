@@ -159,7 +159,9 @@ Render's dashboard (Render reads no headers from this repository).
   later than the last one's. The repair is one comparison in its `LocationTaskConsumer.kt`, by `elapsedRealtimeNanos`
   instead of `time`, as a patch, so it waits for a store build too. Until then a restart of the phone helps: the route goes
   on once Wayfare is opened (`CHECKS=clock-route`, on Android 14 and 16). Phones that set their time by themselves never
-  have this, also not in another time zone.
+  have this, also not in another time zone. An emulator gives its positions the phone's time; one from satellites has
+  [the satellites' time](https://developer.android.com/reference/android/location/Location), so a real phone may never
+  show it outdoors.
 
 ## Earlier (4 Dec 2026)
 
