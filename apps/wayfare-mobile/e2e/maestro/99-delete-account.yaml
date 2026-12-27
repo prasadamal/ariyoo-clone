@@ -58,6 +58,19 @@ name: Delete the run's account (Settings)
     enabled: false
 # Close the keyboard first: a tap on a button behind it would type a letter instead (the "DELETES" failure).
 - hideKeyboard
+# With no keyboard on the screen (the random taps can leave the phone like that) this was Back, and Back closes the
+# question. Then it is opened again, and nothing lies over its button.
+- runFlow:
+    when:
+      notVisible: "Delete forever"
+    commands:
+      - scrollUntilVisible:
+          element: "Delete account"
+          direction: DOWN
+          timeout: 20000
+      - tapOn: "Delete account"
+      - tapOn: "Type \"DELETE\" to confirm"
+      - inputText: "DELETE"
 - tapOn: "Delete forever"
 - extendedWaitUntil:
     visible: "Account deleted|Account not deleted yet"

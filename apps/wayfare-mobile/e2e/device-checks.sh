@@ -1325,6 +1325,8 @@ shared=0
 for p in "camera-portrait.jpg image/jpeg" "screenshot.png image/png" "photo.webp image/webp" "animated.gif image/gif" \
          "iphone.heic image/heic" "photo.avif image/avif" "panorama.jpg image/jpeg"; do
   set -- $p
+  # Android itself knows this kind of picture from version 12 on; before, it never shows up in the phone's gallery.
+  if [ "$1" = photo.avif ] && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then say "    (no $1: this Android doesn't know AVIF)"; continue; fi
   share_photo "$1" "$2" && shared=$((shared + 1))
 done
 # A name that an address can't carry as it is.
@@ -1524,7 +1526,9 @@ say "- Memory after the run (PSS): $((${mem:-0} / 1024)) MB"
 # ---- Release check 7: delete the account while route recording and live location run. ----
 # Then delete the run's account (its journeys, moments and photos go with it): recording must stop
 # before anything is wiped, the live link must stop showing a position, and nothing restarts.
-# The random taps can pull down quick settings and switch on airplane mode; live location needs the network.
+# The random taps can also leave the phone set to a real keyboard, with none on the screen (seen on Android 11).
+adb shell settings put secure show_ime_with_hard_keyboard 1
+# They can pull down quick settings and switch on airplane mode; live location needs the network.
 adb shell cmd connectivity airplane-mode disable 2>/dev/null || adb shell settings put global airplane_mode_on 0
 adb shell svc wifi enable; adb shell svc data enable
 waitnet
