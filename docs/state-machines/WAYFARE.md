@@ -154,7 +154,7 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **The exact location for a route** (`whyNotLocation` in `locationLifecycle.ts`): Android's question for the location also offers "Approximate", a kilometre or two off (iPhones have the same). A route leaves out every position that is more than 75 m off, so until 27 December 2026 it said "Recording" and stayed empty. Now it doesn't start, and the page says why and what to do: start again and choose the precise location (Android asks once more), or turn it on in the phone's settings. A route that was recording when the location was changed to approximate stops when the app is opened, with the toast. A live link works with an approximate location: its page draws how exact it is. An SOS text says it too ("±2000 m"). Checks: `location-lifecycle.test.ts`, `route-permission.test.ts` (the app's own start on a stand-in phone); on the emulator `CHECKS=permission`, which also answers "Only this time", puts the phone away, and takes the permission back while a route records. Maestro's `launchApp` allows an app everything, so no other phone check ever sees one of Android's questions.
 - **A voice note and the screen** (`useScreenOn.ts`, `useLeftWhileRecording.ts`): the phone lets Wayfare listen only while it is on the screen; the audio library pauses the recorder the moment the app leaves it (recording on would need a foreground service of its own, so a store build). Until 27 December 2026 the screen went dark by itself while somebody spoke, after half a minute on most phones, and the voice note had a hole: the pill still said "Recording". Measured on Android 16 with a screen that goes dark after 15 seconds: of 95 seconds, 28 were kept ([run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52141825548)). Left for another app, all of it was gone if Android ended Wayfare meanwhile, because a recording that was never stopped can't be played. Now the screen stays on while a voice note records, and while one can be heard playing (one that never loads doesn't keep it on). Left all the same (a call, another app, the power button), the recording stops at once and waits in the moment box, which is written to the phone at once too: off the screen Android runs no timer. Back in the app a message says so. Checks: `voice-note-left.test.ts`; on the emulator `CHECKS=long-voice` (75 seconds without a touch, the length read from the file; the note played, with the screen dark again after its end; then the app left and ended while recording) and `CHECKS=first-time` (Android's questions for the microphone, the camera and notifications, each answered with a no and a yes; the microphone is off after stopping and after leaving).
 - **Messages at the bottom** (`readingTime.ts`): 3.5 seconds, 7 with a button, and longer for a long text (1.5 seconds plus 60 ms a letter). "Route recording stopped…" was gone before most people could have read it.
-- **Very large text** (Android goes up to 200 %): words to read grow with the phone's setting; words that belong to a picture of a fixed size don't (`PictureText.tsx`: the introduction's three pictures, the story picture, the link card). They ran out of the picture or were cut off on what people shared. The introduction measures the room its words leave: with large text the picture gets smaller, then goes, and the page scrolls. Checks: `welcome-large-text.test.ts`, `recap-rules.test.ts`; on the emulator `CHECKS=large-text`, a 360 x 800 phone with 200 % text, whose pictures are there to be looked at.
+- **Very large text** (Android goes up to 200 %): words to read grow with the phone's setting; words that belong to a picture of a fixed size don't (`PictureText.tsx`: the introduction's three pictures, the story picture, the link card). They ran out of the picture or were cut off on what people shared. The introduction measures the room its words leave: with large text the picture gets smaller, then goes, and the page scrolls. Buttons have a least height instead of a fixed one, so their words are never cut. Where names stand in narrow columns, or are a heading already, they stop growing at the size that still fits (the row under the moment box, the three numbers of a route, a new journey's title). Checks: `welcome-large-text.test.ts`, `recap-rules.test.ts`, `small-screens.test.ts`; on the emulator `CHECKS=large-text`, a 360 x 800 phone with 200 % text, whose pictures are there to be looked at.
 - **Stopping all location** (`stopAllLocationUpdates`, used by sign-out, delete account and the ownership wipe): the live link is ended and the route cleared before the service is changed once, so no location notification is left running after "Account deleted".
 - **Remove journals from this phone** (`wipeDevice.ts`) also clears emergency contacts, the SOS name, any check-in, saved UPI IDs, packing reminders and unsaved copies.
 - **Usage counts** are stored without the account (`app_events.user_id` stays null); Settings says "linked to a random ID for this install, not your account".
@@ -589,3 +589,51 @@ fort". On a page the screen's answer comes in the same step, so boxes there were
 - **Why it stayed unseen**: the phone test typed a word again when a letter was missing and put that down to the emulator.
   On pages it never had to (0 of 42), in panels in 9 of 30 cases. Every word is typed once now and has to be right.
 - **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`.
+
+## Pages left on purpose (27 December 2026)
+
+**A blank app.** While a page holds something unsaved, "Discard changes?" is on guard (`useDiscardGuard.ts`), and the page
+stack switches off a menu of the title bar that only iPhones have. When the page may go, the guard is switched off, the menu
+on again and the page away, all in one moment. On Android, React Native takes pages away first and changes title bars after; a
+title bar that is changed when its page has just gone throws an error that ends everything inside the app. The screen stayed
+blank until Wayfare was closed and opened again. Nothing was lost.
+
+- **Where**: the cover page, something tapped, then "Cancel"; a moment changed, then deleted after all; a journey deleted while
+  a moment on it was half-written. Saving was never affected, nor "Discard" in the question.
+- **Before**, with `CHECKS=leaving` ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149473709),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149485027)): blank each time, in all three places.
+- **Now** that menu is off on Android from the start (`src/ui/steadyTitleBar.ts`), so the title bar is the same with the guard on
+  and off. `steady-title-bar.test.ts` runs the library's own page stack and compares what its title bars are given.
+- **Why it stayed unseen**: no phone check had left a page this way, and Android doesn't count it as a crash. Every phone check
+  now looks for the message React Native leaves in the log ("The app never went blank").
+
+**Back on Journeys.** A page that had done its work (a journey deleted, something shared into Wayfare, a widget's button) was
+replaced with Journeys: a second one on top of the one already open. Android's Back then showed Journeys once more instead of
+leaving the app, one time for each, and all of them stayed in memory. Now such a page goes back to the one it was opened from
+(`src/lib/goBack.ts`; `app/quick/[action].tsx` for the widgets). After signing in from inside the app the page is still
+replaced: what lies under it may belong to the time before. Checks: `go-back.test.ts`; on the emulator `CHECKS=leaving`.
+
+**The search** (`app/find.tsx`) reads the journal each time it is shown. It read it once, so a moment changed or deleted from a
+search result still stood there as before.
+
+## Small and old phones (27 December 2026)
+
+- **A tap while the keyboard is open.** React Native spends the first tap inside a sideways row on closing the keyboard. So the
+  journey's pages (Journal, Plan, ...), the days, and the kinds and days in "Add expense" needed two taps while something was
+  being written ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52144659256): "Notes" tapped, still on
+  Journal). These rows now say `keyboardShouldPersistTaps="handled"`; `small-screens.test.ts` lists the ones that have no text box
+  near them. On the emulator: `CHECKS=rows`.
+- **A text box in a row that wraps** (`WhenPicker.tsx`). On a phone 360 wide, "When did it happen?" has its times on two lines.
+  React Native's layout engine lets a text box that stands directly in such a row grow as high as all its lines together, which
+  pushed "Evening" down under the panel's buttons. A plain `View` around the box keeps its height. The rule holds for every text
+  box in a row with `flexWrap`.
+- **The camera on Android 7 to 9.** `expo-image-picker` asks for the storage permission before it opens the camera there, and
+  Wayfare leaves that permission out on purpose (`blockedPermissions` in `app.config.ts`), so the camera was refused every time
+  ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52146111847)). Those phones now go straight to the gallery
+  (`canOpenCamera` in `photoPicker.ts`), which needs no permission. To give them the camera back, the next store build can name
+  the permission with `maxSdkVersion` 28. It changes the native part, so everything that goes over the air to builds 8 to 11 has
+  to be sent first.
+- **Photos from the gallery** were never tried on a phone before: `CHECKS=photos` chooses two in Android's own picker (on Android 7
+  to 9 its file browser) and looks for two different pictures in the journal.
+- **The phone check on old versions**: it runs from Android 8 on. Android 9 can't be given a finger's movement point by point; a
+  straight swipe stands in for it.

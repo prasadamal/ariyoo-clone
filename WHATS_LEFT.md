@@ -11,12 +11,15 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
   (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
   "Wayfare 1.0.0+01a2b576".
-- **Found while testing it, 27 December.** Eight repairs are on the branch `claude/audit-dec26`. They have no native
+- **Found while testing it, 27 December.** Fourteen repairs are on the branch `claude/audit-dec26`. They have no native
   code, so phones get them over the air after the merge:
+  - *A blank app.* Choose another cover picture and tap "Cancel", delete a moment you were just changing, or delete a journey
+    with a half-written moment on it: the whole app went blank until it was closed and opened again. Nothing was lost. Now the
+    page just closes ("Pages left on purpose" in `docs/state-machines/WAYFARE.md`).
   - *A dead connection.* After a tunnel or a stretch without signal the phone can be online while the connection Wayfare
     has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
     backup waits, and a live link that was stopped still shows its last place. With the repair ("A connection that dies
-    without a word" in `docs/state-machines/WAYFARE.md`) a stopped link ended after 28 seconds on a test phone; without
+    without a word", in the same paper) a stopped link ended after 28 seconds on a test phone; without
     it, not within 20 minutes. Until then: flight mode on for ten seconds and off again. (Closing Wayfare helps too, but
     not while a route is being recorded.) TwoTickets has the same repair, for its next Play build.
   - *A refused call.* Now and then Android refuses a call to the diary on the phone, a fault in Expo's library. The Route
@@ -47,6 +50,17 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     didn't say so. Left for another app, the whole recording was gone if Android ended Wayfare meanwhile. Now the screen
     stays on while somebody speaks or listens, and leaving the app keeps what was said ("A voice note and the screen", in
     the same paper).
+  - *One tap too few.* While something was being written, the first tap on another page of the journey (Plan, Money, ...), on a
+    day, or on the kind of an expense only closed the keyboard. Now one tap is enough.
+  - *A time out of reach.* On phones with a narrow screen (360 wide, a common size), "Evening" lay under the buttons
+    in "When did it happen?". Now it has its own place.
+  - *The camera on Android 7 to 9* never opened: the ready-made part Wayfare uses wants a permission there that Wayfare leaves
+    out on purpose. Those phones now go straight to the gallery. **The next Play build can bring the camera back** (the
+    permission with `maxSdkVersion` 28), but only after these repairs have gone out over the air: it changes the native part.
+  - *Small ones:* with the phone's largest text the first pages, some buttons and the words on shared pictures were cut off or
+    lay on top of each other. Android's Back on Journeys showed Journeys once more, for every journey deleted before, instead
+    of leaving the app. And the search still showed what had just been deleted from it. (The last three points: "Small and old
+    phones", "Very large text" and "Pages left on purpose", in the same paper.)
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
