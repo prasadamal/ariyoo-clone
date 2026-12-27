@@ -32,7 +32,7 @@ for (const name of CALLS) {
     const lines: string[] = [];
     console.warn = (line: string) => lines.push(line);
     refuse(name, 1);
-    await assert.rejects(async () => use(await open()), /already released/, 'the library by itself fails here');
+    await assert.rejects(async () => use(await open()), /shared ?object/i, 'the library by itself fails here');
     refuse(name, 3);
     await use(await openAskingAgain(open));
     assert.deepEqual(lines, Array(3).fill(`[diary] asked again: Call to function '${name}' has been rejected.`));
@@ -51,6 +51,6 @@ test('a diary that stays closed says so, instead of asking for ever', async () =
   const db = await openAskingAgain(open);
   console.warn = () => undefined;
   refuse('NativeDatabase.execAsync', Infinity);
-  await assert.rejects(db.execAsync('SELECT 1'), /already released/);
+  await assert.rejects(db.execAsync('SELECT 1'), /shared ?object/i);
   assert.equal(android.calls.length, 5);
 });

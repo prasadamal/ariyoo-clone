@@ -17,7 +17,8 @@ async function again<T>(call: () => Promise<T>): Promise<T> {
       return await call();
     } catch (e) {
       const why = String((e as Error)?.message);
-      if (!/shared object/i.test(why)) throw e;
+      // Its two texts: "… shared object that was already released" and "… to the SharedObject, because it doesn't contain valid id".
+      if (!/shared ?object/i.test(why)) throw e;
       // Names only the library's function, nothing of the diary. The phone checks count these.
       console.warn(`[diary] asked again: ${why.split('\n')[0]}`);
     }

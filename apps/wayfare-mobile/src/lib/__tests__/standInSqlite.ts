@@ -7,6 +7,10 @@ import type { StatementSync } from 'node:sqlite';
 
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 
+/** The library looks twice whether something is open, and has a text for each look. */
+const WHY = ['Cannot use shared object that was already released', "Cannot convert provided JavaScriptObject to the SharedObject, because it doesn't contain valid id"];
+let refusals = 0;
+
 /** The calls that reached the phone, and which of them it refuses. */
 export const android = {
   calls: [] as string[],
@@ -17,7 +21,7 @@ function call(name: string, work: () => unknown) {
   return Promise.resolve().then(() => {
     android.calls.push(name);
     if (!android.refuses(name)) return work();
-    throw new Error(`Call to function '${name}' has been rejected.\n\u2192 Caused by: The 1st argument cannot be cast to type expo.modules.sqlite.NativeDatabase (received class java.lang.Integer)\n\u2192 Caused by: Cannot use shared object that was already released`);
+    throw new Error(`Call to function '${name}' has been rejected.\n\u2192 Caused by: The 1st argument cannot be cast to type expo.modules.sqlite.NativeDatabase (received class java.lang.Integer)\n\u2192 Caused by: ${WHY[refusals++ % WHY.length]}`);
   });
 }
 
