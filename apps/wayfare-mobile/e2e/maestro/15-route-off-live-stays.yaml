@@ -2,10 +2,7 @@ appId: app.ariyoo.wayfare
 name: Stop route recording only - live location keeps going
 ---
 - runFlow: sub/to-trip-route.yaml
-- tapOn: "Stop recording"
-- extendedWaitUntil:
-    visible: "Start recording"
-    timeout: 30000
+- runFlow: sub/route-stop.yaml
 - openLink: "wayfare://safety"
 - scrollUntilVisible:
     element: "Stop sharing"

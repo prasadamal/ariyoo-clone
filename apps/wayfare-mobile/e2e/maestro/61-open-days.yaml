@@ -1,0 +1,19 @@
+appId: app.ariyoo.wayfare
+name: Moments - the days of a moment, from a fresh start (opens the calendar page)
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Long test trip"
+    timeout: 60000
+- tapOn: "Long test trip"
+- extendedWaitUntil:
+    visible: "What happened.*|An older moment"
+    timeout: 30000
+- tapOn: "What happened.*|An older moment"
+- hideKeyboard
+- tapOn: "Set when it happened"
+- extendedWaitUntil:
+    visible: "When did it happen?"
+    timeout: 10000
+- waitForAnimationToEnd

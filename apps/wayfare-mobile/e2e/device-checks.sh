@@ -13,7 +13,8 @@
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
-# CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question.
+# CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
+# CHECKS=fingers only how far the days in a panel go with the same movement of a finger, ten times from a fresh start.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -406,6 +407,31 @@ typing() {
   types "Typed in a question" '^Type ' KOZHIKODE 0.1 15
 }
 if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
+# ---- A finger, measured: the same movement along the days of a moment, each time after a fresh start of the app. How far
+# does the row go with it, and how long does the app take for each point?
+timed_finger() {  # as finger; says how many milliseconds passed for each point (the shell of the phone knows the time)
+  local y="$1" x="$2" way="echo \$EPOCHREALTIME; input motionevent DOWN $2 $1; echo \$EPOCHREALTIME"; shift 2
+  for x in "$@"; do way="$way; input motionevent MOVE $x $y; echo \$EPOCHREALTIME"; done
+  adb shell "$way; input motionevent UP $x $y; echo \$EPOCHREALTIME" | tr -d '\r' | awk 'NR > 1 {printf "%d ", ($1 - last) * 1000} {last = $1}'
+}
+fingers() {
+  local today n k at took back="250 270 370 470 570 670 770 850 900"
+  today=$(adb shell date +%F | tr -d '\r')
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$(date -d "$today -9 days" +%F)&endsOn=$(date -d "$today +5 days" +%F)' $PKG" > /dev/null 2>&1
+  flow older-moment 46-older-moment.yaml
+  for n in $(seq 1 10); do
+    flow "open-days-$n" 61-open-days.yaml
+    for k in 1 2 3; do
+      at=$(row at "$DAYS"); at="${at#* }"; cp "$OUT/row.xml" "$OUT/row-before.xml"
+      took=$(timed_finger "$at" 900 880 780 680 580 480 380 300 250); sleep 1
+      row row "$DAYS" > /dev/null
+      say "    start $n, movement $k: $(python3 "$E2E/row_check.py" moved "$OUT/row.xml" "$DAYS" "$OUT/row-before.xml") px; ms for each point: $took"
+      finger "$at" $back; finger "$at" $back; sleep 1
+    done
+  done
+}
+if [ "$CHECKS" = fingers ]; then fingers; short_run_ends; fi
 flow plan 01-plan.yaml
 if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'

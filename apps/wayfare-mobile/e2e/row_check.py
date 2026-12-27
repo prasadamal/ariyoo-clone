@@ -4,6 +4,7 @@ from Android's own list of what is on screen (uiautomator dump). Used by device-
     row_check.py row    now.xml '^Day [0-9]+ · '    the labels in sight, from left to right: "Day 9 · … | Day 8 · …"
     row_check.py chosen now.xml '^(Address|Other)$'  the labels that say they are chosen
     row_check.py at     now.xml '^Day [0-9]+ · ' '^Day 3 · '   where that label of the row can be tapped: "540 1210"
+    row_check.py moved  now.xml '^Day [0-9]+ · ' before.xml    how far the row has gone to the left since then: "530"
 """
 import re
 import sys
@@ -30,7 +31,20 @@ def in_sight(node, edge=None):
         yield from in_sight(child, box if "ScrollView" in node.get("class", "") else edge)
 
 
+def edges(path, wanted):
+    """Where the labels of the row begin and end, as far as those ends are in sight."""
+    seen = {}
+    for node, box in in_sight(ET.parse(path).getroot()):
+        whole = bounds(node)
+        if node.get("text") and wanted.search(words(node)) and box[2] > box[0]:
+            seen.update({(words(node), side): whole[side] for side in (0, 2) if whole[side] == box[side]})
+    return seen
+
+
 def main(what, path, pattern, label=""):
+    if what == "moved":
+        now, before = edges(path, re.compile(pattern)), edges(label, re.compile(pattern))
+        return " ".join(sorted({str(before[end] - now[end]) for end in before if end in now})) or "?"
     try:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError):
