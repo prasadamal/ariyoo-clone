@@ -525,7 +525,7 @@ silence() {  # -I: nothing Wayfare sends arrives any more, and nobody says so; -
   for t in iptables ip6tables; do adb shell "$t -w $1 OUTPUT -m owner --uid-owner $uid -j DROP" >> "$OUT/cut-lines.txt" 2>&1; done
 }
 allowance() {
-  local since n=0 refused=0
+  local since n=0 refused=0 from asked
   adb logcat -G 8M > /dev/null 2>&1
   adb shell settings put system screen_off_timeout 2147483647; adb shell dumpsys deviceidle disable > /dev/null 2>&1
   adb shell cmd jobscheduler monitor-battery on > /dev/null 2>&1; adb shell dumpsys battery unplug
@@ -538,6 +538,7 @@ allowance() {
   cp "$OUT/jobs-now.txt" "$OUT/jobs-route.txt"
   goes_on "A route goes on without a charger"
   flow live-with-route-allowance 37a-live-on-with-route.yaml
+  LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
   adb shell input keyevent KEYCODE_HOME; sleep 5
   heard "With a live link, good signal" 180 used
   silence -I; since=$SECONDS; n=0
@@ -547,8 +548,9 @@ allowance() {
   done
   cp "$OUT/jobs-now.txt" "$OUT/jobs-silence.txt"
   goes_on "After $(((SECONDS - since) / 60)) minutes without signal, the route goes on"
-  silence -D
+  silence -D; from=$(date +%s); asked=$SECONDS
   heard "The signal is back, Wayfare still off the screen" 60 used
+  gets_through "The signal is back: a new position reaches the live link, Wayfare still off the screen" 300 yes python3 "$E2E/live_check.py" since "$LIVE_ID" "$from"
   adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5; heard "Wayfare on the screen" 45 used
   adb shell input keyevent KEYCODE_HOME; sleep 75; heard "Off the screen again" 60 used
   flow live-stop-allowance 17-live-stop-online.yaml
