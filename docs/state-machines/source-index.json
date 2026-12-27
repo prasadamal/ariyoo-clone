@@ -519,7 +519,7 @@
           "text": "if (state === 'active') {"
         },
         {
-          "line": 234,
+          "line": 235,
           "text": "const [exitError, setExitError] = useState<string | null>(null);"
         }
       ]
@@ -4380,19 +4380,19 @@
       "path": "apps/wayfare-mobile/src/lib/locationTask.ts",
       "evidence": [
         {
-          "line": 122,
+          "line": 123,
           "text": "liveEndTimer = setTimeout("
         },
         {
-          "line": 166,
+          "line": 167,
           "text": "const state = await createLiveShare({"
         },
         {
-          "line": 206,
+          "line": 207,
           "text": "AppState.addEventListener('change', state => {"
         },
         {
-          "line": 207,
+          "line": 208,
           "text": "if (state === 'active') void settleLocationUpdates().catch(() => undefined);"
         }
       ]

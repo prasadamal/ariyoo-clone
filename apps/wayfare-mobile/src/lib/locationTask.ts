@@ -14,7 +14,7 @@ import {
   setTrackingMode,
   type TrackingMode,
 } from './locationState';
-import { resumeLocationOnLaunch, settleLocation, stopAllLocation } from './locationLifecycle';
+import { onlyApproximate, resumeLocationOnLaunch, settleLocation, stopAllLocation, whyNotLocation } from './locationLifecycle';
 import { freshPosition } from './position';
 import { WAYFARE_LOCATION_TASK } from './positionTask';
 import { heightAboveSea } from './seaLevel';
@@ -67,9 +67,10 @@ async function activityIntent() {
   return { tripId, liveUntil: live ? new Date(live.expiresAt).getTime() : null };
 }
 
-async function requestPermissions() {
-  const fg = await Location.requestForegroundPermissionsAsync();
-  if (!fg.granted) throw new Error('Location permission is required for route recording and live location.');
+/** Asks for the location; throws, in words for the traveller, when the answer isn't enough for what is wanted. */
+async function requestPermissions(wanted: 'route' | 'live') {
+  const why = whyNotLocation(await Location.requestForegroundPermissionsAsync(), wanted);
+  if (why) throw new Error(why);
   // "While using" is enough: updates continue in the background through the Android foreground
   // service and the iOS location background mode, so Wayfare never asks for "Allow all the time".
 }
@@ -129,7 +130,7 @@ async function startWantedUpdates() {
 }
 
 async function startTripTrackingLocked(tripId: string, mode?: TrackingMode) {
-  await requestPermissions();
+  await requestPermissions('route');
   const previousTrip = await getActiveTripId();
   const previousMode = await getTrackingMode();
   if (mode) await setTrackingMode(mode);
@@ -161,7 +162,7 @@ async function getActiveTrackingTripIdLocked() {
 }
 
 async function startLiveSharingLocked(hours: number, label: string | null) {
-  await requestPermissions();
+  await requestPermissions('live');
   const pos = await freshPosition(Location.Accuracy.High);
   const state = await createLiveShare({
     hours,
@@ -243,6 +244,7 @@ export const resumeLocationUpdates = () => {
   return withLocationLock(() => resumeLocationOnLaunch({
   intent: async () => ({ tripId: await getActiveTripId(), live: !!(await getLiveShareState()) }),
   running: updatesRunning,
+  onlyApproximate: () => Location.getForegroundPermissionsAsync().then(onlyApproximate, () => false),
   refresh: refreshLocationUpdatesLocked,
   clearTrip: () => setActiveTripId(null),
 }));

@@ -208,7 +208,8 @@ function LocationResume() {
     done.current = true;
     void resumeLocationUpdates()
       .then(result => {
-        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your location. Start it again from the journey.');
+        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your exact location. Start it again from the journey.');
+        if (result === 'live-paused') toast('Your live link isn’t updated any more: Wayfare couldn’t use your location. Stop sharing in Safety, then start again.');
       })
       .catch(error => { void reportError(error, 'location-resume'); });
   }, [journalReady, ownerConflict, toast]);

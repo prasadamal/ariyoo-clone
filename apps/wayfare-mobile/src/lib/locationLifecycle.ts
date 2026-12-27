@@ -10,6 +10,36 @@ export function wantsLocationUpdates(intent: LocationIntent) {
   return !!intent.tripId || intent.live;
 }
 
+/** What the phone answers when Wayfare asks for the location (expo-location's permission response). */
+export type LocationAnswer = {
+  granted: boolean;
+  canAskAgain?: boolean;
+  android?: { accuracy?: string };
+  ios?: { accuracy?: string | null };
+};
+
+/** Android and iPhones let people give an app only their approximate location, a kilometre or two off. */
+export const onlyApproximate = (answer: LocationAnswer) =>
+  answer.granted && (answer.android?.accuracy === 'coarse' || answer.ios?.accuracy === 'reduced');
+
+/**
+ * Why a route or live location can't start with this answer, in words for the traveller; null when it can.
+ *
+ * A live link may be approximate: its page draws how exact it is. A route may not. It leaves out every position that is
+ * more than 75 m off (MAX_ACCURACY_M in geo.ts), so until 27 December 2026 it said "Recording" all day and drew nothing.
+ */
+export function whyNotLocation(answer: LocationAnswer, wanted: 'route' | 'live'): string | null {
+  if (!answer.granted) {
+    return answer.canAskAgain === false
+      ? 'Wayfare isn’t allowed to use your location. Allow it in your phone’s settings, then try again.'
+      : 'Location permission is required for route recording and live location.';
+  }
+  // Tapping Start again brings Android's question back once or twice; after that only the settings help.
+  return wanted === 'route' && onlyApproximate(answer)
+    ? 'Your approximate location is too rough to draw a route. Start again and choose the precise one, or turn on precise location for Wayfare in your phone’s settings.'
+    : null;
+}
+
 type StopAllIO = {
   /** Ends the live link on the server (and forgets it here). Throws if that isn't confirmed. */
   endLive: () => Promise<void>;
@@ -72,6 +102,8 @@ type ResumeIO = {
   intent: () => Promise<LocationIntent>;
   /** The phone still has Wayfare's location updates switched on. */
   running: () => Promise<boolean>;
+  /** By now the phone gives only the approximate location: it was changed in the settings. */
+  onlyApproximate: () => Promise<boolean>;
   /** Makes the OS service match what is wanted: starts it again, or stops it. */
   refresh: () => Promise<void>;
   clearTrip: () => Promise<void>;
@@ -82,21 +114,25 @@ type ResumeIO = {
  * again. After the app is closed completely (or the phone's battery saver kills it) Android stops
  * the service, but the journey kept saying "Recording". If the service can't start (for example
  * location permission was taken away), the route stops saying it records; the live link stays
- * listed so the traveller can end it from Safety.
+ * listed so the traveller can end it from Safety. A route also stops when only the approximate
+ * location is left, because none can be drawn from that; a live link goes on with it.
  * If nothing wants location but the phone still has it on (a live link ran out while the app was
  * closed), it is switched off. Returns what happened, for the caller to tell the traveller.
  */
-export async function resumeLocationOnLaunch(io: ResumeIO): Promise<'idle' | 'resumed' | 'route-stopped'> {
+export async function resumeLocationOnLaunch(io: ResumeIO): Promise<'idle' | 'resumed' | 'route-stopped' | 'live-paused'> {
   const intent = await io.intent();
   if (!wantsLocationUpdates(intent)) {
     if (await io.running()) await io.refresh();
     return 'idle';
   }
+  const tooRough = !!intent.tripId && (await io.onlyApproximate());
+  if (tooRough) await io.clearTrip();
   try {
     await io.refresh();
-    return 'resumed';
+    return tooRough ? 'route-stopped' : 'resumed';
   } catch {
-    if (intent.tripId) await io.clearTrip();
+    if (!intent.tripId) return 'live-paused';
+    if (!tooRough) await io.clearTrip();
     return 'route-stopped';
   }
 }

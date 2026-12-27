@@ -11,7 +11,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
   (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
   "Wayfare 1.0.0+01a2b576".
-- **Found while testing it, 27 December.** Six repairs are on the branch `claude/audit-dec26`. They have no native
+- **Found while testing it, 27 December.** Seven repairs are on the branch `claude/audit-dec26`. They have no native
   code, so phones get them over the air after the merge:
   - *A dead connection.* After a tunnel or a stretch without signal the phone can be online while the connection Wayfare
     has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
@@ -39,6 +39,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     sea lies almost 100 m below that globe: a route along a beach in Kochi stood at −95 m, and a pass in Ladakh 25 m too
     low. Now every new position is corrected ("Heights above the sea", in the same paper). Routes recorded before keep
     their old heights.
+  - *A route that stays empty.* Android's question for the location also offers "Approximate", a kilometre or two off. No
+    route can be drawn from that, but Wayfare said "Recording" anyway. Now it doesn't start, and says why and what to do
+    ("The exact location for a route", in the same paper).
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
