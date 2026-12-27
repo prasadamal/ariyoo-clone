@@ -2,9 +2,11 @@ import 'react-native-url-polyfill/auto';
 import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { fetch as fetchOverXhr } from 'whatwg-fetch';
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from '../config';
 import { straightFromServer, withTokenRenewed } from './cloudFetch';
 import { neverAsNobody, parseKeptSession, sessionOrWhy } from './keptSession';
+import { withSecondLine } from './secondLine';
 import { signOutHere } from './signOutHere';
 import { withTimeLimit } from './timeLimit';
 
@@ -29,8 +31,11 @@ export const authStorage = {
   },
 };
 
+/** Expo's `fetch`. On Android also React Native's older one, which has connections of its own, for when Expo's has died. */
+const request: typeof fetch = Platform.OS === 'android' ? withSecondLine((input, init) => fetch(input, init), fetchOverXhr) : (input, init) => fetch(input, init);
+
 /** Every request to the server gives up after a minute instead of waiting for ever, and is answered by the server itself. */
-const requestInTime = straightFromServer(withTimeLimit((input, init) => fetch(input, init)), Platform.OS === 'web');
+const requestInTime = straightFromServer(withTimeLimit(request), Platform.OS === 'web');
 
 /** Where the signed-in session is kept. The name supabase-js picks by itself: changing it signs everyone out. */
 const SESSION_STORAGE_KEY = isSupabaseConfigured ? `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token` : '';

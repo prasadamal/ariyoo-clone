@@ -458,3 +458,22 @@ Android closed the app arrive.
   Try again; photos beyond what the server signs (500) are counted in a line instead of missing silently.
 - **Checks**: `two-phones.test.ts`, `live-share-no-signal.test.ts`, `ownership.test.ts`, `lock-hold.test.ts`,
   `app-modal.test.ts`, `record-pass.test.ts`, `supabase/tests/test_zz_security_round2.sql`.
+
+## A connection that dies without a word (27 December 2026)
+
+Android sends all of the app's requests to the server over one open connection. After a tunnel or a long stretch without
+signal it can be dead without anyone saying so, while new connections work. Giving up on a request (`timeLimit.ts`) doesn't
+close the connection under it, so every retry went into the same dead one, and by using it kept the phone from closing it.
+
+- **The line to the server** (`secondLine.ts`): first line → no answer has begun after 15 s → second line → the first has
+  rested for 6.5 minutes → first line again, with a new connection. The second line is the `fetch` that comes with React
+  Native (`whatwg-fetch`); its connections are separate from those of Expo's `fetch`, which is the app's normal one.
+- **Both dead**: the first is left alone until it has rested, because the phone closes a connection that nobody used for
+  five minutes. Asked sooner, it would answer from the dead one, and the five minutes would begin again.
+- **What changes nothing**: requests that fail at once (no signal), and requests the app takes back.
+- **The silent request** isn't sent again by the line. Who asked decides that: a stopped live link after 15 s, the backup
+  after a minute. A write is never sent twice behind their back.
+- **Photos** go up with `expo-file-system`, which has a time limit of its own that lets Android notice a dead connection.
+- Android only: iPhones and browsers notice by themselves.
+- **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line`, which cuts
+  exactly the app's open connections.

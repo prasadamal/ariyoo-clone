@@ -4496,6 +4496,15 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/lib/secondLine.ts",
+      "evidence": [
+        {
+          "line": 36,
+          "text": "const silent = setTimeout(() => {"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/lib/shareIn.ts",
       "evidence": [
         {
