@@ -57,6 +57,7 @@ import { BudgetBar } from '../../src/ui/BudgetBar';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { splitSpend } from '../../src/lib/currencyMath';
 import { userMessage } from '../../src/lib/userMessage';
+import { goBackOrHome } from '../../src/lib/goBack';
 
 type Tab = 'journal' | 'plan' | 'pack' | 'budget' | 'route' | 'crew';
 
@@ -270,7 +271,7 @@ export default function TripDetailScreen() {
           try {
             if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
             await deleteTripAndLink(trip, user?.id ?? null);
-            leaveScreen(() => router.replace('/(tabs)'));
+            leaveScreen(goBackOrHome);
           } catch (e) {
             toast(userMessage(e, 'Could not delete the journey'));
           }
@@ -287,7 +288,7 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if (user) await leaveTrip(trip.id, user.id);
-            leaveScreen(() => router.replace('/(tabs)'));
+            leaveScreen(goBackOrHome);
           } catch (e) {
             toast(userMessage(e, 'Could not leave the journey'));
           }

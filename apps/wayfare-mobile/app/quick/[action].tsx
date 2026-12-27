@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useAppLock } from '../../src/context/AppLockContext';
@@ -27,6 +27,7 @@ export default function QuickAction() {
   const { locked } = useAppLock();
   const canStartJourney = useCanStartJourney();
   const toast = useToast();
+  const navigation = useNavigation();
 
   useEffect(() => {
     // Behind the app lock nothing starts, the microphone least of all.
@@ -57,12 +58,15 @@ export default function QuickAction() {
       if (action === 'record' && !target.startsWith('/trip/')) toast('No journey is on the road. Open a journey to record a voice note.');
       else if (action === 'record' && launch !== 'new') toast('Tap the microphone to record.');
       leaveRecordPass(target);
-      router.replace(target as never);
+      // The main pages are usually open right under this one: back to them, or every tap would put another set on top.
+      const under = navigation.getState()?.routes.at(-2)?.name;
+      if (under === '(tabs)' && target.startsWith('/(tabs)')) router.dismissTo(target as never);
+      else router.replace(target as never);
     })().catch(() => router.replace('/(tabs)'));
     return () => {
       live = false;
     };
-  }, [action, trip, k, user?.id, guest, offlineMode, loading, journalReady, canStartJourney, locked]);
+  }, [action, trip, k, user?.id, guest, offlineMode, loading, journalReady, canStartJourney, locked, navigation]);
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>

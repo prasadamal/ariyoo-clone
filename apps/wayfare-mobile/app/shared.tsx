@@ -8,6 +8,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { useToast } from '../src/context/ToastContext';
 import { canEditTrip } from '../src/lib/crewRules';
 import { ensureEverydayTrip } from '../src/lib/everyday';
+import { goBackOrHome } from '../src/lib/goBack';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
@@ -116,7 +117,7 @@ export default function SharedIntoWayfare() {
     resetShareIntent();
     if (backToApp) {
       // Back to the app you shared from (Wayfare steps aside, it doesn't close your journal).
-      router.replace('/');
+      goBackOrHome();
       BackHandler.exitApp();
     }
   };
@@ -240,7 +241,7 @@ export default function SharedIntoWayfare() {
       <Button
         onPress={() => {
           resetShareIntent();
-          router.replace('/');
+          goBackOrHome();
         }}
         style={{ marginTop: 6 }}
       >
