@@ -241,14 +241,15 @@ is_drawn() {  # label, WayfareTrip or WayfareActions, what Android had of it bef
   grep -E "Start proc [0-9]+:$PKG/|No task registered|FATAL EXCEPTION|E ReactNativeJS" "$log" | cut -c1-230 | head -6 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
 }
 widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list
-  local at i has home
+  local at i has home menu=""
   # A home screen as on a new phone: beside another widget there is no room for the second one.
   home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | tail -1 | cut -d/ -f1)
   adb shell pm clear "$home" > /dev/null 2>&1; adb shell input keyevent KEYCODE_HOME; sleep 10
   adb shell input swipe 540 1700 540 400 250; sleep 3  # all apps
   for i in 1 2 3 4 5; do at=$(place '^Wayfare$'); [ -n "$at" ] && break; adb shell input swipe 540 1700 540 1000 400; sleep 2; done
-  adb shell input swipe $at $at 1200; sleep 2; picture "60-$1-menu"  # its icon, held
-  at=$(place '^Widgets$'); [ -n "$at" ] && adb shell input tap $at; sleep 4
+  # Its icon, held. Just after the reset the phone's home app can miss that (Wayfare isn't running yet), so up to three times.
+  for i in 1 2 3; do adb shell input swipe $at $at 1200; sleep 2; menu=$(place '^Widgets$'); [ -n "$menu" ] && break; sleep 3; done
+  picture "60-$1-menu"; [ -n "$menu" ] && adb shell input tap $menu; sleep 4
   for i in 1 2 3; do at=$(place "^$2"); [ -n "$at" ] && break; adb shell input swipe 540 1900 540 1400 400; sleep 2; done
   picture "61-$1-list"
   if [ -z "$at" ]; then say "- The widget \"$2\" is in the phone's list: FAIL (on screen: $(texts))"; return; fi
