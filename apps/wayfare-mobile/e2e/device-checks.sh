@@ -842,7 +842,8 @@ last_minute() {  # what a route gets in a minute from now: how many positions, a
 }
 permission() {
   local got
-  take_back ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; open_wayfare
+  # All of this without notifications too, as many people have it: a route then records without its line in the drawer.
+  take_back POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; open_wayfare
   flow route-approximate 61-route-approximate.yaml
   sleep 4; picture 61-approximate; say "    answered Approximate: $(may_use); on screen: $(texts)"
   last_minute; picture 61-approximate-later
