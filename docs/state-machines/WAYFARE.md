@@ -22,7 +22,7 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W14 Journal entry capture | `app/entry/[id].tsx`, `src/features/trip/JournalTab.tsx` | new/edit → saving → saved/error; delete → pending tombstone | Preserve offline saves. Attachments and entry save are separate effects requiring recovery on partial failure. Keep. |
 | W15 Photo picking / viewing / removal | `src/features/trip/photoPicker.ts`, `src/components/EntryMediaStrip.tsx`, `src/ui/PhotoGrid.tsx` | permission → pick/cancel → persist → attach; viewer closed/open; remove → pending sync | Keep local durable file before metadata. Device/storage failure tests remain required. |
 | W16 Voice recording / playback | `src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx` | idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended | Audio recorder lifecycle is native; leave APIs unchanged. Follow-up: cancellation/audio-mode cleanup and single recorder ownership. |
-| W17 Route recording | `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx` | stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared | Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen. |
+| W17 Route recording | `src/lib/positionTask.ts`, `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx` | stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared | Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Ended by Android off the screen, the app is started again without a screen for the next position, and `positionTask.ts` takes it in. Device checks cover close-and-reopen and both ends. |
 | W18 Shared location service | `src/lib/locationTask.ts` | off / trip-only / live-only / trip-and-live | One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. A live link that runs out moves live-only → off and trip-and-live → trip-only by itself (`settleLocation`). |
 | W19 Live link lifecycle | `src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html` | creating → active → expired/ended; location → throttled push → updated / retry | Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards. |
 | W20 Route export | `src/lib/geoExport.ts`, `src/features/trip/RouteTab.tsx` | building → file written → native share / fallback → complete/cancel/error | Export is not automatic publishing. Keep. |
@@ -150,7 +150,7 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **Ingest limits** (`20261202090000_app_ingest_limits.sql`): insert triggers cap usage events, crash reports and feedback per install per hour and for everyone per day; `prune_app_events()` runs nightly via pg_cron where available. Phone-check accounts are confirmed only for addresses the device-check script approved with `CI_SIGNUP_SECRET` (`20261202091000_ci_signup_approvals.sql`).
 - **Diary photos and day mood** (`journal.tsx`, `diaryBlocks.ts`): a photo is a line of its own in the page text (`[[photo:<media id>]]`; `stripRich` hides it everywhere else). The page is text boxes with photos between them; a new photo goes on the line after the cursor (no cursor yet: the end), the cursor moves under it, and ↑/↓/× move it a line or remove it (media deleted first, then the line). Photos from before keep showing under the writing. The smiley under the page sets the entry's `mood`, saved on the page's save chain; a page holding only a mood is kept. The mood calendar shows the diary mood as the day's mood, else the first moment mood.
 - **Live location start** (`locationTask.ts`): if location updates won't start after the link is created, the link is ended at once and the error says so.
-- **Location after reopening** (`locationLifecycle.ts`, `LocationResume` in `app/_layout.tsx`): route recording or a live link that was on when the app was closed (or killed by the phone) starts the location service again on open; if it can't (permission taken away) the route stops saying "Recording" and a toast says so.
+- **Location after reopening** (`locationLifecycle.ts`, `LocationResume` in `app/_layout.tsx`): route recording or a live link that was on when the app was stopped completely starts the location service again on open (ended only to free memory, it comes back by itself: "A start without any screen"); if it can't (permission taken away) the route stops saying "Recording" and a toast says so.
 - **Stopping all location** (`stopAllLocationUpdates`, used by sign-out, delete account and the ownership wipe): the live link is ended and the route cleared before the service is changed once, so no location notification is left running after "Account deleted".
 - **Remove journals from this phone** (`wipeDevice.ts`) also clears emergency contacts, the SOS name, any check-in, saved UPI IDs, packing reminders and unsaved copies.
 - **Usage counts** are stored without the account (`app_events.user_id` stays null); Settings says "linked to a random ID for this install, not your account".
@@ -527,3 +527,28 @@ valid id". It can hit a write as well as a read.
 - **With Expo 58.2 or later** `refusedCall.ts` can go.
 - **Checks**: `refused-call.test.ts`, on the library's own code; the tests of backup, restore and two phones run with every
   seventh call refused; on the emulator `CHECKS=open-route`, and every check says how many calls were made again.
+
+## A start without any screen (27 December 2026)
+
+Off the screen Android can end Wayfare, for example when the phone runs short of memory. While a route or a live link is
+on, it starts the app again by itself for the next position, within three seconds on the test phones, and the location
+service with its notification too. No screen is shown then, so expo-router loads no screen's file, not even
+`app/_layout.tsx`. That was the only place where the app told the phone what takes a position in.
+
+- **Before**, with `CHECKS=ended` ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52103698548),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52103706386)): a route was being recorded, a live link was
+  on, and the app's process was ended twice. 28 and 21 positions came in the 100 seconds after the first end; none was
+  saved, and the live link stood still until Wayfare was opened. The positions waited in memory: opening saved those from
+  after the second end, but only 5 and 4 of those from before it.
+- **Now** `index.js` tells the phone at every start (`positionTask.ts`). The diary and the server's code load with the
+  first position: Android also starts Wayfare without a screen for the home-screen widgets, which don't need them.
+- **After**, the same check ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52107929296),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52108172083)): 20 of 21 positions were saved after the first
+  end on both, 24 of 25 and 20 of 21 after the second. The live link went on each time.
+- **Over the air**: Android's own start runs the newest update on the phone, like any other start (measured with
+  `UPDATE=01a2b576` in [this run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52106009301)), so phones get the repair
+  without a new build.
+- **What it can't do**: when a phone's battery saver stops the app completely, as "Force stop" does, Android starts nothing
+  again. The route goes on when Wayfare is opened ("Location after reopening"). The phone's battery setting "Unrestricted" for
+  Wayfare is there to prevent it.
+- **Checks**: `start-without-screen.test.ts` runs the app's own start file without any screen.

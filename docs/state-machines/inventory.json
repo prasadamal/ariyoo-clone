@@ -132,9 +132,9 @@
     {
       "id": "W17",
       "flow": "Route recording",
-      "sources": "`src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx`",
+      "sources": "`src/lib/positionTask.ts`, `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx`",
       "transitions": "stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared",
-      "decision": "Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen.",
+      "decision": "Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Ended by Android off the screen, the app is started again without a screen for the next position, and `positionTask.ts` takes it in. Device checks cover close-and-reopen and both ends.",
       "inventory": "WAYFARE.md"
     },
     {
