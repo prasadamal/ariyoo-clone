@@ -11,7 +11,8 @@
 # CHECKS=allowance only a long route without a charger: what it uses of the time Android 16 allows (DEAD_WAIT: seconds without signal);
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note;
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
-# CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice.
+# CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
+# CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes).
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -123,6 +124,11 @@ if [ "$nw" = 2 ]; then say "- Home-screen widgets offered (2): PASS"; else say "
 adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' > "$OUT/shortcuts.txt"
 ns=$(awk -v pkg="Package: $PKG" '/Package: / { inpkg = (index($0, pkg " ") > 0 || substr($0, length($0) - length(pkg) + 1) == pkg) } inpkg && /ShortcutInfo \{/ { n++ } END { print n + 0 }' "$OUT/shortcuts.txt")
 if [ "$ns" -ge 4 ]; then say "- Long-press shortcuts set ($ns): PASS"; else say "- Long-press shortcuts set: FAIL (found $ns, wanted 4)"; fi
+how_it_went() {  # the last lines, and the end of the run
+  asked_again
+  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
+  [ "$fails" = 0 ]; exit
+}
 
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 waitnet() {  # network back on and really online (Android's own internet check passed); one retry
@@ -211,6 +217,57 @@ swipe_row() {  # what it is, its labels (regex), the label that a finger must br
   else say "- $1 move under a finger: FAIL ($before -> $(row row "$2"))"; fi
 }
 picture() { adb exec-out screencap -p > "$OUT/screens/$1.png"; }
+
+# ---- Android also starts the app without any screen for its home-screen widgets: when somebody adds one, and every three
+# hours. Then index.js alone sees to it that they are drawn.
+place() { row at "$1" "$1"; }  # a label (regex): where it can be tapped
+drag() {  # from x y, to x y: held until the phone picks it up, moved in steps, let go
+  local i way="input motionevent DOWN $1 $2; sleep 1.5"
+  for i in 1 2 3 4 5 6 7 8; do way="$way; input motionevent MOVE $(($1 + ($3 - $1) * i / 8)) $(($2 + ($4 - $2) * i / 8))"; done
+  adb shell "$way; sleep 1; input motionevent UP $3 $4"
+}
+drawn() {  # WayfareTrip or WayfareActions: its number on the home screen and what Android has of it; nothing until it is drawn
+  adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' | awk -v mine="widget.$1}" '
+    /^ *\[[0-9]+\] id=/ {sub(/.* id=/, ""); id = $1; here = 0} /^ *provider=/ {here = index($0, mine) > 0}
+    here && /^ *views=/ {sub(/.*views=/, ""); print id, $0; exit}'
+}
+is_drawn() {  # label, WayfareTrip or WayfareActions, what Android had of it before
+  local i now=""
+  for i in $(seq 1 25); do now=$(drawn "$2"); [ -n "$now" ] && [ "$now" != "$3" ] && break; now=""; sleep 2; done
+  if [ -n "$now" ]; then say "- $1: PASS ($now)"; else say "- $1: FAIL (after 50 s Android still has: ${3:-nothing})"; fi
+  adb logcat -d > "$OUT/logcat-widget.txt" 2>/dev/null
+  say "    screens open: $(adb shell dumpsys activity activities 2>/dev/null | grep -c "\* Hist.*$PKG/")"
+  grep -E "Start proc [0-9]+:$PKG/|No task registered|FATAL EXCEPTION|E ReactNativeJS" "$OUT/logcat-widget.txt" | cut -c1-230 | head -6 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
+}
+widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list, how far down it goes on the home screen
+  local at i has
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  adb shell input swipe 540 1700 540 400 250; sleep 3  # all apps
+  for i in 1 2 3 4 5; do at=$(place '^Wayfare$'); [ -n "$at" ] && break; adb shell input swipe 540 1700 540 1000 400; sleep 2; done
+  adb shell input swipe $at $at 1200; sleep 2; picture "60-$1-menu"  # its icon, held
+  at=$(place '^Widgets$'); [ -n "$at" ] && adb shell input tap $at; sleep 4
+  for i in 1 2 3; do at=$(place "^$2"); [ -n "$at" ] && break; adb shell input swipe 540 1900 540 1400 400; sleep 2; done
+  picture "61-$1-list"
+  if [ -z "$at" ]; then say "- The widget \"$2\" is in the phone's list: FAIL (on screen: $(texts))"; return; fi
+  adb shell "kill -9 \$(pidof $PKG)" 2>/dev/null; sleep 2; adb logcat -c
+  say "    Wayfare is $([ "$(alive)" = no ] && echo ended || echo "still running")"
+  drag "${at% *}" "$((${at#* } - 110))" 540 "$3"; sleep 3
+  is_drawn "\"$2\", added while Wayfare isn't running, is drawn" "$1" ""; adb shell input keyevent KEYCODE_HOME; sleep 2; picture "62-$1-added"
+  has=$(drawn "$1"); [ -n "$has" ] || return
+  adb shell "kill -9 \$(pidof $PKG)" 2>/dev/null; sleep 2; adb logcat -c
+  adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n "$PKG/$PKG.widget.$1" --eia appWidgetIds "${has%% *}" > /dev/null 2>&1
+  is_drawn "... and drawn again when Android asks for it, with Wayfare ended once more" "$1" "$has"
+}
+if [ "$CHECKS" = widgets ]; then
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  widget_alone WayfareActions 'Wayfare quick actions' 800
+  widget_alone WayfareTrip 'Wayfare journey' 1400
+  adb shell input keyevent KEYCODE_HOME; sleep 2; picture 63-both-widgets
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12; picture 64-opened-afterwards
+  now=$(texts)
+  if echo "$now" | grep -qE "Every trip, kept as it happened|A page for every day|Continue with Google"; then say "- Opened after a start for a widget, Wayfare shows its first page: PASS"; else say "- Opened after a start for a widget, Wayfare shows its first page: FAIL (on screen: $now)"; fi
+  how_it_went
+fi
 rows_in_panels() {
   local today start end
   today=$(adb shell date +%F | tr -d '\r'); start=$(date -d "$today -9 days" +%F); end=$(date -d "$today +5 days" +%F)
@@ -281,9 +338,7 @@ flow sign-up 00-signup.yaml
 short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
   flow delete-account 99-delete-account.yaml
   if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
-  kill "${GPS_PID:-}" 2>/dev/null; asked_again
-  fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
-  [ "$fails" = 0 ]; exit
+  kill "${GPS_PID:-}" 2>/dev/null; how_it_went
 }
 if grep -q "Flow sign-up: FAIL" "$SUM"; then
   say "    Without an account nothing after this can work, so the run ends here. The server makes at most five of these"
