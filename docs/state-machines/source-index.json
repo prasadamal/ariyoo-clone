@@ -5162,6 +5162,23 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/ui/typedText.ts",
+      "evidence": [
+        {
+          "line": 1,
+          "text": "import { useEffect, useState } from 'react';"
+        },
+        {
+          "line": 44,
+          "text": "const [box, setBox] = useState(() => fromScreen(value));"
+        },
+        {
+          "line": 49,
+          "text": "const wait = setTimeout(() => setBox(fromScreen(value)), ANSWER_MS);"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/ui/useDiscardGuard.ts",
       "evidence": [
         {
