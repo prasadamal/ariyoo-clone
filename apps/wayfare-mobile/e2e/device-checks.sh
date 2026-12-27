@@ -411,7 +411,9 @@ dead_line() {
     gets_through "Stopped when both connections had died, the link ends" "${DEAD_WAIT:-480}" "ended lat=null" liveview "$LIVE_ID"
   fi
   adb exec-out screencap -p > "$OUT/screens/56-after-dead-lines.png"
-  mend_lines; adb shell am force-stop $PKG
+  mend_lines
+  flow moment-dead-line-gone 57-delete-moment-again.yaml
+  adb shell am force-stop $PKG
 }
 dead_line_away() {  # a route and a live link are on, and the phone goes into a pocket: positions have to go on
   local from asked

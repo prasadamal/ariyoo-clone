@@ -1,0 +1,17 @@
+appId: app.ariyoo.wayfare
+name: The moment written over the dead connection is deleted again
+---
+# The checks that follow count on the journey as it was: one of them deletes the first moment it sees.
+- runFlow: sub/open-test-trip.yaml
+- scrollUntilVisible:
+    element: "Signal again after the tunnel"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    text: "Moment options"
+    index: 0
+- tapOn: "Delete moment"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible: "Signal again after the tunnel"
+    timeout: 20000
