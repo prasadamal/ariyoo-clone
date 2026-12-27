@@ -14,4 +14,10 @@ name: Open the Route page of a journey with a route, each time from a closed app
           visible: "Route"
           timeout: 30000
       - tapOn: "Route"
+      # The page asks again after 20 seconds by itself, so the route has to be there well before that.
+      - extendedWaitUntil:
+          visible: "Export route \\(GPX\\)"
+          timeout: 10000
       - runFlow: sub/route-button.yaml
+      # The accuracy that was chosen before, not the page's own "Battery saver".
+      - assertVisible: "Precise: a GPS point.*"

@@ -50,6 +50,8 @@ export function RouteTab({ trip, onChanged }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const [points, setPoints] = useState<LocalTrackPoint[]>([]);
+  // Until the phone has read the route, the page doesn't say there is none.
+  const [loaded, setLoaded] = useState(false);
   const [tracking, setTracking] = useState(false);
   const [mode, setMode] = useState<TrackingMode>('battery');
   const [busy, setBusy] = useState(false);
@@ -59,31 +61,9 @@ export function RouteTab({ trip, onChanged }: Props) {
   const [mapFailed, setMapFailed] = useState(false);
 
   const load = useCallback(async () => {
-    // TEMPORARY (27 December 2026): which of the four gets no answer (see watched() in localDb.ts).
-    const began = Date.now();
-    const got: Record<string, string> = {};
-    const part = <T,>(name: string, p: Promise<T>) =>
-      p.then(
-        v => {
-          got[name] = `${Date.now() - began} ms`;
-          return v;
-        },
-        e => {
-          got[name] = `FAILED after ${Date.now() - began} ms: ${e?.message}`;
-          console.warn(`[read-watch] route page: ${name} ${got[name]}`);
-          throw e;
-        }
-      );
-    const late = setTimeout(() => console.warn(`[read-watch] route page: NO ANSWER after 3 s, so far ${JSON.stringify(got)}`), 3000);
-    const [pts, active, m, entries] = await Promise.all([
-      part('points', listTrackPoints(trip.id)),
-      part('active', getActiveTrackingTripId()),
-      part('mode', getTrackingMode()),
-      part('moments', listEntries(trip.id).catch(() => [])),
-    ]);
-    clearTimeout(late);
-    console.warn(`[read-watch] route page: loaded, ${pts.length} points, ${m} ${JSON.stringify(got)}`);
+    const [pts, active, m, entries] = await Promise.all([listTrackPoints(trip.id), getActiveTrackingTripId(), getTrackingMode(), listEntries(trip.id).catch(() => [])]);
     setPoints(pts);
+    setLoaded(true);
     setTracking(active === trip.id);
     setMode(m);
     setMomentPins(
@@ -142,7 +122,7 @@ export function RouteTab({ trip, onChanged }: Props) {
         await stopTripTracking();
         toast('Route recording stopped');
       } else {
-        await startTripTracking(trip.id, mode);
+        await startTripTracking(trip.id); // with the accuracy that was chosen last
         toast('Recording your route');
       }
       await load();
@@ -198,7 +178,7 @@ export function RouteTab({ trip, onChanged }: Props) {
             <Circle cx={sketch.end.x} cy={sketch.end.y} r={8} fill={colors.secondary} stroke="#fff" strokeWidth={2.5} />
           </Svg>
           </View>
-        ) : (
+        ) : loaded ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <Icon name="map-marker-path" size={36} color={colors.primary} />
             <Text style={{ fontWeight: '800', marginTop: 8 }}>{recordState === 'completed' ? 'No route recorded' : 'No route yet'}</Text>
@@ -206,7 +186,7 @@ export function RouteTab({ trip, onChanged }: Props) {
               {recordState === 'completed' ? 'This journey was completed without a recorded route.' : 'Start recording when you set off. Your path is drawn here.'}
             </Text>
           </View>
-        )}
+        ) : null}
         </>
         )}
         {showMap && clean.length < 2 ? (
@@ -226,8 +206,8 @@ export function RouteTab({ trip, onChanged }: Props) {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Stat icon="map-marker-distance" value={formatKm(km)} label="Distance" />
-        <Stat icon="stairs-up" value={`${elev.gainM.toLocaleString('en-IN')} m`} label="Climbed" />
+        <Stat icon="map-marker-distance" value={loaded ? formatKm(km) : '—'} label="Distance" />
+        <Stat icon="stairs-up" value={loaded ? `${elev.gainM.toLocaleString('en-IN')} m` : '—'} label="Climbed" />
         <Stat icon="image-filter-hdr" value={formatAltitude(elev.maxM)} label="High point" />
       </View>
 

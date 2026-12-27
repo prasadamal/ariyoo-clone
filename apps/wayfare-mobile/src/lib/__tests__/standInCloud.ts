@@ -5,6 +5,7 @@
  * journey is there. Import this before anything it loads.
  */
 import Module from 'node:module';
+import { android, openDatabaseAsync } from './standInSqlite';
 
 export const ME = 'me';
 const AT = '2026-12-22T19:00:00.000Z';
@@ -115,28 +116,12 @@ const supabase = {
   },
 };
 
-function sqlite() {
-  const { DatabaseSync } = require('node:sqlite');
-  const db = new DatabaseSync(':memory:');
-  const values = (p: any[]) => (Array.isArray(p[0]) ? p[0] : p).map(v => (v === undefined ? null : typeof v === 'boolean' ? Number(v) : v));
-  return {
-    execAsync: async (sql: string) => { db.exec(sql); },
-    runAsync: async (sql: string, ...p: any[]) => ({ changes: Number(db.prepare(sql).run(...values(p)).changes) }),
-    getAllAsync: async (sql: string, ...p: any[]) => db.prepare(sql).all(...values(p)),
-    getFirstAsync: async (sql: string, ...p: any[]) => db.prepare(sql).get(...values(p)) ?? null,
-    withTransactionAsync: async (work: () => Promise<void>) => {
-      db.exec('BEGIN');
-      try { await work(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-    },
-  };
-}
-
 const settings = new Map<string, string>();
 export const photosOnPhone = new Set<string>();
 /** The picture at which the phone's storage is full. */
 export const fullPhone = { at: null as string | null };
 const standIns: Record<string, unknown> = {
-  'expo-sqlite': { openDatabaseAsync: async () => sqlite() },
+  'expo-sqlite': { openDatabaseAsync },
   'expo-file-system/legacy': {
     documentDirectory: 'file:///phone/',
     getInfoAsync: async (uri: string) => ({ exists: photosOnPhone.has(uri) }),
@@ -246,6 +231,8 @@ export async function freshStart() {
   photosOnPhone.clear();
   fullPhone.at = null;
   shared.length = 0;
+  // As on a busy phone, and more often: every seventh call to the diary is refused once (refusedCall.ts).
+  android.refuses = () => android.calls.length % 7 === 0;
   const db = await phone.getDb();
   for (const t of [...TABLES, 'deleted_records']) await db.execAsync(`DELETE FROM ${t}`);
   await add.trip('trip');

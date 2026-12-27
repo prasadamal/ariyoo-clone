@@ -28,6 +28,11 @@ adb shell settings put global hide_error_dialogs 1
 sleep 20
 adb logcat -c
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 0; fi
+# Android now and then refuses a call to the diary, and the app makes it again (src/lib/refusedCall.ts). Counted
+# for the whole run; the log is taken up again after the phone's connection to this computer has restarted.
+( while :; do adb wait-for-device; adb logcat -v time -T 1 ReactNativeJS:W '*:S'; sleep 1; done >> "$OUT/asked-again.txt" 2> /dev/null ) & ASKED_PID=$!
+trap 'pkill -P "$ASKED_PID" 2>/dev/null; kill "$ASKED_PID" 2>/dev/null' EXIT
+asked_again() { say "- Calls to the diary that Android refused and the app made again: $(grep -a "asked again" "$OUT/asked-again.txt" | sort -u | grep -c .)"; }
 
 phone_here() {  # the virtual phone itself can switch off; "adb logcat" then waits for it until the run's time is up
   [ "$(timeout 20 adb get-state 2>/dev/null | tr -d '\r')" = device ] && return
@@ -247,7 +252,7 @@ flow sign-up 00-signup.yaml
 short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
   flow delete-account 99-delete-account.yaml
   if grep -q "Flow delete-account: FAIL" "$SUM"; then say "    NOTE: ${CI_EMAIL} may still exist; remove it in the admin console."; fi
-  kill "${GPS_PID:-}" 2>/dev/null
+  kill "${GPS_PID:-}" 2>/dev/null; asked_again
   fails=$(grep -c ": FAIL" "$SUM" || true); say ""; say "Checks failed: $fails"
   [ "$fails" = 0 ]; exit
 }
@@ -580,24 +585,15 @@ if [ "$CHECKS" = allowance ]; then
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi
-# ---- The Route page, opened again and again. On 27 December 2026 its first read got no answer, once in about 25 times: the
-# page said "No route yet" on a journey with a route, and recording from there changed Precise to Battery saver.
+# ---- The Route page, opened again and again. On 27 December 2026 Android refused its reading of the diary, once in some
+# dozens of times: the page said "No route yet" over a recorded route until it asked again after 20 seconds, and
+# recording from there changed Precise to Battery saver. The route has to be there from the first reading.
 open_route_again() {
-  local n k log_pid
+  local n k
   flow precise-route-open 30a-precise-route.yaml
   for k in $(seq 0 15); do adb emu geo fix "77.$((6000 + k * 5))" 12.9750 > /dev/null 2>&1; sleep 5; done
   flow route-off-open 39-route-off-again.yaml
-  adb logcat -c; adb logcat -v time ReactNativeJS:W '*:S' > "$OUT/reads.txt" 2>/dev/null &
-  log_pid=$!
-  for n in $(seq 1 "${DEAD_WAIT:-8}"); do
-    # Every other round with the screen being recorded, as in the check where it went wrong.
-    if [ $((n % 2)) = 1 ]; then adb shell screenrecord --bit-rate 6000000 --time-limit 170 "/sdcard/again-$n.mp4" > /dev/null 2>&1 & fi
-    flow "open-route-again-$n" 58-open-route-again.yaml
-    if [ $((n % 2)) = 1 ]; then adb shell pkill -INT screenrecord > /dev/null 2>&1; sleep 3; adb pull "/sdcard/again-$n.mp4" "$OUT/again-$n.mp4" > /dev/null 2>&1; adb shell rm -f "/sdcard/again-$n.mp4"; fi
-    say "    opened so far: $(grep -c 'route page: loaded' "$OUT/reads.txt"), without an answer: $(grep -c 'route page: NO ANSWER' "$OUT/reads.txt"), refused: $(grep -c 'route page: .* FAILED' "$OUT/reads.txt")"
-  done
-  kill "$log_pid" 2>/dev/null
-  grep -a "read-watch" "$OUT/reads.txt" | grep -v "route page: loaded" | head -60 | cut -c1-420 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
+  for n in $(seq 1 "${DEAD_WAIT:-8}"); do flow "open-route-again-$n" 58-open-route-again.yaml; done
 }
 if [ "$CHECKS" = open-route ]; then
   open_route_again
@@ -1013,6 +1009,7 @@ kill "$GPS_PID" 2>/dev/null || true
 # New people sign in: no way round an account. (A journal kept without one from before is checked in
 # signin-checks.sh, together with Google's page and staying signed in with no signal.)
 flow new-person 40-new-person.yaml
+asked_again
 
 # A green job must mean every check passed: fail the run when any line says FAIL.
 fails=$(grep -c ": FAIL" "$SUM" || true)
