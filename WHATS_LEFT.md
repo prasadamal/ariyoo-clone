@@ -6,10 +6,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 - **Wayfare's database:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
   `20261226170000_security_round2.sql` ran on 27 December. They deleted nothing and fit every version on phones.
-- **The website, with TwoTickets' web version,** updates itself when the branch `claude/audit-dec26` is merged (27 December,
-  the date in both privacy policies).
-- **Wayfare's phones** (builds 8 to 11) get the corrections over the air right after the merge
-  (`.eas/workflows/wayfare-ota.yml`, from `main`). Nothing in them is native code, so they fit.
+- **The website, with TwoTickets' web version,** updated itself with the merge on 27 December, the date in both privacy
+  policies.
+- **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
+  (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
+  "Wayfare 1.0.0+01a2b576".
 - **Found while testing it, 27 December:** after a tunnel or a stretch without signal the phone can be online while the
   connection Wayfare has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour
   and longer: the backup waits, and a live link that was stopped still shows its last place. The repair ("A connection
