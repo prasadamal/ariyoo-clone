@@ -1,0 +1,25 @@
+appId: app.ariyoo.wayfare
+name: Tap Start recording again, and change to the precise location when Android asks
+---
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+      - waitForAnimationToEnd
+# A version that records a route from the approximate location is stopped first.
+- runFlow:
+    when:
+      visible: "Stop recording"
+    commands:
+      - runFlow: sub/route-stop.yaml
+- runFlow: sub/route-button.yaml
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Change to precise location"
+    timeout: 20000
+- takeScreenshot: 62-android-asks-again
+- tapOn: "Change to precise location"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000

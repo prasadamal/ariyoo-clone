@@ -13,7 +13,8 @@
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
-# CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question.
+# CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
+# CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -817,6 +818,53 @@ ended_by_android() {
 }
 if [ "$CHECKS" = ended ]; then
   ended_by_android
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
+# ---- The permission for the location, given the way people give it. Android's question also offers "Approximate": positions a
+# kilometre or two off, and no route can be drawn from those. "Only this time" ends with the use of the app. And anyone can
+# take the permission back in the phone's settings while a route records. Maestro's launchApp allows an app everything, so no
+# other check ever sees Android's question, and none of the flows here may use it.
+may_use() { adb shell dumpsys package $PKG | tr -d '\r' | grep -oE "ACCESS_(FINE|COARSE)_LOCATION: granted=(true|false)" | sort -u | paste -sd' ' -; }
+take_back() {  # permissions: taken back, and Android forgets what was answered. This ends the app
+  local p
+  for p in "$@"; do
+    adb shell pm revoke $PKG "android.permission.$p" > /dev/null 2>&1
+    adb shell pm clear-permission-flags $PKG "android.permission.$p" user-set user-fixed > /dev/null 2>&1
+  done
+  sleep 5; say "    taken back ($*): its process runs: $(alive); its location service: $(svcnow); $(may_use)"
+}
+open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
+last_minute() {  # what a route gets in a minute from now: how many positions, and how exact they are
+  local from; from=$(date +%s); sleep 60
+  points "$from" "$(date +%s)" > "$OUT/last-minute.txt"
+  say "    in the diary from that minute: $(cat "$OUT/last-minute.txt") positions; all of them so far, by their +- metres: $(route_points | awk '{ n[$5]++ } END { for (a in n) printf "%s x %s m, ", n[a], a }')"
+}
+permission() {
+  local got
+  take_back ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; open_wayfare
+  flow route-approximate 61-route-approximate.yaml
+  sleep 4; picture 61-approximate; say "    answered Approximate: $(may_use); on screen: $(texts)"
+  last_minute; picture 61-approximate-later
+  expect "From an approximate location no route says it records" "$(svcnow)" stopped
+  flow route-change-to-precise 62-route-change-to-precise.yaml
+  say "    changed to precise: $(may_use)"; last_minute; got=$(cat "$OUT/last-minute.txt")
+  expect "Changed to the precise location, it records: 2 or more positions in a minute" "$got" "[2-9]|[0-9][0-9]+"
+  take_back ACCESS_FINE_LOCATION; open_wayfare
+  flow route-stopped-by-approximate 63-route-stopped.yaml
+  say "    $(may_use); its location service: $(svcnow)"
+  take_back ACCESS_COARSE_LOCATION; open_wayfare
+  flow route-only-this-time 64-route-only-this-time.yaml
+  say "    allowed only this time: $(may_use)"
+  adb shell input keyevent KEYCODE_HOME; sleep 90
+  last_minute; got=$(cat "$OUT/last-minute.txt")
+  expect "Allowed only this time, a route goes on off the screen: 2 or more positions in its third minute" "$got" "[2-9]|[0-9][0-9]+"
+  take_back ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; open_wayfare
+  flow route-stopped-by-permission 63-route-stopped.yaml
+  say "    $(may_use); its location service: $(svcnow)"
+}
+if [ "$CHECKS" = permission ]; then
+  permission
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi

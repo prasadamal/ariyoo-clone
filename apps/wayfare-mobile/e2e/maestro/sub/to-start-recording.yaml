@@ -1,0 +1,13 @@
+appId: app.ariyoo.wayfare
+name: From a freshly opened app to the record button of the first journey, in Precise mode
+---
+# For the checks of the location permission: device-checks.sh opens the app, because Maestro's launchApp allows it everything.
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Route"
+    timeout: 30000
+- tapOn: "Route"
+- runFlow: route-button.yaml

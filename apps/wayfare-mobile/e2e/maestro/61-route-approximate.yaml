@@ -1,0 +1,18 @@
+appId: app.ariyoo.wayfare
+name: Start a route, and give only the approximate location when Android asks
+---
+- runFlow: sub/to-start-recording.yaml
+- tapOn: "Precise"
+- extendedWaitUntil:
+    visible: "Precise: .*"
+    timeout: 10000
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "While using the app"
+    timeout: 20000
+- takeScreenshot: 61-android-asks
+- tapOn: "Approximate"
+- tapOn: "While using the app"
+- extendedWaitUntil:
+    notVisible: "While using the app"
+    timeout: 10000
