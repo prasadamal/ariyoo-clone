@@ -1,0 +1,18 @@
+appId: app.ariyoo.wayfare
+name: The Route and Budget pages of a journey with very large text
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "Route"
+- waitForAnimationToEnd
+- takeScreenshot: large-route
+- runFlow: sub/route-button.yaml
+- takeScreenshot: large-route-button
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000
+- takeScreenshot: large-route-recording
+- tapOn: "Stop recording"
+- extendedWaitUntil:
+    visible: "Start recording"
+    timeout: 30000

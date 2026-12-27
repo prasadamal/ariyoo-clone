@@ -1,0 +1,41 @@
+appId: app.ariyoo.wayfare
+name: The panels of a journey, for a look at them with very large text
+---
+- runFlow: sub/open-test-trip.yaml
+- takeScreenshot: large-journey
+- tapOn: "Journey options"
+- waitForAnimationToEnd
+- takeScreenshot: large-journey-options
+- back
+- waitForAnimationToEnd
+- longPressOn: "Add where you are now"
+- extendedWaitUntil:
+    visible: "Where was this\\?"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: large-place-panel
+- back
+- waitForAnimationToEnd
+- tapOn: "Add money spent"
+- waitForAnimationToEnd
+- takeScreenshot: large-money-panel
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: large-money-panel-whole
+- back
+- waitForAnimationToEnd
+- tapOn: "Notes"
+- waitForAnimationToEnd
+- takeScreenshot: large-notes
+- scrollUntilVisible:
+    element: "Add a note"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Add a note"
+- extendedWaitUntil:
+    visible: "New note"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: large-note-panel
+- back
+- waitForAnimationToEnd

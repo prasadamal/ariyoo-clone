@@ -17,6 +17,7 @@
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
+# CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out).
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -345,6 +346,21 @@ approve_test_accounts() {
   else say "- WARNING: approving the test accounts failed (HTTP $code): check the two secrets match."; fi
 }
 approve_test_accounts
+# ---- A small phone with the largest text Android offers (200%): 360 x 800 dp, as the cheaper phones sold in India have.
+# Everyday things must still get everywhere with it. Buttons that fall off the edge fail a flow; the pictures are to be looked at.
+in_view() { adb shell uiautomator dump /sdcard/view.xml > /dev/null 2>&1; adb shell cat /sdcard/view.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | md5sum; }
+whole_page() {  # name: pictures of the page that is open, from top to bottom
+  local i last now=""
+  for i in 1 2 3 4 5 6 7; do
+    last="$now"; now=$(in_view); [ "$now" = "$last" ] && break
+    picture "large-$1-$i"; adb shell input swipe 30 1250 30 450 500; sleep 1.5
+  done
+}
+open_page() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare://$1" $PKG > /dev/null 2>&1; sleep 5; whole_page "${2:-$1}"; }
+if [ "$CHECKS" = large-text ]; then
+  adb shell wm size 720x1600; adb shell wm density 320; adb shell settings put system font_scale "${DEAD_WAIT:-2.0}"; sleep 3
+  adb shell pm clear $PKG > /dev/null 2>&1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12; picture large-first-page
+fi
 flow sign-up 00-signup.yaml
 short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
   flow delete-account 99-delete-account.yaml
@@ -515,6 +531,19 @@ first_time() {
     "$(awk '$2 > 500 { print $1 }' "$OUT/media-kept.txt" | cut -d/ -f1 | sort | paste -sd' ' -)" "audio image"
   long_voice
 }
+if [ "$CHECKS" = large-text ]; then
+  keyboard plan-sheet '^Add plan$'
+  flow expense 02-expense.yaml; keyboard expense-sheet '^Add ₹'
+  flow budget-edit 22-budget-edit.yaml; flow moment-when 24-moment-when.yaml
+  flow pack 23-pack.yaml; flow plan-move 25-plan-move.yaml
+  flow large-text-panels 76-large-text-panels.yaml
+  open_page "" home
+  for p in find safety settings journal profile passport badges wrapped trip/new feedback guidelines; do open_page "$p" "$(echo $p | tr / -)"; done
+  adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION; adb shell pm grant $PKG android.permission.ACCESS_COARSE_LOCATION
+  flow large-text-journey 77-large-text-journey.yaml
+  adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3
+  short_run_ends
+fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
