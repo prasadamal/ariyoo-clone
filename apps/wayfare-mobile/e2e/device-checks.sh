@@ -9,7 +9,8 @@
 # CHECKS=dead-line-ways-out what helps a version without the second line: closing the app, flight mode on and off;
 # CHECKS=clock-route only a route that is being recorded while the phone's clock is set back by hand;
 # CHECKS=allowance only a long route without a charger: what it uses of the time Android 16 allows (DEAD_WAIT: seconds without signal);
-# CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
+# CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note;
+# CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six).
 set -u
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
@@ -576,6 +577,30 @@ allowance() {
 }
 if [ "$CHECKS" = allowance ]; then
   allowance
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
+# ---- The Route page, opened again and again. On 27 December 2026 its first read got no answer, once in about 25 times: the
+# page said "No route yet" on a journey with a route, and recording from there changed Precise to Battery saver.
+open_route_again() {
+  local n k log_pid
+  flow precise-route-open 30a-precise-route.yaml
+  for k in $(seq 0 15); do adb emu geo fix "77.$((6000 + k * 5))" 12.9750 > /dev/null 2>&1; sleep 5; done
+  flow route-off-open 39-route-off-again.yaml
+  adb logcat -c; adb logcat -v time ReactNativeJS:W '*:S' > "$OUT/reads.txt" 2>/dev/null &
+  log_pid=$!
+  for n in $(seq 1 "${DEAD_WAIT:-8}"); do
+    # Every other round with the screen being recorded, as in the check where it went wrong.
+    if [ $((n % 2)) = 1 ]; then adb shell screenrecord --bit-rate 6000000 --time-limit 170 "/sdcard/again-$n.mp4" > /dev/null 2>&1 & fi
+    flow "open-route-again-$n" 58-open-route-again.yaml
+    if [ $((n % 2)) = 1 ]; then adb shell pkill -INT screenrecord > /dev/null 2>&1; sleep 3; adb pull "/sdcard/again-$n.mp4" "$OUT/again-$n.mp4" > /dev/null 2>&1; adb shell rm -f "/sdcard/again-$n.mp4"; fi
+    say "    opened so far: $(grep -c 'route page: loaded' "$OUT/reads.txt"), without an answer: $(grep -c 'route page: NO ANSWER' "$OUT/reads.txt"), refused: $(grep -c 'route page: .* FAILED' "$OUT/reads.txt")"
+  done
+  kill "$log_pid" 2>/dev/null
+  grep -a "read-watch" "$OUT/reads.txt" | grep -v "route page: loaded" | head -60 | cut -c1-420 | sed 's/^/    log: /' | tee -a "$SUM" > /dev/null
+}
+if [ "$CHECKS" = open-route ]; then
+  open_route_again
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi

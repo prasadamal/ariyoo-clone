@@ -145,10 +145,55 @@ export type Tombstone = {
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
+/**
+ * TEMPORARY (27 December 2026): writes to the phone's log which read or write gets no answer, or an error,
+ * and at which of the library's own steps. Only for finding out why the Route page once stayed empty.
+ */
+function watched(database: SQLite.SQLiteDatabase) {
+  const db = database as any;
+  if (!db.prepareAsync) return database; // the tests' stand-in has no such step
+  const prepare = db.prepareAsync.bind(db);
+  let count = 0;
+  db.prepareAsync = async (source: string) => {
+    const id = ++count;
+    const sql = source.trim().replace(/\s+/g, ' ').slice(0, 70);
+    const began = Date.now();
+    let at = 'prepare';
+    const late = setTimeout(() => console.warn(`[read-watch] #${id} no answer after 3 s, at "${at}": ${sql}`), 3000);
+    const step = async (name: string, call: () => Promise<unknown>) => {
+      at = name;
+      try {
+        return await call();
+      } catch (e: any) {
+        clearTimeout(late);
+        console.warn(`[read-watch] #${id} FAILED at "${name}" after ${Date.now() - began} ms: ${sql} :: ${e?.code} ${e?.message}`);
+        throw e;
+      }
+    };
+    const statement: any = await step('prepare', () => prepare(source));
+    const real = statement.nativeStatement;
+    statement.nativeStatement = {
+      runAsync: (...a: unknown[]) => step('run', () => real.runAsync(...a)),
+      stepAsync: (...a: unknown[]) => step('step', () => real.stepAsync(...a)),
+      getAllAsync: (...a: unknown[]) => step('rows', () => real.getAllAsync(...a)),
+      resetAsync: (...a: unknown[]) => step('reset', () => real.resetAsync(...a)),
+      getColumnNamesAsync: () => step('names', () => real.getColumnNamesAsync()),
+      finalizeAsync: async (...a: unknown[]) => {
+        await step('close', () => real.finalizeAsync(...a));
+        clearTimeout(late);
+        const ms = Date.now() - began;
+        if (ms > 1000) console.warn(`[read-watch] #${id} took ${ms} ms: ${sql}`);
+      },
+    };
+    return statement;
+  };
+  return database;
+}
+
 export function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const database = await SQLite.openDatabaseAsync('wayfare.db');
+      const database = watched(await SQLite.openDatabaseAsync('wayfare.db'));
       await migrate(database);
       await followMovedFiles(database).catch(() => undefined);
       return database;

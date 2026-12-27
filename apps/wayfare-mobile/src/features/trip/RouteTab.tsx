@@ -59,7 +59,30 @@ export function RouteTab({ trip, onChanged }: Props) {
   const [mapFailed, setMapFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const [pts, active, m, entries] = await Promise.all([listTrackPoints(trip.id), getActiveTrackingTripId(), getTrackingMode(), listEntries(trip.id).catch(() => [])]);
+    // TEMPORARY (27 December 2026): which of the four gets no answer (see watched() in localDb.ts).
+    const began = Date.now();
+    const got: Record<string, string> = {};
+    const part = <T,>(name: string, p: Promise<T>) =>
+      p.then(
+        v => {
+          got[name] = `${Date.now() - began} ms`;
+          return v;
+        },
+        e => {
+          got[name] = `FAILED after ${Date.now() - began} ms: ${e?.message}`;
+          console.warn(`[read-watch] route page: ${name} ${got[name]}`);
+          throw e;
+        }
+      );
+    const late = setTimeout(() => console.warn(`[read-watch] route page: NO ANSWER after 3 s, so far ${JSON.stringify(got)}`), 3000);
+    const [pts, active, m, entries] = await Promise.all([
+      part('points', listTrackPoints(trip.id)),
+      part('active', getActiveTrackingTripId()),
+      part('mode', getTrackingMode()),
+      part('moments', listEntries(trip.id).catch(() => [])),
+    ]);
+    clearTimeout(late);
+    console.warn(`[read-watch] route page: loaded, ${pts.length} points, ${m} ${JSON.stringify(got)}`);
     setPoints(pts);
     setTracking(active === trip.id);
     setMode(m);

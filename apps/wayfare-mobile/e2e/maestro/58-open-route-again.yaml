@@ -1,0 +1,17 @@
+appId: app.ariyoo.wayfare
+name: Open the Route page of a journey with a route, each time from a closed app
+---
+- repeat:
+    times: 6
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "Device test trip"
+          timeout: 60000
+      - tapOn: "Device test trip"
+      - extendedWaitUntil:
+          visible: "Route"
+          timeout: 30000
+      - tapOn: "Route"
+      - runFlow: sub/route-button.yaml

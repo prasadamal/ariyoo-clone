@@ -23,12 +23,12 @@ on:
         type: string
         default: ''
       checks:
-        description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes); dead-line for only the connection that dies without a word; dead-line-away for only the one that dies while the app is off the screen; dead-line-ways-out for only what helps an older version then, closing it or flight mode; clock-route for only a route that is recording while the clock is set back by hand; allowance for only a long route without a charger (about an hour)'
+        description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes); dead-line for only the connection that dies without a word; dead-line-away for only the one that dies while the app is off the screen; dead-line-ways-out for only what helps an older version then, closing it or flight mode; clock-route for only a route that is recording while the clock is set back by hand; allowance for only a long route without a charger (about an hour); open-route for only the Route page, opened from a closed app again and again'
         type: choice
-        options: ['all', 'live-end', 'live-away', 'rows', 'dead-line', 'dead-line-away', 'dead-line-ways-out', 'clock-route', 'allowance']
+        options: ['all', 'live-end', 'live-away', 'rows', 'dead-line', 'dead-line-away', 'dead-line-ways-out', 'clock-route', 'allowance', 'open-route']
         default: all
       dead_wait:
-        description: 'the three of dead-line: how many seconds the app may take to get through; allowance: how many seconds without signal; empty: what the check allows'
+        description: 'the three of dead-line: how many seconds the app may take to get through; allowance: how many seconds without signal; open-route: rounds of six; empty: what the check allows'
         type: string
         default: ''
 
