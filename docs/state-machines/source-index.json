@@ -4380,19 +4380,19 @@
           "text": "TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {"
         },
         {
-          "line": 128,
+          "line": 133,
           "text": "liveEndTimer = setTimeout("
         },
         {
-          "line": 172,
+          "line": 177,
           "text": "const state = await createLiveShare({"
         },
         {
-          "line": 212,
+          "line": 217,
           "text": "AppState.addEventListener('change', state => {"
         },
         {
-          "line": 213,
+          "line": 218,
           "text": "if (state === 'active') void settleLocationUpdates().catch(() => undefined);"
         }
       ]

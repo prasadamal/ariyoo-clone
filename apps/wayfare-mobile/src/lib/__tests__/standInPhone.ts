@@ -30,6 +30,21 @@ export const account = (expiresInSec: number, access_token = 'h.p.s') =>
 
 export type Connection = (url: string, init: RequestInit) => Promise<Response>;
 
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
+
+/** Lets time go by until `work` is done. How long that took (milliseconds). */
+export async function timeUntil(t: TestContext, work: Promise<unknown>) {
+  const began = Date.now();
+  let done = false;
+  void work.then(() => { done = true; });
+  for (;;) {
+    await settle();
+    if (done) return Date.now() - began;
+    if (Date.now() - began > 10 * 60_000) throw new Error('Not done after ten minutes.');
+    t.mock.timers.tick(100);
+  }
+}
+
 /** The app just opened on this phone. `pass` lets time go by quickly. `second` is the app's other line (secondLine.ts), `android` its version (API level). */
 export function phone(t: TestContext, connection: Connection, session: string | null, second: Connection = connection, android = 34) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
@@ -52,7 +67,6 @@ export function phone(t: TestContext, connection: Connection, session: string | 
     const live = require('../liveShare') as typeof import('../liveShare');
     const { supabase, signOutThisPhone } = require('../supabase') as typeof import('../supabase');
     require('../locationTask');
-    const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
     const pass = async (ms: number, until: () => boolean = () => false) => {
       for (let at = 0; at < ms && !until(); at += 100) {
         await settle();
@@ -60,16 +74,8 @@ export function phone(t: TestContext, connection: Connection, session: string | 
       }
     };
     /** The app is off the screen, and Android hands it a position. How long the app holds on to it (milliseconds). */
-    const handOver = async (coords: { latitude: number; longitude: number; accuracy: number | null }) => {
-      const began = Date.now();
-      let done = false;
-      void locationTask({ data: { locations: [{ timestamp: began, coords }] }, error: null }).then(() => { done = true; });
-      for (;;) {
-        await settle();
-        if (done) return Date.now() - began;
-        t.mock.timers.tick(100);
-      }
-    };
+    const handOver = (coords: { latitude: number; longitude: number; accuracy: number | null }) =>
+      timeUntil(t, locationTask({ data: { locations: [{ timestamp: Date.now(), coords }] }, error: null }));
     /** Between two positions time goes by off the screen, but Android has stopped the app's timers. */
     const asleep = async (ms: number) => { t.mock.timers.setTime(Date.now() + ms); await settle(); };
     return { live, supabase: supabase!, signOutThisPhone, pass, handOver, asleep };

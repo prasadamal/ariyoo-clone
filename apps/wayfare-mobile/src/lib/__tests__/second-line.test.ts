@@ -205,7 +205,7 @@ test('no signal, where requests fail at once, and a request taken back by the ap
   assert.equal(second.asked.length, 0);
 });
 
-test('off the screen, where the timers stand still, the next request sees by the clock that the line was silent', async t => {
+test('off the screen, where the timers stand still, the next request sees by the clock that the line was silent', { timeout: 10_000 }, async t => {
   const { first, second, send } = phone(t);
   await send('https://server');
   first.dies();
@@ -220,7 +220,7 @@ test('off the screen, where the timers stand still, the next request sees by the
   assert.deepEqual([first.asked.length, second.asked.length], [2, 2], 'also once the silent one was given up');
 });
 
-test('given up after the silence, with nothing else asked meanwhile: the next goes over the second line', async t => {
+test('given up after the silence, with nothing else asked meanwhile: the next goes over the second line', { timeout: 10_000 }, async t => {
   const { first, second, send } = phone(t);
   await send('https://server');
   first.dies();

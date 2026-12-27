@@ -1,50 +1,42 @@
 /**
  * Android 16 counts how long Wayfare holds on to each position while the app is off the screen, and hands over no more
- * once the day's half hour is used up. The pure rule first, then the app's own location task on a stand-in phone.
+ * once the day's time is used up. The pure rule first, then the app's own location task on a stand-in phone.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { createLinkShare, HOLD_MS, SHARE_MS } from '../linkShare';
-import { account, phone, route, stored, type Connection } from './standInPhone';
+import { withJournalLock } from '../journalGate';
+import { createPositionHold, DAILY_HOLD_MS, HOLD_MS } from '../positionHold';
+import { account, phone, route, stored, timeUntil, type Connection } from './standInPhone';
 
 const HOUR = 3600_000;
 const never = () => new Promise(() => undefined);
 
-function share(t: TestContext) {
+function holding(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
-  const wait = createLinkShare();
+  const hold = createPositionHold();
   /** How long it waits for this work. */
-  return async (work: Promise<unknown>) => {
-    const began = Date.now();
-    let done = false;
-    void wait(work).then(() => { done = true; });
-    for (;;) {
-      await new Promise(resolve => setImmediate(resolve));
-      if (done) return Date.now() - began;
-      t.mock.timers.tick(100);
-    }
-  };
+  return (work: Promise<unknown>) => timeUntil(t, hold(work));
 }
 
-test('an answer that comes soon is waited for, a slow one is not', async t => {
-  const waited = share(t);
+test('work that is soon done is waited for, slow work is not', async t => {
+  const waited = holding(t);
   assert.equal(await waited(new Promise(resolve => setTimeout(resolve, 600))), 600);
   assert.equal(await waited(never()), HOLD_MS);
 });
 
-test('a day without an answer uses the share and no more; a day later it is there again', async t => {
-  const waited = share(t);
+test('a day of slow work is held for five minutes and no more; a day later there are five again', async t => {
+  const waited = holding(t);
   let held = 0;
   const day = Date.now() + 24 * HOUR;
   while (Date.now() < day - 60_000) { held += await waited(never()); t.mock.timers.tick(60_000); }
-  assert.equal(held, SHARE_MS);
+  assert.equal(held, DAILY_HOLD_MS);
   t.mock.timers.tick(60_000);
   assert.equal(await waited(never()), HOLD_MS);
 });
 
-test('the phone\'s clock set back does not take the share away', async t => {
-  const waited = share(t);
-  for (let held = 0; held < SHARE_MS; ) held += await waited(never());
+test('the phone\'s clock set back does not take the next day\'s time away', async t => {
+  const waited = holding(t);
+  for (let held = 0; held < DAILY_HOLD_MS; ) held += await waited(never());
   assert.equal(await waited(never()), 0);
   t.mock.timers.setTime(Date.now() - 5 * HOUR);
   assert.equal(await waited(never()), HOLD_MS);
@@ -65,10 +57,25 @@ test('Android 16, an afternoon without signal: every position is on the route, a
   let held = 0;
   for (let i = 1; i <= 6 * 240; i++) {
     held += await next();
-    assert.ok(held <= SHARE_MS + 1000, `held for ${held / 60_000} minutes after ${i} positions`);
+    assert.ok(held <= DAILY_HOLD_MS, `held for ${held / 60_000} minutes after ${i} positions`);
     assert.equal(route.length, i);
     await asleep(15_000);
   }
+});
+
+test('Android 16, a photo going up over a slow connection: positions do not wait for it, and are on the route after it', async t => {
+  const { next, asleep } = walk(t, 36, silent);
+  let arrived = () => {};
+  const photo = withJournalLock(() => new Promise<void>(resolve => { arrived = resolve; }));
+  t.after(() => arrived()); // also when this fails: the other tests need the journal
+  assert.equal(await next(), HOLD_MS);
+  assert.equal(await next(), HOLD_MS);
+  assert.equal(route.length, 0);
+  arrived();
+  await photo;
+  await asleep(0);
+  assert.equal(route.length, 2);
+  assert.ok(route[0].recorded_at < route[1].recorded_at);
 });
 
 test('up to Android 15 that time is not counted: there a position is held until the link has it, as before', async t => {
