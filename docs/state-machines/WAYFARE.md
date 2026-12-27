@@ -602,6 +602,8 @@ blank until Wayfare was closed and opened again. Nothing was lost.
   a moment on it was half-written. Saving was never affected, nor "Discard" in the question.
 - **Before**, with `CHECKS=leaving` ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149473709),
   [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149485027)): blank each time, in all three places.
+- **After**: never blank ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52156589130),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52154298873)).
 - **Now** that menu is off on Android from the start (`src/ui/steadyTitleBar.ts`), so the title bar is the same with the guard on
   and off. `steady-title-bar.test.ts` runs the library's own page stack and compares what its title bars are given.
 - **Why it stayed unseen**: no phone check had left a page this way, and Android doesn't count it as a crash. Every phone check
@@ -611,7 +613,10 @@ blank until Wayfare was closed and opened again. Nothing was lost.
 replaced with Journeys: a second one on top of the one already open. Android's Back then showed Journeys once more instead of
 leaving the app, one time for each, and all of them stayed in memory. Now such a page goes back to the one it was opened from
 (`src/lib/goBack.ts`; `app/quick/[action].tsx` for the widgets). After signing in from inside the app the page is still
-replaced: what lies under it may belong to the time before. Checks: `go-back.test.ts`; on the emulator `CHECKS=leaving`.
+replaced: what lies under it may belong to the time before. Checks: `go-back.test.ts`; on the emulator `CHECKS=leaving`:
+one page too many before ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52154296763),
+[Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52154298873)), right now
+([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52156589130)).
 
 **The search** (`app/find.tsx`) reads the journal each time it is shown. It read it once, so a moment changed or deleted from a
 search result still stood there as before.
