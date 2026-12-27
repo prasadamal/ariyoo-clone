@@ -12,7 +12,8 @@
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note;
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
-# CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes).
+# CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
+# CHECKS=typing only words typed quickly, again and again: into the boxes of a panel and into one on a page.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -347,6 +348,57 @@ if grep -q "Flow sign-up: FAIL" "$SUM"; then
   short_run_ends
 fi
 if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
+# ---- Typing: every letter has to arrive, in a panel just as on a page. One key press for each letter, as a quick person
+# types, again and again; then what the box holds is read from the screen.
+box() {  # at, a label (regex): where that text box can be tapped | text: what is in the box being typed in
+  adb shell uiautomator dump /sdcard/box.xml > /dev/null 2>&1; adb shell cat /sdcard/box.xml > "$OUT/box.xml" 2>/dev/null
+  python3 - "$OUT/box.xml" "$1" "${2:-}" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try: boxes = [n for n in ET.parse(sys.argv[1]).getroot().iter('node') if n.get('class') == 'android.widget.EditText']
+except (ET.ParseError, OSError): sys.exit()
+if sys.argv[2] == 'text':
+    print(next((n.get('text') for n in boxes if n.get('focused') == 'true'), '(no box)'))
+else:
+    here = [n for n in boxes if any(re.search(sys.argv[3], n.get(k) or '') for k in ('content-desc', 'text', 'hint'))]
+    if here:
+        x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', here[0].get('bounds')))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+}
+types() {  # what it is, the box's label (regex), seconds between two letters, how often
+  local at i keys="" word=Kozhikode got wrong=0 words="" pace=""
+  at=$(box at "$2")
+  if [ -z "$at" ]; then say "- $1: FAIL (no such box on screen: $(texts))"; return; fi
+  adb shell input tap $at; sleep 3; adb logcat -c
+  for ((i = 0; i < ${#word}; i++)); do keys="$keys input text ${word:i:1}; sleep $3;"; done
+  for i in $(seq 1 "$4"); do
+    # All of it chosen and deleted, then the word.
+    pace="$pace $(adb shell "input keycombination 113 29; sleep 0.3; input keyevent 67; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 0.5; echo \$(((b - a) / ${#word}))" | tr -d '\r')"
+    got=$(box text)
+    [ "$got" = "$word" ] || { wrong=$((wrong + 1)); words="$words \"$got\""; }
+  done
+  if [ "$wrong" = 0 ]; then say "- $1, the word is right every time: PASS ($4 times)"
+  else say "- $1, the word is right every time: FAIL (wrong $wrong of $4 times:$words)"; fi
+  say "    a letter every $(echo "$pace" | awk '{for (i = 1; i <= NF; i++) s += $i; printf "%d", s / NF}') ms; the keyboard began anew $(adb logcat -d | grep -c "InputMethodService.onStartInput()") times; the word it is working on: $(adb shell dumpsys input_method | grep -oE "mCursorCand(Start|End)=-?[0-9]+" | sort -u | paste -sd' ' -)"
+}
+typing() {
+  local today; today=$(adb shell date +%F | tr -d '\r')
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$(date -d "$today -9 days" +%F)&endsOn=$(date -d "$today +5 days" +%F)' $PKG" > /dev/null 2>&1
+  flow older-moment 46-older-moment.yaml
+  flow older-moment-saved 47-older-moment-saved.yaml
+  flow packing-list 59-packing-list.yaml
+  types "Typed quickly on a page" '^Add to ' 0.1 20
+  types "Typed at ease on a page" '.' 0.25 20
+  picture 50-typed-on-a-page
+  flow note-labels 50-note-labels.yaml
+  press '^Other$' '^Other$'
+  types "Typed quickly in a panel" '^Title$' 0.1 20
+  types "Typed at ease in a panel" '^Title$' 0.25 20
+  picture 50-typed-in-a-panel
+  types "Typed quickly in a panel's box of several lines" '^Note$' 0.1 20
+}
+if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
 flow plan 01-plan.yaml
 if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'
