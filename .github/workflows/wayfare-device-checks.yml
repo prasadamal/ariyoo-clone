@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       api_level:
-        description: 'Android version: 34 is Android 14, 36 is Android 16'
+        description: 'Android version: 30 is Android 11, 33 is Android 13, 34 is Android 14, 36 is Android 16'
         type: choice
-        options: ['34', '35', '36']
+        options: ['26', '28', '29', '30', '31', '33', '34', '35', '36']
         default: '34'
       apk_run:
         description: 'Take the APK from this run of the APK workflow (the number in its address); empty: the newest one'
