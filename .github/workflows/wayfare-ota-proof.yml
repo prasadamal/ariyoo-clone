@@ -1,0 +1,67 @@
+name: Wayfare over-the-air proof (temporary, not for main)
+
+# Shows that an installed Wayfare receives an over-the-air update: the code of store build 11, built here so
+# that it asks for updates exactly as the store build does (production channel, the same native fingerprint).
+# First this job makes the app, before the update goes out; then an emulator starts it twice.
+on:
+  push:
+    branches: [claude/audit-dec26]
+    paths: ['.github/workflows/wayfare-ota-proof.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/wayfare-mobile
+    env:
+      # Public values, the same as the production profile in eas.json.
+      EXPO_PUBLIC_SUPABASE_URL: https://ujtylwimukufmbungnju.supabase.co
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 534971964929-biga0qvh5e8vjjl88ta0imqckk0stnu3.apps.googleusercontent.com
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w
+      # The native fingerprint of store builds 8 to 11.
+      EXPO_UPDATES_FINGERPRINT_OVERRIDE: 0a94112cc979c6f7394915755f8f16afe4848046
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cf54c1705c9d452b71aeaead452d92597c9cd9ad # store build 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/wayfare-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Ask for updates on the production channel, as the store build does
+        run: |
+          sed -i "s|fallbackToCacheTimeout: 0,|fallbackToCacheTimeout: 0, requestHeaders: { 'expo-channel-name': 'production' },|" app.config.ts
+          grep -n "requestHeaders" app.config.ts
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Check what the app will ask for
+        run: |
+          grep -n "expo.modules.updates" android/app/src/main/AndroidManifest.xml
+          grep -q "expo-channel-name" android/app/src/main/AndroidManifest.xml
+      - name: Build the APK (the emulator's processor only)
+        working-directory: apps/wayfare-mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx4g"
+      - name: What is in it
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          echo "fingerprint: $(unzip -p "$apk" assets/fingerprint)"
+          echo "code inside: $(unzip -p "$apk" assets/app.manifest | head -c 120)"
+          test "$(unzip -p "$apk" assets/fingerprint)" = "$EXPO_UPDATES_FINGERPRINT_OVERRIDE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wayfare-ota-proof-app
+          path: apps/wayfare-mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
