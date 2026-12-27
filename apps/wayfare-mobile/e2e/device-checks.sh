@@ -7,6 +7,7 @@
 # CHECKS=dead-line only the connection that dies without a word, twice (DEAD_WAIT: how many seconds it may take);
 # CHECKS=dead-line-away only the one that dies while the app is off the screen;
 # CHECKS=dead-line-ways-out what helps a version without the second line: closing the app, flight mode on and off;
+# CHECKS=clock-route only a route that is being recorded while the phone's clock is set back by hand;
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -453,6 +454,35 @@ dead_line_ways_out() {  # what helps in a version without the second line: closi
   flow route-off-line-2 39-route-off-again.yaml
   mend_lines; adb shell am force-stop $PKG
 }
+# ---- The clock set back by hand while a route is being recorded, as on arrival in another country. The next position
+# then carries an earlier time than the last one. How many came from Android, and how many were handed on to Wayfare?
+heard() {  # label, seconds
+  adb logcat -c; sleep "$2"; adb logcat -d > "$OUT/logcat-heard.txt" 2>/dev/null
+  CAME=$(grep -c "Handling intent with task name 'wayfare-trip-tracking'" "$OUT/logcat-heard.txt")
+  REACHED=$(grep -c "Handling job with task name 'wayfare-trip-tracking'" "$OUT/logcat-heard.txt")
+  say "    $1: in $2 seconds $CAME positions came, $REACHED reached Wayfare"
+}
+goes_on() {  # label: at least half of what came since the last heard() reached Wayfare
+  if [ "$CAME" -ge 3 ] && [ $((REACHED * 2)) -ge "$CAME" ]; then say "- $1: PASS ($REACHED of $CAME)"; else say "- $1: FAIL ($REACHED of $CAME)"; fi
+}
+clock_back_route() {
+  adb logcat -G 8M > /dev/null 2>&1
+  flow precise-route-clock 30a-precise-route.yaml
+  adb shell input keyevent KEYCODE_HOME; heard "The clock is right" 60
+  phone_clock 18000; heard "Five hours ahead" 60
+  phone_clock 0; sleep 5; heard "Set back to the right time" 90
+  goes_on "The route goes on after the clock was set back"
+  phone_clock 18000; heard "Five hours ahead again" 45
+  adb shell am force-stop $PKG; phone_clock 0
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 20; heard "Set back while Wayfare was closed, then opened" 60
+  goes_on "The route goes on after the clock was set back with Wayfare closed"
+  flow route-off-clock 39-route-off-again.yaml
+}
+if [ "$CHECKS" = clock-route ]; then
+  clock_back_route
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
 if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line ]; then dead_line; fi
 if [ "$CHECKS" = dead-line-ways-out ]; then dead_line_ways_out; fi
 if [ "$CHECKS" = dead-line-away ]; then
