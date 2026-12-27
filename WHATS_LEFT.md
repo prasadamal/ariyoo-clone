@@ -154,6 +154,12 @@ Render's dashboard (Render reads no headers from this repository).
 - **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
   `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
   right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.
+- **Still open, found on 27 December:** when the phone's clock is set back by hand during a route, no more positions reach
+  Wayfare until the clock has caught up. `expo-location` (57.0.24, and 58.0.24 too) leaves out a position whose time isn't
+  later than the last one's. The repair is one comparison in its `LocationTaskConsumer.kt`, by `elapsedRealtimeNanos`
+  instead of `time`, as a patch, so it waits for a store build too. Until then a restart of the phone helps: the route goes
+  on once Wayfare is opened (`CHECKS=clock-route`, on Android 14 and 16). Phones that set their time by themselves never
+  have this, also not in another time zone.
 
 ## Earlier (4 Dec 2026)
 
