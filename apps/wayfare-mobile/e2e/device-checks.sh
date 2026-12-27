@@ -21,6 +21,7 @@
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
+# TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -38,6 +39,10 @@ say "## Device checks ($(adb shell getprop ro.build.version.release | tr -d '\r'
 # give the phone a moment to settle after boot.
 adb shell settings put global hide_error_dialogs 1
 sleep 20
+if [ -n "${TIME_ZONE:-}" ]; then
+  adb shell settings put global auto_time_zone 0; adb shell service call alarm 3 s16 "$TIME_ZONE" > /dev/null 2>&1; sleep 2
+  if [ "$(adb shell getprop persist.sys.timezone | tr -d '\r')" = "$TIME_ZONE" ]; then say "- The phone's clock is in $TIME_ZONE: PASS ($(adb shell date '+%F %R' | tr -d '\r') there)"; else say "- The phone's clock is in $TIME_ZONE: FAIL"; fi
+fi
 adb logcat -c
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 0; fi
 # Android now and then refuses a call to the diary, and the app makes it again (src/lib/refusedCall.ts). Counted

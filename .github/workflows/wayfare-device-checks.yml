@@ -39,6 +39,10 @@ on:
         description: 'the three of dead-line: how many seconds the app may take to get through; allowance: how many seconds without signal; open-route: rounds of six; large-text: size of the text, also with a screen, like 1.0@720x1280; empty: what the check allows'
         type: string
         default: ''
+      time_zone:
+        description: "The phone's time zone, like Asia/Kolkata; empty: UTC, as the emulator starts"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -127,6 +131,7 @@ jobs:
           CHECKS: ${{ inputs.checks || 'all' }}
           DEAD_WAIT: ${{ inputs.dead_wait }}
           UPDATE: ${{ inputs.update }}
+          TIME_ZONE: ${{ inputs.time_zone }}
         with:
           api-level: ${{ inputs.api_level || 34 }}
           target: google_apis
