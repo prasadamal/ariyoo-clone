@@ -13,7 +13,7 @@
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
-# CHECKS=typing only words typed quickly, again and again: into the boxes of a panel and into one on a page.
+# CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -401,6 +401,8 @@ typing() {
   picture 50-typed-in-a-panel
   flow expense-kinds 48-expense-kinds.yaml
   types "An amount typed in a panel" '^Amount' 12.345 0.1 15
+  flow delete-question 60-delete-question.yaml
+  types "Typed in a question" '^Type ' KOZHIKODE 0.1 15
 }
 if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
 flow plan 01-plan.yaml

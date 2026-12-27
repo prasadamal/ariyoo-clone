@@ -3,14 +3,8 @@ name: Notes - Other with a title of your own is saved
 ---
 # device-checks.sh has just chosen Other in the open panel.
 - tapOn: "Title"
+# Typed once: "Prking" came out here on 27 December 2026, and the keyboard's own suggestion made it look right.
 - inputText: "Parking"
-- repeat:
-    times: 3
-    while:
-      notVisible: ".*Parking.*"
-    commands:
-      - eraseText: 30
-      - inputText: "Parking"
 - hideKeyboard
 - tapOn: "Note"
 - inputText: "Level 2"

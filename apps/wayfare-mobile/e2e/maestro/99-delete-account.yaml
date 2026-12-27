@@ -30,9 +30,9 @@ name: Delete the run's account (Settings)
       enabled: false
     timeout: 5000
     optional: true
-# The emulator sometimes loses or adds a letter ("DELETES", "DLETE"), so the button stayed off and every
-# later check ran on the wrong account. What the box shows can still change after it was read, so the
-# button decides: while it is off, type the word again, one letter at a time.
+# Apps from before 27 December 2026 can lose a letter here ("DLETE"), so the button stayed off and every later check ran on
+# the wrong account. This flow also clears up after them, so while the button is off it types the word again, one letter
+# at a time. (CHECKS=typing is the check that counts lost letters.)
 - repeat:
     times: 4
     while:

@@ -16,14 +16,9 @@ name: A moment written in the running app (its connection has died), for the bac
 - extendedWaitUntil:
     visible: "Budget"
     timeout: 30000
-# The emulator's fast typing sometimes drops a letter: type it again until it reads right.
-- retry:
-    maxRetries: 2
-    commands:
-      - tapOn: "What happened.*|.*Signal.*|.*tunnel.*"
-      - eraseText: 40
-      - inputText: "Signal again after the tunnel"
-      - assertVisible: ".*Signal again after the tunnel.*"
+- tapOn: "What happened.*"
+- inputText: "Signal again after the tunnel"
+- assertVisible: ".*Signal again after the tunnel.*"
 - hideKeyboard
 - tapOn: "Save moment"
 # The box is empty again: it is saved on the phone. The backup follows by itself, within about a minute.
