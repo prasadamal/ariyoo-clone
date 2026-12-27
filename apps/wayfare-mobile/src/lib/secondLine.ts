@@ -13,35 +13,33 @@ type Fetch = typeof globalThis.fetch;
 export const SILENT_MS = 15_000;
 
 /**
- * The phone closes a connection that nobody used for five minutes, so after this rest a line begins with a new
- * one. (Longer than five minutes, because an answer may still have been read when its line was last used.)
- * Asked sooner, a line could answer from the same dead connection, and the five minutes would begin again.
+ * The phone closes a connection that nobody used for five minutes, so after this rest the first line begins
+ * with a new one. (Longer than five minutes, because an answer may still have been read when it was last used.)
+ * Asked sooner, it could answer from the same dead connection, and the five minutes would begin again.
  */
 export const REST_MS = 6.5 * 60_000;
 
 /** Time that only goes forward, also when the phone's clock is changed. In deep sleep it stands still, as those five minutes do. */
 const steadyNow = () => performance.now();
 
-/** Sends over `first`. While that is silent, over `second`, until `first` has rested. */
+/** Sends over `first`. Once that was silent, over `second`, until `first` has rested and answers again. */
 export function withSecondLine(first: Fetch, second: Fetch, now = steadyNow): Fetch {
-  const line = (send: Fetch) => ({ send, open: 0, usedAt: -Infinity });
-  const main = line(first);
-  const spare = line(second);
-  const rested = (l: typeof main) => l.open === 0 && now() - l.usedAt >= REST_MS;
-  let onSpare = false;
+  let silent = false;
+  let waiting = 0;
+  let usedAt = 0;
   return async (input, init) => {
-    if (onSpare && rested(main)) onSpare = false;
-    const used = onSpare ? spare : main;
-    used.open++;
-    const silent = setTimeout(() => {
-      if (used === main && rested(spare)) onSpare = true;
-    }, SILENT_MS);
+    // After the rest one request tries the first line; the others don't wait for what comes of it.
+    if (silent && (waiting > 0 || now() - usedAt < REST_MS)) return second(input, init);
+    waiting++;
+    const timer = setTimeout(() => { silent = true; }, SILENT_MS);
     try {
-      return await used.send(input, init);
+      const answer = await first(input, init);
+      silent = false;
+      return answer;
     } finally {
-      clearTimeout(silent);
-      used.open--;
-      used.usedAt = now();
+      clearTimeout(timer);
+      waiting--;
+      usedAt = now();
     }
   };
 }

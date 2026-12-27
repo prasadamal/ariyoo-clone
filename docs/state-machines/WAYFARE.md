@@ -466,14 +466,17 @@ signal it can be dead without anyone saying so, while new connections work. Givi
 close the connection under it, so every retry went into the same dead one, and by using it kept the phone from closing it.
 
 - **The line to the server** (`secondLine.ts`): first line → no answer has begun after 15 s → second line → the first has
-  rested for 6.5 minutes → first line again, with a new connection. The second line is the `fetch` that comes with React
-  Native (`whatwg-fetch`); its connections are separate from those of Expo's `fetch`, which is the app's normal one.
+  rested for 6.5 minutes → one request tries it again, on a new connection, while the others go on over the second →
+  answered: first line. The second line is the `fetch` that comes with React Native (`whatwg-fetch`); its connections are
+  separate from those of Expo's `fetch`, which is the app's normal one.
 - **Both dead**: the first is left alone until it has rested, because the phone closes a connection that nobody used for
   five minutes. Asked sooner, it would answer from the dead one, and the five minutes would begin again.
 - **What changes nothing**: requests that fail at once (no signal), and requests the app takes back.
 - **The silent request** isn't sent again by the line. Who asked decides that: a stopped live link after 15 s, the backup
-  after a minute. A write is never sent twice behind their back.
+  after a minute, a position with the next reading. A write is never sent twice behind their back.
+- **Off the screen** Android stops the app's timers, but not while a reading is being worked on (`expo-task-manager`), so
+  the limits hold there too.
 - **Photos** go up with `expo-file-system`, which has a time limit of its own that lets Android notice a dead connection.
 - Android only: iPhones and browsers notice by themselves.
-- **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line`, which cuts
-  exactly the app's open connections.
+- **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line` and
+  `dead-line-away`, which cut exactly the app's open connections.

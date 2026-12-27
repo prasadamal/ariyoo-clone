@@ -4499,8 +4499,8 @@
       "path": "apps/wayfare-mobile/src/lib/secondLine.ts",
       "evidence": [
         {
-          "line": 36,
-          "text": "const silent = setTimeout(() => {"
+          "line": 34,
+          "text": "const timer = setTimeout(() => { silent = true; }, SILENT_MS);"
         }
       ]
     },

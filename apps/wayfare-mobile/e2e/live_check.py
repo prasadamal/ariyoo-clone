@@ -4,6 +4,9 @@
   live_check.py latest      -> the id of the newest live link of the run's account (signs in as it)
   live_check.py view <id>   -> what anyone with the link sees: "active lat=set", "ended lat=null",
                                or "gone" (no such link, e.g. the account was deleted)
+  live_check.py since <id> <time>
+                            -> "yes" if a position came after that time (seconds, the server's clock and
+                               this computer's agree), else "no, the last one <n> s before"
   live_check.py trip-link   -> the id of the trip link that is on (signs in as the run's account)
   live_check.py story <id>  -> what anyone with the trip link sees: "open moments=3 photos=8", or
                                "closed"
@@ -18,6 +21,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, '..', 'eas.json')) as f:
@@ -63,6 +67,10 @@ def main():
         story = call('POST', '/rest/v1/rpc/get_trip_story', {'p_share_id': sys.argv[2]})
         moments = (story or {}).get('moments', [])
         print(f"open moments={len(moments)} photos={sum(len(m['photos']) for m in moments)}" if story else 'closed')
+    elif len(sys.argv) >= 4 and sys.argv[1] == 'since':
+        view = call('POST', '/rest/v1/rpc/get_live_share', {'p_id': sys.argv[2]}) or {}
+        at = datetime.fromisoformat(view['updated_at']).timestamp() if view.get('latitude') is not None else 0
+        print('yes' if at > int(sys.argv[3]) else f'no, the last one {int(sys.argv[3]) - at:.0f} s before' if at else 'no position')
     elif len(sys.argv) >= 3 and sys.argv[1] == 'view':
         view = call('POST', '/rest/v1/rpc/get_live_share', {'p_id': sys.argv[2]})
         if not view:

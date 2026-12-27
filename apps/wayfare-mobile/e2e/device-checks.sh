@@ -5,6 +5,7 @@
 # the clock set back by hand (plus sign-up and delete);
 # CHECKS=live-away only the one that ends while the app is off the screen;
 # CHECKS=dead-line only the connection that dies without a word, twice (DEAD_WAIT: how many seconds it may take);
+# CHECKS=dead-line-away only the one that dies while the app is off the screen;
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -411,8 +412,23 @@ dead_line() {
   adb exec-out screencap -p > "$OUT/screens/56-after-dead-lines.png"
   mend_lines; adb shell am force-stop $PKG
 }
+dead_line_away() {  # a route and a live link are on, and the phone goes into a pocket: positions have to go on
+  local from asked
+  LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  cut_lines "The app's connection, with the app off the screen"; from=$(date +%s); asked=$SECONDS
+  gets_through "With the app off the screen, a new position still reaches the live link" "${DEAD_WAIT:-240}" yes python3 "$E2E/live_check.py" since "$LIVE_ID" "$from"
+  mend_lines
+}
 if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line ]; then dead_line; fi
-if [ "$CHECKS" = dead-line ]; then
+if [ "$CHECKS" = dead-line-away ]; then
+  flow precise-route-away 30a-precise-route.yaml
+  flow live-with-route-away 37a-live-on-with-route.yaml
+  dead_line_away
+  flow live-stop-away 17-live-stop-online.yaml
+  flow route-off-away 39-route-off-again.yaml
+fi
+if [ "$CHECKS" = dead-line ] || [ "$CHECKS" = dead-line-away ]; then
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi
@@ -472,6 +488,7 @@ if [ "$CHECKS" != live-away ]; then
 flow precise-route-2 30a-precise-route.yaml
 flow live-with-route 37a-live-on-with-route.yaml
 expect "The notification names the route and the live link" "$(locnote)" "Recording your route · sharing live location"
+dead_line_away
 adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000; sleep 60
 expect "Live link ran out during a route: the route goes on" "$(svcnow)" running
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5
