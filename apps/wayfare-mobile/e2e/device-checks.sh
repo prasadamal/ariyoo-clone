@@ -17,6 +17,7 @@
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
+# CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out).
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
@@ -959,6 +960,42 @@ ended_by_android() {
 }
 if [ "$CHECKS" = ended ]; then
   ended_by_android
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
+# ---- A long walk with the phone in a pocket: no charger, the screen off, and Android asleep. An emulator counts as charging
+# and never sleeps, so no other check sees any of it. Android's light sleep comes a few minutes after the screen goes off, also
+# while somebody walks; its deep sleep after about an hour on a table. Battery Saver is what people switch on for a long day.
+in_a_pocket() {  # what the phone does meanwhile
+  local from until got; from=$(date +%s); heard "$1" 180; until=$(date +%s); sleep 5; got=$(points "$from" "$until")
+  say "    screen: $(screen_is), sleep: $(adb shell dumpsys deviceidle get light | tr -d '\r')/$(adb shell dumpsys deviceidle get deep | tr -d '\r'), Battery Saver: $(adb shell settings get global low_power | tr -d '\r'), its location service: $(svcnow)"
+  if [ "$got" -ge 5 ] 2> /dev/null && [ $((got * 2)) -ge "$CAME" ]; then say "- $1, the route goes on: PASS ($got positions in the diary, $CAME came)"
+  else say "- $1, the route goes on: FAIL ($got positions in the diary, $CAME came)"; fi
+  asked=$SECONDS; gets_through "... and a new position reaches the live link" 120 yes python3 "$E2E/live_check.py" since "$LIVE_ID" "$from"
+}
+pocket() {
+  local asked
+  adb logcat -G 8M > /dev/null 2>&1
+  adb shell dumpsys battery unplug; adb shell dumpsys battery set level 60; adb shell dumpsys deviceidle enable > /dev/null 2>&1
+  flow precise-route-pocket 30a-precise-route.yaml
+  flow live-with-route-pocket 37a-live-on-with-route.yaml
+  LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+  adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input keyevent KEYCODE_SLEEP; sleep 5
+  in_a_pocket "The screen off, no charger"
+  say "    asked for light sleep: $(adb shell dumpsys deviceidle force-idle light 2>&1 | tr -d '\r' | head -1)"; in_a_pocket "Android's light sleep"
+  adb shell dumpsys deviceidle unforce > /dev/null 2>&1; adb shell input keyevent KEYCODE_SLEEP; sleep 3
+  say "    asked for deep sleep: $(adb shell dumpsys deviceidle force-idle deep 2>&1 | tr -d '\r' | head -1)"; in_a_pocket "Android's deep sleep"
+  adb shell dumpsys deviceidle unforce > /dev/null 2>&1; adb shell dumpsys battery set level 14
+  adb shell cmd power set-mode 1 > /dev/null 2>&1; adb shell settings put global low_power 1; adb shell input keyevent KEYCODE_SLEEP; sleep 5
+  say "    what Android allows then: $(adb shell dumpsys location 2>/dev/null | tr -d '\r' | grep -iE 'power save|battery saver' | sed 's/^ *//' | sort -u | paste -sd';' - | cut -c1-200)"
+  in_a_pocket "Battery Saver"
+  adb shell settings put global low_power 0; adb shell cmd power set-mode 0 > /dev/null 2>&1; adb shell dumpsys battery reset
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 3; open_wayfare; sleep 10; picture 78-after-the-pocket
+  flow live-stop-pocket 17-live-stop-online.yaml
+  flow route-off-pocket 39-route-off-again.yaml
+}
+if [ "$CHECKS" = pocket ]; then
+  pocket
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi
