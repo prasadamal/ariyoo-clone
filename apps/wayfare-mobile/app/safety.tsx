@@ -2,7 +2,7 @@ import * as Localization from 'expo-localization';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { Alert, Platform, Pressable, Share, View } from 'react-native';
 import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { getDestination } from '../src/content/destinations';
@@ -14,6 +14,7 @@ import { listTrips } from '../src/lib/localDb';
 import { buildLiveShareUrls } from '../src/lib/liveShare';
 import { getActiveTrackingTripId, getLiveShareState, startLiveSharing, stopLiveSharing } from '../src/lib/locationTask';
 import type { LiveShareState } from '../src/lib/locationState';
+import { heightAboveSea } from '../src/lib/seaLevel';
 import {
   addContact,
   callNumber,
@@ -130,7 +131,7 @@ export default function SafetyScreen() {
         latitude: c?.latitude ?? null,
         longitude: c?.longitude ?? null,
         accuracyM: c?.accuracy ?? null,
-        altitudeM: c?.altitude ?? null,
+        altitudeM: c ? heightAboveSea(c, Platform.OS) : null,
         at: new Date(),
         fixAt: found?.at ?? null,
         tripTitle,

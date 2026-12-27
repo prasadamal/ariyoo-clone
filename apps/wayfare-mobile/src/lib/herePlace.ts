@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { placeFromCoords, type FoundPlace } from './reverseGeocode';
 import { trustedFix } from './fixTrust';
+import { heightAboveSea } from './seaLevel';
 
 /** Where you are now: the place's name, and the point when the reading can be trusted. */
 export type HerePlace = FoundPlace & {
@@ -36,7 +37,7 @@ export async function placeHere(): Promise<HerePlace> {
     ...place,
     latitude: verified ? fix.coords.latitude : null,
     longitude: verified ? fix.coords.longitude : null,
-    altitude: verified ? fix.coords.altitude ?? null : null,
+    altitude: verified ? heightAboveSea(fix.coords, Platform.OS) : null,
     verified,
     fixedAt: fix.timestamp,
   };

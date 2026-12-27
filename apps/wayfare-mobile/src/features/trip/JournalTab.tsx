@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
-import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, View } from 'react-native';
 import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
@@ -16,6 +16,7 @@ import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
+import { heightAboveSea } from '../../lib/seaLevel';
 import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
 import { MAX_VIDEOS_PER_MOMENT, persistVideo, videoProblem } from '../../lib/video';
 import { VOICE_NOTE_PRESET, cancelVoiceRecording, startVoiceRecording, stopVoiceRecordingToDraft, type VoiceDraft } from '../../lib/voiceNote';
@@ -77,7 +78,7 @@ async function currentFix() {
   if (status !== 'granted') return null;
   const last = await Location.getLastKnownPositionAsync({ maxAge: 120_000, requiredAccuracy: 200 });
   const pos = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-  return pos.coords;
+  return { ...pos.coords, altitude: heightAboveSea(pos.coords, Platform.OS) };
 }
 
 export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange }: Props) {

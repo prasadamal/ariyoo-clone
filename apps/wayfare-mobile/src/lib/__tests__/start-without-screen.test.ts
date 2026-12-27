@@ -69,6 +69,8 @@ test('started without a screen for a new position, Wayfare saves it and sends it
   await take({ data: { locations: [{ timestamp: at, coords: { latitude: 10.09, longitude: 77.06, altitude: 1500, accuracy: 6 } }] }, error: null });
   const route = await diary.listTrackPoints('trip');
   assert.deepEqual(route.map(p => [p.recorded_at, p.latitude, p.longitude]), [['2026-12-27T09:30:00.000Z', 10.09, 77.06]]);
+  // Android said 1,500 m, counted from its globe; the sea lies 95 m below that there (seaLevel.ts).
+  assert.ok(Math.abs(route[0].altitude_m! - 1595) < 3, `${route[0].altitude_m} m`);
   assert.deepEqual(phone.sent, [{ latitude: 10.09, longitude: 77.06, accuracy: 6 }]);
 }));
 

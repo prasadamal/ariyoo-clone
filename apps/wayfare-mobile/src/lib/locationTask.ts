@@ -17,6 +17,7 @@ import {
 import { resumeLocationOnLaunch, settleLocation, stopAllLocation } from './locationLifecycle';
 import { freshPosition } from './position';
 import { WAYFARE_LOCATION_TASK } from './positionTask';
+import { heightAboveSea } from './seaLevel';
 
 const withLocationLock = createJournalGate();
 
@@ -41,7 +42,7 @@ export async function takePositionsIn({ data, error }: TaskManagerTaskBody) {
           recorded_at: new Date(loc.timestamp).toISOString(),
           latitude: loc.coords.latitude,
           longitude: loc.coords.longitude,
-          altitude_m: loc.coords.altitude,
+          altitude_m: heightAboveSea(loc.coords, Platform.OS),
           accuracy_m: loc.coords.accuracy,
         });
       }
