@@ -115,23 +115,30 @@ const saneAltitude = (a: unknown): a is number => typeof a === 'number' && a > -
 function heightsAlong(points: TrackPoint[]) {
   const clean = cleanTrack(points);
   const way = wayAlong(clean);
-  const heights = clean.flatMap((p, i) => (saneAltitude(p.altitude_m) ? [{ km: way[i].meters / 1000, alt: p.altitude_m, flights: way[i].flights }] : []));
+  const heights = clean.flatMap((p, i) => (saneAltitude(p.altitude_m) ? [{ km: way[i].meters / 1000, alt: p.altitude_m, flights: way[i].flights, at: p.recorded_at }] : []));
   const alts = smoothAltitudes(heights.map(h => h.alt));
   return heights.map((h, i) => ({ ...h, alt: alts[i] }));
 }
 
-/** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted. Nor is a flight: landing in Leh is no climb. */
+/**
+ * Whether the height changed without a climb between two readings: a flight (landing in Leh is no climb), or more than
+ * 50 m and faster than 5 m a second, which no road does. Android can go on giving out the old height for a while after
+ * the place has changed, and the right one then comes all at once.
+ */
+const heightJumped = (a: { alt: number; flights: number; at: string }, b: typeof a) =>
+  a.flights !== b.flights || Math.abs(b.alt - a.alt) > Math.max(50, 5 * seconds(a.at, b.at));
+
+/** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted, nor a height that jumped. */
 export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationStats {
   const heights = heightsAlong(points);
   if (!heights.length) return { gainM: 0, lossM: 0, minM: null, maxM: null };
   let gain = 0;
   let loss = 0;
-  let { alt: anchor, flights } = heights[0];
+  let last = heights[0];
+  let anchor = last.alt;
   for (const h of heights) {
-    if (h.flights !== flights) {
-      anchor = h.alt;
-      flights = h.flights;
-    }
+    if (heightJumped(last, h)) anchor = h.alt;
+    last = h;
     const diff = h.alt - anchor;
     if (diff >= noiseBandM) {
       gain += diff;
