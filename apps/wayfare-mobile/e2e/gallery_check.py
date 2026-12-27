@@ -1,6 +1,7 @@
 """What to do next in Android's own photo picker, read from its list of what is on screen (uiautomator dump). Used by
-device-checks.sh: prints "tap x y : what" or "hold x y : what", or nothing. Two photos are chosen, then the button that
-hands them over. Newer phones show a photo picker (a tap chooses), older ones their file browser (the first photo is held).
+device-checks.sh: prints "tap x y : what", "hold x y : what" or "go x y : what", or nothing. Two photos are chosen, then
+the button that hands them over. Newer phones show a photo picker (a tap chooses), older ones their file browser (the first
+photo is held). On Android 7 to 9 that one opens on an empty page, "Recent": "go" is a step on the way to the photos there.
 """
 import re
 import sys
@@ -39,6 +40,14 @@ def main(path, chosen):
     files = named(OURS)
     if files:
         return say("tap" if chosen else "hold", files[chosen]) if len(files) > chosen else ""
+    if not chosen:
+        if named(r"^videos$") and named(r"^images$"):  # the file browser's list of places is open
+            return say("go", named(r"^images$")[0])
+        folder = named(r"^pictures$")
+        if folder:
+            return say("go", folder[-1])
+        if named(r"^no items$") and named(r"^show roots$"):
+            return say("go", named(r"^show roots$")[0])
     photos = named(PHOTO)
     if len(photos) <= chosen:  # no names at all: the square tiles, three or four in a row
         width = max((box(n)[2] for n in nodes if box(n)), default=0)

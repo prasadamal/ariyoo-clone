@@ -1,0 +1,33 @@
+appId: app.ariyoo.wayfare
+name: Edit moment - words changed, then the moment deleted after all
+---
+- runFlow: sub/open-short-trip.yaml
+- scrollUntilVisible:
+    element: "Moment options"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    text: "Moment options"
+    index: 0
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit moment"
+    timeout: 15000
+- tapOn: "A moment that goes again"
+- inputText: " soon"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Delete moment"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Delete moment"
+- extendedWaitUntil:
+    visible: "Delete this moment\\?"
+    timeout: 10000
+- tapOn: "Delete"
+# Back on the journey, without the moment and without a question about unsaved changes.
+- extendedWaitUntil:
+    visible: "What happened.*|Journey options"
+    timeout: 15000
+- assertNotVisible: "Moment options"
+- assertNotVisible: "Discard changes\\?"

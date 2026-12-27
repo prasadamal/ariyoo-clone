@@ -10,6 +10,7 @@
 # CHECKS=clock-route only a route that is being recorded while the phone's clock is set back by hand;
 # CHECKS=allowance only a long route without a charger: what it uses of the time Android 16 allows (DEAD_WAIT: seconds without signal);
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note;
+# CHECKS=leaving only pages left on purpose while they hold something unsaved: Cancel, a moment deleted, a journey deleted;
 # CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
@@ -41,9 +42,15 @@ adb logcat -c
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 0; fi
 # Android now and then refuses a call to the diary, and the app makes it again (src/lib/refusedCall.ts). Counted
 # for the whole run; the log is taken up again after the phone's connection to this computer has restarted.
-( while :; do adb wait-for-device; adb logcat -v time -T 1 ReactNativeJS:W '*:S'; sleep 1; done >> "$OUT/asked-again.txt" 2> /dev/null ) & ASKED_PID=$!
+# So is a fault that Android doesn't call a crash: React Native ends everything inside the app, and the screen stays blank.
+( while :; do adb wait-for-device; adb logcat -v time -T 1 -e 'asked again|handleHostException'; sleep 1; done >> "$OUT/asked-again.txt" 2> /dev/null ) & ASKED_PID=$!
 trap 'pkill -P "$ASKED_PID" 2>/dev/null; kill "$ASKED_PID" 2>/dev/null' EXIT
-asked_again() { say "- Calls to the diary that Android refused and the app made again: $(grep -a "asked again" "$OUT/asked-again.txt" | sort -u | grep -c .)"; }
+went_blank() { grep -aoE 'handleHostException\(message = ".*"\)' "$1" | sed -E 's/^handleHostException\(message = "(.*)"\)$/\1/' | sort | uniq -c | sed -E 's/^ *([0-9]+) (.*)$/\1 x \2/' | paste -sd';' -; }
+asked_again() {
+  say "- Calls to the diary that Android refused and the app made again: $(grep -a "asked again" "$OUT/asked-again.txt" | sort -u | grep -c .)"
+  local blank; blank=$(went_blank "$OUT/asked-again.txt")
+  if [ -z "$blank" ]; then say "- The app never went blank (React Native ended inside it): PASS"; else say "- The app went blank (React Native ended inside it): FAIL ($blank)"; fi
+}
 
 phone_here() {  # the virtual phone itself can switch off; "adb logcat" then waits for it until the run's time is up
   [ "$(timeout 20 adb get-state 2>/dev/null | tr -d '\r')" = device ] && return
@@ -61,6 +68,8 @@ crashlog() {  # after a failed step: why the app died or misbehaved (native cras
     grep -B40 -m1 "Force finishing activity $PKG" "$OUT/logcat-$1.txt" \
       | grep -E "Fatal signal|libc|DEBUG|ActivityTaskManager|ActivityManager|ReactNativeJS|BiometricPrompt|KeyguardManager|$PKG" \
       | grep -v "Force finishing" | tail -15 | sed 's/^/    | before: /' | tee -a "$SUM" > /dev/null
+  elif grep -qa "handleHostException" "$OUT/logcat-$1.txt"; then
+    say "    | The app went blank: React Native ended inside it ($(went_blank "$OUT/logcat-$1.txt"))"
   else
     say "    (no crash in logcat)"
   fi
@@ -105,7 +114,10 @@ fi
 
 # A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
 # step, and on a busy phone it lifts the finger far from where it last was, and nothing moves.
+# Android 9 has no "input motionevent": there "input swipe" has to do after all.
+POINTS=yes; [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ] || adb shell input 2>&1 | grep -q motionevent || POINTS=no
 finger() {  # height, then each place (x) it passes: down at the first, lifted at the last
+  if [ $POINTS = no ]; then adb shell input swipe "$2" "$1" "${@: -1}" "$1" $(($# * 40)); return; fi
   local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift 2
   for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
   adb shell "$way; input motionevent UP $x $y"
@@ -234,6 +246,7 @@ picture() { adb exec-out screencap -p > "$OUT/screens/$1.png"; }
 # hours. Then index.js alone sees to it that they are drawn.
 place() { row at "$1" "$1"; }  # a label (regex): where it can be tapped
 drag() {  # from x y, to x y: held until the phone picks it up, moved in steps, let go
+  if [ $POINTS = no ]; then adb shell input draganddrop "$1" "$2" "$3" "$4" 2500; return; fi
   local i way="input motionevent DOWN $1 $2; sleep 1.5"
   for i in 1 2 3 4 5 6 7 8; do way="$way; input motionevent MOVE $(($1 + ($3 - $1) * i / 8)) $(($2 + ($4 - $2) * i / 8))"; done
   adb shell "$way; sleep 1; input motionevent UP $3 $4"
@@ -317,6 +330,16 @@ rows_in_panels() {
   flow delete-long-trip 52-delete-long-trip.yaml
 }
 
+leaving_on_purpose() {  # Cancel, a moment deleted, a journey deleted: each while the page holds something that isn't saved
+  local today; today=$(adb shell date +%F | tr -d '\r')
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Short%20test%20trip&startsOn=$today&endsOn=$(date -d "$today +2 days" +%F)' $PKG" > /dev/null 2>&1
+  flow short-journey 85-short-journey.yaml
+  flow cover-cancel 86-cover-cancel.yaml; picture 86-after-cancel
+  flow changed-moment-deleted 87-changed-moment-deleted.yaml; picture 87-after-deleting
+  flow journey-deleted-half-written 88-journey-deleted-half-written.yaml; picture 88-after-deleting
+}
+
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
 # password never printed) and deletes it at the end through Settings, which tests both screens.
 CI_TAG="$(date +%s)$((RANDOM % 1000))"
@@ -381,6 +404,7 @@ if grep -q "Flow sign-up: FAIL" "$SUM"; then
   short_run_ends
 fi
 if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
+if [ "$CHECKS" = leaving ]; then leaving_on_purpose; short_run_ends; fi
 # ---- Typing: every letter has to arrive, in a panel just as on a page. One key press for each letter, as a quick person
 # types, again and again; then what the box holds is read from the screen.
 box() {  # at, a label (regex): where that text box can be tapped | text: what is in the box being typed in
@@ -549,6 +573,7 @@ two_chosen() {  # two photos in Android's own picker, then the button that hands
     step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
     set -- $step
     case "${1:-}" in
+      go) adb shell input tap "$2" "$3" ;;
       tap) adb shell input tap "$2" "$3"; chosen=$((chosen + 1)) ;;
       hold) adb shell input swipe "$2" "$3" "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
     esac
@@ -1236,6 +1261,7 @@ flow budget-edit 22-budget-edit.yaml
 flow pack 23-pack.yaml
 flow moment-when 24-moment-when.yaml
 rows_in_panels
+leaving_on_purpose
 flow plan-move 25-plan-move.yaml
 flow settings 26-settings.yaml
 

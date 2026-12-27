@@ -21,12 +21,12 @@ name: Budget - the kind of an expense, tapped while the keyboard is still open
 - waitForAnimationToEnd
 # One tap, as everybody does it: amount, kind, done. Until 27 December 2026 that tap only closed the keyboard.
 - tapOn:
-    text: "Permits"
+    text: "Transport"
     retryTapIfNoChange: false
 - waitForAnimationToEnd
 - takeScreenshot: 80-kind-while-typing
 - assertVisible:
-    text: "Permits"
+    text: "Transport"
     selected: true
 - tapOn: "Add ₹250"
 - scrollUntilVisible:
