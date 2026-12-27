@@ -232,12 +232,12 @@ drawn() {  # WayfareTrip or WayfareActions: its number on the home screen and wh
     here && /^ *views=/ {sub(/.*views=/, ""); print id, $0; exit}'
 }
 is_drawn() {  # label, WayfareTrip or WayfareActions, what Android had of it before
-  local i now=""
+  local i now="" log="$OUT/logcat-widget-$2-${3:+again}.txt"
   for i in $(seq 1 25); do now=$(drawn "$2"); [ -n "$now" ] && [ "$now" != "$3" ] && break; now=""; sleep 2; done
   if [ -n "$now" ]; then say "- $1: PASS ($now)"; else say "- $1: FAIL (after 50 s Android still has: ${3:-nothing})"; fi
-  adb logcat -d > "$OUT/logcat-widget.txt" 2>/dev/null
-  say "    screens open: $(adb shell dumpsys activity activities 2>/dev/null | grep -c "\* Hist.*$PKG/")"
-  grep -E "Start proc [0-9]+:$PKG/|No task registered|FATAL EXCEPTION|E ReactNativeJS" "$OUT/logcat-widget.txt" | cut -c1-230 | head -6 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
+  adb logcat -d > "$log" 2>/dev/null
+  say "    starts with a screen since Wayfare was ended: $(grep -c 'ReactNativeJS.*Running "main"' "$log" || true)"
+  grep -E "Start proc [0-9]+:$PKG/|No task registered|FATAL EXCEPTION|E ReactNativeJS" "$log" | cut -c1-230 | head -6 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
 }
 widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list, how far down it goes on the home screen
   local at i has
