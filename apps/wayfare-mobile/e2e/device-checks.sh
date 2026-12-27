@@ -72,14 +72,17 @@ crashlog cold-start
 updates() {  # now: the code the app's last start ran; has <number>: is that update on the phone, complete
   local at f; at=$(mktemp -d)
   for f in updates.db updates.db-wal updates.db-shm; do adb pull "/data/data/$PKG/databases/$f" "$at/" > /dev/null 2>&1; done
+  unzip -p "$APK" assets/app.manifest > "$at/installed.json" 2> /dev/null
   python3 - "$at/updates.db" "$@" <<'PY'
-import sqlite3, sys, time
-READY, EMBEDDED = 1, 5  # expo-updates, db/Converters.kt
+import json, os, sqlite3, sys, time
+READY = 1  # expo-updates, db/Converters.kt
+try: installed = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), 'installed.json')))['id'].replace('-', '').lower()
+except (OSError, ValueError, KeyError): installed = '?'
 try: rows = sqlite3.connect(sys.argv[1]).execute('SELECT lower(hex(id)), status, last_accessed FROM updates ORDER BY last_accessed DESC').fetchall()
 except sqlite3.Error: rows = []
 if sys.argv[2] == 'has': print('yes' if any(number.startswith(sys.argv[3]) and status == READY for number, status, _ in rows) else 'no')
 elif not rows: print('unknown')
-else: print('as installed' if rows[0][1] == EMBEDDED else f'update {rows[0][0][:8]}', time.strftime('(started %H:%M:%S)', time.localtime(rows[0][2] / 1000)))
+else: print('as installed' if rows[0][0] == installed else f'update {rows[0][0][:8]}', time.strftime('(started %H:%M:%S)', time.localtime(rows[0][2] / 1000)))
 PY
   rm -rf "$at"
 }
