@@ -520,9 +520,18 @@ tally = re.search(re.escape(sys.argv[3]) + r'[^\n]*?tally: (\d+)', after)
 print(f', which held on to them for {held:.1f} s; Android has counted ' + (f'{int(tally[1]) / 1000:.0f} s so far' if tally else 'nothing it says'))
 PY
 }
+wayfare_uid() { adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -oE '(userId|appId|uid)=[0-9]+' | head -1 | cut -d= -f2; }
 silence() {  # -I: nothing Wayfare sends arrives any more, and nobody says so; -D: the signal is back
-  local uid t; uid=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -oE '(userId|appId|uid)=[0-9]+' | head -1 | cut -d= -f2)
+  local uid t; uid=$(wayfare_uid)
   for t in iptables ip6tables; do adb shell "$t -w $1 OUTPUT -m owner --uid-owner $uid -j DROP" >> "$OUT/cut-lines.txt" 2>&1; done
+}
+exceptions() {  # is Wayfare on Android's list of temporary exceptions, and what put it there? Asked three times between two positions.
+  local uid n; uid=$(wayfare_uid); : > "$OUT/exceptions.txt"
+  for n in 1 2 3; do
+    { echo "== $n"; adb shell dumpsys deviceidle; adb shell dumpsys activity processes; } 2>/dev/null | tr -d '\r' >> "$OUT/exceptions.txt"; sleep 5
+  done
+  say "    Android's temporary exceptions name Wayfare ($uid) here:"
+  grep -E "\b($uid|u0a$((uid - 10000)))\b" "$OUT/exceptions.txt" | grep -iE "reason|allow ?list|white ?list|UID=" | sed -E 's/[0-9]+m?s[0-9]*m?s?//g; s/ +/ /g' | sort | uniq -c | sort -rn | head -8 | cut -c1-230 | sed 's/^/      /' | tee -a "$SUM"
 }
 allowance() {
   local since n=0 refused=0 from asked
@@ -541,6 +550,7 @@ allowance() {
   LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
   adb shell input keyevent KEYCODE_HOME; sleep 5
   heard "With a live link, good signal" 180 used
+  exceptions
   silence -I; since=$SECONDS; n=0
   while [ $((SECONDS - since)) -lt "${DEAD_WAIT:-2400}" ] && [ "$refused" -lt 3 ]; do
     n=$((n + 1)); heard "Without signal, minute $n" 58 used
