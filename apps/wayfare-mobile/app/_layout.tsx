@@ -34,9 +34,12 @@ import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
 import { needsAccount } from '../src/lib/accountRoutes';
+import { probe } from '../src/lib/probe';
 
 // Before anything is on screen: the first share can be the one that opened the app.
 noteSharedOriginals();
+// THROWAWAY (probe.ts)
+setTimeout(() => void probe(), 1500);
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
