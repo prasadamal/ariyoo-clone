@@ -6,6 +6,7 @@
 # CHECKS=live-away only the one that ends while the app is off the screen;
 # CHECKS=dead-line only the connection that dies without a word, twice (DEAD_WAIT: how many seconds it may take);
 # CHECKS=dead-line-away only the one that dies while the app is off the screen;
+# CHECKS=dead-line-reopen what helps a version without the second line: the app swiped away and opened again;
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -420,7 +421,25 @@ dead_line_away() {  # a route and a live link are on, and the phone goes into a 
   gets_through "With the app off the screen, a new position still reaches the live link" "${DEAD_WAIT:-240}" yes python3 "$E2E/live_check.py" since "$LIVE_ID" "$from"
   mend_lines
 }
+dead_line_reopen() {  # what people with an older version are told: swipe Wayfare away and open it again
+  local asked process
+  flow live-on-line 37-live-only-on.yaml
+  LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+  expect "A live link is on, and its connection is about to die" "$(liveview "$LIVE_ID")" "active lat=set"
+  cut_lines "The app's connection"
+  flow live-stop-dead-line 17-live-stop-online.yaml; sleep 45
+  say "    45 seconds after the stop the link says: $(liveview "$LIVE_ID")"
+  process=$(adb shell pidof $PKG | tr -d '\r')
+  adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
+  adb exec-out screencap -p > "$OUT/screens/57-recent-apps.png"
+  adb shell input swipe 540 1200 540 200 200; sleep 3
+  say "    Swiped away: its process was $process, now: $(adb shell pidof $PKG | tr -d '\r')"
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; asked=$SECONDS
+  gets_through "Swiped away and opened again, the stopped link ends" "${DEAD_WAIT:-120}" "ended lat=null" liveview "$LIVE_ID"
+  mend_lines; adb shell am force-stop $PKG
+}
 if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line ]; then dead_line; fi
+if [ "$CHECKS" = dead-line-reopen ]; then dead_line_reopen; fi
 if [ "$CHECKS" = dead-line-away ]; then
   flow precise-route-away 30a-precise-route.yaml
   flow live-with-route-away 37a-live-on-with-route.yaml
@@ -428,7 +447,7 @@ if [ "$CHECKS" = dead-line-away ]; then
   flow live-stop-away 17-live-stop-online.yaml
   flow route-off-away 39-route-off-again.yaml
 fi
-if [ "$CHECKS" = dead-line ] || [ "$CHECKS" = dead-line-away ]; then
+if [[ "$CHECKS" = dead-line* ]]; then
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi
