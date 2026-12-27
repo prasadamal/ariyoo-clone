@@ -34,6 +34,7 @@ import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
 import { needsAccount } from '../src/lib/accountRoutes';
+import { steadyTitleBar } from '../src/ui/steadyTitleBar';
 
 // Before anything is on screen: the first share can be the one that opened the app.
 noteSharedOriginals();
@@ -251,6 +252,7 @@ function RootStack() {
         until this phone's journal is confirmed for the account. */}
     <Stack key={user?.id ?? 'guest'}
       screenOptions={{
+        ...steadyTitleBar,
         headerStyle: { backgroundColor: c.background },
         headerTintColor: c.onSurface,
         headerTitleStyle: { fontWeight: '700' },
