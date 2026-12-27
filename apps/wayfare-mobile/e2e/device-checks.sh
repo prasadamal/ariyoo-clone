@@ -478,24 +478,33 @@ for r in sqlite3.connect(sys.argv[1]).execute(\"SELECT local_uri FROM entry_medi
   python3 "$E2E/voice_length.py" "$at/note.m4a"; rm -rf "$at"
 }
 screen_is() { adb shell dumpsys power | tr -d '\r' | grep -oE 'mWakefulness=[A-Za-z]+' | head -1 | cut -d= -f2; }
+goes_dark() { adb shell settings put system screen_off_timeout 15000; adb shell settings put global stay_on_while_plugged_in 0; }  # as a phone left alone
+stays_lit() {  # as every other check needs it: Maestro alone takes longer than 15 seconds to start
+  adb shell settings put system screen_off_timeout 2147483647; adb shell settings put global stay_on_while_plugged_in 7
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
+}
 long_voice() {  # a voice note longer than the phone lets its screen on without a touch. Nobody touches the phone while speaking
   local from to said
-  adb shell settings put system screen_off_timeout 15000; adb shell settings put global stay_on_while_plugged_in 0
   adb shell am force-stop $PKG; open_wayfare
-  flow voice-long 73-voice-long.yaml
+  flow voice-long 73-voice-long.yaml; goes_dark
   from=$(date +%s); sleep 75; say "    75 seconds later, untouched: the screen is $(screen_is), the microphone $(microphone)"; picture 73-untouched
-  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
+  stays_lit
   flow voice-long-kept 74-voice-long-kept.yaml
   to=$(date +%s); said=$(voice_length)
   say "    about $((to - from)) seconds between start and save; the voice note kept is $said seconds long"
   expect "A voice note of more than a minute is kept whole, without anyone touching the phone" "$([ "${said%%.*}" -ge 74 ] 2>/dev/null && echo whole || echo "$said seconds")" whole
+  # Listening is the same: nobody touches the phone meanwhile. Afterwards the screen has to go dark by itself as ever.
+  flow voice-long-play 79-voice-long-play.yaml; goes_dark
+  sleep 40; expect "The screen stays on while a voice note plays" "$(screen_is)" Awake
+  sleep "${said%%.*}" 2> /dev/null || sleep 90
+  expect "... and goes dark by itself once it has ended" "$(screen_is)" "Asleep|Dozing"
+  stays_lit
   # Left for another app while recording; then Android needs the memory and ends Wayfare.
   adb shell am force-stop $PKG; open_wayfare
   flow voice-long-2 73-voice-long.yaml
   sleep 20; adb shell input keyevent KEYCODE_HOME; sleep 5
   if closed_by_android; then flow voice-came-back 75-voice-came-back.yaml
   else say "- Note: Android would not close the app, so a voice note that was cut off wasn't checked"; fi
-  adb shell settings put system screen_off_timeout 2147483647; adb shell settings put global stay_on_while_plugged_in 7
 }
 camera_takes() {  # the phone's own camera app: its first questions, the shutter, then the tick
   local i at
