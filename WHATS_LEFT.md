@@ -10,6 +10,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   the date in both privacy policies).
 - **Wayfare's phones** (builds 8 to 11) get the corrections over the air right after the merge
   (`.eas/workflows/wayfare-ota.yml`, from `main`). Nothing in them is native code, so they fit.
+- **Found while testing it, 27 December:** after a tunnel or a stretch without signal the phone can be online while the
+  connection Wayfare has open is dead, and nobody says so. Wayfare kept sending into it until the app was closed: the
+  backup waited, and a live link that was stopped went on showing its last place. The repair ("A connection that dies
+  without a word" in `docs/state-machines/WAYFARE.md`) has no native code, so phones get it over the air after its merge.
+  TwoTickets has the same one, for its next Play build.
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
