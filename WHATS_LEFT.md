@@ -11,13 +11,18 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
   (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
   "Wayfare 1.0.0+01a2b576".
-- **Found while testing it, 27 December:** after a tunnel or a stretch without signal the phone can be online while the
-  connection Wayfare has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour
-  and longer: the backup waits, and a live link that was stopped still shows its last place. The repair ("A connection
-  that dies without a word" in `docs/state-machines/WAYFARE.md`) has no native code, so phones get it over the air after
-  its merge. On a test phone a stopped link then ended after 28 seconds; without it, not within 20 minutes. Until then:
-  flight mode on for ten seconds and off again. (Closing Wayfare helps too, but not while a route is being recorded.)
-  TwoTickets has the same repair, for its next Play build.
+- **Found while testing it, 27 December.** Both repairs are on the branch `claude/audit-dec26`. They have no native code, so
+  phones get them over the air after the merge:
+  - *A dead connection.* After a tunnel or a stretch without signal the phone can be online while the connection Wayfare
+    has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
+    backup waits, and a live link that was stopped still shows its last place. With the repair ("A connection that dies
+    without a word" in `docs/state-machines/WAYFARE.md`) a stopped link ended after 28 seconds on a test phone; without
+    it, not within 20 minutes. Until then: flight mode on for ten seconds and off again. (Closing Wayfare helps too, but
+    not while a route is being recorded.) TwoTickets has the same repair, for its next Play build.
+  - *A refused call.* Now and then Android refuses a call to the diary on the phone, a fault in Expo's library. The Route
+    page then said "No route yet" over a recorded route until it asked again, and what was being saved could be lost.
+    With the repair Wayfare makes such a call again at once ("A call to the diary that Android refuses", in the same
+    paper). Provoked on test phones, 3 of 48,000 writes were lost without it, and none with it.
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
@@ -162,6 +167,8 @@ Render's dashboard (Render reads no headers from this repository).
   have this, also not in another time zone. An emulator gives its positions the phone's time; one from satellites has
   [the satellites' time](https://developer.android.com/reference/android/location/Location), so a real phone may never
   show it outdoors.
+- **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
+  `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
 
 ## Earlier (4 Dec 2026)
 

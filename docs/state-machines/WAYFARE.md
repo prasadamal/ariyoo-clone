@@ -501,3 +501,29 @@ link on and no signal, Wayfare holds a position for up to 20 s, so it looked as 
 - **So don't let go of a position early.** Android then stops the app's timers, and a phone in the pocket may fall asleep
   while the position is still on its way to the live link.
 - **Check**: on the emulator `CHECKS=allowance`, about an hour. It fails if Android ever ends the exception.
+
+## A call to the diary that Android refuses (27 December 2026)
+
+Expo's library finds the open database, and every question to it, by a number in a list. On Android it reads that list
+without the lock under which others change it ([expo#50939](https://github.com/expo/expo/pull/50939), repaired in Expo
+58.2, not for Expo 57). While the list is being enlarged, something open can look closed, and the call is refused before
+it begins: "Cannot use shared object that was already released", or "… to the SharedObject, because it doesn't contain
+valid id". It can hit a write as well as a read.
+
+- **Seen** once, on Android 16 in a full check: the Route page said "No route yet" over 7.5 km of route. Twelve seconds
+  later recording was started, the page asked again, and the route was there at once. Starting from that page also changed
+  the accuracy from Precise to Battery saver. 144 more openings (`CHECKS=open-route`) didn't show it again.
+- **Provoked** with a throwaway app ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52096852936),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52100494506)): 120 starts, each with 400 readings
+  and 400 writes on two databases of its own, while thousands of other objects entered the list. With the library alone 10
+  calls were refused; 5 readings failed, and 3 of 48,000 writes were missing afterwards. With `refusedCall.ts` 11 refused
+  calls were made again; nothing failed, and each of the 48,000 writes was there once.
+- **A call to the diary** (`refusedCall.ts`): refused → made again at once → again after 10, 50 and 250 ms → only then an
+  error. A reading begins again as a whole; of a write each of its three steps by itself, so nothing is written twice.
+- **The Route page** says that there is no route only once it has read it. Recording starts with the accuracy that was
+  chosen last; the page used to write its own default over it.
+- **Elsewhere**: requests to the server, photos being made smaller and voice notes use the same list, with a handful of
+  calls each. A refusal there is a failed try like any other: the app or the person tries again.
+- **With Expo 58.2 or later** `refusedCall.ts` can go.
+- **Checks**: `refused-call.test.ts`, on the library's own code; the tests of backup, restore and two phones run with every
+  seventh call refused; on the emulator `CHECKS=open-route`, and every check says how many calls were made again.
