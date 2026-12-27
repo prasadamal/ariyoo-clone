@@ -19,6 +19,17 @@ def words(node):
     return (node.get("text") or node.get("content-desc") or "").strip()
 
 
+def in_sight(node, edge=None):
+    """Every node, with the part of it that shows. Android also lists a label that has just left its row, as if it stood
+    beside the row, where nothing is drawn: so it is cut off at the edge of what scrolls."""
+    box = bounds(node)
+    if edge:
+        box = (max(box[0], edge[0]), max(box[1], edge[1]), min(box[2], edge[2]), min(box[3], edge[3]))
+    yield node, box
+    for child in node:
+        yield from in_sight(child, box if "ScrollView" in node.get("class", "") else edge)
+
+
 def main(what, path, pattern, label=""):
     try:
         root = ET.parse(path).getroot()
@@ -26,7 +37,7 @@ def main(what, path, pattern, label=""):
         return ""
     wanted = re.compile(pattern)
     # Only what a finger could reach: a sliver at the edge is no label in sight.
-    labels = [(bounds(n), words(n)) for n in root.iter("node") if wanted.search(words(n))]
+    labels = [(box, words(n)) for n, box in in_sight(root) if wanted.search(words(n))]
     lines = {}
     for box, text in labels:
         if box[2] - box[0] > 24 and box[3] - box[1] > 8:
