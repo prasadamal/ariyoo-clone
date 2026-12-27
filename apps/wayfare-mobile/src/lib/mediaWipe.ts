@@ -36,8 +36,21 @@ export async function removeMediaFolders(fs: WipeFs, documentDir: string | null,
   return failed;
 }
 
+/** Runs every step, also after one that failed. How many failed. */
+export async function runEach(steps: (() => Promise<unknown>)[]): Promise<number> {
+  let failed = 0;
+  for (const step of steps) {
+    try {
+      await step();
+    } catch {
+      failed += 1;
+    }
+  }
+  return failed;
+}
+
 export const PARTIAL_WIPE_MESSAGE =
-  'Your journals were removed, but some photos or voice notes could not be deleted from this phone. Try again.';
+  'Your journals were removed, but something kept with them (a photo, a voice note or a saved contact) could not be deleted from this phone. Try again.';
 
 export type LeftoverFs = {
   readDirectoryAsync: (uri: string) => Promise<string[]>;

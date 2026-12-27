@@ -72,3 +72,23 @@ loosely, retry a tap once if nothing changed, and re-run a flow once (saying so)
 under a second.
 
 Still manual: voice notes (4), TalkBack focus order (8), and everything on iOS.
+
+### Final audit (26 Dec 2026)
+
+Branch `claude/audit-dec26`, app code `da30487` (version 1.0.0), built on GitHub. Pixel 6 emulators against the live
+server, with throwaway accounts that the run deletes at the end. **Nothing failed.**
+
+| Check | Android 14 (API 34) | Android 16 (API 36) |
+|---|---|---|
+| All of the above, and: live links that run out, a clock that is wrong, trip links on and off, older days, kinds of expense, notes, taps right after Android closed the app | PASS, 132 of 132 | PASS, 132 of 132 |
+| Sign-in up to Google's real page (`e2e/signin-checks.sh`) | PASS, 12 of 12 | Not run |
+| Update over the app of 25 Dec | PASS, 22 of 22 | Not run |
+| Three cold starts | 4.2, 2.7, 2.3 s | 5.6, 4.8, 4.0 s |
+| 4,000 random taps (monkey) | 0 crashes, 0 freezes, 0 JS errors; 188 MB memory after | the same; 218 MB |
+
+Runs: Android 14 and sign-in https://github.com/prasadamal/ariyoo-clone/actions/runs/52002601572, Android 16
+https://github.com/prasadamal/ariyoo-clone/actions/runs/52007832531, update
+https://github.com/prasadamal/ariyoo-clone/actions/runs/52006721168
+
+Still manual: voice notes (4), TalkBack focus order (8), signing in with a real Google account, a route outdoors on a
+real phone, and everything on iOS.

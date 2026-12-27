@@ -1,8 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { timeAgo, timeAgoPhrase } from '../../src/lib/format';
 import { fetchLiveShare, type LiveShareView } from '../../src/lib/liveShare';
+import { answersInOrder } from '../../src/lib/liveShareLifecycle';
 import { mapsLink } from '../../src/lib/sosMessage';
 import { useAppTheme } from '../../src/theme';
 import { EmptyState } from '../../src/ui/EmptyState';
@@ -18,15 +19,18 @@ export default function LiveViewerScreen() {
   // A failed refresh (no signal) keeps the last position on screen instead of saying the link ended.
   const [offline, setOffline] = useState(false);
 
+  const ask = useMemo(answersInOrder, []);
   const load = useCallback(async () => {
+    const isNews = ask();
     try {
       const next = await fetchLiveShare(String(id));
+      if (!isNews()) return;
       setData(next);
       setOffline(false);
     } catch {
-      setOffline(true);
+      if (isNews()) setOffline(true);
     }
-  }, [id]);
+  }, [ask, id]);
 
   useEffect(() => {
     load();

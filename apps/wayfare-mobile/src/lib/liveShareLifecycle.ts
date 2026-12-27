@@ -58,19 +58,50 @@ export async function stopLiveHere<T extends { id: string }>(deps: {
   return 'ended';
 }
 
-/** One retry of a link still to end on the server; true when nothing is left to end. */
-export async function retryPendingEnd(deps: {
-  readPending: () => Promise<string | null>;
+/** A link stopped on this phone that the server hasn't confirmed as ended yet, and since when. */
+export type PendingEnd = { id: string; since: number };
+/** A link ends by itself after three days at most, so after a week there is nothing left to try. */
+const TRY_FOR_MS = 7 * 24 * 3600_000;
+
+/** The kept list. The first version kept one link, as its plain id. */
+export function parsePendingEnds(raw: string | null, now: number): PendingEnd[] {
+  if (!raw) return [];
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    return [{ id: raw, since: now }];
+  }
+  if (!Array.isArray(list)) return [];
+  return list.filter((p): p is PendingEnd => typeof p?.id === 'string' && typeof p.since === 'number' && now - p.since < TRY_FOR_MS);
+}
+
+/** One round over the links still to end on the server; true when nothing is left to end. */
+export async function retryPendingEnds(deps: {
+  readPending: () => Promise<string[]>;
   clearPending: (id: string) => Promise<void>;
   expire: (id: string) => Promise<void>;
 }): Promise<boolean> {
-  const id = await deps.readPending();
-  if (!id) return true;
-  try {
-    await deps.expire(id);
-  } catch {
-    return false;
+  for (const id of await deps.readPending()) {
+    // One that can't be ended now (weak signal, another account's link) doesn't hold up the others.
+    await deps.expire(id).then(() => deps.clearPending(id), () => undefined);
   }
-  await deps.clearPending(id);
-  return true;
+  return (await deps.readPending()).length === 0;
+}
+
+/**
+ * For a page that asks again every half minute: on a slow connection an older answer can come last, and would put a
+ * position back after sharing had ended. Call it when asking; what it gives says whether the answer is still news.
+ */
+export function answersInOrder(): () => () => boolean {
+  let asked = 0;
+  let answered = 0;
+  return () => {
+    const mine = ++asked;
+    return () => {
+      if (mine < answered) return false;
+      answered = mine;
+      return true;
+    };
+  };
 }

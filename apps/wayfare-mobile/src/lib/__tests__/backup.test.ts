@@ -1,7 +1,8 @@
 /** What a backup does with everything written, deleted or refused while it runs (see standInCloud.ts). */
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { ME, add, cloud, freshStart, meanwhile, phone, syncAll } from './standInCloud';
+import { backupState } from '../backupStatus';
+import { ME, add, cloud, freshStart, fullPhone, meanwhile, phone, photosOnPhone, saveSharedMoment, syncAll } from './standInCloud';
 
 beforeEach(freshStart);
 
@@ -53,6 +54,63 @@ test('a photo deleted while others upload is no problem, and leaves nothing behi
   assert.deepEqual((await syncAll(ME)).errors, []);
   assert.deepEqual(cloud.has('entry_media'), ['photo-1']);
   assert.deepEqual([...cloud.files], ['me/photo-1.jpg']);
+});
+
+test('without a signal the backup only waits; a refusal, or one photo that never arrives, needs a look', async () => {
+  const says = async () => {
+    const { errors, noAnswer } = await syncAll(ME);
+    return backupState({ syncing: false, errors, noAnswer, pending: await phone.countPendingSync(), lastSyncAt: errors.length ? null : 'just now' });
+  };
+  await add.moment('first');
+  await add.photo('photo-1', 'first');
+  cloud.online = false;
+  assert.equal(await says(), 'offline');
+  cloud.oldToken = true;
+  assert.equal(await says(), 'offline', 'also after a night, when the sign-in has to be renewed first');
+
+  cloud.online = true;
+  meanwhile.set('select entry_media', async () => { cloud.online = false; });
+  assert.equal(await says(), 'offline', 'the signal went half-way');
+
+  cloud.online = true;
+  cloud.refuse = (table, row) => (table === 'entries' && row.id === 'bad' ? { code: '22001', message: 'value too long' } : null);
+  await add.moment('bad');
+  meanwhile.set('select expenses', async () => { cloud.online = false; });
+  assert.equal(await says(), 'error', 'refused first, and then the signal went');
+
+  cloud.online = true;
+  cloud.refuse = () => null;
+  meanwhile.set('upload photo-1', async () => { throw new Error('request timeout'); });
+  assert.equal(await says(), 'error', 'everything else went up, so it is not the signal');
+  assert.equal(await says(), 'verified');
+});
+
+test('a photo deleted while it goes up leaves the cloud with the next backup when the signal drops just then', async () => {
+  await add.moment('first');
+  await add.photo('photo-1', 'first');
+  meanwhile.set('upload photo-1', () => phone.deleteEntryMedia('photo-1'));
+  meanwhile.set('delete entry_media', async () => { cloud.online = false; });
+  await syncAll(ME);
+  assert.deepEqual([...cloud.files], ['me/photo-1.jpg'], 'the file got there before the signal went');
+  assert.ok((await phone.countPendingSync()) > 0, 'taking it away still counts as waiting');
+
+  cloud.online = true;
+  assert.deepEqual((await syncAll(ME)).errors, []);
+  assert.deepEqual([cloud.has('entry_media'), [...cloud.files]], [[], []]);
+  assert.equal(await phone.countPendingSync(), 0);
+});
+
+test('photos shared from another app: kept together, or not at all when the phone is full', async () => {
+  const pictures = ['one', 'two', 'three'].map(name => ({ path: `file:///cache/${name}.jpg`, mimeType: 'image/jpeg' }));
+  fullPhone.at = pictures[1].path;
+  await assert.rejects(saveSharedMoment('trip', 'Beach', { files: pictures }), /No space left/);
+  assert.deepEqual([await phone.countEntries('trip'), [...photosOnPhone]], [0, []], 'no half moment, and its first picture is gone too');
+
+  fullPhone.at = null;
+  await saveSharedMoment('trip', 'Beach', { files: pictures });
+  assert.deepEqual([await phone.countEntries('trip'), photosOnPhone.size], [1, 3], 'Save again: one moment, all three pictures');
+  assert.deepEqual((await syncAll(ME)).errors, []);
+  assert.deepEqual([cloud.has('entries').length, cloud.has('entry_media').length, cloud.files.size], [1, 3, 3]);
 });
 
 test('a moment deleted before it went up takes its photo along', async () => {

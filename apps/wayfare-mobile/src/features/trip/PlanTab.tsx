@@ -8,6 +8,7 @@ import { typeTime } from '../../lib/timeInput';
 import { deleteItineraryItem, listItinerary, upsertItineraryItem, type LocalItineraryItem, type LocalTrip } from '../../lib/localDb';
 import { fetchForecast, weatherCodeIcon, weatherCodeLabel, type ForecastDay } from '../../lib/weather';
 import { useAppTheme } from '../../theme';
+import { useSafeAction } from '../../context/ToastContext';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icon';
 import { Meter } from '../../ui/Meter';
@@ -35,6 +36,7 @@ const extraDaysByTrip = new Map<string, number>();
 
 export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [items, setItems] = useState<LocalItineraryItem[]>([]);
   const [extraDays, setExtraDaysState] = useState(() => extraDaysByTrip.get(trip.id) ?? 0);
   const setExtraDays = (next: (n: number) => number) =>
@@ -149,11 +151,12 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
     onChanged();
   };
 
-  const toggle = async (item: LocalItineraryItem) => {
-    await upsertItineraryItem({ ...item, done: item.done ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });
-    await load();
-    onChanged();
-  };
+  const toggle = (item: LocalItineraryItem) =>
+    tryTo(async () => {
+      await upsertItineraryItem({ ...item, done: item.done ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });
+      await load();
+      onChanged();
+    }, undefined, 'Could not save that. Try again.');
 
   const remove = (item: LocalItineraryItem) =>
     Alert.alert('Remove from plan?', item.title, [
@@ -161,11 +164,13 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: async () => {
+        onPress: () => {
           setSheet(null);
-          await deleteItineraryItem(item.id);
-          await load();
-          onChanged();
+          void tryTo(async () => {
+            await deleteItineraryItem(item.id);
+            await load();
+            onChanged();
+          }, undefined, 'Could not remove the plan. Try again.');
         },
       },
     ]);
@@ -179,7 +184,9 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
         text: 'Clear day',
         style: 'destructive',
         onPress: async () => {
-          for (const it of day.items) await deleteItineraryItem(it.id);
+          await tryTo(async () => {
+            for (const it of day.items) await deleteItineraryItem(it.id);
+          }, undefined, 'Could not clear the day. Try again.');
           await load();
           onChanged();
         },

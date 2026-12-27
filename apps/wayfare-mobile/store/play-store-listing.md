@@ -1,4 +1,4 @@
-# Google Play Store listing: Wayfare 0.9, first release (en-IN / en-US)
+# Google Play Store listing: Wayfare 1.0, first release (en-IN / en-US)
 
 Only what this release does. The community features (trip matching, travel board, nearby,
 follows, chats) are switched off in this build, so they must not appear in the listing,

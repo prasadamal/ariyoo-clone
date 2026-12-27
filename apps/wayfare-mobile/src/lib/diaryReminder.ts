@@ -22,13 +22,16 @@ export async function getDiaryReminder(): Promise<DiaryReminder> {
 
 /** Turns the reminder on/off or moves it; asks for notification permission the first time. */
 export async function setDiaryReminder(next: DiaryReminder) {
-  await Notifications.cancelScheduledNotificationAsync(ID).catch(() => undefined);
   if (next.on) {
     configureNotifications();
+    // Asked before the old reminder goes: after a "no", what was set stays set.
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted && !(await Notifications.requestPermissionsAsync()).granted) {
       throw new Error('Allow notifications so Wayfare can remind you.');
     }
+  }
+  await Notifications.cancelScheduledNotificationAsync(ID).catch(() => undefined);
+  if (next.on) {
     await Notifications.scheduleNotificationAsync({
       identifier: ID,
       content: { title: 'Your diary is waiting ✍️', body: 'A line or two about today — it only takes a minute.', data: { url: '/journal' } },
@@ -36,6 +39,12 @@ export async function setDiaryReminder(next: DiaryReminder) {
     });
   }
   await AsyncStorage.setItem(KEY, JSON.stringify(next));
+}
+
+/** The journals were removed from this phone: nobody is reminded of a diary that is no longer here. */
+export async function clearDiaryReminder() {
+  await Notifications.cancelScheduledNotificationAsync(ID).catch(() => undefined);
+  await AsyncStorage.removeItem(KEY);
 }
 
 export const hourLabel = (h: number) => `${h > 12 ? h - 12 : h} pm`;

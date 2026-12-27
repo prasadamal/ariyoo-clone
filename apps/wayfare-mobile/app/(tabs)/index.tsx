@@ -18,7 +18,7 @@ import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { msSince } from '../../src/lib/phoneClock';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
-import { backupLine } from '../../src/lib/backupStatus';
+import { backupLine, backupState } from '../../src/lib/backupStatus';
 import { homeTiles, pinnedFirst, recentFirst } from '../../src/lib/tripList';
 import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
@@ -50,7 +50,7 @@ const TILE_COMFORT = 170;
 export default function JourneysTab() {
   const { colors } = useAppTheme();
   const { user, profile, guest, offlineMode, journalReady } = useAuth();
-  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, noAnswer, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   // Every journey's basic details (cheap); the three featured tiles; the full list, a page at a time.
   const [all, setAll] = useState<LocalTrip[]>([]);
@@ -208,7 +208,7 @@ export default function JourneysTab() {
   const recordingTrip = all.find(t => t.id === recordingTripId);
   const firstName = (profile?.display_name ?? '').split(' ')[0];
 
-  const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
+  const backup = { syncing, errors: lastErrors, noAnswer, pending, lastSyncAt };
   // Same words as the line at the top of Settings (see backupLine).
   const syncLine = backupLine({
     ...backup,
@@ -344,7 +344,7 @@ export default function JourneysTab() {
             </Pressable>
           ) : showStatus || syncing || lastErrors.length || cloudOn === false ? (
             <Pressable onPress={backUp} accessibilityRole="button">
-              <Text style={{ color: lastErrors.length ? colors.error : colors.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
+              <Text style={{ color: backupState(backup) === 'error' ? colors.error : colors.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
                 {syncLine}
               </Text>
             </Pressable>

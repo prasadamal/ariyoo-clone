@@ -10,9 +10,9 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W02 Auth / guest / confirmation / reset | `src/context/AuthContext.tsx`, `app/login.tsx`, `app/register.tsx`, `app/forgot-password.tsx`, `src/lib/session.ts`, `src/lib/googleSignIn.ts`, `src/lib/appleSignIn.ts` | restoring → signed-out / guest (older phones only) / signed-in (also with a token that can't be renewed yet) / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error | Keep Supabase authority. One provider sign-in at a time (synchronous guard on the auth screen). Follow-up: hydration errors, reset recovery deep link, stale account profile responses. |
 | W03 Local journal ownership | `src/context/AuthContext.tsx`, `src/lib/sync.ts` | unowned → adopted; owned-by-self → allowed; owned-by-other → conflict → explicit wipe/signout | Never silently adopt another user's journal. Sync run has its own owner/session check. Follow-up: coordinate ownership resolution, wipe and all in-flight writes across account changes. |
 | W04 Profile / community consent | `src/components/GuidelinesGate.tsx`, `src/social/profiles.ts`, `app/guidelines.tsx` | unknown → fetched / offline-cached; guidelines missing → accepted | RLS/RPC remains authoritative. Follow-up: explicitly represent profile loading before showing community forms. |
-| W05 Biometric lock | `src/context/AppLockContext.tsx`, `src/lib/settings.ts` | checking → disabled / locked → authenticating → unlocked / cancelled; background → locked | Hardware/enrolment/prompt are asynchronous. Follow-up: fail-closed policy for unavailable hardware and overlapping prompts requires device tests. |
+| W05 Biometric lock | `src/context/AppLockContext.tsx`, `src/lib/settings.ts` | checking → disabled / locked → authenticating → unlocked / cancelled; background → locked | Hardware/enrolment/prompt are asynchronous. A setting or a phone that doesn't answer keeps it closed (Dec 2026). |
 | W06 Sync orchestration and status | `src/context/SyncContext.tsx`, `src/lib/syncState.ts`, `src/lib/sync.ts` | paused / idle → syncing → success / partial / error → retry | **Changed:** one explicit status model; same-account callers share work, other-account callers do not receive its result, stale account/attempt completions ignored, partial errors do not update successful-backup time. Existing context booleans retained as projections. |
-| W07 Row replication / merge | `src/lib/localDb.ts`, `src/lib/sync.ts`, `src/lib/syncRules.ts` | pending → pushed → synced; remote newer → merged; pending local edit → protected | Preserve updated_at guarded acknowledgement and pending-edit precedence. No DB schema/merge semantics changed. |
+| W07 Row replication / merge | `src/lib/localDb.ts`, `src/lib/sync.ts`, `src/lib/syncRules.ts` | pending → pushed → synced; remote newer → merged; pending local edit → protected | Preserve updated_at guarded acknowledgement and pending-edit precedence. A trip link goes up only when it was changed on this phone. |
 | W08 Deletion / tombstone | `src/lib/localDb.ts`, `src/lib/sync.ts` | local delete → tombstone pending → remote delete → tombstone cleared | Deletes precede pushes; failed deletion remains retryable. Keep. |
 | W09 Track sync cursor / pages | `src/lib/sync.ts` | starting cursor → page fetched → locally inserted → cursor advanced → next page / complete | Cursor uses created_at + id; preserve owner reset and page boundaries. Keep. |
 | W10 Media replication | `src/lib/media.ts`, `src/lib/sync.ts`, `src/lib/upload.ts` | local file → upload → storage path → metadata write → synced; failure → retry path | Uploaded bytes and metadata commit are separate states. Keep existing metadata retry; follow-up: coordinate concurrent local edits and cleanup. |
@@ -229,7 +229,7 @@ App Store guideline 4.8 requires Sign in with Apple beside Google. On iPhone onl
 - **Unsaved moment across tabs** (`trip/[id].tsx`, `JournalTab`): the journal stays mounted, hidden, while another tab is open, so the composer's words, photos, voice notes and money survive. `onDraftChange` feeds `useDiscardGuard`: leaving the journey with a draft asks first; deleting or leaving the journey goes through `leave` and is not asked. Returning to the journal (`active` false → true) reloads moments and the photo grid.
 - **Moment save retry** (`JournalTab.save`): the first Save of an attempt fixes `{ entryId, expenseId }` in `saveAttempt` (ref, set before any await; `saveLock` still drops a second tap). A failed try keeps the draft; the next Save upserts the same moment and expense, deletes the expense when the money was taken off, and only adds photos not yet stored. Success clears the attempt, and so does emptying the composer (`hasDraft` false): a new moment written after a failed one gets new ids instead of replacing the half-saved moment.
 - **Plan's empty days** survive a tab switch (`extraDaysByTrip`, in memory per journey, until the app closes).
-- **Sign-out vs sync** (`AuthContext.signOut`): `auth.signOut()` runs under `withJournalLock`, after a running sync. `runSync` removes journeys the cloud no longer lists only if `sessionVerified` still holds after the reads.
+- **Sign-out vs sync** (`AuthContext.signOut`): `signOutThisPhone()` runs under `withJournalLock`, after a running sync. `runSync` removes journeys the cloud no longer lists only if `sessionVerified` still holds after the reads.
 - **Share-in screen** (`shared.tsx`): unmounting (back, swipe, Cancel, Save) calls the latest `resetShareIntent`, so the screen doesn't reopen; a second share while it is open replaces the words.
 - **Diary day** (`journal.tsx`): `AppState` → `active` on a new day reopens today's page.
 - **Pull rule** (`syncRules.shouldApplyRemote`): an unsynced local row always stays; a synced row follows the cloud whenever the timestamps differ (older or newer), so the last push reaches every phone. Unparseable remote time: keep local.
@@ -400,3 +400,61 @@ Android closed the app arrive.
   title you typed.
 - **Checks**: `when-rules.test.ts`, `trip-notes.test.ts`; on the phone (`device-checks.sh`, also alone with
   `CHECKS=rows`): flows 46 to 52, with a finger that moves along the row itself (`row_check.py` reads what is in sight).
+
+## Final audit (26 December 2026)
+
+- **Sign-out is this phone's, and always ends** (`signOutHere.ts`, `signOutThisPhone`): signed in → `/logout?scope=local`
+  (other phones stay signed in) → signed out here. The server gets 5 s; with no answer the stored session is removed and
+  the phone is signed out anyway. An access token that has run out can't sign the person back in afterwards.
+- **"Sign out, keep journals here"** (`settings.tsx`, `signOutBusy`: null | keep | wipe): the box stays open with a
+  spinner until it is done, and stays open with the reason when it failed.
+- **A new day with an unsaved diary page** (`journal.tsx` `open`): what was typed yesterday is saved on yesterday's page
+  first; the pages turn to today only when nothing is left unsaved.
+- **Opened on a day** (`/journal?day=YYYY-MM-DD`): Search and "On this day" open the diary on the day they found, once;
+  the parameter is then cleared, so turning pages or coming back doesn't jump again.
+- **Diary reminder** (`diaryReminder.ts`): permission is asked before the old reminder is taken away, so a "no" leaves
+  what was set. Removing the journals from the phone also removes the reminder.
+- **Failures say so** (`useSafeAction(…, failed)`): deleting a photo, voice note, moment or plan stop, ticking a plan or
+  packing item, and renaming the diary show a message instead of silently doing nothing.
+- **New profile photo** (`profile/edit.tsx`): the old picture is removed only once the profile points at the new one.
+- **A moment's `updated_at`** is when it was saved, not when it happened, also on its first save.
+- **Journey opened by its link, in the app** (`share/[shareId].tsx`): loading → journey | "Journey not found" (the link
+  is off) | "Couldn't open this journey" with Try again (no answer from the server).
+- **What a link never shows** (`wordsForLink` in the app, `wordsOf` on the website's page): voice notes, written out or
+  not, and that money was added. A moment with nothing else to show is left out and not counted.
+- **Feedback of a deleted account** (migration `20261226150000`, on the live database since 27 December 2026):
+  the account's id and the reply address go; the message stays.
+- **Checks**: `sign-out.test.ts`, `diary-reminder.test.ts`, `transcript.test.ts`, the website's `tests/e2e.mjs` (also in
+  Firefox and Safari's engine on GitHub), `supabase/tests/test_zz_feedback_forgets_accounts.sql`.
+
+## Second round of the launch audit: what the outside reports found (26 December 2026)
+
+- **Photos belong to their moment's journey** (migration `20261226170000`, on the live database since 27 December
+  2026): a photo row can't point at a moment in someone else's journey (your own two everyday journals may still
+  merge), only its author changes its file, and a trip link, its cover and its preview use the journey's own photos only.
+- **Crew is off on the server too** until it launches (same migration): adding a traveller by username, looking one up and
+  the invite links are refused. Before crew launches, grant them again as `supabase/tests/crew_on.sql` does.
+- **Trip link**: private → on → off. Off is final for that link id: the database refuses to open it again and gives the
+  journey a new time, so a phone that still thought it was on takes the change. A moderator's "Turn off story link" also
+  removes the public preview picture.
+- **What an edit sends** (`sync.ts`): the link goes up only when it was turned on or off on this phone since the last
+  backup (`trips.share_changed`, phone database version 7); the phone takes the link's state from the cloud otherwise.
+  Rows go up in batches with the same fields, so one journey's missing field never empties another's.
+- **A deleted journey** stays in the cloud until its link is off there: only then can its picture still be removed.
+- **Live links stopped without an answer** (`liveShare.ts`): a list (it was one place), each tried every 15 s for 30
+  minutes and whenever the app opens, for a week. The retries don't hold up starting or stopping. "Share live" while one
+  is on gives that one.
+- **Another account on a phone whose journal is empty** (`ownership.ts`, `wipeLeftovers`): checking → last person's details
+  removed (emergency contacts, UPI IDs, packing lists, pins, drafts, unsent deletions) → adopted. If they can't be
+  removed, it says so and can be tried again.
+- **App lock**: windows of their own (full-screen photos, calendars) close while the app is locked or covered
+  (`AppModal`); a lock setting that can't be read counts as on; turning the lock off needs the check unless the phone says
+  for certain it has none; 10 minutes away with the camera or a picker open locks too.
+- **A voice note starts by itself** only for a tap on Wayfare's own shortcut or widget (`recordPass.ts`), never from a link.
+- **Password reset link**: checking → whose link it is → for another account than the one signed in here: refused.
+- **Live page** (website and app): one question at a time, given up after 20 s; ended is final. A late answer from before
+  it ended can't bring the position back (`answersInOrder` in the app).
+- **A journey's public page**: photos asked for → shown | asked once more → shown | "The photos could not be loaded" with
+  Try again; photos beyond what the server signs (500) are counted in a line instead of missing silently.
+- **Checks**: `two-phones.test.ts`, `live-share-no-signal.test.ts`, `ownership.test.ts`, `lock-hold.test.ts`,
+  `app-modal.test.ts`, `record-pass.test.ts`, `supabase/tests/test_zz_security_round2.sql`.

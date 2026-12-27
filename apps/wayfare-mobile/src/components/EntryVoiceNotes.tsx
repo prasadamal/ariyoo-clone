@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useAppTheme } from '../theme';
+import { useSafeAction } from '../context/ToastContext';
 import { Icon } from '../ui/Icon';
 import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
 import { isAudio, resolveMediaUri } from '../lib/media';
@@ -24,6 +25,7 @@ type Props = {
  */
 export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit = true, transcripts = [] }: Props) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [clips, setClips] = useState<LocalEntryMedia[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -135,11 +137,12 @@ export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit =
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: async () => {
-          if (playing === clip.id) stop();
-          await deleteEntryMedia(clip.id);
-          load();
-        },
+        onPress: () =>
+          tryTo(async () => {
+            if (playing === clip.id) stop();
+            await deleteEntryMedia(clip.id);
+            await load();
+          }, undefined, 'Could not delete the voice note. Try again.'),
       },
     ]);
 

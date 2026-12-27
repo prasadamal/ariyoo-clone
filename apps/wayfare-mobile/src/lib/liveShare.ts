@@ -1,7 +1,7 @@
 import { createJournalGate } from './journalGate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
-import { revokeLiveShare, acknowledgeLivePush, movedSince, retryPendingEnd, stopLiveHere } from './liveShareLifecycle';
+import { revokeLiveShare, acknowledgeLivePush, movedSince, parsePendingEnds, retryPendingEnds, stopLiveHere } from './liveShareLifecycle';
 import { getLiveShareBaseUrl } from '../config';
 import { getLiveShareState, setLiveShareState, type LiveShareState } from './locationState';
 import { msSince, serverNow } from './phoneClock';
@@ -54,6 +54,9 @@ async function createLiveShareLocked(params: {
   accuracy: number | null;
 }): Promise<LiveShareState> {
   if (!supabase) throw new Error('Live location needs a Wayfare account');
+  // On already (a double tap): a second link would run on with nothing on this phone to stop it.
+  const on = await getLiveShareState();
+  if (on) return on;
   const userId = (await signedInSession('Sign in to share your live location')).user.id;
   const lasts = Math.min(Math.max(params.hours, 0.5), 72) * 3600_000;
   // The link ends by the server's time, which comes with any answer: ask for one right before. By the
@@ -149,38 +152,51 @@ async function endLiveShareLocked() {
   await revokeLiveShare({ read: getLiveShareState, write: setLiveShareState, expire: expireOnServer });
 }
 
-// A link stopped on this phone that the server hasn't confirmed as ended yet.
+// Links stopped on this phone that the server hasn't confirmed as ended yet. A list: with one place for
+// one link, stopping a second one without signal forgot the first, which stayed open until it ran out.
 const PENDING_END_KEY = 'wayfare_live_end_pending_v1';
 const RETRY_EVERY_MS = 15_000;
 const RETRY_FOR_MS = 30 * 60_000;
 const STOP_WAIT_MS = 6_000;
-const readPending = () => AsyncStorage.getItem(PENDING_END_KEY).catch(() => null);
-const markPending = (id: string) => AsyncStorage.setItem(PENDING_END_KEY, id);
-const clearPending = async (id: string) => {
-  if ((await readPending()) === id) await AsyncStorage.removeItem(PENDING_END_KEY).catch(() => undefined);
-};
+/** The list is read, changed and written back in one turn, so two changes at once can't lose one. */
+const inTurn = createJournalGate();
+const pendingEnds = async () => parsePendingEnds(await AsyncStorage.getItem(PENDING_END_KEY).catch(() => null), Date.now());
+const readPending = async () => (await pendingEnds()).map(p => p.id);
+const markPending = (id: string) =>
+  inTurn(async () => {
+    const list = await pendingEnds();
+    if (!list.some(p => p.id === id)) await AsyncStorage.setItem(PENDING_END_KEY, JSON.stringify([...list, { id, since: Date.now() }]));
+  });
+const clearPending = (id: string) =>
+  inTurn(async () => {
+    const left = (await pendingEnds()).filter(p => p.id !== id);
+    await (left.length ? AsyncStorage.setItem(PENDING_END_KEY, JSON.stringify(left)) : AsyncStorage.removeItem(PENDING_END_KEY));
+  }).catch(() => undefined);
 
 let retryTimer: ReturnType<typeof setInterval> | null = null;
 let retryUntil = 0;
+let retrying = false;
 let watchingAppState = false;
 
-/** Retries ending a stopped link on the server: now, every 15 s for 30 min, and whenever the app comes back. */
+/** Retries ending stopped links on the server: now, every 15 s for 30 min, and whenever the app comes back. */
 export function keepEndingStoppedLink() {
-  const tryOnce = () =>
-    withLiveShareLock(() => retryPendingEnd({ readPending, clearPending, expire: expireOnServer })).then(
-      done => {
-        if (done && retryTimer) {
-          clearInterval(retryTimer);
-          retryTimer = null;
-        }
-      },
-      () => undefined
-    );
+  // One round at a time, and not in line with starting and stopping: "Stop sharing" on a newer link
+  // must not wait for an older one that is looking for signal.
+  const tryOnce = async () => {
+    if (retrying) return;
+    retrying = true;
+    const done = await retryPendingEnds({ readPending, clearPending, expire: expireOnServer }).catch(() => false);
+    retrying = false;
+    if (done && retryTimer) {
+      clearInterval(retryTimer);
+      retryTimer = null;
+    }
+  };
   if (!watchingAppState) {
     watchingAppState = true;
     AppState.addEventListener('change', s => {
       if (s === 'active') {
-        void readPending().then(id => id && keepEndingStoppedLink());
+        void readPending().then(ids => ids.length && keepEndingStoppedLink());
       }
     });
   }

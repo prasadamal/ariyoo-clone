@@ -1,0 +1,23 @@
+appId: app.ariyoo.wayfare
+name: After the update and still without a signal, signed in, with both moments
+---
+- runFlow: sub/open-test-trip.yaml
+- scrollUntilVisible:
+    element: ".*Written before the update.*"
+    direction: DOWN
+    timeout: 20000
+# From the top again: the order of the two depends on the day's settings.
+- runFlow: sub/open-test-trip.yaml
+- scrollUntilVisible:
+    element: ".*Written without a signal.*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 55-after-update
+# Without a signal nothing is wrong: it says what waits, and red is for what the cloud refused.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: ".* waiting for a connection.*"
+    timeout: 60000
+- assertNotVisible: ".*needs attention.*"
+- takeScreenshot: 55-no-signal-home

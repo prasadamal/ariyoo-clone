@@ -8,6 +8,7 @@ import { journeysOnly } from '../../src/lib/everyday';
 import { listTrips } from '../../src/lib/localDb';
 import { loadPins } from '../../src/lib/pins';
 import { quickTarget, type Launch } from '../../src/lib/quickActions';
+import { leaveRecordPass } from '../../src/lib/recordPass';
 import { useToast } from '../../src/context/ToastContext';
 import { useAppTheme } from '../../src/theme';
 
@@ -55,6 +56,7 @@ export default function QuickAction() {
       const target = quickTarget(String(action), trips, { pins, canStartJourney, tripId: trip ?? null, startMic: launch === 'new' });
       if (action === 'record' && !target.startsWith('/trip/')) toast('No journey is on the road. Open a journey to record a voice note.');
       else if (action === 'record' && launch !== 'new') toast('Tap the microphone to record.');
+      leaveRecordPass(target);
       router.replace(target as never);
     })().catch(() => router.replace('/(tabs)'));
     return () => {

@@ -120,6 +120,15 @@ test('the Wayfare policies say who runs Wayfare and how to reach the Grievance O
   assert.match(read('wayfare/delete-account/index.html'), /Delete account[\s\S]*What is deleted/);
 });
 
+test('the Wayfare policy names the minutes a stopped link can still show something, as the server sets them', () => {
+  const policy = read('wayfare/privacy/index.html');
+  const photos = readFileSync(new URL('../../../supabase/functions/story-photos/index.ts', import.meta.url), 'utf8');
+  const picture = readFileSync(new URL('../../wayfare-mobile/src/lib/upload.ts', import.meta.url), 'utf8');
+  assert.match(photos, /createSignedUrls\(paths, 600\)/);
+  assert.match(picture, /'cache-control': '3600'/);
+  assert.match(policy, /load its photos for up to ten more minutes, and the preview picture can be reached for up to an hour/);
+});
+
 test('the TwoTickets policies are on ariyoo.app and the site notice links to them', () => {
   const privacy = read('legal/twotickets/privacy/index.html'), terms = read('legal/twotickets/terms/index.html');
   assert.match(privacy, /Settings → Delete account[\s\S]*18\+/);

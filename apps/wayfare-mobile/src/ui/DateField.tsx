@@ -1,7 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { Button } from 'react-native-paper';
+import { AppModal } from './AppModal';
 import { TextInput } from './TextInput';
 import { formatDay, parseDay, toDayString } from '../lib/format';
 import { useAppTheme } from '../theme';
@@ -60,7 +61,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, cl
         </Button>
       ) : null}
       {Platform.OS === 'ios' ? (
-        <Modal visible={iosOpen} transparent animationType="slide" onRequestClose={() => setIosOpen(false)}>
+        <AppModal visible={iosOpen} transparent animationType="slide" onRequestClose={() => setIosOpen(false)}>
           <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }}>
             <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 12, paddingBottom: 32 }}>
               <DateTimePicker
@@ -87,7 +88,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, cl
               </View>
             </View>
           </View>
-        </Modal>
+        </AppModal>
       ) : null}
     </>
   );

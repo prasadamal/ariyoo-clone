@@ -21,6 +21,8 @@ export const cloud = {
   /** The public pictures of trip links, by link id. */
   cards: new Set<string>(),
   signedIn: ME as string | null,
+  /** The sign-in on the phone is over an hour old: it has to be renewed first. */
+  oldToken: false,
   online: true,
   refuse: (() => null) as (table: string, row: Row) => Refusal | null,
   /** The phone gets that table's list as it was then (see cloudFetch.ts); a question about certain rows gets today's answer. */
@@ -60,7 +62,10 @@ function from(table: string) {
     const mine = () => [...cloud.rows[table].values()].filter(r => filters.every(f => f(r)));
     if (op === 'upsert') {
       const error = rows.map(r => rule(table, r)).find(Boolean) ?? null;
-      if (!error) for (const r of rows) cloud.rows[table].set(r.id, { ...cloud.rows[table].get(r.id), ...r, created_at: AT });
+      // As the real one: a field only some rows of one request have is emptied in the others, and a new journey is private.
+      const fields = [...new Set(rows.flatMap(r => Object.keys(r)))];
+      const fresh = table === 'trips' ? { visibility: 'private', share_id: null } : {};
+      if (!error) for (const r of rows) cloud.rows[table].set(r.id, { ...fresh, ...cloud.rows[table].get(r.id), ...Object.fromEntries(fields.map(f => [f, r[f] ?? null])), created_at: AT });
       return { data: null, error };
     }
     if (op === 'update') for (const r of mine()) cloud.rows[table].set(r.id, { ...r, ...patch });
@@ -92,7 +97,7 @@ const supabase = {
   from,
   rpc,
   auth: {
-    getSession: async () => ({ data: { session: session() }, error: null }),
+    getSession: async () => (cloud.oldToken && !cloud.online ? { data: { session: null }, error: NO_SIGNAL } : { data: { session: session() }, error: null }),
     getUser: async () => ({ data: { user: session()?.user ?? null }, error: null }),
   },
   storage: {
@@ -127,7 +132,9 @@ function sqlite() {
 }
 
 const settings = new Map<string, string>();
-const photosOnPhone = new Set<string>();
+export const photosOnPhone = new Set<string>();
+/** The picture at which the phone's storage is full. */
+export const fullPhone = { at: null as string | null };
 const standIns: Record<string, unknown> = {
   'expo-sqlite': { openDatabaseAsync: async () => sqlite() },
   'expo-file-system/legacy': {
@@ -169,7 +176,14 @@ const standIns: Record<string, unknown> = {
       cloud.files.add(path);
       return path;
     },
+    persistJournalPhoto: async (uri: string, id: string) => {
+      if (uri === fullPhone.at) throw new Error('No space left on device');
+      const stored = `file:///phone/journal/${id}.jpg`;
+      photosOnPhone.add(stored);
+      return { uri: stored, mimeType: 'image/jpeg' };
+    },
   },
+  './video': {},
 };
 
 // Only while these load: every other test sees the real modules.
@@ -180,6 +194,7 @@ export const { syncAll, pushTripNow, backupFinished, withBackupStopped } = requi
 export const { shareTripStory, stopTripStory, deleteTripAndLink } = require('../shareTrip') as typeof import('../shareTrip');
 export const { uploadStoryCard } = require('../storyCard') as typeof import('../storyCard');
 export const { ensureEverydayTrip } = require('../everyday') as typeof import('../everyday');
+export const { saveSharedMoment } = require('../shareIn') as typeof import('../shareIn');
 export const phone = require('../localDb') as typeof import('../localDb');
 loader._load = realLoad;
 
@@ -223,11 +238,13 @@ export async function freshStart() {
   cloud.cards.clear();
   cloud.online = true;
   cloud.signedIn = ME;
+  cloud.oldToken = false;
   cloud.refuse = () => null;
   cloud.oldLists = {};
   meanwhile.clear();
   settings.clear();
   photosOnPhone.clear();
+  fullPhone.at = null;
   shared.length = 0;
   const db = await phone.getDb();
   for (const t of [...TABLES, 'deleted_records']) await db.execAsync(`DELETE FROM ${t}`);

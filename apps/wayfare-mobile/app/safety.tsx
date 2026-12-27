@@ -155,7 +155,10 @@ export default function SafetyScreen() {
       { text: 'Send SOS text', style: 'destructive', onPress: sos },
     ]);
 
+  const toggling = useRef(false);
   const toggleLive = async () => {
+    if (toggling.current) return; // a double tap, before the button shows it is busy
+    toggling.current = true;
     setBusy('live');
     try {
       if (live) {
@@ -175,6 +178,7 @@ export default function SafetyScreen() {
     } catch (e) {
       toast(userMessage(e, 'Could not update live location'));
     } finally {
+      toggling.current = false;
       setBusy(null);
     }
   };

@@ -115,13 +115,8 @@ export default function EditProfileScreen() {
     setBusy(true);
     try {
       let avatar_path = profile.avatar_path;
-      if (removeAvatar && profile.avatar_path) {
-        await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
-        avatar_path = null;
-      } else if (avatarUri) {
-        avatar_path = await uploadAvatar(avatarUri, avatarSize);
-        if (profile.avatar_path) await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
-      }
+      if (removeAvatar) avatar_path = null;
+      else if (avatarUri) avatar_path = await uploadAvatar(avatarUri, avatarSize);
       await updateMyProfile({
         display_name: name.trim() || null,
         username: username || profile.username,
@@ -136,6 +131,9 @@ export default function EditProfileScreen() {
           .slice(0, 8),
         avatar_path,
       });
+      // The old photo goes only once the profile no longer shows it: deleted first, a save that then
+      // failed left the profile without its picture.
+      if (profile.avatar_path && profile.avatar_path !== avatar_path) await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
       await refreshProfile();
       toast('Profile updated');
       router.back();

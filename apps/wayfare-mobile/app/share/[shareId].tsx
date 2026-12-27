@@ -18,10 +18,34 @@ export default function SharedTripScreen() {
   const { shareId } = useLocalSearchParams<{ shareId: string }>();
   const { colors } = useAppTheme();
   const [data, setData] = useState<SharedTripPayload | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    fetchSharedTrip(String(shareId)).then(setData);
-  }, [shareId]);
+    let active = true;
+    fetchSharedTrip(String(shareId)).then(
+      found => active && setData(found),
+      () => active && setFailed(true)
+    );
+    return () => {
+      active = false;
+    };
+  }, [shareId, attempt]);
+
+  if (failed) {
+    return (
+      <EmptyState
+        icon="wifi-off"
+        title="Couldn’t open this journey"
+        body="Check your connection and try again."
+        action="Try again"
+        onAction={() => {
+          setFailed(false);
+          setAttempt(n => n + 1);
+        }}
+      />
+    );
+  }
 
   if (data === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!data?.trip) return <EmptyState icon="link-variant-off" title="Journey not found" body="This link may have been turned off by its owner." />;

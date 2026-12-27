@@ -1,14 +1,15 @@
 import { uuid } from './id';
-import { getTrip, updateTrip, upsertEntry, upsertEntryMedia } from './localDb';
+import { deleteEntry, getTrip, updateTrip, upsertEntry, upsertEntryMedia } from './localDb';
 import { persistJournalPhoto } from './media';
-import { sharedMedia, type SharedIn } from './shareInRules';
+import { MAX_PHOTOS_PER_MOMENT, sharedMedia, type SharedIn } from './shareInRules';
 import { addSharedNote } from './tripNotes';
 import { persistVideo, videoProblem } from './video';
 
 /**
  * Saves what another app shared as a moment in the journey: the words, plus its photos (backed up)
  * and clips (kept on this phone only), at the time the photos were taken when known. Returns how
- * many files were skipped (too long or too big).
+ * many files were skipped (too long or too big). When a photo can't be kept (a full phone), nothing
+ * is: Save can be tapped again without leaving two moments.
  */
 export async function saveSharedMoment(tripId: string, body: string, shared: SharedIn, takenAt: string | null = null): Promise<{ entryId: string; skipped: number }> {
   const now = new Date().toISOString();
@@ -33,19 +34,24 @@ export async function saveSharedMoment(tripId: string, body: string, shared: Sha
     updated_at: now,
   });
   let skipped = 0;
-  for (const f of media.slice(0, 10)) {
-    const id = uuid();
-    if (f.mimeType?.startsWith('video')) {
-      if (videoProblem({ durationMs: f.duration ?? null, fileSize: f.size ?? null })) {
-        skipped += 1;
-        continue;
+  try {
+    for (const f of media.slice(0, MAX_PHOTOS_PER_MOMENT)) {
+      const id = uuid();
+      if (f.mimeType?.startsWith('video')) {
+        if (videoProblem({ durationMs: f.duration ?? null, fileSize: f.size ?? null })) {
+          skipped += 1;
+          continue;
+        }
+        const clip = await persistVideo(f.path, id);
+        await upsertEntryMedia({ id, trip_id: tripId, entry_id: entryId, local_uri: clip.uri, storage_path: null, mime_type: clip.mimeType, sync_status: 'local', updated_at: new Date().toISOString() });
+      } else {
+        const photo = await persistJournalPhoto(f.path, id, { width: f.width ?? undefined, height: f.height ?? undefined });
+        await upsertEntryMedia({ id, trip_id: tripId, entry_id: entryId, local_uri: photo.uri, storage_path: null, mime_type: photo.mimeType, sync_status: 'pending', updated_at: new Date().toISOString() });
       }
-      const clip = await persistVideo(f.path, id);
-      await upsertEntryMedia({ id, trip_id: tripId, entry_id: entryId, local_uri: clip.uri, storage_path: null, mime_type: clip.mimeType, sync_status: 'local', updated_at: new Date().toISOString() });
-    } else {
-      const photo = await persistJournalPhoto(f.path, id, { width: f.width ?? undefined, height: f.height ?? undefined });
-      await upsertEntryMedia({ id, trip_id: tripId, entry_id: entryId, local_uri: photo.uri, storage_path: null, mime_type: photo.mimeType, sync_status: 'pending', updated_at: new Date().toISOString() });
     }
+  } catch (e) {
+    await deleteEntry(entryId).catch(() => undefined);
+    throw e;
   }
   return { entryId, skipped };
 }

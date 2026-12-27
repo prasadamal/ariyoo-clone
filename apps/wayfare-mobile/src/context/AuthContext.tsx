@@ -6,10 +6,10 @@ import { stopDeviceActivity, stopLocalDeviceActivity } from '../lib/deviceActivi
 import { withJournalLock } from '../lib/journalGate';
 import { resolveJournalOwnership } from '../lib/ownership';
 import { countTrips } from '../lib/localDb';
-import { wipeDevice } from '../lib/wipeDevice';
+import { wipeDevice, wipeLeftovers } from '../lib/wipeDevice';
 import { clearWidgets } from '../widgets/widgetStore';
 import { endGuestMode, isGuestMode } from '../lib/session';
-import { keptSession, supabase } from '../lib/supabase';
+import { keptSession, signOutThisPhone, supabase } from '../lib/supabase';
 import { getLocalOwner, setLocalOwner } from '../lib/sync';
 import { fetchMyProfile, touchLastActive } from '../social/profiles';
 import type { MyProfile } from '../social/types';
@@ -115,7 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setOwnership({ userId, phase: 'checking' });
     void withJournalLock(async () => {
       const outcome = await resolveJournalOwnership(userId, current, {
-        owner: getLocalOwner, count: countTrips, adopt: setLocalOwner,
+        owner: getLocalOwner, count: countTrips, clear: wipeLeftovers, adopt: setLocalOwner,
       });
       if (!current() || outcome === 'stale') return;
       if (outcome === 'ready') {
@@ -201,13 +201,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await wipeDevice();
       await setLocalOwner(null);
     }
-    if (supabase) {
-      const client = supabase;
-      // Waits for a sync that is running to finish first. Signed out halfway through, its reads came
-      // back empty and it then removed every backed-up journey from the phone, unsent moments too.
-      const { error } = await withJournalLock(() => client.auth.signOut());
-      if (error) throw error;
-    }
+    // Waits for a sync that is running to finish first. Signed out halfway through, its reads came
+    // back empty and it then removed every backed-up journey from the phone, unsent moments too.
+    await withJournalLock(signOutThisPhone);
     setOwnership({ userId: null, phase: 'ready' });
     setProfile(null);
     retryJournal();
@@ -231,10 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       await stopLocalDeviceActivity();
-      if (supabase) {
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
-      }
+      await signOutThisPhone();
       setOwnership({ userId: null, phase: 'ready' });
       setProfile(null);
       // AuthRouteGuard returns to sign-in.

@@ -4,7 +4,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { ActivityIndicator, Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { MoodChips } from '../../src/components/MoodChips';
-import { useToast } from '../../src/context/ToastContext';
+import { useSafeAction, useToast } from '../../src/context/ToastContext';
 import { deleteEntry, deleteExpense, getEntry, getTrip, listEntryMedia, listExpenses, upsertEntry, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../src/lib/localDb';
 import { MoneySheet, type MomentMoney } from '../../src/features/trip/MoneySheet';
 import { moneyIcon } from '../../src/features/trip/MomentComposer';
@@ -34,6 +34,7 @@ export default function EditEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useAppTheme();
   const toast = useToast();
+  const tryTo = useSafeAction();
   const [entry, setEntry] = useState<LocalEntry | null | undefined>(undefined);
   const [trip, setTrip] = useState<LocalTrip | null>(null);
   // Photos or voice notes keep a moment worth having even with no words.
@@ -147,10 +148,11 @@ export default function EditEntryScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: async () => {
-          await deleteEntry(entry.id);
-          leave(() => router.back());
-        },
+        onPress: () =>
+          tryTo(async () => {
+            await deleteEntry(entry.id);
+            leave(() => router.back());
+          }, undefined, 'Could not delete the moment. Try again.'),
       },
     ]);
 

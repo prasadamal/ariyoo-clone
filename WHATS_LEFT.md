@@ -2,7 +2,34 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## Now (26 Dec 2026)
+## The final audit of 26 December 2026: live since 27 December
+
+- **Wayfare's database:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
+  `20261226170000_security_round2.sql` ran on 27 December. They deleted nothing and fit every version on phones.
+- **The website, with TwoTickets' web version,** updates itself when the branch `claude/audit-dec26` is merged (27 December,
+  the date in both privacy policies).
+- **Wayfare's phones** (builds 8 to 11) get the corrections over the air right after the merge
+  (`.eas/workflows/wayfare-ota.yml`, from `main`). Nothing in them is native code, so they fit.
+- **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
+  (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
+  too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
+
+Only the owner can do these: the two secrets the database backups wait for (`WAYFARE_DB_URL` and
+`WAYFARE_BACKUP_PASSPHRASE`, in the backups repository), then one backup by hand; and the website's protective headers, in
+Render's dashboard (Render reads no headers from this repository).
+
+**Two new forms in Play Console,** both with a last day (Google's rules of 2026):
+
+- **By 27 January 2027, for Wayfare: Location permissions** (App content). Every app with precise location needs it. The
+  answers to paste are in `apps/wayfare-mobile/store/DATA_SAFETY_AND_PRIVACY.md`, under "Permissions declarations".
+- **By 1 February 2027, for the whole account, TwoTickets too:
+  [trader status](https://support.google.com/googleplay/android-developer/answer/17594752)** (Manage account, Account
+  details, About you; a trader then confirms it for each app, under App content). Without it Google can block updates and
+  take the apps off Play, and a wrong answer can do that too. Whoever offers apps as part of a business is a trader, and
+  plans to earn money with them point that way. From 1 March 2027, store pages in the EU and the UK then show the name,
+  address and phone number; without a business, only the email address and the country.
+
+## Now (27 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
@@ -11,6 +38,10 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   sign-in, journals that open without signal, and a live location link that stops the phone's location when its time is
   up. The ones below were sent on 25 December (`.eas/workflows/wayfare-ota.yml`, from `main`), after full phone checks on
   Android 14 and 16. A phone loads them at one start and uses them from the next. Build only from `main`.
+- **New on 27 December 2026:** the final audit's corrections, above. For Wayfare the main ones: a trip link that was
+  stopped stays stopped on every phone, a trip page shows only that trip's own photos, and "Stop sharing" keeps trying
+  until the server has answered (all of them: "Second round of the launch audit" and the part before it in
+  `docs/state-machines/WAYFARE.md`).
 - **New on 26 December 2026** (website): TwoTickets' web version signs everyone in with one Google button, new or coming
   back, on its welcome page. "Trouble signing in?" opens a panel there, with Tester login. New people choose languages and
   genres, or all of them, and pick their top four from a top 10 of those.

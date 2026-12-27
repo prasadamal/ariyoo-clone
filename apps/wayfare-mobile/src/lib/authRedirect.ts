@@ -52,6 +52,16 @@ export function friendlyLinkError(code: string, description?: string) {
   return 'This reset link didn’t work. Ask for a new one below.';
 }
 
+/**
+ * Why a reset link can't be used on this phone now, or null. Someone else is signed in here: the link would
+ * put its own account in the place of theirs, and anyone can send you a link to theirs.
+ */
+export function resetLinkProblem(linkUserId: string, signedInUserId: string | null | undefined): string | null {
+  return signedInUserId && signedInUserId !== linkUserId
+    ? 'This reset link is for another Wayfare account than the one signed in here. Sign out in Settings first, then open the link again.'
+    : null;
+}
+
 /** Same rule as sign-up. Returns the problem to show, or null when the password is fine. */
 export function newPasswordProblem(password: string, confirm: string): string | null {
   if (password.length < 8) return `${8 - password.length} more character${8 - password.length === 1 ? '' : 's'} needed`;

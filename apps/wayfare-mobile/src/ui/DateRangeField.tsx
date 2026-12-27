@@ -4,6 +4,7 @@ import { Button, Switch, Text } from 'react-native-paper';
 import { TextInput } from './TextInput';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { formatDateRange, formatDay, parseDay, toDayString } from '../lib/format';
+import { useAppLock } from '../context/AppLockContext';
 import { useAppTheme } from '../theme';
 import { Icon } from './Icon';
 
@@ -25,6 +26,7 @@ type Props = {
 export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', split = false }: Props) {
   const { colors } = useAppTheme();
   const [open, setOpen] = useState(false);
+  const { covered } = useAppLock(); // the calendar lies above the lock (see AppModal)
   const text = startsOn || endsOn ? formatDateRange(startsOn, endsOn) : '';
   // A start date with no end: an open-ended journey (on the road until you end it).
   const openEnded = !!startsOn && !endsOn;
@@ -85,7 +87,7 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', sp
         <DatePickerModal
           locale="en"
           mode="single"
-          visible={open}
+          visible={open && !covered}
           onDismiss={() => setOpen(false)}
           date={parseDay(startsOn) ?? undefined}
           label="When does the journey start?"
@@ -99,7 +101,7 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', sp
         <DatePickerModal
           locale="en"
           mode="range"
-          visible={open}
+          visible={open && !covered}
           onDismiss={() => setOpen(false)}
           startDate={parseDay(startsOn) ?? undefined}
           endDate={parseDay(endsOn) ?? undefined}

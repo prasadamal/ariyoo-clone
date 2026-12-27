@@ -1,4 +1,4 @@
-# App Store Connect listing: Wayfare 0.9, first release (iPhone, en-US / en-IN)
+# App Store Connect listing: Wayfare 1.0, first release (iPhone, en-US / en-IN)
 
 Only what this release does, the same features as the Google Play listing (`play-store-listing.md`).
 Crew, trip matching, travel board, nearby, follows and chat are switched off in this build, so

@@ -1,13 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../../src/lib/telemetry';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
   Animated,
   PanResponder,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -159,6 +158,8 @@ export default function DiaryScreen() {
   const [failed, setFailed] = useState(false);
   const [entries, setEntries] = useState<LocalEntry[]>([]);
   const [today, setToday] = useState(dayOf(new Date()));
+  const todayRef = useRef(today);
+  todayRef.current = today;
   // The paper you picked; until you pick one, Lavender (Night when the phone is in dark mode).
   const [themeId, setThemeId] = useState<DiaryThemeId>(dark ? 'night' : 'lavender');
   const [formatOpen, setFormatOpen] = useState(false);
@@ -210,14 +211,22 @@ export default function DiaryScreen() {
   const open = useCallback(async () => {
     setFailed(false);
     try {
+      const now = dayOf(new Date());
+      // A new day: words still waiting to be saved belong to the day they were written on. Kept open, that
+      // page was headed "today" and everything written on it next went into yesterday's.
+      if (now !== todayRef.current) {
+        for (const key of [...dirty.current]) {
+          clearTimeout(timers.current[key]);
+          await saveRef.current(key, latestDrafts.current[key] ?? '');
+        }
+      }
       const t = await ensureEverydayTrip();
       setTrip(t);
       setName(t.title);
       const all = await listEntries(t.id);
-      const now = dayOf(new Date());
-      setToday(now);
       setEntries(all);
       if (!dirty.current.size) {
+        setToday(now);
         const mine = all.filter(e => !e.author_id);
         const keys = [todayPageKey(mine, now)];
         const byId = new Map(mine.map(e => [e.id, e]));
@@ -240,8 +249,6 @@ export default function DiaryScreen() {
 
   // Left open overnight: coming back to the app on a new day opens the new day's page (a focus
   // doesn't happen when the app only returns from the background, so the old page kept "Today").
-  const todayRef = useRef(today);
-  todayRef.current = today;
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active' && dayOf(new Date()) !== todayRef.current) void open();
@@ -495,6 +502,15 @@ export default function DiaryScreen() {
     if (!exact) toast(`Nothing written on ${formatDay(day)} — showing ${index === 0 ? 'today' : formatDay(days[index].day)}`);
   };
 
+  // Search and "On this day" open the diary on the day they found: once, then the pages are yours to turn.
+  const { day: askedDay } = useLocalSearchParams<{ day?: string }>();
+  useEffect(() => {
+    if (!askedDay || !trip) return;
+    goTo(askedDay);
+    router.setParams({ day: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedDay, trip]);
+
   const openPicker = () => setPickerOpen(true);
 
   // The paper picker: a page of each paper, by name.
@@ -536,9 +552,14 @@ export default function DiaryScreen() {
       setName(trip?.title ?? '');
       return;
     }
-    const next = await updateTrip(trip.id, { title: clean });
-    if (next) setTrip(next);
-    refreshPending();
+    try {
+      const next = await updateTrip(trip.id, { title: clean });
+      if (next) setTrip(next);
+      refreshPending();
+    } catch (e) {
+      setName(trip.title);
+      toast(userMessage(e, 'Could not rename your diary. Try again.'));
+    }
   };
 
   // Room for the floating tab bar (its height plus the phone's own bottom inset).

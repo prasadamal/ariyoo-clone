@@ -5,6 +5,8 @@ set client_min_messages = warning;
 -- A journey admin cannot pull the owner's moments, expenses, plans or photos into their own
 -- journey (found by the chained test-account data, 1 Dec 2026). Uses helpers from earlier files.
 reset role;
+-- Crew is off on the server until it launches: switch it on for this test.
+\ir crew_on.sql
 insert into auth.users (email, raw_user_meta_data) values
   ('owner@stay.test', '{"display_name":"Owner","username":"stay_owner"}'),
   ('admin@stay.test', '{"display_name":"Admin","username":"stay_admin"}');

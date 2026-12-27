@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['apps/corporate-web/**', '.github/workflows/corporate-site.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -20,3 +21,36 @@ jobs:
           node-version: 22
       - run: node --test tests/unit.test.mjs
       - run: node tools/check-links.mjs
+
+  # The pages in the engines of Chrome, Firefox and Safari: links, layout, forwards, and a journey's public
+  # page with a stand-in for the Wayfare server.
+  browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    defaults:
+      run:
+        working-directory: apps/corporate-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the browser
+        run: |
+          echo '{"private":true}' > package.json
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Check the pages
+        run: |
+          node tools/serve.mjs &
+          sleep 1
+          BROWSER=${{ matrix.browser }} node tests/e2e.mjs screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: site-${{ matrix.browser }}
+          path: apps/corporate-web/screenshots
+          retention-days: 14

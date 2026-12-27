@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sign-in checks on an Android emulator in CI: what a new person sees, what Google's page says in the
-# phone's browser, the way back from ariyoo.app/wayfare/google/, an update over a journal kept
-# without an account, and staying signed in with no signal after the sign-in token has run out.
+# phone's browser, the way back from ariyoo.app/wayfare/google/, an update over the journal of an
+# older app, and staying signed in with no signal after the sign-in token has run out.
 #   signin-checks.sh <new apk> <results folder> [older apk]
 set -u
 APK="$1"; OUT="$2"; OLD="${3:-}"; PKG=app.ariyoo.wayfare
@@ -41,6 +41,14 @@ tap() {  # text pattern: taps the middle of the first thing on screen that says 
   set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
 }
 
+signal() { adb shell svc wifi "$1"; adb shell svc data "$1"; }  # enable or disable
+signal_back() { signal enable; for _ in $(seq 1 45); do adb shell dumpsys connectivity 2>/dev/null | grep -q "VALIDATED" && break; sleep 2; done; sleep 5; }
+link_shows() {  # label, wanted (regex): what anyone sees with the trip link made in the old app; given half a minute
+  local got
+  for _ in $(seq 1 15); do got=$(python3 "$E2E/live_check.py" story "$STORY_ID" 2>&1); echo "$got" | grep -qE "^($2)\$" && break; sleep 2; done
+  echo "$got" | grep -qE "^($2)\$" && say "- $1: PASS ($got)" || say "- $1: FAIL (got: $got, wanted: $2)"
+}
+
 say "## Sign-in checks (Android $(adb shell getprop ro.build.version.release | tr -d '\r'))"
 adb shell settings put global hide_error_dialogs 1
 # Chrome's own welcome pages would cover Google's.
@@ -49,38 +57,66 @@ adb shell am set-debug-app --persistent com.android.chrome > /dev/null 2>&1
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 sleep 15
 
-# ---- 1. An update over a journal kept without an account. ----
+# ---- 1. An update over the journal of an older app. ----
+# Until 18 December 2026 a journal could be kept without an account. A newer old app has one: there a
+# journey, its trip link and a moment still waiting for a signal must all come through the update.
+KEPT=""
 if [ -n "$OLD" ]; then
   adb install -r "$OLD" > /dev/null 2>&1
-  flow old-app-journal-without-account 41-old-guest-makes-journey.yaml
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
+  waits 120 "Skip|Continue with Google|without an account"; tap "Skip"; waits 30 "Continue with Google"
+  if texts | grep -q "Continue without an account"; then
+    KEPT=guest
+    flow old-app-journal-without-account 41-old-guest-makes-journey.yaml
+  else
+    KEPT=account
+    flow old-app-journal-in-an-account 53-before-update.yaml
+    flow old-app-backs-up 44-back-up.yaml
+    flow old-app-trip-link 33-trip-link.yaml
+    waits 60 "wayfare/story/"; check "The old app shares a trip link" $?
+    adb shell input keyevent KEYCODE_BACK; sleep 3
+    STORY_ID=$(CI_EMAIL="$B_EMAIL" CI_PASS="$B_PASS" python3 "$E2E/live_check.py" trip-link 2>&1)
+    link_shows "The trip link opens before the update" "open moments=1 photos=0"
+    signal disable; sleep 3
+    flow old-app-moment-without-signal 54-before-update-no-signal.yaml
+  fi
   adb shell am force-stop $PKG
 fi
 if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; else say "- Install: FAIL ($(tail -1 "$OUT/install.txt"))"; exit 1; fi
-[ -n "$OLD" ] && flow journal-without-account-kept-after-update 42-guest-after-update.yaml
-[ -z "$OLD" ] && flow new-person 40-new-person.yaml
-flow sign-up-keeps-journal 43-sign-up.yaml
-if [ -n "$OLD" ]; then waits 30 "Guest test trip"; check "The journey made without an account is in the new account" $?; fi
+if [ "$KEPT" = account ]; then
+  adb logcat -c
+  flow journal-kept-after-update 55-after-update-no-signal.yaml
+  signal_back
+  flow old-changes-backed-up-after-update 44-back-up.yaml
+  link_shows "The same trip link opens after the update, with the moment written without a signal" "open moments=2 photos=0"
+  flow trip-link-off-after-update 34-trip-link-off.yaml
+  link_shows "Turned off after the update, it no longer opens" "closed"
+  c=$(adb logcat -d | grep -cE "FATAL EXCEPTION|Fatal signal" || true); [ "$c" = 0 ]; check "No crash after the update" $?
+else
+  [ -n "$OLD" ] && flow journal-without-account-kept-after-update 42-guest-after-update.yaml
+  [ -z "$OLD" ] && flow new-person 40-new-person.yaml
+  flow sign-up-keeps-journal 43-sign-up.yaml
+  if [ -n "$OLD" ]; then waits 30 "Guest test trip"; check "The journey made without an account is in the new account" $?; fi
+fi
 
 # ---- 2. No signal, three hours after the last use: the sign-in token has run out. ----
 adb root > /dev/null 2>&1; sleep 4; adb wait-for-device
 adb shell am force-stop $PKG
-adb shell svc wifi disable; adb shell svc data disable
+signal disable
 adb shell settings put global auto_time 0
 adb shell "date @$(( $(date +%s) + 3 * 3600 ))" > /dev/null 2>&1
 say "    phone clock: $(adb shell date | tr -d '\r') (3 hours ahead)"
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; t0=$SECONDS
-waits 15 "Where to next|Start a journey|Guest test trip"; ok=$?; took=$((SECONDS - t0))
+waits 15 "Where to next|Start a journey|Guest test trip|Device test trip"; ok=$?; took=$((SECONDS - t0))
 check "Opens on the journal with no signal and an old token (after ${took} s)" $ok
 sleep 35  # the auth client gives up on renewing after about 25 s: it must still be the journal
-if texts | grep -qE "Continue with Google"; then check "Still signed in after the renewal failed" 1; else texts | grep -qE "Where to next|Start a journey|Guest test trip"; check "Still signed in after the renewal failed" $?; fi
+if texts | grep -qE "Continue with Google"; then check "Still signed in after the renewal failed" 1; else texts | grep -qE "Where to next|Start a journey|Guest test trip|Device test trip"; check "Still signed in after the renewal failed" $?; fi
 shot 44-no-signal-old-token
-adb shell svc wifi enable; adb shell svc data enable
 adb shell "date @$(date +%s)" > /dev/null 2>&1; adb shell settings put global auto_time 1
-for i in $(seq 1 45); do adb shell dumpsys connectivity 2>/dev/null | grep -q "VALIDATED" && break; sleep 2; done
-sleep 5
+signal_back
 adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
-waits 30 "Where to next|Start a journey|Guest test trip"; check "Still signed in once the signal is back" $?
+waits 30 "Where to next|Start a journey|Guest test trip|Device test trip"; check "Still signed in once the signal is back" $?
 
 # ---- 3. The account is deleted; the phone is back at sign-in, for a new person. ----
 flow delete-account 99-delete-account.yaml || say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."

@@ -1,6 +1,8 @@
 type OwnershipStore = {
   owner: () => Promise<string | null>;
   count: () => Promise<number>;
+  /** Removes what the last account left beside its journals: emergency contacts, UPI IDs, packing lists, drafts. */
+  clear: () => Promise<void>;
   adopt: (userId: string) => Promise<void>;
 };
 
@@ -13,6 +15,9 @@ export async function resolveJournalOwnership(userId: string, current: () => boo
     const count = await store.count();
     if (!current()) return 'stale' as const;
     if (count > 0) return 'conflict' as const;
+    // No journey is left, but the person's own details are: the next account must not see (or text) them.
+    await store.clear();
+    if (!current()) return 'stale' as const;
   }
   if (owner !== userId) {
     await store.adopt(userId);

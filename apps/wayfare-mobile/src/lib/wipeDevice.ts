@@ -1,7 +1,8 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
-import { wipeLocalData } from './localDb';
-import { PARTIAL_WIPE_MESSAGE, removeMediaFolders } from './mediaWipe';
+import { wipeLocalData, wipeLocalRows } from './localDb';
+import { PARTIAL_WIPE_MESSAGE, removeMediaFolders, runEach } from './mediaWipe';
+import { clearDiaryReminder } from './diaryReminder';
 import { clearMomentDrafts } from './momentDraftStore';
 import { clearPackingLists } from './packingListsStore';
 import { clearPins } from './pins';
@@ -13,6 +14,37 @@ import { clearUpiIds } from './upiIds';
 import { clearStoryCardNotes } from './storyCard';
 import { backupFinished, resetTrackCursor } from './sync';
 
+/** What someone wrote or chose beside their journals. If one can't be removed, that is said. */
+const PERSONAL = [
+  // Routes download again with the journeys on the next sync (they came back without route maps).
+  resetTrackCursor,
+  clearPackingLists,
+  clearPins,
+  // Words, photos and voice notes of a moment that was never saved.
+  clearMomentDrafts,
+  clearSafetyData,
+  clearUpiIds,
+  clearAllUnsavedCopies,
+];
+/** Pictures and reminders made from it, as well as the phone allows. */
+const MADE_FROM_IT: (() => Promise<unknown>)[] = [
+  clearWidgets,
+  clearStoryCardNotes,
+  () => refreshPackingNudges([]),
+  clearDiaryReminder,
+  // Copies of photos seen from the cloud, kept so they open faster.
+  () => Image.clearDiskCache(),
+  () => Image.clearMemoryCache(),
+];
+
+/** Every step runs, whatever happens to the others: one that failed used to leave the contacts after it. */
+async function clearBeside() {
+  const failed = await runEach(PERSONAL);
+  await runEach(MADE_FROM_IT);
+  const folders = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);
+  if (failed || folders.length) throw new Error(PARTIAL_WIPE_MESSAGE);
+}
+
 /**
  * Removes every journal from this phone: database rows, then the photo / cover / voice files,
  * plus the personal details kept beside them (emergency contacts, SOS name, check-in, UPI IDs,
@@ -21,20 +53,11 @@ import { backupFinished, resetTrackCursor } from './sync';
  */
 export async function wipeDevice() {
   await wipeLocalData(backupFinished());
-  // Routes download again with the journeys on the next sync (they came back without route maps).
-  await resetTrackCursor();
-  await clearPackingLists().catch(() => undefined);
-  await clearPins().catch(() => undefined);
-  // Words, photos and voice notes of a moment that was never saved.
-  await clearMomentDrafts();
-  await clearWidgets().catch(() => undefined);
-  await clearSafetyData().catch(() => undefined);
-  await clearUpiIds().catch(() => undefined);
-  await clearStoryCardNotes().catch(() => undefined);
-  await clearAllUnsavedCopies().catch(() => undefined);
-  await refreshPackingNudges([]);
-  // Copies of photos seen from the cloud, kept so they open faster.
-  await Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]).catch(() => undefined);
-  const failed = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);
-  if (failed.length) throw new Error(PARTIAL_WIPE_MESSAGE);
+  await clearBeside();
+}
+
+/** The same for a phone whose last account left no journeys, while the caller holds the journal (AuthContext). */
+export async function wipeLeftovers() {
+  await wipeLocalRows();
+  await clearBeside();
 }

@@ -10,6 +10,8 @@ export type SharedIn = {
 };
 
 export type SharedFile = NonNullable<SharedIn['files']>[number];
+/** Photos and clips one moment holds, wherever they come from. */
+export const MAX_PHOTOS_PER_MOMENT = 10;
 
 /** A shared file as the phone reports it: where the other app keeps it, and the copy made of it. */
 export type SharedOriginal = { contentUri?: string | null; filePath?: string | null };

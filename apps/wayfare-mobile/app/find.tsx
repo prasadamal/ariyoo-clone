@@ -59,7 +59,7 @@ export default function FindScreen() {
             </Pressable>
           ) : (
             <Pressable
-              onPress={() => (everydayIds.has(item.tripId) ? router.push('/(tabs)/journal') : router.push(`/trip/${item.tripId}`))}
+              onPress={() => (everydayIds.has(item.tripId) ? router.push({ pathname: '/(tabs)/journal', params: { day: toDayString(new Date(item.at)) } }) : router.push(`/trip/${item.tripId}`))}
               accessibilityRole="button"
               style={{ padding: 14, borderRadius: 16, backgroundColor: colors.surfaceVariant }}
             >

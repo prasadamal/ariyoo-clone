@@ -147,7 +147,7 @@ export default function SettingsScreen() {
   const canConnect = useCanConnect();
   const { mode, setMode } = useWayfareTheme();
   const { enabled: lockEnabled, setEnabled: setLock } = useAppLock();
-  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, setCloudOn, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, noAnswer, setCloudOn, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
@@ -210,7 +210,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
+  const backup = { syncing, errors: lastErrors, noAnswer, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
   // In plain words: the sync's own notes name tables and error codes.
   const backupProblems = [...new Set(lastErrors.map(e => userMessage(e, 'Some changes aren’t backed up yet. They are safe on this phone, and Wayfare tries again by itself.')))].slice(0, 2).join(' ');
@@ -235,8 +235,10 @@ export default function SettingsScreen() {
   };
 
   const signOutKeep = async () => {
-    try { await forgetPushToken(); await signOut(); }
+    setSignOutBusy('keep');
+    try { await forgetPushToken(); await signOut(); setSignOutOpen(false); }
     catch (e) { toast(userMessage(e, 'Could not sign out. Retry.')); }
+    finally { setSignOutBusy(null); }
   };
 
   // Removing journals is only offered once a backup is verified; otherwise "keep" is the safe choice
@@ -244,16 +246,16 @@ export default function SettingsScreen() {
   // The sign-out box follows the backup as it runs: "still running" turns into "backed up" (and the
   // option to remove journals from this phone appears) without closing and reopening it.
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [signOutBusy, setSignOutBusy] = useState(false);
+  const [signOutBusy, setSignOutBusy] = useState<'keep' | 'wipe' | null>(null);
   const confirmSignOut = () => {
     void refreshPending();
     setSignOutOpen(true);
   };
   const signOutAndWipe = async () => {
-    setSignOutBusy(true);
+    setSignOutBusy('wipe');
     try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
     catch (e) { toast(userMessage(e, 'Could not sign out and clear this device. Retry.')); }
-    finally { setSignOutBusy(false); }
+    finally { setSignOutBusy(null); }
   };
   const signOutDialog = (
     <Portal>
@@ -273,24 +275,24 @@ export default function SettingsScreen() {
         </Dialog.Content>
         <View style={{ paddingHorizontal: 24, paddingBottom: 20, gap: 8 }}>
           {!backupVerified ? (
-            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || signOutBusy} onPress={() => void (cloudOn ? syncNow() : ensureBackup())}>
+            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || !!signOutBusy} onPress={() => void (cloudOn ? syncNow() : ensureBackup())}>
               {syncing ? 'Backing up…' : 'Back up now'}
             </Button>
           ) : null}
-          <Button mode={backupVerified ? 'contained' : 'outlined'} disabled={signOutBusy} onPress={() => { setSignOutOpen(false); void signOutKeep(); }}>
+          <Button mode={backupVerified ? 'contained' : 'outlined'} loading={signOutBusy === 'keep'} disabled={!!signOutBusy} onPress={() => void signOutKeep()}>
             Sign out, keep journals here
           </Button>
           {backupVerified && phoneOnlyText && canCopyToGallery() ? (
-            <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || signOutBusy} onPress={() => void savePhoneOnly()}>
+            <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || !!signOutBusy} onPress={() => void savePhoneOnly()}>
               Save them to my gallery
             </Button>
           ) : null}
           {backupVerified ? (
-            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
+            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy === 'wipe'} disabled={!!signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
               Sign out & remove from phone
             </Button>
           ) : null}
-          <Button disabled={signOutBusy} onPress={() => setSignOutOpen(false)}>Cancel</Button>
+          <Button disabled={!!signOutBusy} onPress={() => setSignOutOpen(false)}>Cancel</Button>
         </View>
       </Dialog>
     </Portal>
@@ -386,7 +388,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: colors.primary }}>
+      <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: colors.card }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffffff26', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name={signedIn ? 'account' : 'account-outline'} size={26} color="#fff" />
@@ -402,17 +404,17 @@ export default function SettingsScreen() {
           {syncing ? <ActivityIndicator size={14} color="#fff" /> : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: backupGood ? '#7ee2a8' : colors.secondary }} />}
           <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{backupText}</Text>
           {offlineMode ? null : !signedIn ? (
-            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => router.push('/login')}>
+            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onWhite} onPress={() => router.push('/login')}>
               Sign in
             </Button>
           ) : cloudOn ? (
-            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
+            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onWhite} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
               Sync now
             </Button>
           ) : null}
         </View>
       </View>
-      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
+      {signedIn && backupState(backup) === 'error' ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
 
       <Group title="Journal">
         <ToggleRow

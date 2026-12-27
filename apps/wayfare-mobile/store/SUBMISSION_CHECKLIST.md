@@ -1,6 +1,6 @@
-# Wayfare 0.9 — Google Play submission (closed test first)
+# Wayfare 1.0 — Google Play submission (closed test first)
 
-Package **`app.ariyoo.wayfare`** · version **0.9.0** · developer name **Ariyoo** · contact
+Package **`app.ariyoo.wayfare`** · version **1.0.0** · developer name **Ariyoo** · contact
 **support@ariyoo.app** · website **https://ariyoo.app/wayfare/**
 
 A personal Play developer account must run a **closed test with at least 12 testers for 14 days in a
@@ -54,6 +54,7 @@ tick the declarations.
 - Foreground service permissions → **Location**: tick "user-initiated location sharing / tracking",
   paste the description from `DATA_SAFETY_AND_PRIVACY.md`, and the unlisted YouTube link of
   `fgs-location-video.mp4`
+- Location permissions (new, by 27 January 2027) → paste the two answers from `DATA_SAFETY_AND_PRIVACY.md`
 
 ### 5. Store listing (Grow → Store presence → Main store listing)
 Paste from `play-store-listing.md`; upload the icon, feature graphic and the 8 screenshots.
@@ -64,7 +65,7 @@ Category **Travel & Local**; email support@ariyoo.app; website https://ariyoo.ap
    **India** (and any other countries your testers are in). Internal testing does not count toward the
    12 testers for 14 days, so don't use it for this.
 2. Testers → create an email list with at least 12 Gmail addresses (yours can be one of them).
-3. Create a release → upload the `.aab` → release notes "Wayfare 0.9, first test" → **Send for review**.
+3. Create a release → upload the `.aab` → release notes "Wayfare 1.0" → **Send for review**.
 4. Review usually takes a few days for a new app. When it is approved, copy the **opt-in link**
    and send it to the testers. Each tester opens it, taps **Become a tester**, then installs from Play.
 5. Keep at least 12 testers opted in for 14 days in a row; ask them to open the app on several days.
@@ -98,5 +99,5 @@ Builds made before `expo-updates` was added can't receive fixes, so make the clo
 ## Later
 
 - Push notifications from the server need Firebase (`google-services.json`, see `EAS_SECRETS.md`).
-  Wayfare 0.9 only uses reminders set on the phone, which work without it.
+  Wayfare 1.0 only uses reminders set on the phone, which work without it.
 - iPhone: `app-store-listing.md`, after Android is live.
