@@ -6,7 +6,7 @@
 # CHECKS=live-away only the one that ends while the app is off the screen;
 # CHECKS=dead-line only the connection that dies without a word, twice (DEAD_WAIT: how many seconds it may take);
 # CHECKS=dead-line-away only the one that dies while the app is off the screen;
-# CHECKS=dead-line-reopen what helps a version without the second line: the app swiped away and opened again;
+# CHECKS=dead-line-ways-out what helps a version without the second line: closing the app, flight mode on and off;
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -421,25 +421,38 @@ dead_line_away() {  # a route and a live link are on, and the phone goes into a 
   gets_through "With the app off the screen, a new position still reaches the live link" "${DEAD_WAIT:-240}" yes python3 "$E2E/live_check.py" since "$LIVE_ID" "$from"
   mend_lines
 }
-dead_line_reopen() {  # what people with an older version are told: swipe Wayfare away and open it again
-  local asked process
-  flow live-on-line 37-live-only-on.yaml
+stop_over_dead_line() {  # number: a live link is on, its connection is cut, and then it is stopped
   LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
-  expect "A live link is on, and its connection is about to die" "$(liveview "$LIVE_ID")" "active lat=set"
-  cut_lines "The app's connection"
-  flow live-stop-dead-line 17-live-stop-online.yaml; sleep 45
-  say "    45 seconds after the stop the link says: $(liveview "$LIVE_ID")"
-  process=$(adb shell pidof $PKG | tr -d '\r')
-  adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
-  adb exec-out screencap -p > "$OUT/screens/57-recent-apps.png"
-  adb shell input swipe 540 1200 540 200 200; sleep 3
-  say "    Swiped away: its process was $process, now: $(adb shell pidof $PKG | tr -d '\r')"
-  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; asked=$SECONDS
-  gets_through "Swiped away and opened again, the stopped link ends" "${DEAD_WAIT:-120}" "ended lat=null" liveview "$LIVE_ID"
+  expect "Live link $1 is on, and its connection is about to die" "$(liveview "$LIVE_ID")" "active lat=set"
+  cut_lines "The app's connection, link $1"
+  flow "live-stop-dead-line-$1" 17-live-stop-online.yaml; sleep 45
+  say "    45 seconds after the stop, link $1 says: $(liveview "$LIVE_ID")"
+}
+close_and_reopen() {  # what the recent-apps screen calls for a card that is swiped away; then a tap on the app's icon
+  local task process; process=$(adb shell pidof $PKG | tr -d '\r')
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  task=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $PKG/" | grep -oE '[0-9]+' | head -1)
+  adb shell am stack remove "$task"; sleep 5
+  say "    Swiped away (task $task): its process was $process, now: $(adb shell pidof $PKG | tr -d '\r')"
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
+}
+dead_line_ways_out() {  # what helps in a version without the second line: closing Wayfare, or flight mode on and off
+  local asked
+  flow live-on-line-1 37-live-only-on.yaml; stop_over_dead_line 1
+  close_and_reopen; asked=$SECONDS
+  gets_through "Closed and opened again, the stopped link ends" "${DEAD_WAIT:-120}" "ended lat=null" liveview "$LIVE_ID"
+  # The same while a route is being recorded: Android may then keep the closed app's process, and its connection with it.
+  flow route-on-line-2 30a-precise-route.yaml
+  flow live-on-line-2 37a-live-on-with-route.yaml; stop_over_dead_line 2
+  close_and_reopen; sleep 60
+  say "    A minute after that, with a route recording, link 2 says: $(liveview "$LIVE_ID")"
+  adb shell cmd connectivity airplane-mode enable; sleep 10; adb shell cmd connectivity airplane-mode disable; asked=$SECONDS
+  gets_through "Flight mode on and off, the stopped link ends" "${DEAD_WAIT:-120}" "ended lat=null" liveview "$LIVE_ID"
+  flow route-off-line-2 39-route-off-again.yaml
   mend_lines; adb shell am force-stop $PKG
 }
 if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line ]; then dead_line; fi
-if [ "$CHECKS" = dead-line-reopen ]; then dead_line_reopen; fi
+if [ "$CHECKS" = dead-line-ways-out ]; then dead_line_ways_out; fi
 if [ "$CHECKS" = dead-line-away ]; then
   flow precise-route-away 30a-precise-route.yaml
   flow live-with-route-away 37a-live-on-with-route.yaml
