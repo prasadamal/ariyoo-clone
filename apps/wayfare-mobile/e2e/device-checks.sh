@@ -356,8 +356,8 @@ adb root > /dev/null 2>&1; sleep 3; adb wait-for-device; adb shell settings put 
 
 # ---- A connection that dies without a word: a tunnel, a hill road, a network that forgot it. The phone is online, but
 # what Wayfare sends over the connection it has open gets lost, and nobody says so. Android keeps such a connection for
-# about a quarter of an hour, and until December 2026 every retry went into it: a stopped live link went on showing its
-# last place, and the backup waited, until the app was closed. Here exactly the open connections are cut; new ones work.
+# a quarter of an hour and longer, and until December 2026 every retry went into it: a stopped live link went on showing
+# its last place, and the backup waited. Here exactly the open connections are cut; new ones work.
 open_lines() {  # the phone's end (port) of each connection Wayfare has open to a server
   local uid hex; uid=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -oE '(userId|appId|uid)=[0-9]+' | head -1 | cut -d= -f2)
   adb shell "cat /proc/net/tcp /proc/net/tcp6" 2>/dev/null | tr -d '\r' \
@@ -441,7 +441,7 @@ dead_line_ways_out() {  # what helps in a version without the second line: closi
   flow live-on-line-1 37-live-only-on.yaml; stop_over_dead_line 1
   close_and_reopen; asked=$SECONDS
   gets_through "Closed and opened again, the stopped link ends" "${DEAD_WAIT:-120}" "ended lat=null" liveview "$LIVE_ID"
-  # The same while a route is being recorded: Android may then keep the closed app's process, and its connection with it.
+  # The same while a route is being recorded: Android keeps the closed app's process then, and its connection with it.
   flow route-on-line-2 30a-precise-route.yaml
   flow live-on-line-2 37a-live-on-with-route.yaml; stop_over_dead_line 2
   close_and_reopen; sleep 60

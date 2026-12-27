@@ -3,8 +3,8 @@
  * dies without saying so (a tunnel, a hill road, a network that forgot it), the time limit (timeLimit.ts)
  * ends the request, but not the connection: every retry went into the same dead one and, by using it, kept
  * the phone from closing it. A stopped live link went on showing its last place, and the backup waited,
- * until the app was closed. Now the next requests go over a line of their own until the first is as good
- * as new. Pure, tested in __tests__/second-line.test.ts.
+ * for a quarter of an hour and longer. Now the next requests go over a line of their own until the first
+ * is as good as new. Pure, tested in __tests__/second-line.test.ts.
  */
 
 type Fetch = typeof globalThis.fetch;

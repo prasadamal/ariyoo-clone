@@ -478,5 +478,11 @@ close the connection under it, so every retry went into the same dead one, and b
   the limits hold there too.
 - **Photos** go up with `expo-file-system`, which has a time limit of its own that lets Android notice a dead connection.
 - For Android, where this was reproduced. An iPhone has not been checked for it.
-- **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line` and
-  `dead-line-away`, which cut exactly the app's open connections.
+- **Measured** on Android 14, the app's connection cut on purpose, before and after: a stopped link ends (over 20 minutes,
+  28 s), a moment written then is backed up (over 20 minutes, 95 s), a position reaches the link with the app off the
+  screen (16.5 minutes, 81 s), a stopped link ends when the new connection dies too (18 minutes, 4.5 minutes).
+- **Versions without it**: flight mode on for ten seconds and off again ended the link in 11 s, also during a route.
+  Swiping the app away and opening it again took 7 s, but does nothing while a route is being recorded: Android keeps the
+  process for the location service, and the dead connection with it.
+- **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line`,
+  `dead-line-away` and `dead-line-ways-out`, which cut exactly the app's open connections.
