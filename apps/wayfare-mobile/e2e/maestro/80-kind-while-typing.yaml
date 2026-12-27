@@ -1,0 +1,35 @@
+appId: app.ariyoo.wayfare
+name: Budget - the kind of an expense, tapped while the keyboard is still open
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Long test trip"
+    timeout: 60000
+- tapOn: "Long test trip"
+- extendedWaitUntil:
+    visible: "Budget"
+    timeout: 30000
+- tapOn: "Budget"
+- tapOn:
+    text: "Add expense"
+    index: 0
+- extendedWaitUntil:
+    visible: "Amount.*"
+    timeout: 10000
+- inputText: "250"
+- waitForAnimationToEnd
+# One tap, as everybody does it: amount, kind, done. Until 27 December 2026 that tap only closed the keyboard.
+- tapOn:
+    text: "Permits"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- takeScreenshot: 80-kind-while-typing
+- assertVisible:
+    text: "Permits"
+    selected: true
+- tapOn: "Add ₹250"
+- scrollUntilVisible:
+    element: ".*₹250.*"
+    direction: DOWN
+    timeout: 20000

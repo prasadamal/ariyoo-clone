@@ -311,6 +311,8 @@ rows_in_panels() {
   expect "... and so does Other" "$(row chosen "$LABELS")" 'Other'
   picture 50-note-other
   flow note-own-title 51-note-own-title.yaml
+  flow kind-while-typing 80-kind-while-typing.yaml
+  flow tab-while-typing 81-tab-while-typing.yaml
   flow delete-long-trip 52-delete-long-trip.yaml
 }
 
@@ -348,20 +350,23 @@ approve_test_accounts() {
 }
 approve_test_accounts
 # ---- A small phone with the largest text Android offers (200%): 360 x 800 dp, as the cheaper phones sold in India have.
+# Also "1.0@720x1280": normal text on an older small phone, 360 x 640 dp, which has little room above the keyboard.
 # Everyday things must still get everywhere with it. Buttons that fall off the edge fail a flow; the pictures are to be looked at.
 in_view() { adb shell uiautomator dump /sdcard/view.xml > /dev/null 2>&1; adb shell cat /sdcard/view.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | md5sum; }
 whole_page() {  # name: pictures of the page that is open, from top to bottom
   local i last now=""
   for i in 1 2 3 4 5 6 7; do
     last="$now"; now=$(in_view); [ "$now" = "$last" ] && break
-    picture "large-$1-$i"; adb shell input swipe 30 1250 30 450 500; sleep 1.5
+    picture "large-$1-$i"; adb shell input swipe 30 $((TALL * 78 / 100)) 30 $((TALL * 28 / 100)) 500; sleep 1.5
   done
 }
 open_page() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare://$1" $PKG > /dev/null 2>&1; sleep 5; whole_page "${2:-$1}"; }
 if [ "$CHECKS" = large-text ]; then
-  adb shell wm size 720x1600; adb shell wm density 320; adb shell settings put system font_scale "${DEAD_WAIT:-2.0}"; sleep 3
+  LETTERS=${DEAD_WAIT:-2.0}; SCREEN=720x1600; case "$LETTERS" in *@*) SCREEN=${LETTERS#*@}; LETTERS=${LETTERS%@*} ;; esac; TALL=${SCREEN#*x}
+  say "    a screen of $SCREEN with $LETTERS times the usual size of text"
+  adb shell wm size "$SCREEN"; adb shell wm density 320; adb shell settings put system font_scale "$LETTERS"; sleep 3
   adb shell pm clear $PKG > /dev/null 2>&1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12; picture large-first-page
-  for p in second third; do adb shell input swipe 600 700 100 700 200; sleep 2; picture large-$p-page; done
+  for p in second third; do adb shell input swipe 600 600 100 600 200; sleep 2; picture large-$p-page; done
 fi
 flow sign-up 00-signup.yaml
 short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
