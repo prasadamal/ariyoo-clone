@@ -9,7 +9,6 @@ mkdir -p "$OUT/screens"
 E2E="$(cd "$(dirname "$0")" && pwd)"
 SUM="$OUT/summary.md"
 say() { echo "$*" | tee -a "$SUM"; }
-say "Not part of this throwaway app."; exit 0
 export PATH="$PATH:$HOME/.maestro/bin"
 CI_TAG="$(date +%s)$((RANDOM % 1000))"
 export B_NAME="Device Sign-in" B_USER="cs_${CI_TAG: -12}" B_EMAIL="ci-${CI_TAG}@example.com"

@@ -34,18 +34,6 @@ if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; 
 trap 'pkill -P "$ASKED_PID" 2>/dev/null; kill "$ASKED_PID" 2>/dev/null' EXIT
 asked_again() { say "- Calls to the diary that Android refused and the app made again: $(grep -a "asked again" "$OUT/asked-again.txt" | sort -u | grep -c .)"; }
 
-# THROWAWAY (src/lib/probe.ts): only this, start after start. No account is made.
-rounds() { grep -ac '\[probe\] done' "$OUT/asked-again.txt"; }
-for i in $(seq 1 60); do
-  adb shell am force-stop $PKG; sleep 1
-  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
-  for w in $(seq 1 40); do sleep 1; [ "$(rounds)" -ge "$i" ] && break; done
-done
-say "- Starts: 60, with a result: $(rounds)"
-asked_again
-adb exec-out screencap -p > "$OUT/screens/last.png"
-exit 0
-
 phone_here() {  # the virtual phone itself can switch off; "adb logcat" then waits for it until the run's time is up
   [ "$(timeout 20 adb get-state 2>/dev/null | tr -d '\r')" = device ] && return
   say "- The virtual phone switched itself off, so nothing after this was checked. Run it again: FAIL"
