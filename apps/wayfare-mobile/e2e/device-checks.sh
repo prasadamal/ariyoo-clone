@@ -10,7 +10,8 @@
 # CHECKS=clock-route only a route that is being recorded while the phone's clock is set back by hand;
 # CHECKS=allowance only a long route without a charger: what it uses of the time Android 16 allows (DEAD_WAIT: seconds without signal);
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note;
-# CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six).
+# CHECKS=open-route only the Route page of a journey with a route, opened from a closed app again and again (DEAD_WAIT: rounds of six);
+# CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice.
 set -u
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
@@ -586,7 +587,7 @@ if [ "$CHECKS" = allowance ]; then
   short_run_ends
 fi
 # ---- The Route page, opened again and again. On 27 December 2026 Android refused its reading of the diary, once in some
-# dozens of times: the page said "No route yet" over a recorded route until it asked again after 20 seconds, and
+# dozens of times: the page said "No route yet" over a recorded route until it asked again, twelve seconds later, and
 # recording from there changed Precise to Battery saver. The route has to be there from the first reading.
 open_route_again() {
   local n k
@@ -597,6 +598,53 @@ open_route_again() {
 }
 if [ "$CHECKS" = open-route ]; then
   open_route_again
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
+# ---- Android ends the app while a route and a live link are on and Wayfare is off the screen: it needs the memory, or the
+# phone's maker saves battery that way. It starts the app again by itself for the next position, but without any screen.
+# The route and the live link have to go on then, without anyone opening Wayfare.
+points() {  # from, until (seconds): how many positions the diary on the phone has from that time
+  local at f; at=$(mktemp -d)  # not beside the results: those can be downloaded
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  python3 - "$at/wayfare.db" "$1" "$2" <<'PY'
+import sqlite3, sys
+from datetime import datetime, timezone
+iso = lambda t: datetime.fromtimestamp(int(t), timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+try: print(sqlite3.connect(sys.argv[1]).execute('SELECT COUNT(*) FROM track_points WHERE recorded_at >= ? AND recorded_at < ?', (iso(sys.argv[2]), iso(sys.argv[3]))).fetchone()[0])
+except sqlite3.Error as e: print('no answer:', e)
+PY
+  rm -rf "$at"
+}
+ended_by_android() {
+  local n process from until asked got first
+  adb logcat -G 8M > /dev/null 2>&1
+  flow precise-route-ended 30a-precise-route.yaml
+  flow live-with-route-ended 37a-live-on-with-route.yaml
+  LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+  adb shell input keyevent KEYCODE_HOME; sleep 5
+  from=$(date +%s); heard "Off the screen" 60; until=$(date +%s); sleep 5
+  say "    in the diary from that minute: $(points "$from" "$until")"
+  for n in 1 2; do
+    process=$(adb shell pidof $PKG | tr -d '\r'); from=$(date +%s); asked=$SECONDS; first="${first:-$from}"
+    adb shell kill -9 "$process"
+    heard "Ended by Android, time $n" 100; until=$(date +%s); cp "$OUT/logcat-heard.txt" "$OUT/logcat-ended-$n.txt"; sleep 5
+    say "    its process was $process and is now $(adb shell pidof $PKG | tr -d '\r'); its location service: $(svcnow)"
+    grep -E "Scheduling restart of .*$PKG|LocationTask(Service|Consumer)|W TaskService|ForegroundServiceStart|ReactNativeJS" "$OUT/logcat-ended-$n.txt" \
+      | cut -c20-240 | sort | uniq -c | sort -rn | head -8 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
+    got=$(points "$from" "$until")
+    if [ "$got" -ge 3 ] 2> /dev/null; then say "- Ended off the screen (time $n), the route goes on: PASS ($got positions in the diary)"
+    else say "- Ended off the screen (time $n), the route goes on: FAIL ($got positions in the diary, $CAME came)"; fi
+    gets_through "... and a new position reaches the live link" 120 yes python3 "$E2E/live_check.py" since "$LIVE_ID" "$from"
+  done
+  until=$(date +%s); adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 45
+  say "    Opened again: from the first end until then the diary has $(points "$first" "$until") positions, $(points "$from" "$until") of them from after the second end"
+  picture 59-after-the-ends
+  flow live-stop-ended 17-live-stop-online.yaml
+  flow route-off-ended 39-route-off-again.yaml
+}
+if [ "$CHECKS" = ended ]; then
+  ended_by_android
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi
