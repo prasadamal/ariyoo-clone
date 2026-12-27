@@ -1,6 +1,6 @@
 import { createJournalGate, withJournalLock } from './journalGate';
 import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
+import type { TaskManagerTaskBody } from 'expo-task-manager';
 import { AppState, Platform } from 'react-native';
 import { uuid } from './id';
 import { createLiveShare, endLiveShare, keepEndingStoppedLink, pushLiveLocation, stopLiveShareHere } from './liveShare';
@@ -16,16 +16,15 @@ import {
 } from './locationState';
 import { resumeLocationOnLaunch, settleLocation, stopAllLocation } from './locationLifecycle';
 import { freshPosition } from './position';
+import { WAYFARE_LOCATION_TASK } from './positionTask';
 
 const withLocationLock = createJournalGate();
-
-export const WAYFARE_LOCATION_TASK = 'wayfare-trip-tracking';
 
 /** While only a live link is on, a position closer than this to the last one sent isn't sent. */
 const LIVE_MIN_MOVE_M = 25;
 
-// Must be defined at module load so background relaunches find it (imported by the root layout).
-TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
+/** New positions from the phone: into the diary, to the live link. No screen has to be there for it (positionTask.ts). */
+export async function takePositionsIn({ data, error }: TaskManagerTaskBody) {
   if (error) return;
   const locations = (data as { locations?: Location.LocationObject[] } | undefined)?.locations ?? [];
   if (!locations.length) return;
@@ -59,7 +58,7 @@ TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
   }, recording ? 0 : LIVE_MIN_MOVE_M).catch(() => undefined);
   // iPhone: distance on the Lock Screen / Dynamic Island (no-op elsewhere; never throws).
   if (Platform.OS === 'ios') await withLocationLock(async () => refreshJourneyActivity(await activityIntent()));
-});
+}
 
 /** What the Live Activity should show: the journey being recorded and when a live link ends. */
 async function activityIntent() {

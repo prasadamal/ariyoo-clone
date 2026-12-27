@@ -1,4 +1,4 @@
-// Registers the background location task as early as possible (background relaunches need it).
+// First what takes new positions in: some may have waited for this start. Without a screen, index.js sees to it.
 import '../src/lib/locationTask';
 import { flushTelemetry, installGlobalErrorReporting, reportError, track } from '../src/lib/telemetry';
 
