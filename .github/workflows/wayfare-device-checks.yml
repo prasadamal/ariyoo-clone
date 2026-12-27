@@ -23,10 +23,14 @@ on:
         type: string
         default: ''
       checks:
-        description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes)'
+        description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes); dead-line for only the connection that dies without a word'
         type: choice
-        options: ['all', 'live-end', 'live-away', 'rows']
+        options: ['all', 'live-end', 'live-away', 'rows', 'dead-line']
         default: all
+      dead_wait:
+        description: 'dead-line: how many seconds the app may take to get through; empty: what the check allows'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -62,7 +66,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       # The newest APK, even when its own run failed a check: that run is marked failed, and asking
@@ -113,6 +117,7 @@ jobs:
           # Approves this run's throwaway test accounts with the sign-up service (see device-checks.sh).
           CI_SIGNUP_SECRET: ${{ secrets.WAYFARE_CI_SIGNUP_SECRET }}
           CHECKS: ${{ inputs.checks || 'all' }}
+          DEAD_WAIT: ${{ inputs.dead_wait }}
         with:
           api-level: ${{ inputs.api_level || 34 }}
           target: google_apis

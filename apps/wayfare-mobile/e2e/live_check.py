@@ -7,6 +7,7 @@
   live_check.py trip-link   -> the id of the trip link that is on (signs in as the run's account)
   live_check.py story <id>  -> what anyone with the trip link sees: "open moments=3 photos=8", or
                                "closed"
+  live_check.py moments     -> how many moments of the run's account are in the cloud (signs in as it)
 
 The account comes from CI_EMAIL / CI_PASS (made fresh for the run by device-checks.sh). The
 Supabase address and public (anon) key are the ones in eas.json. Prints no token, password or
@@ -56,6 +57,8 @@ def main():
     elif len(sys.argv) >= 2 and sys.argv[1] == 'trip-link':
         rows = as_account('/rest/v1/trips?select=share_id&visibility=eq.link&order=updated_at.desc&limit=1')
         print(rows[0]['share_id'] if rows else 'none')
+    elif len(sys.argv) >= 2 and sys.argv[1] == 'moments':
+        print(len(as_account('/rest/v1/entries?select=id')))
     elif len(sys.argv) >= 3 and sys.argv[1] == 'story':
         story = call('POST', '/rest/v1/rpc/get_trip_story', {'p_share_id': sys.argv[2]})
         moments = (story or {}).get('moments', [])

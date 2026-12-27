@@ -4,6 +4,7 @@
 # CHECKS=live-end runs only the checks that move the phone's clock: a live link that runs out by itself, and
 # the clock set back by hand (plus sign-up and delete);
 # CHECKS=live-away only the one that ends while the app is off the screen;
+# CHECKS=dead-line only the connection that dies without a word, twice (DEAD_WAIT: how many seconds it may take);
 # CHECKS=rows only the rows of labels inside a panel: the days of a moment, kinds of expense, labels of a note.
 set -u
 CHECKS="${CHECKS:-all}"
@@ -350,6 +351,71 @@ locnote() {  # what the location notification says now
   adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep -oE "Recording your route · sharing live location|Recording your trip route|Sharing your live location" | head -1
 }
 adb root > /dev/null 2>&1; sleep 3; adb wait-for-device; adb shell settings put global auto_time 0
+
+# ---- A connection that dies without a word: a tunnel, a hill road, a network that forgot it. The phone is online, but
+# what Wayfare sends over the connection it has open gets lost, and nobody says so. Android keeps such a connection for
+# about a quarter of an hour, and until December 2026 every retry went into it: a stopped live link went on showing its
+# last place, and the backup waited, until the app was closed. Here exactly the open connections are cut; new ones work.
+open_lines() {  # the phone's end (port) of each connection Wayfare has open to a server
+  local uid hex; uid=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -oE '(userId|appId|uid)=[0-9]+' | head -1 | cut -d= -f2)
+  adb shell "cat /proc/net/tcp /proc/net/tcp6" 2>/dev/null | tr -d '\r' \
+    | awk -v uid="$uid" '$8 == uid && $4 == "01" && $3 ~ /:01BB$/ { n = split($2, at, ":"); print at[n] }' \
+    | while read -r hex; do echo $((16#$hex)); done | sort -un
+}
+CUT=""
+lines_rule() {  # -I puts the cut in, -D takes it out again; then the port
+  local t
+  for t in iptables ip6tables; do
+    adb shell "$t -w $1 OUTPUT -p tcp --sport $2 -j DROP; $t -w $1 INPUT -p tcp --dport $2 -j DROP" >> "$OUT/cut-lines.txt" 2>&1
+  done
+}
+cut_lines() {  # label
+  local port now; now=$(open_lines)
+  for port in $now; do lines_rule -I "$port"; done
+  CUT="$CUT $(echo $now)"
+  if [ -n "$now" ]; then say "    $1: cut without a word, ports $(echo $now)"; else say "- $1: FAIL (no connection was open, so nothing was checked)"; fi
+}
+mend_lines() { local port; for port in $CUT; do lines_rule -D "$port"; done; CUT=""; }
+gets_through() {  # label, seconds it may take, what it must print, command: how long it took since $asked
+  local label="$1" most="$2" wanted="$3" got; shift 3
+  while :; do
+    got=$("$@")
+    if echo "$got" | grep -qE "^($wanted)\$"; then say "- $label: PASS (after $((SECONDS - asked)) s)"; return; fi
+    if [ $((SECONDS - asked)) -ge "$most" ]; then say "- $label: FAIL (after $((SECONDS - asked)) s still: $got)"; return; fi
+    sleep 5
+  done
+}
+moments() { python3 "$E2E/live_check.py" moments 2>&1; }
+dead_line() {
+  local before asked link_pid
+  flow back-up-first 44-back-up.yaml
+  flow live-on-line-1 37-live-only-on.yaml
+  LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1); before=$(moments)
+  expect "A live link is on, and its connection is about to die" "$(liveview "$LIVE_ID")" "active lat=set"
+  cut_lines "The app's first connection"
+  flow live-stop-dead-line 17-live-stop-online.yaml; asked=$SECONDS
+  gets_through "Stopped over a dead connection, the link ends on the server" "${DEAD_WAIT:-120}" "ended lat=null" liveview "$LIVE_ID" &
+  link_pid=$!
+  flow moment-dead-line 56-written-while-running.yaml
+  gets_through "... and a moment written after that is backed up" "${DEAD_WAIT:-240}" "$((before + 1))" moments
+  wait $link_pid
+  if [ "$CHECKS" = dead-line ]; then
+    # The new connection dies as well, minutes later. The first one may not be asked again too soon.
+    flow live-on-line-2 sub/live-on.yaml
+    LIVE_ID=$(python3 "$E2E/live_check.py" latest 2>&1)
+    expect "A second live link is on" "$(liveview "$LIVE_ID")" "active lat=set"
+    cut_lines "The app's second connection"
+    flow live-stop-dead-again 17-live-stop-online.yaml; asked=$SECONDS
+    gets_through "Stopped when both connections had died, the link ends" "${DEAD_WAIT:-480}" "ended lat=null" liveview "$LIVE_ID"
+  fi
+  adb exec-out screencap -p > "$OUT/screens/56-after-dead-lines.png"
+  mend_lines; adb shell am force-stop $PKG
+}
+if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line ]; then dead_line; fi
+if [ "$CHECKS" = dead-line ]; then
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
 if [ "$CHECKS" != live-away ]; then
 # 1. It runs out while the app is closed; opening the app must not switch location on again.
 flow live-only-on 37-live-only-on.yaml

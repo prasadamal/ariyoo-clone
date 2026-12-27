@@ -1,0 +1,33 @@
+appId: app.ariyoo.wayfare
+name: A moment written in the running app (its connection has died), for the backup that runs by itself
+---
+# No restart: a fresh start would also start with fresh connections, and this check is about the old ones.
+- launchApp:
+    stopApp: false
+- repeat:
+    times: 4
+    while:
+      notVisible: "Device test trip.*"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000
+- tapOn: "Device test trip.*"
+- extendedWaitUntil:
+    visible: "Budget"
+    timeout: 30000
+# The emulator's fast typing sometimes drops a letter: type it again until it reads right.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "What happened.*|.*Signal.*|.*tunnel.*"
+      - eraseText: 40
+      - inputText: "Signal again after the tunnel"
+      - assertVisible: ".*Signal again after the tunnel.*"
+- hideKeyboard
+- tapOn: "Save moment"
+# The box is empty again: it is saved on the phone. The backup follows by itself, within about a minute.
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 20000
+- takeScreenshot: 56-written-while-running
