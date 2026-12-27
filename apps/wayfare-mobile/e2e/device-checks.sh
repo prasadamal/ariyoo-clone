@@ -16,9 +16,10 @@
 # CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
+# CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
-# CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out).
+# CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -524,6 +525,58 @@ camera_takes() {  # the phone's own camera app: its first questions, the shutter
     sleep 3
   done
 }
+gallery_id() {  # the phone's number for the photo with this name in its gallery
+  adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
+}
+kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
+into_gallery() {  # file in e2e/fixtures/photos, its name in the phone's gallery: says its number once the gallery knows it
+  local id
+  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$2" > /dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$2")" > /dev/null 2>&1
+  for _ in $(seq 1 15); do
+    id=$(gallery_id "$2"); [ -n "$id" ] && break; sleep 1
+  done
+  echo "$id"
+}
+in_the_picker() { adb shell uiautomator dump /sdcard/pick.xml > /dev/null 2>&1; adb shell cat /sdcard/pick.xml > "$OUT/pick.xml" 2>/dev/null; ! grep -q "package=\"$PKG\"" "$OUT/pick.xml"; }
+two_chosen() {  # two photos in Android's own picker, then the button that hands them over
+  local i step chosen=0
+  for i in $(seq 1 15); do in_the_picker && break; sleep 1; done
+  picture 82-gallery
+  for i in $(seq 1 15); do
+    if ! in_the_picker; then say "    back in Wayfare after $i looks at the gallery"; return; fi
+    step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
+    set -- $step
+    case "${1:-}" in
+      tap) adb shell input tap "$2" "$3"; chosen=$((chosen + 1)) ;;
+      hold) adb shell input swipe "$2" "$3" "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
+    esac
+    sleep 3
+  done
+  picture 82-gallery-stuck
+}
+from_the_gallery() {  # "Choose from library", the way most photos come in: two at once, each its own file in the diary
+  local new
+  say "    in the phone's gallery: $(into_gallery camera-portrait.jpg wf-gallery-1.jpg), $(into_gallery screenshot.png wf-gallery-2.png)"
+  kept_photos > "$OUT/kept-before.txt"
+  flow photos-from-the-gallery 82-photos-from-the-gallery.yaml
+  two_chosen
+  flow photos-from-the-gallery-kept 83-photos-from-the-gallery-kept.yaml
+  kept_photos > "$OUT/kept-after.txt"; new=$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt")
+  expect "Two photos from the gallery are in the journal, each its own picture" \
+    "$(echo "$new" | grep -c .) files, $(echo "$new" | awk 'NF {print $1}' | sort -u | grep -c .) different" "2 files, 2 different"
+}
+camera_old_android() {  # Android 7 to 9: whatever adding a photo offers there has to lead somewhere
+  local top
+  [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 29 ] || return
+  adb shell pm revoke $PKG android.permission.CAMERA > /dev/null 2>&1
+  flow camera-old-android 84-camera-old-android.yaml; sleep 3; picture 84-adding-a-photo
+  top=$(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 "ResumedActivity" | grep -oE "[a-zA-Z0-9_.]+/[a-zA-Z0-9_.]+" | head -1)
+  case "$top" in $PKG/*) top="nothing: still in Wayfare" ;; esac
+  expect "Android 7 to 9: adding a photo opens the camera or the gallery" "$top" ".+/.+"
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+}
 first_time() {
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
   take_back RECORD_AUDIO CAMERA POST_NOTIFICATIONS; open_wayfare
@@ -561,6 +614,7 @@ if [ "$CHECKS" = large-text ]; then
   short_run_ends
 fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
+if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
   adb shell pm grant $PKG android.permission.RECORD_AUDIO; long_voice; short_run_ends
@@ -1199,9 +1253,6 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
   crashlog "share-$1"
   return 1
 }
-gallery_id() {  # the phone's number for the photo with this name in its gallery
-  adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
-}
 # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
 # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
 send_photo() {  # its number there, its type: shares it to Wayfare
@@ -1211,12 +1262,7 @@ send_photo() {  # its number there, its type: shares it to Wayfare
 }
 share_photo() {  # file in e2e/fixtures/photos, its type, its name in the phone's gallery when it isn't the file's
   local name="${3:-wf-$1}" shot="${1%%.*}${3:+-odd-name}" id
-  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$name" > /dev/null 2>&1
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-    -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")" > /dev/null 2>&1
-  for i in $(seq 1 15); do
-    id=$(gallery_id "$name"); [ -n "$id" ] && break; sleep 1
-  done
+  id=$(into_gallery "$1" "$name")
   if [ -z "$id" ]; then say "- Shared $1${3:+ named $3}: FAIL (it never reached the phone's gallery)"; return 1; fi
   adb shell am force-stop $PKG; sleep 1
   send_photo "$id" "$2" > "$OUT/share-$shot-start.txt"
@@ -1232,7 +1278,6 @@ done
 # A name that an address can't carry as it is.
 share_photo camera-portrait.jpg image/jpeg 'wf-50%-#1.jpg' && shared=$((shared + 1))
 # Two different photos at once, both called image.jpg. `am start` shares only one, so a small gallery app made for this does.
-kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
 if bash "$E2E/test-gallery/build.sh" "$OUT/test-gallery.apk" > "$OUT/test-gallery.txt" 2>&1 && adb install -r "$OUT/test-gallery.apk" >> "$OUT/test-gallery.txt" 2>&1; then
   kept_photos > "$OUT/kept-before.txt"
   adb shell am force-stop $PKG; sleep 1
@@ -1282,6 +1327,7 @@ closes_soon "A deleted journey's trip link no longer opens" "$STORY_ID"
 flow shared-photos-check 28-shared-photos-check.yaml
 got=$(texts | grep -oE '[0-9]+ photos' | head -1)
 if [ "$got" = "$shared photos" ]; then say "- Journey shows the $shared shared photos: PASS"; else say "- Journey shows the $shared shared photos: FAIL (shows: ${got:-none})"; fi
+from_the_gallery; camera_old_android
 adb shell am force-stop $PKG
 
 # Robustness checks the big app stores run: the app killed in the background (Android does this

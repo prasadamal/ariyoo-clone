@@ -28,9 +28,11 @@ name: Budget - wrong amounts refused, then add, change and delete an expense
 - tapOn: "Transport"
 - takeScreenshot: 22-expense-add
 - tapOn: "Add ₹450"
-- extendedWaitUntil:
-    visible: "Taxi to the fort.*"
-    timeout: 10000
+# On a small phone with large text the new expense is below the edge.
+- scrollUntilVisible:
+    element: "Taxi to the fort.*"
+    direction: DOWN
+    timeout: 20000
 # The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
 - waitForAnimationToEnd:
     timeout: 5000

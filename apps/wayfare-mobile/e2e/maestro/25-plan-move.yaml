@@ -2,7 +2,7 @@ appId: app.ariyoo.wayfare
 name: Plan - add a plan, then move it to another day
 ---
 - runFlow: sub/open-test-trip.yaml
-- tapOn: "Plan"
+- runFlow: sub/open-plan.yaml
 - tapOn:
     text: "Add a plan.*"
     index: 0

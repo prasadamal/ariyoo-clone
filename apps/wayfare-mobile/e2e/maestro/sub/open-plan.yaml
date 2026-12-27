@@ -1,0 +1,13 @@
+appId: app.ariyoo.wayfare
+name: Open the Plan page of the journey that is on the screen
+---
+# With very large text the row of pages is wider than a small phone, and Plan, the last one, lies past its edge.
+- runFlow:
+    when:
+      notVisible: "Plan"
+    commands:
+      - swipe:
+          from:
+            text: "Budget"
+          direction: LEFT
+- tapOn: "Plan"

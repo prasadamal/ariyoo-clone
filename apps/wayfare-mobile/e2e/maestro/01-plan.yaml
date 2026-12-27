@@ -20,10 +20,10 @@ name: Start a journey and open Plan with the keyboard up
     timeout: 20000
 - tapOn: "Create journey"
 - extendedWaitUntil:
-    visible: "Plan"
+    visible: "Budget"
     timeout: 30000
 - takeScreenshot: 03-trip
-- tapOn: "Plan"
+- runFlow: sub/open-plan.yaml
 - tapOn:
     text: "Add a plan.*"
     index: 0
