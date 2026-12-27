@@ -1,8 +1,8 @@
 name: Wayfare over-the-air proof (temporary, not for main)
 
-# Shows that an installed Wayfare receives an over-the-air update: the code of store build 11, built here so
-# that it asks for updates exactly as the store build does (production channel, the same native fingerprint).
-# First this job makes the app, before the update goes out; then an emulator starts it twice.
+# Shows that an installed Wayfare receives an over-the-air update. Part 1 (run 52043455385) built the code of store
+# build 11 so that it asks for updates exactly as the store build does. This part installs that app on an emulator,
+# starts it, waits for the update of 27 December to arrive, starts it again and reads which code it runs.
 on:
   push:
     branches: [claude/audit-dec26]
@@ -13,55 +13,110 @@ permissions:
   actions: read
 
 jobs:
-  app:
+  phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: apps/wayfare-mobile
+    timeout-minutes: 30
     env:
-      # Public values, the same as the production profile in eas.json.
-      EXPO_PUBLIC_SUPABASE_URL: https://ujtylwimukufmbungnju.supabase.co
-      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 534971964929-biga0qvh5e8vjjl88ta0imqckk0stnu3.apps.googleusercontent.com
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w
-      # The native fingerprint of store builds 8 to 11.
-      EXPO_UPDATES_FINGERPRINT_OVERRIDE: 0a94112cc979c6f7394915755f8f16afe4848046
-      CI: '1'
+      EXPECTED_UPDATE: '01a2b576-16fd-7495-925e-f3caf243a08b'
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: cf54c1705c9d452b71aeaead452d92597c9cd9ad # store build 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/wayfare-mobile/package-lock.json
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - run: npm ci
-      - name: Ask for updates on the production channel, as the store build does
-        run: |
-          sed -i "s|fallbackToCacheTimeout: 0,|fallbackToCacheTimeout: 0, requestHeaders: { 'expo-channel-name': 'production' },|" app.config.ts
-          grep -n "requestHeaders" app.config.ts
-      - name: Generate the Android project
-        run: npx expo prebuild --platform android --no-install
-      - name: Check what the app will ask for
-        run: |
-          grep -n "expo.modules.updates" android/app/src/main/AndroidManifest.xml
-          grep -q "expo-channel-name" android/app/src/main/AndroidManifest.xml
-      - name: Build the APK (the emulator's processor only)
-        working-directory: apps/wayfare-mobile/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx4g"
-      - name: What is in it
-        run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          echo "fingerprint: $(unzip -p "$apk" assets/fingerprint)"
-          echo "code inside: $(unzip -p "$apk" assets/app.manifest | head -c 120)"
-          test "$(unzip -p "$apk" assets/fingerprint)" = "$EXPO_UPDATES_FINGERPRINT_OVERRIDE"
-      - uses: actions/upload-artifact@v4
+      - name: Get the app of part 1
+        uses: actions/download-artifact@v4
         with:
           name: wayfare-ota-proof-app
-          path: apps/wayfare-mobile/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 3
+          path: apk
+          run-id: '52043455385'
+          github-token: ${{ github.token }}
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the steps
+        run: |
+          cat > "$RUNNER_TEMP/table.py" <<'PY'
+          import json, sqlite3, sys
+          path, expected, mode = sys.argv[1:4]
+          db = sqlite3.connect(path)
+          columns = [row[1] for row in db.execute('pragma table_info(updates)')]
+          ok = False
+          for row in db.execute('select * from updates order by commit_time'):
+              item = dict(zip(columns, row))
+              ident = item['id']
+              ident = ident.hex() if isinstance(ident, bytes) else str(ident).replace('-', '')
+              try:
+                  made = json.loads(item.get('manifest') or '{}').get('createdAt') or item.get('commit_time')
+              except ValueError:
+                  made = item.get('commit_time')
+              new = ident == expected.replace('-', '')
+              if mode != 'quiet':
+                  print(f"  {'NEW   ' if new else 'other '} {ident[:8]} made {made} status {item['status']} started well {item['successful_launch_count']} failed {item['failed_launch_count']} for {str(item['runtime_version'])[:12]}")
+              if new:
+                  arrived = item['status'] in (1, 2)
+                  ran = item['successful_launch_count'] >= 1 and item['failed_launch_count'] == 0
+                  ok = ran if mode == 'ran' else arrived
+          sys.exit(0 if ok else 1)
+          PY
+          cat > "$RUNNER_TEMP/proof.sh" <<'SH'
+          set -u
+          app=app.ariyoo.wayfare
+          out=proof; mkdir -p "$out"
+          say() { echo "$*" | tee -a "$out/summary.txt"; }
+          pull() {
+            rm -rf "$out/db"; mkdir -p "$out/db"
+            for f in updates.db updates.db-wal updates.db-shm; do adb pull "/data/data/$app/databases/$f" "$out/db/$f" > /dev/null 2>&1 || true; done
+          }
+          table() { pull; python3 -I "$RUNNER_TEMP/table.py" "$out/db/updates.db" "$EXPECTED_UPDATE" "$1" | tee -a "$out/summary.txt"; return "${PIPESTATUS[0]}"; }
+          shot() { adb exec-out screencap -p > "$out/$1.png"; }
+          start() { adb shell am start -W -n "$app/.MainActivity" > /dev/null; }
+          adb root > /dev/null; adb wait-for-device; sleep 3
+          adb install -r apk/app-release.apk
+          adb logcat -c
+          failed=0
+          say "First start: the app runs the code of build 11 and looks for an update."
+          start; sleep 25; shot 1-first-start
+          arrived=no
+          for i in $(seq 1 30); do
+            pull
+            if python3 -I "$RUNNER_TEMP/table.py" "$out/db/updates.db" "$EXPECTED_UPDATE" quiet; then arrived=yes; break; fi
+            sleep 6
+          done
+          say "The update arrived on the phone: $arrived"
+          [ "$arrived" = yes ] || failed=1
+          table arrived || true
+          sleep 10
+          adb shell am force-stop "$app"; sleep 2
+          say "Second start: the app must run the new code."
+          start; sleep 40; shot 2-second-start
+          if table ran; then say "The new code runs: yes"; else say "The new code runs: NO"; failed=1; fi
+          [ -n "$(adb shell pidof "$app")" ] && say "The app is still open after 40 seconds: yes" || { say "The app is still open after 40 seconds: NO"; failed=1; }
+          adb shell am force-stop "$app"; sleep 2
+          say "Third start: it stays on the new code."
+          start; sleep 30; shot 3-third-start
+          table ran || failed=1
+          [ -n "$(adb shell pidof "$app")" ] || { say "The app closed by itself"; failed=1; }
+          adb logcat -d > "$out/logcat.txt"
+          say "Crashes in the phone's log: $(grep -c 'FATAL EXCEPTION' "$out/logcat.txt")"
+          if grep -q 'FATAL EXCEPTION' "$out/logcat.txt"; then grep -A 12 'FATAL EXCEPTION' "$out/logcat.txt" | head -40; fi
+          grep -E "expo-updates|dev.expo.updates|UpdatesController|EASClient" "$out/logcat.txt" | head -40
+          rm -rf "$out/db"
+          exit "$failed"
+          SH
+      - name: Start the app three times on an Android phone emulator (Pixel 6)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash "${{ runner.temp }}/proof.sh"
+      - name: Report
+        if: always()
+        run: cat proof/summary.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wayfare-ota-proof-result
+          path: proof
+          retention-days: 14
