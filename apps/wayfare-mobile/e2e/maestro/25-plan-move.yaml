@@ -21,21 +21,13 @@ name: Plan - add a plan, then move it to another day
     direction: DOWN
     timeout: 20000
 - tapOn: "Add a day"
-# Let the new day settle in, then tap the plan's row. The emulator sometimes loses a tap,
-# so tap again (up to 3 times) until its panel opens. Not Maestro's own second tap: on a slow
+# Let the new day settle in, then tap the plan's row. Once, not Maestro's own second tap: on a slow
 # emulator it comes as the panel opens, lands outside it and closes it again.
 - waitForAnimationToEnd:
     timeout: 5000
-- repeat:
-    times: 3
-    while:
-      notVisible: "Edit plan"
-    commands:
-      - tapOn:
-          text: "Museum visit"
-          retryTapIfNoChange: false
-      - waitForAnimationToEnd:
-          timeout: 3000
+- tapOn:
+    text: "Museum visit"
+    retryTapIfNoChange: false
 - extendedWaitUntil:
     visible: "Edit plan"
     timeout: 10000
