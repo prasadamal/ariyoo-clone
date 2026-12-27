@@ -211,7 +211,7 @@ export function RouteTab({ trip, onChanged }: Props) {
         <Stat icon="image-filter-hdr" value={formatAltitude(elev.maxM)} label="High point" />
       </View>
 
-      {profile.length > 2 ? (
+      {km > 0 && profile.length > 2 ? (
         <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: colors.surfaceVariant }}>
           <Text style={{ fontWeight: '800', marginBottom: 6 }}>Elevation</Text>
           <ElevationChart series={profile} />
