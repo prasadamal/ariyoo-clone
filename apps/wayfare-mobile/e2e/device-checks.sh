@@ -239,9 +239,11 @@ is_drawn() {  # label, WayfareTrip or WayfareActions, what Android had of it bef
   say "    starts with a screen since Wayfare was ended: $(grep -c 'ReactNativeJS.*Running "main"' "$log" || true)"
   grep -E "Start proc [0-9]+:$PKG/|No task registered|FATAL EXCEPTION|E ReactNativeJS" "$log" | cut -c1-230 | head -6 | sed 's/^/      /' | tee -a "$SUM" > /dev/null
 }
-widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list, how far down it goes on the home screen
-  local at i has
-  adb shell input keyevent KEYCODE_HOME; sleep 2
+widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list
+  local at i has home
+  # A home screen as on a new phone: beside another widget there is no room for the second one.
+  home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | tail -1 | cut -d/ -f1)
+  adb shell pm clear "$home" > /dev/null 2>&1; adb shell input keyevent KEYCODE_HOME; sleep 10
   adb shell input swipe 540 1700 540 400 250; sleep 3  # all apps
   for i in 1 2 3 4 5; do at=$(place '^Wayfare$'); [ -n "$at" ] && break; adb shell input swipe 540 1700 540 1000 400; sleep 2; done
   adb shell input swipe $at $at 1200; sleep 2; picture "60-$1-menu"  # its icon, held
@@ -251,7 +253,7 @@ widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list,
   if [ -z "$at" ]; then say "- The widget \"$2\" is in the phone's list: FAIL (on screen: $(texts))"; return; fi
   adb shell "kill -9 \$(pidof $PKG)" 2>/dev/null; sleep 2; adb logcat -c
   say "    Wayfare is $([ "$(alive)" = no ] && echo ended || echo "still running")"
-  drag "${at% *}" "$((${at#* } - 110))" 540 "$3"; sleep 3
+  drag "${at% *}" "$((${at#* } - 110))" 540 800; sleep 3
   is_drawn "\"$2\", added while Wayfare isn't running, is drawn" "$1" ""; adb shell input keyevent KEYCODE_HOME; sleep 2; picture "62-$1-added"
   has=$(drawn "$1"); [ -n "$has" ] || return
   adb shell "kill -9 \$(pidof $PKG)" 2>/dev/null; sleep 2; adb logcat -c
@@ -260,10 +262,9 @@ widget_alone() {  # WayfareTrip or WayfareActions, its name in the phone's list,
 }
 if [ "$CHECKS" = widgets ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
-  widget_alone WayfareActions 'Wayfare quick actions' 800
-  widget_alone WayfareTrip 'Wayfare journey' 1400
-  adb shell input keyevent KEYCODE_HOME; sleep 2; picture 63-both-widgets
-  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12; picture 64-opened-afterwards
+  widget_alone WayfareActions 'Wayfare quick actions'
+  widget_alone WayfareTrip 'Wayfare journey'
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12; picture 63-opened-afterwards
   now=$(texts)
   if echo "$now" | grep -qE "Every trip, kept as it happened|A page for every day|Continue with Google"; then say "- Opened after a start for a widget, Wayfare shows its first page: PASS"; else say "- Opened after a start for a widget, Wayfare shows its first page: FAIL (on screen: $now)"; fi
   how_it_went
