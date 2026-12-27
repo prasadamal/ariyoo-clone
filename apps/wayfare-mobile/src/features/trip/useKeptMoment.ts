@@ -82,7 +82,8 @@ export function useKeptMoment(tripId: string, options: Options) {
 
   useEffect(() => {
     if (!ready.current) return;
-    if (empty) {
+    // Off the screen Android lets no timer run and may end the app: what comes then (a voice note that just stopped) is kept at once.
+    if (empty || AppState.currentState !== 'active') {
       keep();
       return;
     }

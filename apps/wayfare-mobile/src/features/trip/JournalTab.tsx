@@ -29,9 +29,11 @@ import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
 import { pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
 import { useKeptMoment } from './useKeptMoment';
+import { useLeftWhileRecording } from './useLeftWhileRecording';
 import { emptyDraft, writtenAt } from '../../lib/momentDraft';
 import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { Pill } from '../../ui/Pill';
+import { useScreenOn } from '../../ui/useScreenOn';
 import { DayPill } from '../../ui/DayPill';
 import { AFTER_TRIP, datePills, dayBucket, PRE_TRIP, swipeDay, tripDayLabel } from './dayStripCells';
 import { TripGalleryCard } from './TripGalleryCard';
@@ -518,9 +520,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   /**
    * Record, then stop: the voice note waits in the moment box until you tap Save. One recording at a
    * time across the app (the recorder refuses a second), up to 5 notes a moment, and a recording
-   * stops itself after 8 minutes (it is kept) so the file stays small enough to back up.
+   * stops itself after 8 minutes (it is kept) so the file stays small enough to back up. Answers
+   * whether a recording was kept (nothing when there was none to stop).
    */
-  const toggleVoice = async () => {
+  const toggleVoice = async (): Promise<boolean | undefined> => {
     if (voiceLock.current) return;
     if (!recording && voices.length >= MAX_VOICE_PER_MOMENT) {
       toast(`A moment holds up to ${MAX_VOICE_PER_MOMENT} voice notes.`);
@@ -544,6 +547,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         const draft = await stopVoiceRecordingToDraft(recorder);
         setRecording(false);
         setVoices(prev => [...prev, draft]);
+        return true;
       }
     } catch (e) {
       if (autoStop.current) clearTimeout(autoStop.current);
@@ -551,14 +555,21 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       await cancelVoiceRecording(recorder).catch(() => undefined);
       setRecording(false);
       toast(userMessage(e, 'Could not record'));
+      return false;
     } finally {
       voiceLock.current = false;
       setVoiceBusy(false);
     }
   };
   // The auto-stop timer calls the latest toggleVoice (it sees the current recording state).
-  const toggleVoiceRef = useRef<(() => Promise<void>) | null>(null);
+  const toggleVoiceRef = useRef<typeof toggleVoice | null>(null);
   toggleVoiceRef.current = toggleVoice;
+  useScreenOn(recording, 'voice-note');
+  useLeftWhileRecording(recording, toggleVoice, kept =>
+    toast(kept
+      ? 'The voice note stopped when you left Wayfare. What you said until then is kept; tap the mic to record more.'
+      : 'The voice note stopped when you left Wayfare and couldn’t be kept. Tap the mic to record it again.')
+  );
 
   // A shortcut or widget asked for a new moment (cursor in the box) or a voice note (starts now).
   const handledStart = useRef(0);
