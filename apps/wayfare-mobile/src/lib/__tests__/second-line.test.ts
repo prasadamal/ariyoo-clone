@@ -204,3 +204,31 @@ test('no signal, where requests fail at once, and a request taken back by the ap
   await pass(MINUTE);
   assert.equal(second.asked.length, 0);
 });
+
+test('off the screen, where the timers stand still, the next request sees by the clock that the line was silent', async t => {
+  const { first, second, send } = phone(t);
+  await send('https://server');
+  first.dies();
+  const taken = new AbortController();
+  const position = send('https://server', { signal: taken.signal });
+  t.mock.timers.setTime(Date.now() + SILENT_MS); // no timer goes off
+  assert.equal(await (await send('https://server')).text(), 'fine');
+  assert.deepEqual([first.asked.length, second.asked.length], [2, 1]);
+  taken.abort();
+  await assert.rejects(position);
+  await send('https://server');
+  assert.deepEqual([first.asked.length, second.asked.length], [2, 2], 'also once the silent one was given up');
+});
+
+test('given up after the silence, with nothing else asked meanwhile: the next goes over the second line', async t => {
+  const { first, second, send } = phone(t);
+  await send('https://server');
+  first.dies();
+  const taken = new AbortController();
+  const position = send('https://server', { signal: taken.signal });
+  t.mock.timers.setTime(Date.now() + SILENT_MS);
+  taken.abort();
+  await assert.rejects(position);
+  await send('https://server');
+  assert.deepEqual([first.asked.length, second.asked.length], [2, 1]);
+});

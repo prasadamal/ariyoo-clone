@@ -457,6 +457,8 @@ dead_line_ways_out() {  # what helps in a version without the second line: closi
 }
 # ---- The clock set back by hand while a route is being recorded, as on arrival in another country. The next position
 # then carries an earlier time than the last one. How many came from Android, and how many were handed on to Wayfare?
+# This fails until the next store build: expo-location leaves out a position whose time is not later than the last one's
+# (WHATS_LEFT.md, "The next store build"). Only this check says so; it isn't part of "all".
 heard() {  # label, seconds
   adb logcat -c; sleep "$2"; adb logcat -d > "$OUT/logcat-heard.txt" 2>/dev/null
   # One position is announced up to three times within a few thousandths of a second, and handed on once.
@@ -556,7 +558,8 @@ if [ "$CHECKS" = clock-route ]; then
 fi
 if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line ]; then dead_line; fi
 if [ "$CHECKS" = dead-line-ways-out ]; then dead_line_ways_out; fi
-if [ "$CHECKS" = dead-line-away ]; then
+# Before the clock is moved: after that the emulator's positions would stay away (see clock_back_route).
+if [ "$CHECKS" = all ] || [ "$CHECKS" = dead-line-away ]; then
   flow precise-route-away 30a-precise-route.yaml
   flow live-with-route-away 37a-live-on-with-route.yaml
   dead_line_away
@@ -623,7 +626,6 @@ if [ "$CHECKS" != live-away ]; then
 flow precise-route-2 30a-precise-route.yaml
 flow live-with-route 37a-live-on-with-route.yaml
 expect "The notification names the route and the live link" "$(locnote)" "Recording your route · sharing live location"
-dead_line_away
 adb shell input keyevent KEYCODE_HOME; sleep 3; phone_clock 18000; sleep 60
 expect "Live link ran out during a route: the route goes on" "$(svcnow)" running
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 5

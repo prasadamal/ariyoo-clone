@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { uuid } from './id';
 import { createLiveShare, endLiveShare, keepEndingStoppedLink, pushLiveLocation, stopLiveShareHere } from './liveShare';
 import { refreshJourneyActivity, syncJourneyActivity } from './journeyActivity';
+import { createLinkShare } from './linkShare';
 import { getTrip, insertTrackPoint } from './localDb';
 import {
   getActiveTripId,
@@ -23,6 +24,10 @@ export const WAYFARE_LOCATION_TASK = 'wayfare-trip-tracking';
 
 /** While only a live link is on, a position closer than this to the last one sent isn't sent. */
 const LIVE_MIN_MOVE_M = 25;
+
+/** Since Android 16 the time a position is held counts, also while the location service runs (linkShare.ts). */
+const heldTimeCounts = Platform.OS === 'android' && Number(Platform.Version) >= 36;
+const linkShare = createLinkShare();
 
 // Must be defined at module load so background relaunches find it (imported by the root layout).
 TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
@@ -52,11 +57,12 @@ TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
   if ((await settleLocationUpdates().catch(() => 'kept')) === 'stopped') return;
   const recording = !!(await getActiveTripId());
   const last = locations[locations.length - 1];
-  await pushLiveLocation({
+  const sent = pushLiveLocation({
     latitude: last.coords.latitude,
     longitude: last.coords.longitude,
     accuracy: last.coords.accuracy,
   }, recording ? 0 : LIVE_MIN_MOVE_M).catch(() => undefined);
+  await (heldTimeCounts ? linkShare(sent) : sent);
   // iPhone: distance on the Lock Screen / Dynamic Island (no-op elsewhere; never throws).
   if (Platform.OS === 'ios') await withLocationLock(async () => refreshJourneyActivity(await activityIntent()));
 });
