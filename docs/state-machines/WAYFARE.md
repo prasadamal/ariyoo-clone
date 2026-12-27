@@ -474,8 +474,9 @@ close the connection under it, so every retry went into the same dead one, and b
 - **What changes nothing**: requests that fail at once (no signal), and requests the app takes back.
 - **The silent request** isn't sent again by the line. Who asked decides that: a stopped live link after 15 s, the backup
   after a minute, a position with the next reading. A write is never sent twice behind their back.
-- **Off the screen** Android stops the app's timers, but not while a reading is being worked on (`expo-task-manager`), so
-  the limits hold there too.
+- **Off the screen** Android stops the app's timers between two readings. So the silence is read from the clock, when the
+  next request begins or the silent one ends, and a position still on its way after 20 s is given up when the next
+  reading comes (`pushLiveLocation`).
 - **Photos** go up with `expo-file-system`, which has a time limit of its own that lets Android notice a dead connection.
 - For Android, where this was reproduced. An iPhone has not been checked for it.
 - **Measured** on Android 14, the app's connection cut on purpose, before and after: a stopped link ends (over 20 minutes,
@@ -486,3 +487,19 @@ close the connection under it, so every retry went into the same dead one, and b
   process for the location service, and the dead connection with it.
 - **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line`,
   `dead-line-away` and `dead-line-ways-out`, which cut exactly the app's open connections.
+
+## How long a position is held off the screen (27 December 2026)
+
+Android hands every position to Wayfare in a short job, and counts how long Wayfare holds on to it. Since Android 16 it
+[counts that while a location service runs too](https://developer.android.com/about/versions/16/behavior-changes-all):
+[30 minutes in 24 hours, 15 when the app wasn't opened for a while, and no limit only on a charger](https://developer.android.com/topic/performance/power/power-details).
+Once they are used up, it refuses the next positions, `expo-task-manager` doesn't look at that answer, and the route has a
+hole. Wayfare held each position until its live link had been told (up to 20 s without signal), and before that until a
+photo on its way to the backup had arrived.
+
+- **A position** (`locationTask.ts`): handed over → written into the route, after the backup's turn if one is running →
+  given to the live link. Wayfare lets go of it when that is done, or after 2 s, or at once when it has held positions for
+  5 minutes that day (`positionHold.ts`). What isn't done goes on by itself: the location service keeps the app running.
+- **Up to Android 15, and on iPhone,** it is held until all is done, as before.
+- **Checks**: `position-hold.test.ts` runs the app's own location task through an afternoon without signal; on the
+  emulator `CHECKS=allowance` (no charger, 15 minutes allowed, 40 minutes without signal).
