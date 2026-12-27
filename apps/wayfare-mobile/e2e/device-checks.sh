@@ -330,14 +330,35 @@ rows_in_panels() {
   flow delete-long-trip 52-delete-long-trip.yaml
 }
 
+back_leaves() {  # after what: on Journeys, Back leaves the app. With more than one Journeys open, the next one comes up instead.
+  local pages=0
+  while [ $pages -lt 6 ]; do
+    adb shell input keyevent KEYCODE_BACK; pages=$((pages + 1)); sleep 3
+    adb shell dumpsys activity activities 2>/dev/null | grep ResumedActivity | grep -q "$PKG" || break
+    picture "back-$pages"
+  done
+  if [ $pages = 1 ]; then say "- Back on Journeys leaves the app, $1: PASS"; else say "- Back on Journeys leaves the app, $1: FAIL ($((pages - 1)) more page$([ $pages = 2 ] || echo s) came first)"; fi
+}
 leaving_on_purpose() {  # Cancel, a moment deleted, a journey deleted: each while the page holds something that isn't saved
   local today; today=$(adb shell date +%F | tr -d '\r')
-  adb shell am force-stop $PKG
-  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Short%20test%20trip&startsOn=$today&endsOn=$(date -d "$today +2 days" +%F)' $PKG" > /dev/null 2>&1
+  new_journey() {  # its title: "New journey", filled in
+    adb shell am force-stop $PKG
+    adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=$1&startsOn=$today&endsOn=$(date -d "$today +2 days" +%F)' $PKG" > /dev/null 2>&1
+  }
+  new_journey Short%20test%20trip
   flow short-journey 85-short-journey.yaml
   flow cover-cancel 86-cover-cancel.yaml; picture 86-after-cancel
   flow changed-moment-deleted 87-changed-moment-deleted.yaml; picture 87-after-deleting
   flow journey-deleted-half-written 88-journey-deleted-half-written.yaml; picture 88-after-deleting
+  back_leaves "after a journey was deleted"
+  # A widget's button that leads to Journeys, twice.
+  for _ in 1 2; do
+    adb shell am start -W -a android.intent.action.VIEW -d wayfare://quick/trip $PKG > /dev/null 2>&1; sleep 5; adb shell input keyevent KEYCODE_HOME; sleep 2
+  done
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1; sleep 4
+  back_leaves "after a widget was tapped twice"
+  new_journey Lighthouse%20trip
+  flow deleted-from-search 89-deleted-from-search.yaml; picture 89-search-again
 }
 
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
