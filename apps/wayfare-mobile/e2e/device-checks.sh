@@ -470,12 +470,12 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 ( lat=12.9716; i=0
   while :; do adb emu geo fix "77.$((5946 + i))" "$lat" > /dev/null 2>&1; i=$(( (i + 3) % 900 )); sleep 5; done ) &
 GPS_PID=$!
-walk_after_a_flight() {  # 40 s at a place 11 km away, then ~55 m every 5 s for 80 s (about 0.9 km); what the emulator answers is kept
+walk_after_a_flight() {  # 40 s at a place 11 km away and 900 m up, then ~55 m every 5 s for 80 s (0.9 km, 75 m up); the emulator's answers are kept
   local k at
   kill -STOP "$GPS_PID"  # the slow walk stands still meanwhile, or the positions of both would mix; its caller lets it go on
   for k in $(seq 0 23); do
-    if [ "$k" -lt 8 ]; then at="77.$((7000 + k * 2))"; else at="77.$((6000 + (k - 8) * 5))"; fi
-    { printf 'geo %s: ' "$k"; adb emu geo fix "$at" 12.9750 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
+    if [ "$k" -lt 8 ]; then at="77.$((7000 + k * 2)) 12.9750 900"; else at="77.$((6000 + (k - 8) * 5)) 12.9750 $((10 + (k - 8) * 5))"; fi
+    { printf 'geo %s: ' "$k"; adb emu geo fix $at 2>&1 | tr -d '\r' | tr '\n' ' '; echo; } >> "$OUT/geo-fix.txt"
     sleep 5
   done
 }

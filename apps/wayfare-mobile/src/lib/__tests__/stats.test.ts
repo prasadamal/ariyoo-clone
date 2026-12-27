@@ -102,6 +102,20 @@ test('the drawing of a route is as long as its distance', () => {
   assert.equal(profile.at(-1)!.km, trackDistanceKm(bends));
 });
 
+test('a flight up into the mountains is no climb', () => {
+  // A walk on flat ground in Delhi, 90 minutes without a position, and 600 m on foot above Leh.
+  const delhi = climb(6).map((p, i) => ({ ...p, latitude: 28.6 + i * 0.009, longitude: 77.2, altitude_m: 216 }));
+  const leh = climb(6, Date.parse(delhi[5].recorded_at) + 90 * 60_000).map((p, i) => ({ ...p, latitude: 34.15 + i * 0.009, longitude: 77.57, altitude_m: 3500 + i * 120 }));
+  const there = elevationStats([...delhi, ...leh]);
+  assert.equal(there.gainM, 600);
+  assert.equal(there.lossM, 0);
+  assert.equal(there.maxM, 4100);
+  assert.equal(there.minM, 216);
+  // A drive up the same mountain, two hours without signal, still is one: it counts as distance too.
+  const drive = climb(6, Date.parse(leh[5].recorded_at) + 2 * 3_600_000).map((p, i) => ({ ...p, latitude: 34.6 + i * 0.009, longitude: 77.57, altitude_m: 5000 }));
+  assert.equal(elevationStats([...leh, ...drive]).gainM, 1500);
+});
+
 test('a route recorded for months still opens', () => {
   // 150,000 readings: about three months of cycling at one every 15 seconds.
   const points = flat(Array.from({ length: 150_000 }, (_, i) => 500 + (i % 400)));

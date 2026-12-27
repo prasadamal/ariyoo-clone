@@ -32,8 +32,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     can lose a letter: "Taxi to the fort" became "Txi to the fort". On a test phone with Android 16 that happened in 18 of
     45 texts. With the repair ("Typing in a panel or a question", in the same paper) every text was right. Boxes on a
     normal page were never affected, and TwoTickets isn't either.
-  - *A flight in a route,* a small one. The drawing of the heights under a route counted a flight as distance: "10.0 km"
-    above it, "2016.5 km" under it. Both leave it out now.
+  - *A flight in a route,* a small one. The distance of a route leaves out a flight, but the drawing of the heights under it
+    didn't ("10.0 km" above, "2016.5 km" under it), and landing higher up counted as a climb: 3,300 m after a flight from
+    Delhi to Leh, enough for the badge "Climber". Now a flight is neither distance nor a climb.
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
