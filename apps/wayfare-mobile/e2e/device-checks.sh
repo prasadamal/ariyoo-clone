@@ -16,6 +16,7 @@
 # CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
+# CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
@@ -134,6 +135,11 @@ how_it_went() {  # the last lines, and the end of the run
 }
 
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
+closed_by_android() {  # the app goes to the background and Android closes it; no if it would not
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  for _ in 1 2 3 4 5; do adb shell am kill $PKG; sleep 2; [ "$(alive)" = yes ] || return 0; done
+  return 1
+}
 waitnet() {  # network back on and really online (Android's own internet check passed); one retry
   adb shell svc wifi enable; adb shell svc data enable
   for attempt in 1 2; do
@@ -421,6 +427,11 @@ take_back() {  # permissions: taken back, and Android forgets what was answered.
   sleep 5; say "    taken back: $*; its process runs: $(alive)"
 }
 open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
+notice() {  # words, label: a message that shows for a few seconds after opening. Looked for on the phone itself, which is quicker
+  local seen; seen=$(adb shell "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do uiautomator dump /sdcard/notice.xml > /dev/null 2>&1; if grep -q '$1' /sdcard/notice.xml; then echo seen; break; fi; done" | tr -d '\r')
+  adb exec-out screencap -p > "$OUT/screens/notice-$(date +%H%M%S).png"
+  expect "$2" "${seen:-not seen}" seen
+}
 microphone() {  # on | off: does Android say that Wayfare is listening right now? (the green dot at the top)
   adb shell dumpsys appops --package $PKG | tr -d '\r' > "$OUT/appops-now.txt"
   awk '/^ +[A-Z_]+ \(/ { mic = /RECORD_AUDIO/ } mic && /Running/ { on = 1 } END { print on ? "on" : "off" }' "$OUT/appops-now.txt"
@@ -439,6 +450,35 @@ PY
     echo "$kind $(adb shell stat -c %s "$f" 2>/dev/null < /dev/null | tr -d '\r') bytes"
   done < "$at/files.txt"
   rm -rf "$at"
+}
+voice_length() {  # how long the newest voice note is, in seconds, by its own header
+  local at uri; at=$(mktemp -d)
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  uri=$(python3 -c "import sqlite3, sys
+for r in sqlite3.connect(sys.argv[1]).execute(\"SELECT local_uri FROM entry_media WHERE mime_type LIKE 'audio%' ORDER BY updated_at DESC LIMIT 1\"): print(r[0])" "$at/wayfare.db" 2>/dev/null)
+  uri="${uri#file://}"; case "$uri" in /*) ;; *) uri="/data/data/$PKG/files/$uri" ;; esac
+  adb pull "$uri" "$at/note.m4a" > /dev/null 2>&1
+  python3 "$E2E/voice_length.py" "$at/note.m4a"; rm -rf "$at"
+}
+screen_is() { adb shell dumpsys power | tr -d '\r' | grep -oE 'mWakefulness=[A-Za-z]+' | head -1 | cut -d= -f2; }
+long_voice() {  # a voice note longer than the phone lets its screen on without a touch. Nobody touches the phone while speaking
+  local from to said
+  adb shell settings put system screen_off_timeout 15000; adb shell settings put global stay_on_while_plugged_in 0
+  adb shell am force-stop $PKG; open_wayfare
+  flow voice-long 73-voice-long.yaml
+  from=$(date +%s); sleep 75; say "    75 seconds later, untouched: the screen is $(screen_is), the microphone $(microphone)"; picture 73-untouched
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
+  flow voice-long-kept 74-voice-long-kept.yaml
+  to=$(date +%s); said=$(voice_length)
+  say "    about $((to - from)) seconds between start and save; the voice note kept is $said seconds long"
+  expect "A voice note of more than a minute is kept whole, without anyone touching the phone" "$([ "${said%%.*}" -ge 74 ] 2>/dev/null && echo whole || echo "$said seconds")" whole
+  # Left for another app while recording; then Android needs the memory and ends Wayfare.
+  adb shell am force-stop $PKG; open_wayfare
+  flow voice-long-2 73-voice-long.yaml
+  sleep 20; adb shell input keyevent KEYCODE_HOME; sleep 5
+  if closed_by_android; then flow voice-came-back 75-voice-came-back.yaml
+  else say "- Note: Android would not close the app, so a voice note that was cut off wasn't checked"; fi
+  adb shell settings put system screen_off_timeout 2147483647; adb shell settings put global stay_on_while_plugged_in 7
 }
 camera_takes() {  # the phone's own camera app: its first questions, the shutter, then the tick
   local i at
@@ -473,8 +513,13 @@ first_time() {
   media_kept > "$OUT/media-kept.txt"; sed 's/^/    kept: /' "$OUT/media-kept.txt" | tee -a "$SUM"
   expect "The diary keeps one voice note and one photo, each with its file" \
     "$(awk '$2 > 500 { print $1 }' "$OUT/media-kept.txt" | cut -d/ -f1 | sort | paste -sd' ' -)" "audio image"
+  long_voice
 }
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
+if [ "$CHECKS" = long-voice ]; then
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  adb shell pm grant $PKG android.permission.RECORD_AUDIO; long_voice; short_run_ends
+fi
 if [ "$CHECKS" = all ]; then
 keyboard plan-sheet '^Add plan$'
 flow expense 02-expense.yaml
@@ -908,6 +953,7 @@ permission() {
   say "    changed to precise: $(may_use)"; last_minute; got=$(cat "$OUT/last-minute.txt")
   expect "Changed to the precise location, it records: 2 or more positions in a minute" "$got" "[2-9]|[0-9][0-9]+"
   take_back ACCESS_FINE_LOCATION; open_wayfare
+  notice 'Route recording stopped' "Changed to approximate, the app says on opening that the route has stopped"
   flow route-stopped-by-approximate 63-route-stopped.yaml
   say "    $(may_use); its location service: $(svcnow)"
   take_back ACCESS_COARSE_LOCATION; open_wayfare
@@ -917,6 +963,7 @@ permission() {
   last_minute; got=$(cat "$OUT/last-minute.txt")
   expect "Allowed only this time, a route goes on off the screen: 2 or more positions in its third minute" "$got" "[2-9]|[0-9][0-9]+"
   take_back ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; open_wayfare
+  notice 'Route recording stopped' "Taken back altogether, the app says on opening that the route has stopped"
   flow route-stopped-by-permission 63-route-stopped.yaml
   say "    $(may_use); its location service: $(svcnow)"
 }
@@ -1165,12 +1212,6 @@ adb shell am kill $PKG; sleep 2
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 8
 if [ "$(alive)" = yes ] && texts | grep -q "Device test trip"; then say "- Killed in background, reopened: PASS (journeys still there)"; else say "- Killed in background, reopened: FAIL · on screen: $(texts)"; fi
 adb exec-out screencap -p > "$OUT/screens/09-after-process-death.png"
-
-closed_by_android() {  # the app goes to the background and Android closes it; no if it would not
-  adb shell input keyevent KEYCODE_HOME; sleep 3
-  for _ in 1 2 3 4 5; do adb shell am kill $PKG; sleep 2; [ "$(alive)" = yes ] || return 0; done
-  return 1
-}
 
 # The same with a moment half-written (Android does this most often with the camera open): its words
 # must still be in the box, and be saved once.

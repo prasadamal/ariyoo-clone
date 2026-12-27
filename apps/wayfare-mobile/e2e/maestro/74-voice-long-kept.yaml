@@ -1,0 +1,11 @@
+appId: app.ariyoo.wayfare
+name: Stop the long voice note and save it
+---
+- tapOn: "Recording . tap to stop"
+- extendedWaitUntil:
+    visible: "Voice note"
+    timeout: 20000
+- tapOn: "Save moment"
+- extendedWaitUntil:
+    notVisible: "Remove voice note"
+    timeout: 30000

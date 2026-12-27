@@ -14,5 +14,9 @@ name: Leave the journey while a voice note is being recorded
     timeout: 20000
 - back
 - extendedWaitUntil:
-    notVisible: "Recording . tap to stop"
+    visible: "Discard changes\\?"
+    timeout: 10000
+- tapOn: "(?i)Discard"
+- extendedWaitUntil:
+    visible: "Start a journey|Device test trip"
     timeout: 20000

@@ -1,9 +1,6 @@
 appId: app.ariyoo.wayfare
-name: The app says that the route has stopped, and the journey offers to start it again
+name: The route has stopped, and the journey offers to start it again
 ---
-- extendedWaitUntil:
-    visible: "Route recording stopped.*"
-    timeout: 45000
-- takeScreenshot: 63-route-stopped
 - runFlow: sub/to-start-recording.yaml
+- takeScreenshot: 63-route-stopped
 - assertVisible: "Start recording"
