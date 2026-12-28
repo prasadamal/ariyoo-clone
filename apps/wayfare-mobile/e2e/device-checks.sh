@@ -30,6 +30,8 @@
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
+# Two helpers with one name: the second takes over, and what was written for the first stops the whole check half-way.
+twice=$(grep -oE '^ *[a-z_]+\(\)' "$0" | tr -d ' ' | sort | uniq -d); [ -z "$twice" ] || { echo "Two helpers are called $twice"; exit 1; }
 CHECKS="${CHECKS:-all}"
 APK="$1"; OUT="$2"; UPDATES="${3:-}"; PKG=app.ariyoo.wayfare
 mkdir -p "$OUT/screens"
@@ -54,7 +56,8 @@ if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; 
 # for the whole run; the log is taken up again after the phone's connection to this computer has restarted.
 # So is a fault that Android doesn't call a crash: React Native ends everything inside the app, and the screen stays blank.
 ( while :; do adb wait-for-device; adb logcat -v time -T 1 -e 'asked again|handleHostException'; sleep 1; done >> "$OUT/asked-again.txt" 2> /dev/null ) & ASKED_PID=$!
-trap 'pkill -P "$ASKED_PID" 2>/dev/null; kill "$ASKED_PID" 2>/dev/null' EXIT
+# What still runs beside the check would keep the test machine busy until its time is up, long after the check stopped.
+trap 'for beside in $(jobs -p); do kill "$beside" $(pgrep -P "$beside") 2>/dev/null; done' EXIT
 went_blank() { grep -aoE 'handleHostException\(message = ".*"\)' "$1" | grep -v "broken on purpose" | sed -E 's/^handleHostException\(message = "(.*)"\)$/\1/' | sort | uniq -c | sed -E 's/^ *([0-9]+) (.*)$/\1 x \2/' | paste -sd';' -; }
 asked_again() {
   say "- Calls to the diary that Android refused and the app made again: $(grep -a "asked again" "$OUT/asked-again.txt" | sort -u | grep -c .)"
@@ -690,7 +693,7 @@ into_gallery() {  # file in e2e/fixtures/photos, its name in the phone's gallery
   echo "$id"
 }
 in_the_picker() { adb shell uiautomator dump /sdcard/pick.xml > /dev/null 2>&1; adb shell cat /sdcard/pick.xml > "$OUT/pick.xml" 2>/dev/null; ! grep -q "package=\"$PKG\"" "$OUT/pick.xml"; }
-press() {  # x, y, how many thousandths of a second. Android 11's file browser takes no notice of "input tap" (13 taps on a
+finger_at() {  # x, y, how many thousandths of a second. Android 11's file browser takes no notice of "input tap" (13 taps on a
   # folder, and nothing opened): there the finger comes through the virtual phone's own touch screen.
   if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -eq 30 ]; then
     adb emu event mouse "$1" "$2" 0 1 >> "$OUT/finger.txt" 2>&1; sleep "$(awk "BEGIN {print $3 / 1000}")"
@@ -707,9 +710,9 @@ two_chosen() {  # two photos in Android's own picker, then the button that hands
     step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
     set -- $step
     case "${1:-}" in
-      go) press "$2" "$3" 100 ;;
-      tap) press "$2" "$3" 100; chosen=$((chosen + 1)) ;;
-      hold) press "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
+      go) finger_at "$2" "$3" 100 ;;
+      tap) finger_at "$2" "$3" 100; chosen=$((chosen + 1)) ;;
+      hold) finger_at "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
     esac
     sleep 3
   done
