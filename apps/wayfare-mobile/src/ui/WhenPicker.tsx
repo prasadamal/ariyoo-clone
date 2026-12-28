@@ -53,9 +53,9 @@ export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeErr
       {onTime ? (
         <>
           <Text style={{ fontWeight: '700', marginTop: 4 }}>Time</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            {/* The box needs this plain one around it. On its own, it grew as high as the whole row as soon as the chips took a
-                second line (every phone 360 wide), and pushed that line down under the panel's buttons. */}
+          {/* The times of day have a line of their own: all four beside each other, also on a phone 360 wide. (Beside the box
+              they once grew it as high as two lines, and the last one lay under the panel's buttons.) */}
+          <View style={{ gap: 8 }}>
             <View style={{ width: Math.round(110 * Math.min(1.6, Math.max(1, fontScale))) }}>
               <SheetTextInput
                 mode="outlined"
@@ -69,6 +69,7 @@ export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeErr
                 accessibilityLabel="Time, 24-hour"
               />
             </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {DAY_PARTS.map(q => {
               const on = q.label === part;
               return (
@@ -87,6 +88,7 @@ export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeErr
                 </Chip>
               );
             })}
+            </View>
           </View>
           {timeError ? <Text style={{ color: colors.error, fontSize: 12 }}>{timeError}</Text> : null}
         </>

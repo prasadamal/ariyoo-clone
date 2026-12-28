@@ -5,13 +5,13 @@ name: Photo, clip, money, place and voice in one moment - all of it in sight, no
     visible: "Remove photo .*"
     timeout: 60000
 - assertVisible: "Remove video clip .*"
-# The earlier time of the two came along (the clip, two days ago at 22:40); the panel shows it as "Night".
+# The earlier time of the two came along (the photo, two days ago at 22:38); the panel shows it as "Night".
 - tapOn: "Change when it happened"
 - extendedWaitUntil:
     visible: "When did it happen?"
     timeout: 10000
 - waitForAnimationToEnd
-- assertVisible: "22:40"
+- assertVisible: "22:38"
 - assertVisible:
     text: "Night"
     selected: true

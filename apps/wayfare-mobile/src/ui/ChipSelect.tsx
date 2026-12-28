@@ -19,17 +19,17 @@ export function ChipSelect<T extends string>(props: Props<T>) {
   const { colors } = useAppTheme();
   const row = useRef<ScrollView>(null);
   const rowWidth = useRef(0);
-  const chosenX = useRef<number | null>(null);
+  const chosenAt = useRef<{ x: number; width: number } | null>(null);
   // Placed once, when the row opens; from then on it stays where your finger left it.
   const placed = useRef(false);
   const showChosen = () => {
-    const x = chosenX.current;
-    if (placed.current || x === null || !rowWidth.current) return;
+    const chosen = chosenAt.current;
+    if (placed.current || !chosen || !rowWidth.current) return;
     placed.current = true;
-    // Some of it shows already: the row stays at its start.
-    if (x + 24 <= rowWidth.current) return;
+    // It shows already, all of it: the row stays at its start.
+    if (chosen.x + chosen.width <= rowWidth.current) return;
     // Else it comes to the front, with a little of the one before it, so the row looks like one that moves.
-    row.current?.scrollTo({ x: x - 32, animated: false });
+    row.current?.scrollTo({ x: chosen.x - 32, animated: false });
   };
   const isSelected = (v: T) => (props.multi ? props.value.includes(v) : props.value === v);
   const toggle = (v: T) => {
@@ -75,8 +75,8 @@ export function ChipSelect<T extends string>(props: Props<T>) {
           <View
             key={chip.key}
             onLayout={e => {
-              if (chosenX.current !== null || !isSelected(props.options[i].value)) return;
-              chosenX.current = e.nativeEvent.layout.x;
+              if (chosenAt.current || !isSelected(props.options[i].value)) return;
+              chosenAt.current = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width };
               showChosen();
             }}
           >

@@ -785,8 +785,8 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   adb shell am force-stop $PKG
   adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Open%20end%20trip&startsOn=$(date -d "$today -4 days" +%F)' $PKG" > /dev/null 2>&1
   flow open-end-journey 93-open-end-journey.yaml
-  # The clip is twelve minutes older than the photo: the moment gets the earlier time of the two.
-  python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-1.jpg" "${day}T22:52" "$zone"
+  # The photo is two minutes older than the clip: the moment gets the earlier time of the two.
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-1.jpg" "${day}T22:38" "$zone"
   python3 "$E2E/dated.py" "$E2E/fixtures/photos/clip.mp4" "$OUT/wf-clip-2.mp4" "${day}T22:40" "$zone"
   adb push "$OUT/wf-gallery-1.jpg" /sdcard/Pictures/ > /dev/null 2>&1; adb push "$OUT/wf-clip-2.mp4" /sdcard/Pictures/ > /dev/null 2>&1
   for f in wf-gallery-1.jpg wf-clip-2.mp4; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$f" > /dev/null 2>&1; done

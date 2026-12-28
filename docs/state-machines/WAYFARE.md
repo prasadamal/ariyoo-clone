@@ -397,7 +397,7 @@ Android closed the app arrive.
   Android, so no row inside one could be swiped: the days in "When did it happen?" and "Add expense", the kinds of
   expense, "Paid by".
 - **A row opens with what is chosen in sight** (`src/ui/ChipSelect.tsx`, `scroll`): opened → at its start, or, when
-  nothing of the chosen label would show there, with that label in front → from then on it stays where your finger left it.
+  the chosen label wouldn't show there as a whole, with that label in front → from then on it stays where your finger left it.
 - **Days for a moment** (`dayChoices` with `soFar`, `whenRules.ts`): today, then back to day 1. Days still to come aren't
   offered (a moment there was refused anyway) and no longer stand in front of the ones you want. Money keeps every day of
   the journey: a hotel can be paid ahead.
@@ -722,6 +722,7 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
 - **Morning, Noon, Evening, Night** (`DAY_PARTS`, `dayPartOf` in `whenRules.ts`): the one that fits the time is chosen by itself
   (from 05:00, 12:00, 17:00 and 21:00). Before, it was only for exactly 08:00, 13:00 and 19:00, so a photo's 22:52 showed none.
   A tap on another one sets its time; a tap on the chosen one keeps the exact time.
+  All four have a line of their own under the box for the time, on a phone 360 wide too.
 - **Only "Day 1" could be chosen,** for two reasons. In the calendar a tap on the first day and "Done" saved a journey of one day
   (`pickedRange`: now it has no end date). And the days above the moments of a journey without an end date were only those with a
   moment (`datePills`: now every day up to today, at most 120). "Other date" in the panel opens a calendar, for days outside the
