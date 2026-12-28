@@ -712,7 +712,12 @@ camera_takes() {  # the phone's own camera app: its first questions, the shutter
   local i at
   for i in $(seq 1 25); do
     adb shell uiautomator dump /sdcard/cam.xml > /dev/null 2>&1; adb shell cat /sdcard/cam.xml > "$OUT/cam.xml" 2>/dev/null
-    if grep -q "package=\"$PKG\"" "$OUT/cam.xml"; then say "    back in Wayfare after $i looks at the camera"; return; fi
+    if grep -q "package=\"$PKG\"" "$OUT/cam.xml"; then
+      say "    back in Wayfare after $i looks at the camera"; picture 71-after-the-camera; adb logcat -d > "$OUT/logcat-camera.txt" 2>/dev/null
+      # A camera app that broke hands nothing over: that isn't Wayfare's doing.
+      grep -E "FATAL EXCEPTION|Fatal signal|ANR in|MediaRecorder.*(rror|ailed)|CAM_.*(rror|ailed)" "$OUT/logcat-camera.txt" | tail -8 | cut -c1-220 | sed 's/^/    camera log: /' | tee -a "$SUM"
+      return
+    fi
     at=$(python3 "$E2E/camera_check.py" "$OUT/cam.xml")
     say "    camera: ${at:-nothing to tap}"
     [ $i = 1 ] && picture 70-camera

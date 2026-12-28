@@ -34,7 +34,7 @@ import { NotesTab } from '../../src/features/trip/NotesTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
-import { daysUntil, formatDateRange, formatKm, tripPhase } from '../../src/lib/format';
+import { daysUntil, formatDateRange, unbrokenDates, formatKm, tripPhase } from '../../src/lib/format';
 import { lastDayOf } from '../../src/lib/whenRules';
 import { isCollectionJourney } from '../../src/lib/tripList';
 import { getTrip, updateTrip, type LocalTrip } from '../../src/lib/localDb';
@@ -460,7 +460,7 @@ export default function TripDetailScreen() {
               style={{ color: '#ffffffe6', marginTop: 2 }}
               onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
             >
-              {[dest?.name ?? trip.destination, formatDateRange(trip.starts_on, trip.ends_on).replace(/ /g, '\u00a0').replace(/–/g, '\u2060–\u2060')].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+              {[dest?.name ?? trip.destination, unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
               {social && trip.place_key ? '  ›' : ''}
             </Text>
           </View>
