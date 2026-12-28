@@ -623,6 +623,14 @@ into_gallery() {  # file in e2e/fixtures/photos, its name in the phone's gallery
   echo "$id"
 }
 in_the_picker() { adb shell uiautomator dump /sdcard/pick.xml > /dev/null 2>&1; adb shell cat /sdcard/pick.xml > "$OUT/pick.xml" 2>/dev/null; ! grep -q "package=\"$PKG\"" "$OUT/pick.xml"; }
+press() {  # x, y, how many thousandths of a second. Android 11's file browser takes no notice of "input tap" (13 taps on a
+  # folder, and nothing opened): there the finger comes through the virtual phone's own touch screen.
+  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -eq 30 ]; then
+    adb emu event mouse "$1" "$2" 0 1 >> "$OUT/finger.txt" 2>&1; sleep "$(awk "BEGIN {print $3 / 1000}")"
+    adb emu event mouse "$1" "$2" 0 0 >> "$OUT/finger.txt" 2>&1
+  elif [ "$3" -gt 500 ]; then adb shell input swipe "$1" "$2" "$1" "$2" "$3"
+  else adb shell input tap "$1" "$2"; fi
+}
 two_chosen() {  # two photos in Android's own picker, then the button that hands them over
   local i step chosen=0
   for i in $(seq 1 15); do in_the_picker && break; sleep 1; done
@@ -632,9 +640,9 @@ two_chosen() {  # two photos in Android's own picker, then the button that hands
     step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
     set -- $step
     case "${1:-}" in
-      go) adb shell input tap "$2" "$3" ;;
-      tap) adb shell input tap "$2" "$3"; chosen=$((chosen + 1)) ;;
-      hold) adb shell input swipe "$2" "$3" "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
+      go) press "$2" "$3" 100 ;;
+      tap) press "$2" "$3" 100; chosen=$((chosen + 1)) ;;
+      hold) press "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
     esac
     sleep 3
   done
