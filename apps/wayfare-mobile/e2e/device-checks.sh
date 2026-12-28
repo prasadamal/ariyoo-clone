@@ -710,11 +710,14 @@ long_voice() {  # a voice note longer than the phone lets its screen on without 
 }
 camera_takes() {  # the phone's own camera app: its first questions, the shutter, then the tick
   local i at
+  CAMERA_BROKE=no; adb logcat -c
   for i in $(seq 1 25); do
     adb shell uiautomator dump /sdcard/cam.xml > /dev/null 2>&1; adb shell cat /sdcard/cam.xml > "$OUT/cam.xml" 2>/dev/null
     if grep -q "package=\"$PKG\"" "$OUT/cam.xml"; then
       say "    back in Wayfare after $i looks at the camera"; picture 71-after-the-camera; adb logcat -d > "$OUT/logcat-camera.txt" 2>/dev/null
-      # A camera app that broke hands nothing over: that isn't Wayfare's doing.
+      # A camera app that broke hands nothing over: that isn't Wayfare's doing (Android 14's does so every time after a clip,
+      # a NullPointerException in its own VideoModule.saveVideo; Android 16's doesn't).
+      grep -q "AndroidRuntime: Process: com.android.camera2" "$OUT/logcat-camera.txt" && CAMERA_BROKE=yes
       grep -E "FATAL EXCEPTION|Fatal signal|ANR in|MediaRecorder.*(rror|ailed)|CAM_.*(rror|ailed)" "$OUT/logcat-camera.txt" | tail -8 | cut -c1-220 | sed 's/^/    camera log: /' | tee -a "$SUM"
       return
     fi
@@ -811,7 +814,9 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   flow a-long-clip 94-photo-and-clip.yaml; two_chosen 1
   expect "A clip of 75 seconds isn't taken, and the app says why" "$(too_long_said)" "it says so"
   if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]; then
-    flow record-a-clip 97-record-a-clip.yaml; camera_takes; flow recorded-clip-kept 98-recorded-clip-kept.yaml
+    flow record-a-clip 97-record-a-clip.yaml; camera_takes
+    if [ $CAMERA_BROKE = yes ]; then say "- A recorded clip in the moment box: NOT CHECKED (this virtual phone's own camera app crashed while it saved the clip)"
+    else flow recorded-clip-kept 98-recorded-clip-kept.yaml; fi
   fi
   flow cover-page 100-cover-page.yaml; picture 100-cover-page
   adb shell input swipe 540 420 540 1000 800; sleep 1; picture 100-cover-pulled-down
