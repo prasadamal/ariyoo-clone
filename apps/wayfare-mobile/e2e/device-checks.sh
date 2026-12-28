@@ -732,6 +732,12 @@ gallery_id() {  # the phone's number for the photo or clip with this name in its
   local kind=images; case "$1" in *.mp4) kind=video ;; esac
   adb shell content query --uri content://media/external/$kind/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
 }
+places_afresh() {  # Android 7 to 11: the file browser remembers which places of the phone hold pictures. On a phone that never had one it
+  # remembers "none", and may miss the very first that comes in: "Images" and "Videos" then never show. It asks again after this.
+  [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ] || return
+  adb shell am broadcast -a android.intent.action.LOCALE_CHANGED > /dev/null 2>&1; adb shell am force-stop com.android.documentsui; sleep 2
+  adb shell content query --uri content://com.android.providers.media.documents/root --projection title:flags 2>&1 | tr -d '\r' | cut -c1-120 | sed 's/^/    places with pictures: /' | tee -a "$SUM"
+}
 kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
 into_gallery() {  # a file, or one in e2e/fixtures/photos, its name in the phone's gallery: says its number once the gallery knows it
   local id file="$1"; [ -f "$file" ] || file="$E2E/fixtures/photos/$1"
@@ -806,6 +812,7 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-1.jpg" "${day}T22:38" "$zone"
   python3 "$E2E/dated.py" "$E2E/fixtures/photos/clip.mp4" "$OUT/wf-clip-2.mp4" "${day}T22:40" "$zone"
   say "    in the phone's gallery: $(into_gallery "$OUT/wf-gallery-1.jpg" wf-gallery-1.jpg), $(into_gallery "$OUT/wf-clip-2.mp4" wf-clip-2.mp4)"
+  places_afresh
   flow photo-and-clip 94-photo-and-clip.yaml; two_chosen
   flow everything-in-sight 95-everything-in-sight.yaml
   flow clip-kept 96-clip-kept.yaml
