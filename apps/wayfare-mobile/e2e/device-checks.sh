@@ -427,11 +427,11 @@ somewhere() {  # pattern: waits up to about half a minute for a page with words
   local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done; return 1
 }
 text_size() {  # the page's words, how often
-  local words="$1" times="$2" how i empty tried=0 big before
+  local words="$1" times="$2" how i empty tried=0 big before early seen
   adb logcat -G 16M
   # The last one is what a phone check does, and more than a person can: three changes in a second.
   for how in "text in front" "text and display in front" "text while away" "screen, display and text at once"; do
-    empty=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; esac
+    empty=0; early=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; esac
     for i in $(seq 1 "$times"); do
       tried=$((tried + 1)); adb logcat -c; before=$SECONDS
       [ $big = no ] && big=yes || big=no
@@ -443,14 +443,17 @@ text_size() {  # the page's words, how often
       esac
       case "$how" in "text while away") sleep 2; adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1 ;; esac
       sleep 2
-      somewhere "$words" && continue
+      somewhere "$words"; seen=$?; before=$((SECONDS - before))
+      # The moment that once left the page empty: Android has closed a window that React Native has not started yet. It comes by chance.
+      adb logcat -d | grep -q "Trying to stop surface that hasn't started yet" && early=$((early + 1))
+      [ $seen = 0 ] && continue
       empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
-      say "    $how, change $i: nothing after $((SECONDS - before)) s (the app runs: $(alive); on screen: $(texts))"
+      say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts))"
       adb shell am start -W -a android.intent.action.VIEW -d wayfare://login $PKG > /dev/null 2>&1; sleep 4; say "      after a link: $(texts | cut -c1-120)"
       adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
     done
     usual_phone; sleep 1
-    if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times)"; fi
+    if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times; a window closed before it had started: $early times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times; a window closed before it had started: $early times)"; fi
     somewhere "$words" || start_again
   done
 }
