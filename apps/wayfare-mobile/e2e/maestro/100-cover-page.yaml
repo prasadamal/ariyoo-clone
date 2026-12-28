@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: The cover page, with the journey's photo on top
+---
+- runFlow: sub/open-open-trip.yaml
+- waitForAnimationToEnd
+- takeScreenshot: 100-cover-before
+- tapOn: "Journey options"
+- tapOn: "Cover picture"
+- extendedWaitUntil:
+    visible: "Drag the photo to move it.*"
+    timeout: 15000
+- waitForAnimationToEnd

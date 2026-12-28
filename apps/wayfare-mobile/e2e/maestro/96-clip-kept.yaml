@@ -1,0 +1,21 @@
+appId: app.ariyoo.wayfare
+name: Save it, and play the clip
+---
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: ".* 1 of 2.*"
+    direction: DOWN
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: 96-saved
+- tapOn: ".* 1 of 2.*"
+- extendedWaitUntil:
+    visible: "Close photo"
+    timeout: 10000
+- takeScreenshot: 96-first
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 96-second
+- tapOn: "Close photo"

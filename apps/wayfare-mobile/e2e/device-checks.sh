@@ -18,6 +18,8 @@
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
+# CHECKS=moment-box only a journey without an end date, a moment with a photo, a clip, money, a place and a voice note, and a cover that is moved
+#   (DEAD_WAIT: size of the text and the screen, as for large-text);
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=new-version only the line "A new version is ready. Restart" (about 20 minutes): needs a build made with test_updates, and
@@ -535,7 +537,7 @@ whole_page() {  # name: pictures of the page that is open, from top to bottom
   done
 }
 open_page() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare://$1" $PKG > /dev/null 2>&1; sleep 5; whole_page "${2:-$1}"; }
-if [ "$CHECKS" = large-text ]; then
+if [ "$CHECKS" = large-text ] || { [ "$CHECKS" = moment-box ] && [ -n "${DEAD_WAIT:-}" ]; }; then
   LETTERS=${DEAD_WAIT:-2.0}; SCREEN=720x1600; case "$LETTERS" in *@*) SCREEN=${LETTERS#*@}; LETTERS=${LETTERS%@*} ;; esac; TALL=${SCREEN#*x}
   say "    a screen of $SCREEN with $LETTERS times the usual size of text"
   adb shell wm size "$SCREEN"; adb shell wm density 320; adb shell settings put system font_scale "$LETTERS"; sleep 3
@@ -741,13 +743,13 @@ finger_at() {  # x, y, how many thousandths of a second. Android 11's file brows
   elif [ "$3" -gt 500 ]; then adb shell input swipe "$1" "$2" "$1" "$2" "$3"
   else adb shell input tap "$1" "$2"; fi
 }
-two_chosen() {  # two photos in Android's own picker, then the button that hands them over
-  local i step chosen=0
+two_chosen() {  # two photos (or $1) in Android's own picker, then the button that hands them over
+  local i step chosen=0 wanted=${1:-2}
   for i in $(seq 1 15); do in_the_picker && break; sleep 1; done
   picture 82-gallery
   for i in $(seq 1 15); do
     if ! in_the_picker; then say "    back in Wayfare after $i looks at the gallery"; return; fi
-    step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
+    step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen $wanted); say "    gallery: ${step:-nothing to tap}"
     set -- $step
     case "${1:-}" in
       go) finger_at "$2" "$3" 100 ;;
@@ -768,6 +770,45 @@ from_the_gallery() {  # "Choose from library", the way most photos come in: two 
   kept_photos > "$OUT/kept-after.txt"; new=$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt")
   expect "Two photos from the gallery are in the journal, each its own picture" \
     "$(echo "$new" | grep -c .) files, $(echo "$new" | awk 'NF {print $1}' | sort -u | grep -c .) different" "2 files, 2 different"
+}
+cover_kept() {  # journey: how its cover is kept in the diary on the phone
+  local at f; at=$(mktemp -d)
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  python3 -c "import sqlite3, sys; print(*[r[0] for r in sqlite3.connect(sys.argv[1]).execute('SELECT cover_layout FROM trips WHERE title = ?', [sys.argv[2]])])" "$at/wayfare.db" "$1" 2>&1 | tail -1
+}
+differ() { if cmp -s "$OUT/screens/$1.png" "$OUT/screens/$2.png"; then echo "the same picture"; else echo "another picture"; fi; }
+moment_box() {  # an open-ended journey, a moment with everything in it, clips, and a cover that is moved
+  local today day zone
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  adb shell pm grant $PKG android.permission.RECORD_AUDIO; adb shell pm grant $PKG android.permission.CAMERA
+  today=$(adb shell date +%F | tr -d '\r'); zone=$(adb shell date +%z | tr -d '\r'); day=$(date -d "$today -2 days" +%F)
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Open%20end%20trip&startsOn=$(date -d "$today -4 days" +%F)' $PKG" > /dev/null 2>&1
+  flow open-end-journey 93-open-end-journey.yaml
+  # The clip is twelve minutes older than the photo: the moment gets the earlier time of the two.
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-1.jpg" "${day}T22:52" "$zone"
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/clip.mp4" "$OUT/wf-clip-2.mp4" "${day}T22:40" "$zone"
+  adb push "$OUT/wf-gallery-1.jpg" /sdcard/Pictures/ > /dev/null 2>&1; adb push "$OUT/wf-clip-2.mp4" /sdcard/Pictures/ > /dev/null 2>&1
+  for f in wf-gallery-1.jpg wf-clip-2.mp4; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$f" > /dev/null 2>&1; done
+  sleep 6
+  flow photo-and-clip 94-photo-and-clip.yaml; two_chosen
+  flow everything-in-sight 95-everything-in-sight.yaml
+  flow clip-kept 96-clip-kept.yaml
+  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]; then
+    flow record-a-clip 97-record-a-clip.yaml; camera_takes; flow recorded-clip-kept 98-recorded-clip-kept.yaml
+  fi
+  flow cover-page 100-cover-page.yaml; picture 100-cover-page
+  adb shell input swipe 540 420 540 1000 800; sleep 1; picture 100-cover-pulled-down
+  expect "A finger moves the cover's photo" "$(differ 100-cover-page 100-cover-pulled-down)" "another picture"
+  flow cover-moved 101-cover-moved.yaml
+  expect "Where it was moved to is kept" "$(cover_kept 'Open end trip')" '.*"focus":\{"[^"]+":\[50,0\]\}.*'
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Cover%20trip&startsOn=$today' $PKG" > /dev/null 2>&1
+  flow new-journey-cover 102-new-journey-cover.yaml; two_chosen 1; sleep 4; picture 102-new-journey-cover
+  adb shell input swipe 540 330 540 40 800; sleep 1; picture 102-new-journey-cover-pushed-up
+  expect "A finger moves a new journey's cover" "$(differ 102-new-journey-cover 102-new-journey-cover-pushed-up)" "another picture"
+  flow new-journey-cover-moved 103-new-journey-cover-moved.yaml
+  expect "... and that is kept too" "$(cover_kept 'Cover trip')" '.*"focus":\{"[^"]+":\[50,[0-9]+\]\}.*'
 }
 camera_old_android() {  # Android 7 to 9: whatever adding a photo offers there has to lead somewhere
   local top
@@ -816,6 +857,7 @@ if [ "$CHECKS" = large-text ]; then
   short_run_ends
 fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
+if [ "$CHECKS" = moment-box ]; then moment_box; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device

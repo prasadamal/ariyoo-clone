@@ -2,6 +2,7 @@ appId: app.ariyoo.wayfare
 name: The same again with a yes, and the camera opens
 ---
 - tapOn: "Add photos"
+- tapOn: "Camera"
 - tapOn: "Take photo"
 - extendedWaitUntil:
     visible: "While using the app"

@@ -1,0 +1,55 @@
+appId: app.ariyoo.wayfare
+name: Photo, clip, money, place and voice in one moment - all of it in sight, nothing to swipe
+---
+- extendedWaitUntil:
+    visible: "Remove photo .*"
+    timeout: 60000
+- assertVisible: "Remove video clip .*"
+# The earlier time of the two came along (the clip, two days ago at 22:40); the panel shows it as "Night".
+- tapOn: "Change when it happened"
+- extendedWaitUntil:
+    visible: "When did it happen?"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "22:40"
+- assertVisible:
+    text: "Night"
+    selected: true
+- takeScreenshot: 95-time-of-the-photo
+- back
+- waitForAnimationToEnd
+- tapOn: "Add money spent"
+- extendedWaitUntil:
+    visible: "Money spent here"
+    timeout: 10000
+- tapOn: "Amount.*"
+- inputText: "280"
+- hideKeyboard
+- tapOn: "Food"
+- tapOn: "Add to moment"
+- waitForAnimationToEnd
+- longPressOn: "Add where you are now"
+- extendedWaitUntil:
+    visible: "Where was this\\?"
+    timeout: 10000
+- tapOn: "Place"
+- inputText: "Bengaluru"
+- hideKeyboard
+- tapOn: "Add place"
+- waitForAnimationToEnd
+- tapOn: "Record a voice note"
+- extendedWaitUntil:
+    visible: "Recording . tap to stop"
+    timeout: 20000
+- tapOn: "Recording . tap to stop"
+- extendedWaitUntil:
+    visible: "Voice note"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 95-everything-in-the-box
+- assertVisible: "Remove photo .*"
+- assertVisible: "Remove video clip .*"
+- assertVisible: "Bengaluru"
+- assertVisible: ".*280.*Food"
+- assertVisible: "Voice note"
+- assertVisible: "Change money spent"

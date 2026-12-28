@@ -1,18 +1,18 @@
 """What to do next in Android's own photo picker, read from its list of what is on screen (uiautomator dump). Used by
-device-checks.sh: prints "tap x y : what", "hold x y : what" or "go x y : what", or nothing. Two photos are chosen, then
-the button that hands them over. Newer phones show a photo picker (a tap chooses), older ones their file browser (the first
+device-checks.sh: prints "tap x y : what", "hold x y : what" or "go x y : what", or nothing. Two photos (or as many
+as the third argument says) are chosen, then the button that hands them over. Newer phones show a photo picker (a tap chooses), older ones their file browser (the first
 photo is held). On Android 7 to 9 that one opens on an empty page, "Recent": "go" is a step on the way to the photos there.
 """
 import re
 import sys
 import xml.etree.ElementTree as ET
 
-OURS = r"^wf-gallery-\d"  # the names the check gave its photos: the file browser shows names, the photo picker doesn't
-PHOTO = r"^(photo|gif|motion photo)\b.*\btaken\b|^media item"
+OURS = r"^wf-(gallery|clip)-\d"  # the names the check gave its photos: the file browser shows names, the photo picker doesn't
+PHOTO = r"^(photo|video|gif|motion photo)\b.*\btaken\b|^media item"
 HAND_OVER = r"^(add|done|open|select)( \(?\d+\)?)?$"
 
 
-def main(path, chosen):
+def main(path, chosen, wanted=2):
     try:
         nodes = list(ET.parse(path).getroot().iter("node"))
     except (ET.ParseError, OSError):
@@ -34,7 +34,7 @@ def main(path, chosen):
         (left, top, right, bottom), name = found
         return f"{how} {(left + right) // 2} {(top + bottom) // 2} : {name}"
 
-    if chosen >= 2:
+    if chosen >= wanted:
         done = named(HAND_OVER)
         return say("tap", done[-1]) if done else ""
     files = named(OURS)
@@ -60,4 +60,4 @@ def main(path, chosen):
 
 
 if __name__ == "__main__":
-    print(main(sys.argv[1], int(sys.argv[2])))
+    print(main(*sys.argv[1:2], *map(int, sys.argv[2:])))
