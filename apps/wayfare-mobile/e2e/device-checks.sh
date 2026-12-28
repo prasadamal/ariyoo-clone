@@ -1259,16 +1259,19 @@ new_version_with_wait() {
   if comes_up "Device test trip"; then say "- Wayfare opens while a new version is waiting for it: PASS (within $((SECONDS - before)) s)"; else say "- Wayfare opens while a new version is waiting for it: FAIL (on screen: $(texts))"; fi
   if ! no_line 15; then say "- The start screen waited for it, so there is no line: FAIL"; picture 95-line-after-wait; else say "- The start screen waited for it, so there is no line: PASS"; fi
   runs "It runs from the first opening, without a tap" first
-  offers later; journeys; adb shell input keyevent KEYCODE_HOME; sleep 2; phone_clock 7200; open_wayfare
+  # Broken: the start screen waits for it too, and runs it at once. Before the clock below: with the clock set back, Android
+  # takes the server's answer from before for a new one, and asks nobody.
+  offers broken
+  for i in 1 2 3 4; do start_again; comes_up "Device test trip" && break; done
+  if [ "$(offered broken)" = 0 ]; then say "- A version that breaks at its start is dropped: FAIL (it was never asked for)"; elif comes_up "Device test trip"; then say "- A version that breaks at its start is dropped: PASS (Wayfare opened at start $i, the server offered it $(offered broken) times)"; else say "- A version that breaks at its start is dropped: FAIL (on screen: $(texts))"; crashlog broken-wait; fi
+  runs "... with the version from before" first
+  if ! no_line 20; then say "- ... and it is not offered: FAIL"; picture 95-line-after-broken; else say "- ... and it is not offered: PASS"; fi
+
+  offers last; journeys; adb shell input keyevent KEYCODE_HOME; sleep 2; phone_clock 7200; open_wayfare
   if line_within 60; then say "- Left open, it offers the next one: PASS"; else say "- Left open, it offers the next one: FAIL (on screen: $(texts))"; fi
   phone_clock 0; before=$SECONDS; tap_line 95-restarting
   if comes_up "Device test trip" && sleep 3 && no_line 2; then say "- One tap on Restart opens Journeys, without the line: PASS (within $((SECONDS - before)) s)"; else say "- One tap on Restart opens Journeys, without the line: FAIL (on screen: $(texts))"; fi
-  runs "... with the next version" later
-  offers broken
-  for i in 1 2 3 4; do start_again; comes_up "Device test trip" && break; done
-  if comes_up "Device test trip"; then say "- A version that breaks at its start is dropped: PASS (Wayfare opened at start $i)"; else say "- A version that breaks at its start is dropped: FAIL (on screen: $(texts))"; crashlog broken-wait; fi
-  runs "... with the version from before" later
-  if ! no_line 20; then say "- ... and it is not offered: FAIL"; else say "- ... and it is not offered: PASS"; fi
+  runs "... with the next version" last
   offers; kill "$UPDATES_PID" 2> /dev/null
 }
 if [ "$CHECKS" = new-version-wait ]; then

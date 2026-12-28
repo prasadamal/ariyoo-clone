@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import Module from 'node:module';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { ASK_EVERY_MS, fitsBuild, runsHere, timeToAsk } from '../newVersionRules';
+import { ASK_EVERY_MS, fitsBuild, runsAlready, runsHere, timeToAsk } from '../newVersionRules';
 
 const root = path.join(__dirname, '..', '..', '..');
 
@@ -34,6 +34,13 @@ test('a version made for a build with other native code is not offered', () => {
   assert.equal(fitsBuild({}, '0a94112c'), true);
   assert.equal(fitsBuild(undefined, '0a94112c'), true);
   assert.equal(fitsBuild({ runtimeVersion: '0a94112c' }, null), true);
+});
+
+test('the version that is running already is not offered', () => {
+  assert.equal(runsAlready('4BBAD411-ea0f', '4bbad411-ea0f'), true);
+  assert.equal(runsAlready('8c2ef058-d57a', '4bbad411-ea0f'), false);
+  assert.equal(runsAlready('8c2ef058-d57a', null), false);
+  assert.equal(runsAlready(undefined, null), false);
 });
 
 /** Links from outside, as Wayfare's code sees them after that many restarts inside the running app. */

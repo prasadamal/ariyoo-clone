@@ -1,7 +1,7 @@
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { fitsBuild, runsHere, timeToAsk } from './newVersionRules';
+import { fitsBuild, runsAlready, runsHere, timeToAsk } from './newVersionRules';
 import { msSince } from './phoneClock';
 
 // Off in the browser preview (npm run web): nothing is downloaded there.
@@ -16,7 +16,7 @@ export function useNewVersion(): boolean {
   const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
   const [ready, setReady] = useState(false);
   const id = downloadedUpdate?.updateId;
-  const pending = isUpdatePending && fitsBuild(downloadedUpdate?.manifest, Updates.runtimeVersion);
+  const pending = isUpdatePending && !runsAlready(id, Updates.updateId) && fitsBuild(downloadedUpdate?.manifest, Updates.runtimeVersion);
 
   useEffect(() => {
     if (!onPhone || !pending) return;
@@ -46,5 +46,5 @@ export function useNewVersion(): boolean {
     return () => sub.remove();
   }, []);
 
-  return ready;
+  return pending && ready;
 }
