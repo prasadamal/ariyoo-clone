@@ -411,6 +411,15 @@ leaving_on_purpose() {  # Cancel, a moment deleted, a journey deleted: each whil
   flow deleted-from-search 89-deleted-from-search.yaml; picture 89-search-again
 }
 
+# The stand-in for Expo's update server ("A new version is ready. Restart", below), and a small phone with larger text.
+serve_updates() {  # ready only once it says so: on a busy machine that has taken 8 seconds, and the app asks at its start
+  local i; node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
+  UPDATES_PID=$!; for i in $(seq 1 60); do grep -q "offers updates" "$OUT/update-server.log" && return; sleep 1; done
+  say "    the stand-in update server did not start: $(tail -1 "$OUT/update-server.log" | cut -c1-200)"
+}
+offers() { if [ -n "${1:-}" ]; then echo "$1" > "$OUT/offer"; else rm -f "$OUT/offer"; fi; }
+small_phone() { adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.3; sleep 2; }
+usual_phone() { adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 2; }
 # ---- Text or display size changed in the phone's settings: Android then builds the app's window again while its code goes on, and
 # Wayfare starts at its first page, which sends people on. In front, as with the tile in quick settings (text alone, or both at once),
 # and while the app is off the screen.
@@ -418,32 +427,40 @@ somewhere() {  # pattern: waits up to about half a minute for a page with words
   local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done; return 1
 }
 text_size() {  # the page's words, how often
-  local words="$1" times="$2" how i empty tried=0 stuck=0 big before
+  local words="$1" times="$2" how i empty tried=0 big before
   adb logcat -G 16M
-  for how in "text in front" "text and display in front" "text while away"; do
-    empty=0; big=no
+  # The last one is what a phone check does, and more than a person can: three changes in a second.
+  for how in "text in front" "text and display in front" "text while away" "screen, display and text at once"; do
+    empty=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; esac
     for i in $(seq 1 "$times"); do
       tried=$((tried + 1)); adb logcat -c; before=$SECONDS
       [ $big = no ] && big=yes || big=no
       case "$how" in "text while away") adb shell input keyevent KEYCODE_HOME; sleep 2 ;; esac
-      case "$how" in *display*) if [ $big = yes ]; then adb shell wm density 360; else adb shell wm density reset; fi ;; esac
-      if [ $big = yes ]; then adb shell settings put system font_scale 1.15; else adb shell settings put system font_scale 1.0; fi
+      case "$how" in "text and display in front") if [ $big = yes ]; then adb shell wm density 360; else adb shell wm density reset; fi ;; esac
+      case "$how" in
+        screen*) if [ $big = yes ]; then small_phone; else usual_phone; fi ;;
+        *) if [ $big = yes ]; then adb shell settings put system font_scale 1.15; else adb shell settings put system font_scale 1.0; fi ;;
+      esac
       case "$how" in "text while away") sleep 2; adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1 ;; esac
       sleep 2
       somewhere "$words" && continue
-      empty=$((empty + 1)); stuck=$((stuck + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
+      empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
       say "    $how, change $i: nothing after $((SECONDS - before)) s (the app runs: $(alive); on screen: $(texts))"
+      adb shell am start -W -a android.intent.action.VIEW -d wayfare://login $PKG > /dev/null 2>&1; sleep 4; say "      after a link: $(texts | cut -c1-120)"
       adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
     done
-    adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3
+    usual_phone; sleep 1
     if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times)"; fi
     somewhere "$words" || start_again
   done
 }
 if [ "$CHECKS" = text-size ]; then
+  # With an app that asks for updates: a new version waits meanwhile, as it did when a page once stayed empty.
+  if [ -n "$UPDATES" ]; then serve_updates; offers last; fi
   start_again; if somewhere "Skip"; then adb shell input tap $(row at '^Skip$' '^Skip$'); fi; sleep 3
+  if [ -n "$UPDATES" ]; then if somewhere "A new version is ready"; then say "    a new version waits"; else say "    no new version arrived"; fi; fi
   if somewhere "Continue with Google"; then text_size "Continue with Google" "${DEAD_WAIT:-15}"; else say "- The sign-in page opens: FAIL (on screen: $(texts))"; fi
-  how_it_went
+  kill "${UPDATES_PID:-}" 2> /dev/null; how_it_went
 fi
 
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
@@ -1196,12 +1213,6 @@ tap_line() {  # name of the pictures of the moments after the tap
   if [ -n "$at" ]; then adb shell input tap $at; else say "    the check could not find where to tap the line"; fi
   for i in 1 2 3 4 5 6; do picture "$1-$i"; done
 }
-serve_updates() {  # ready only once it says so: on a busy machine that has taken 8 seconds, and the app asks at its start
-  local i; node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
-  UPDATES_PID=$!; for i in $(seq 1 60); do grep -q "offers updates" "$OUT/update-server.log" && return; sleep 1; done
-  say "    the stand-in update server did not start: $(tail -1 "$OUT/update-server.log" | cut -c1-200)"
-}
-offers() { if [ -n "${1:-}" ]; then echo "$1" > "$OUT/offer"; else rm -f "$OUT/offer"; fi; }
 offered() { grep -c "asked, offered $1\"" "$OUT/updates.jsonl"; }
 journeys() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare:///" $PKG > /dev/null 2>&1; sleep 3; }
 comes_up() {  # pattern: waits up to about half a minute for it
@@ -1214,8 +1225,6 @@ runs() {  # what, offer: Settings must show that one, and the phone's own list t
   got=$(texts | tr '|' '\n' | grep -oE '^Wayfare [0-9.]+[^ ]* · ' | head -1)
   if [ "${got#*+}" = "$wanted · " ] && updates now | grep -q "update $wanted"; then say "- $1: PASS ($got$(updates now))"; else say "- $1: FAIL (Settings: ${got:-no version}; the phone: $(updates now); wanted $wanted)"; fi
 }
-small_phone() { adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.3; sleep 2; }
-usual_phone() { adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 2; }
 new_version() {
   local before tapped i seen
   if [ -z "$UPDATES" ]; then say "- A new version: FAIL (this app was not built with test_updates)"; return; fi
