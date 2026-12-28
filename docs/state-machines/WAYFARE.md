@@ -647,3 +647,26 @@ search result still stood there as before.
   the finger comes through the virtual phone's own touch screen there, with a pause at each place. Without the pauses the
   movement took 0.02 seconds and the introduction stayed on its first page; with them it turns
   8 of 8 times ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201504594)).
+
+## A new version is ready (28 December 2026)
+
+A fix that comes over the air is fetched while Wayfare opens, and until now it ran only from the next start: somebody who had
+just installed the app had to close it and open it again. Now one line says "A new version is ready. Restart"
+(`NewVersionLine.tsx`), on Journeys and on the sign-in page (a repair of signing in is needed most there).
+
+- **Fetched, then offered.** The phone reports the fix as downloaded → Wayfare asks the server once whether it can run here
+  (`newVersion.ts`) → the line shows. Without signal it shows too. A fix that crashed at its start on this phone is never run
+  again, yet the phone reports it as downloaded at every start: the server's answer is then `updatePreviouslyFailed`, and
+  nothing is offered.
+- **One tap** → "Restarting…" in the page's own colours → Wayfare starts again with the fix, on Journeys. It never restarts by
+  itself, and the line is only on pages where nothing can be half-written.
+- **Not while a route records or a live link is on:** a restart could miss a position. Looked at when the page comes up and once
+  more at the tap. When both have stopped, the line shows.
+- **Left open for days**, Wayfare looks for a fix when it comes back to the front, at most once an hour. If it can't get through,
+  it asks again the next time.
+- **The link that opened the app** is handed over once more by Android after such a restart. It was opened already, so for the
+  first ten seconds such a link goes to the start page (`oldLink.ts`, `app/+native-intent.tsx`).
+- **If the fix crashes right after the tap**, the next opening drops it and runs the code from before.
+- **Checks**: `new-version.test.ts`; on the emulator `CHECKS=new-version` with a test app built by the APK workflow with
+  `test_updates`. That app asks a stand-in for Expo's update server on the test machine (`e2e/update-server.mjs`). The
+  address is written into that one copy of the Android project, never into `app.config.ts`.
