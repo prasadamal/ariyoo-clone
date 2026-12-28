@@ -433,12 +433,17 @@ usual_phone() { adb shell wm size reset; adb shell wm density reset; adb shell s
 somewhere() {  # pattern: waits up to about half a minute for a page with words
   local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done; return 1
 }
-text_size() {  # the page's words, how often
-  local words="$1" times="$2" how i empty tried=0 big before early seen
+stands_still() {  # did React Native begin to open the last window, and never get to it? Then it hangs, whatever the page's own code does.
+  adb logcat -d | grep -oE "(start|stop)Surface\(surfaceId = [0-9]+\): (Schedule|Execute)" | awk '/startSurface/ { s += /Schedule/ ? 1 : -1 } END { exit !(s > 0) }'
+}
+text_size() {  # the page's words, how often. "2@80": only the last kind, 80 times, with a fresh app after each failure: to compare two apps
+  local words="$1" times="${2%@*}" only="" how i empty tried=0 big before early seen hung=0 why
+  case "$2" in *@*) only=${2#*@} ;; esac
   adb logcat -G 16M
   # The last two are more than a person can: that is when Android closes a window that React Native has not started yet.
   for how in "text in front" "text and display in front" "text while away" "screen, display and text at once" "display, then text at once, eight times"; do
-    empty=0; early=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; display*) times=40 ;; esac
+    if [ -n "$only" ]; then case "$how" in display*) ;; *) continue ;; esac; fi
+    empty=0; early=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; display*) times=${only:-40} ;; esac
     for i in $(seq 1 "$times"); do
       tried=$((tried + 1)); adb logcat -c; before=$SECONDS
       [ $big = no ] && big=yes || big=no
@@ -455,22 +460,24 @@ text_size() {  # the page's words, how often
       # The moment that once left the page empty: Android has closed a window that React Native has not started yet. It comes by chance.
       adb logcat -d | grep -q "Trying to stop surface that hasn't started yet" && early=$((early + 1))
       # Ten times are enough; without that moment, a pass says little.
-      [ $seen = 0 ] && [ $early = 10 ] && { times=$i; break; }
+      [ $seen = 0 ] && [ $early = 10 ] && [ -z "$only" ] && { times=$i; break; }
       [ $seen = 0 ] && continue
       empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
-      say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts); $(plain "$OUT/screens/text-size-$tried.png"))"
-      if [ $empty = 1 ]; then  # what every part of the app waits for; and Android's own notes, if it ended the app because it hung
+      why="React Native opened the window"; if stands_still; then hung=$((hung + 1)); why="React Native stands still"; fi
+      say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts); $(plain "$OUT/screens/text-size-$tried.png"); $why)"
+      if [ $empty = 1 ] || { [ $hung = 1 ] && [ "$why" = "React Native stands still" ]; }; then  # what every part of the app waits for; and Android's own notes, if it ended the app because it hung
         adb root > /dev/null 2>&1; sleep 2; adb wait-for-device
         adb shell "debuggerd -b \$(pidof $PKG)" > "$OUT/threads-$tried.txt" 2>&1
-        adb shell 'cat $(ls -t /data/anr/* | head -1)' > "$OUT/hung-$tried.txt" 2>&1
+        adb shell 'f=$(ls -t /data/anr/* 2> /dev/null | head -1); [ -n "$f" ] && cat "$f"' < /dev/null > "$OUT/hung-$tried.txt" 2>&1
       fi
+      if [ -n "$only" ]; then start_again; somewhere "$words" || say "      closing the app does not help"; continue; fi
       adb shell am start -W -a android.intent.action.VIEW -d wayfare://login $PKG > /dev/null 2>&1; sleep 4; say "      after a link: $(texts | cut -c1-120)"
       adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
       # Seen often enough: the next ones only cost time.
       [ $empty = 5 ] && { times=$i; break; }
     done
     usual_phone; sleep 1
-    if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times; a window closed before it had started: $early times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times; a window closed before it had started: $early times)"; fi
+    if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times; a window closed before it had started: $early times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times, in $hung of all of them React Native stood still; a window closed before it had started: $early times)"; fi
     somewhere "$words" || start_again
   done
 }
