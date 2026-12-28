@@ -83,7 +83,7 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
                 key={item.media.id}
                 onPress={() => setOpen(i)}
                 onLongPress={canEdit ? () => remove(item.media) : undefined}
-                accessibilityLabel={`Photo ${i + 1} of ${items.length}. Tap to enlarge${canEdit ? ', long press to remove' : ''}.`}
+                accessibilityLabel={`${isVideo(item.media.mime_type) ? 'Video clip' : 'Photo'} ${i + 1} of ${items.length}. Tap to ${isVideo(item.media.mime_type) ? 'play' : 'enlarge'}${canEdit ? ', long press to remove' : ''}.`}
               >
                 <MediaThumb uri={item.uri} style={{ width, aspectRatio: 4 / 3 }} transition={150} />
               </Pressable>
