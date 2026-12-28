@@ -98,6 +98,11 @@ eas login && eas init
 npm run build:all
 ```
 
+**Without Expo build credit:** the GitHub workflow "Wayfare Play build (GitHub, no Expo build credit)"
+(`.github/workflows/wayfare-play-aab.yml`) runs Expo's build steps on GitHub (`eas build --local`) and makes the Play
+`.aab`, signed with the upload key Expo keeps and numbered from Expo's shared build counter. It needs the `EXPO_TOKEN`
+repository secret and runs only from Run workflow.
+
 See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `store/APP_REVIEW_NOTES.md`.
 "Continue with Google" without a browser (Google's own sheet on Android): `store/GOOGLE_SIGN_IN.md`.
 
