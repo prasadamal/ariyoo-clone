@@ -46,6 +46,8 @@ def main(path, chosen):
         folder = named(r"^pictures$")
         if folder:
             return say("go", folder[-1])
+        if named(r"^open from$") and named(r"^sdk_|^android sdk"):  # Android 11 lists no "Images" there: the phone's own folders
+            return say("go", named(r"^sdk_|^android sdk")[0])
         if named(r"^no items$") and named(r"^show roots$"):
             return say("go", named(r"^show roots$")[0])
     photos = named(PHOTO)

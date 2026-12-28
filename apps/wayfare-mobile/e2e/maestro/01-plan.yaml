@@ -24,6 +24,11 @@ name: Start a journey and open Plan with the keyboard up
     timeout: 30000
 - takeScreenshot: 03-trip
 - runFlow: sub/open-plan.yaml
+# With very large text it stands further down the page.
+- scrollUntilVisible:
+    element: "Add a plan.*"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: "Add a plan.*"
     index: 0

@@ -119,11 +119,15 @@ fi
 
 # A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
 # step, and on a busy phone it lifts the finger far from where it last was, and nothing moves.
-# Android 9 has no "input motionevent": there "input swipe" has to do after all.
+# Android 9 has no "input motionevent": there the finger comes through the virtual phone's own touch screen.
 POINTS=yes; [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ] || adb shell input 2>&1 | grep -q motionevent || POINTS=no
 finger() {  # height, then each place (x) it passes: down at the first, lifted at the last
-  if [ $POINTS = no ]; then adb shell input swipe "$2" "$1" "${@: -1}" "$1" $(($# * 40)); return; fi
-  local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift 2
+  local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift
+  if [ $POINTS = no ]; then
+    for x in "$@"; do adb emu event mouse "$x" "$y" 0 1 > /dev/null 2>&1; done
+    adb emu event mouse "$x" "$y" 0 0 > /dev/null 2>&1; return
+  fi
+  shift
   for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
   adb shell "$way; input motionevent UP $x $y"
 }

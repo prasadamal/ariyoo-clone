@@ -33,6 +33,10 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     direction: DOWN
     timeout: 20000
 # Change it afterwards from the moment's menu.
+- scrollUntilVisible:
+    element: "Moment options"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: "Moment options"
     index: 0
@@ -84,6 +88,10 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     direction: DOWN
     timeout: 20000
 # Open it again: the money was saved with the moment.
+- scrollUntilVisible:
+    element: "Moment options"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: "Moment options"
     index: 0

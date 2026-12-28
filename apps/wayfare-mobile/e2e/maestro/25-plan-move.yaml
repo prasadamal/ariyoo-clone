@@ -3,6 +3,11 @@ name: Plan - add a plan, then move it to another day
 ---
 - runFlow: sub/open-test-trip.yaml
 - runFlow: sub/open-plan.yaml
+# With very large text it stands further down the page.
+- scrollUntilVisible:
+    element: "Add a plan.*"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: "Add a plan.*"
     index: 0
