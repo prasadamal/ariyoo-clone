@@ -22,6 +22,8 @@
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=new-version only the line "A new version is ready. Restart" (about 20 minutes): needs a build made with test_updates, and
 #   as the third argument the folder with the updates it is offered; CHECKS=new-version-wait the same with launch_wait;
+# CHECKS=text-size only the phone's text and display size changed while Wayfare is open, on the sign-in page, again and again (no account;
+#   DEAD_WAIT: how many times); CHECKS=text-size-journeys the same on Journeys, signed in;
 # CHECKS=introduction only the first pages, turned by several kinds of finger (no account, about 5 minutes);
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
 # TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
@@ -195,6 +197,8 @@ how_it_went() {  # the last lines, and the end of the run
   [ "$fails" = 0 ]; exit
 }
 
+open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
+start_again() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 closed_by_android() {  # the app goes to the background and Android closes it; no if it would not
   adb shell input keyevent KEYCODE_HOME; sleep 3
@@ -407,6 +411,41 @@ leaving_on_purpose() {  # Cancel, a moment deleted, a journey deleted: each whil
   flow deleted-from-search 89-deleted-from-search.yaml; picture 89-search-again
 }
 
+# ---- Text or display size changed in the phone's settings: Android then builds the app's window again while its code goes on, and
+# Wayfare starts at its first page, which sends people on. In front, as with the tile in quick settings (text alone, or both at once),
+# and while the app is off the screen.
+somewhere() {  # pattern: waits up to about half a minute for a page with words
+  local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done; return 1
+}
+text_size() {  # the page's words, how often
+  local words="$1" times="$2" how i empty tried=0 stuck=0 big before
+  adb logcat -G 16M
+  for how in "text in front" "text and display in front" "text while away"; do
+    empty=0; big=no
+    for i in $(seq 1 "$times"); do
+      tried=$((tried + 1)); adb logcat -c; before=$SECONDS
+      [ $big = no ] && big=yes || big=no
+      case "$how" in "text while away") adb shell input keyevent KEYCODE_HOME; sleep 2 ;; esac
+      case "$how" in *display*) if [ $big = yes ]; then adb shell wm density 360; else adb shell wm density reset; fi ;; esac
+      if [ $big = yes ]; then adb shell settings put system font_scale 1.15; else adb shell settings put system font_scale 1.0; fi
+      case "$how" in "text while away") sleep 2; adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1 ;; esac
+      sleep 2
+      somewhere "$words" && continue
+      empty=$((empty + 1)); stuck=$((stuck + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
+      say "    $how, change $i: nothing after $((SECONDS - before)) s (the app runs: $(alive); on screen: $(texts))"
+      adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
+    done
+    adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3
+    if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times)"; fi
+    somewhere "$words" || start_again
+  done
+}
+if [ "$CHECKS" = text-size ]; then
+  start_again; if somewhere "Skip"; then adb shell input tap $(row at '^Skip$' '^Skip$'); fi; sleep 3
+  if somewhere "Continue with Google"; then text_size "Continue with Google" "${DEAD_WAIT:-15}"; else say "- The sign-in page opens: FAIL (on screen: $(texts))"; fi
+  how_it_went
+fi
+
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
 # password never printed) and deletes it at the end through Settings, which tests both screens.
 CI_TAG="$(date +%s)$((RANDOM % 1000))"
@@ -472,6 +511,7 @@ if grep -q "Flow sign-up: FAIL" "$SUM"; then
 fi
 if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
 if [ "$CHECKS" = leaving ]; then leaving_on_purpose; short_run_ends; fi
+if [ "$CHECKS" = text-size-journeys ]; then text_size "Where to next\?|Start a journey" "${DEAD_WAIT:-15}"; short_run_ends; fi
 # ---- Typing: every letter has to arrive, in a panel just as on a page. One key press for each letter, as a quick person
 # types, again and again; then what the box holds is read from the screen.
 box() {  # at, a label (regex): where that text box can be tapped | text: what is in the box being typed in
@@ -541,7 +581,6 @@ take_back() {  # permissions: taken back, and Android forgets what was answered.
   done
   sleep 5; say "    taken back: $*; its process runs: $(alive)"
 }
-open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
 notice() {  # words, label: a message that shows for a few seconds after opening. Looked for on the phone itself, which is quicker
   local seen; seen=$(adb shell "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do uiautomator dump /sdcard/notice.xml > /dev/null 2>&1; if grep -q '$1' /sdcard/notice.xml; then echo seen; break; fi; done" | tr -d '\r')
   adb exec-out screencap -p > "$OUT/screens/notice-$(date +%H%M%S).png"
@@ -1164,7 +1203,6 @@ serve_updates() {  # ready only once it says so: on a busy machine that has take
 }
 offers() { if [ -n "${1:-}" ]; then echo "$1" > "$OUT/offer"; else rm -f "$OUT/offer"; fi; }
 offered() { grep -c "asked, offered $1\"" "$OUT/updates.jsonl"; }
-start_again() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
 journeys() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare:///" $PKG > /dev/null 2>&1; sleep 3; }
 comes_up() {  # pattern: waits up to about half a minute for it
   local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done
