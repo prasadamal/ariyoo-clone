@@ -24,6 +24,7 @@
 #   as the third argument the folder with the updates it is offered; CHECKS=new-version-wait the same with launch_wait;
 # CHECKS=text-size only the phone's text and display size changed while Wayfare is open, on the sign-in page, again and again (no account;
 #   DEAD_WAIT: how many times); CHECKS=text-size-journeys the same on Journeys, signed in;
+# CHECKS=two-accounts only two accounts on one phone (about 15 minutes; the server allows five test accounts at a time, this takes two);
 # CHECKS=introduction only the first pages, turned by several kinds of finger (no account, about 5 minutes);
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
 # TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
@@ -458,6 +459,11 @@ text_size() {  # the page's words, how often
       [ $seen = 0 ] && continue
       empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
       say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts); $(plain "$OUT/screens/text-size-$tried.png"))"
+      if [ $empty = 1 ]; then  # what every part of the app waits for; and Android's own notes, if it ended the app because it hung
+        adb root > /dev/null 2>&1; sleep 2; adb wait-for-device
+        adb shell "debuggerd -b \$(pidof $PKG)" > "$OUT/threads-$tried.txt" 2>&1
+        adb shell 'cat $(ls -t /data/anr/* | head -1)' > "$OUT/hung-$tried.txt" 2>&1
+      fi
       adb shell am start -W -a android.intent.action.VIEW -d wayfare://login $PKG > /dev/null 2>&1; sleep 4; say "      after a link: $(texts | cut -c1-120)"
       adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
       # Seen often enough: the next ones only cost time.
@@ -540,6 +546,25 @@ if grep -q "Flow sign-up: FAIL" "$SUM"; then
   say "    accounts at a time (supabase/functions/signup): are too many phone checks running at once?"
   short_run_ends
 fi
+# ---- Release checks 2 and 3 (store/DEVICE_ACCEPTANCE.md): two accounts on one phone. ----
+# A backs up and signs out keeping its journeys; B signs in and must see them covered, with
+# "Sign out" double-tapped; A comes back (A -> B -> A); B then chooses "Start fresh" (A's journeys
+# leave the phone) and is deleted; A signs in on the emptied phone and gets its journeys back
+# from the cloud backup.
+two_accounts() {
+  flow sign-out-keep 10-sign-out-keep.yaml
+  flow b-sees-a-covered 11-account-b-sees-cover.yaml
+  if grep -q "Too many test accounts" "$SUM"; then
+    say "    The server has five of these accounts already and made none for B, so the steps with B say nothing about the app. Run CHECKS=two-accounts by itself."
+  fi
+  flow a-back-no-conflict 12-sign-in-a.yaml
+  flow sign-out-keep-again 10-sign-out-keep.yaml
+  flow b-starts-fresh 13-account-b-starts-fresh.yaml
+  flow delete-account-b 99-delete-account.yaml
+  if grep -q "Flow delete-account-b: FAIL" "$SUM"; then say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."; fi
+  flow a-restored-from-backup 12-sign-in-a.yaml
+}
+if [ "$CHECKS" = two-accounts ]; then flow plan 01-plan.yaml; flow second-journey 03-second-journey.yaml; two_accounts; short_run_ends; fi
 if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
 if [ "$CHECKS" = leaving ]; then leaving_on_purpose; short_run_ends; fi
 if [ "$CHECKS" = text-size-journeys ]; then text_size "Where to next\?|Start a journey" "${DEAD_WAIT:-15}"; short_run_ends; fi
@@ -803,19 +828,7 @@ if [ "$before" = closed ] && [ "$after" = closed ]; then say "- Light swipe keep
 flow firm-swipe-opens-list 05-firm-swipe.yaml
 if [ "$(listopen)" = closed ]; then say "- Back closes All trips: PASS"; else say "- Back closes All trips: FAIL"; fi
 
-# ---- Release checks 2 and 3 (store/DEVICE_ACCEPTANCE.md): two accounts on one phone. ----
-# A backs up and signs out keeping its journeys; B signs in and must see them covered, with
-# "Sign out" double-tapped; A comes back (A -> B -> A); B then chooses "Start fresh" (A's journeys
-# leave the phone) and is deleted; A signs in on the emptied phone and gets its journeys back
-# from the cloud backup.
-flow sign-out-keep 10-sign-out-keep.yaml
-flow b-sees-a-covered 11-account-b-sees-cover.yaml
-flow a-back-no-conflict 12-sign-in-a.yaml
-flow sign-out-keep-again 10-sign-out-keep.yaml
-flow b-starts-fresh 13-account-b-starts-fresh.yaml
-flow delete-account-b 99-delete-account.yaml
-if grep -q "Flow delete-account-b: FAIL" "$SUM"; then say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."; fi
-flow a-restored-from-backup 12-sign-in-a.yaml
+two_accounts
 fi  # CHECKS
 
 # ---- Release checks 5 and 6: route recording and live location, independently. ----
