@@ -67,8 +67,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     app](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205029660) and [a dead
     connection](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205043328).
 - **"A new version is ready. Restart":** until now a correction sent over the air ran only after Wayfare had been closed and
-  opened again. In the next Play build one line on Journeys and on the sign-in page says that it is there, and one tap restarts
-  into it. Never by itself, and not while a route records or a live link is on ("A new version is ready", in the same paper).
+  opened again. In build 12 the start screen waits up to ten seconds for one, and for what comes later one line on
+  Journeys and on the sign-in page says that it is there, and one tap restarts into it. Never by itself, and not while a
+  route records or a live link is on ("A new version is ready", in the same paper).
   A Play build has everything that was in `main` when it was built: merge first, build last.
 - **Wayfare could come back as an empty page** until it was closed: after text and display size were changed almost at the same
   moment (Android 14 and 16). Found while the line above was tried, and repaired with it ("One window at a time", in the same paper).
@@ -78,9 +79,14 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
 
-Only the owner can do these: the two secrets the database backups wait for (`WAYFARE_DB_URL` and
-`WAYFARE_BACKUP_PASSPHRASE`, in the backups repository), then one backup by hand; and the website's protective headers, in
-Render's dashboard (Render reads no headers from this repository).
+**Supabase is on its Pro plan since 28 December,** for Wayfare and TwoTickets together. It makes a
+[copy of each database every day](https://supabase.com/docs/guides/platform/backups), keeps seven of them, and never pauses a
+project. Look once at Supabase, project wayfare, Database, Backups, whether the first copy is there. The copies hold no files:
+a photo deleted on the server is gone.
+
+Only the owner can do these: the website's protective headers, in Render's dashboard (Render reads no headers from this
+repository). And, less urgent now, a second copy of the database outside Supabase: the two secrets `WAYFARE_DB_URL` and
+`WAYFARE_BACKUP_PASSPHRASE` in the backups repository, then one backup by hand.
 
 **Two new forms in Play Console,** both with a last day (Google's rules of 2026):
 
@@ -159,15 +165,9 @@ Render's dashboard (Render reads no headers from this repository).
   `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database, but not the demo account whose
   login is in Play Console (App access): Google's reviewers sign in with it; iOS submit IDs (only for an iOS launch).
   Cancel on Google's sheet opens the browser on purpose, for older phones.
-- **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
-  project). The free plan gives every project of the account together
-  [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
-  A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. TwoTickets'
-  server runs there too since 25 December, and its film posters use the same 5 GB and 500,000 calls a month
-  (step 10 in its `WHATS_LEFT.md`). Past the limits, after a warning, Supabase can
-  [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
-  TwoTickets included. Pro has 100 GB and 250 GB, leaked-password protection, never pauses a project, and makes
-  [daily backups](https://supabase.com/docs/guides/platform/backups) of the database; the free plan makes none.
+- **Supabase's Pro plan: done on 28 December** ($25 a month, and about $10 for the second project). It has 100 GB of files and
+  250 GB of traffic a month for both apps together; a backed-up photo takes about 0.3 MB. Now possible too: refusing passwords
+  that are known from leaks (Supabase, Authentication).
 - **Weather (Open-Meteo), before Wayfare earns money:** its free service is for
   [apps without subscriptions or ads](https://open-meteo.com/en/terms), up to 10,000 requests a day.
   Before adding either, or with thousands of travellers a day, take its
