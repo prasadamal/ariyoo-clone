@@ -397,7 +397,7 @@ Android closed the app arrive.
   Android, so no row inside one could be swiped: the days in "When did it happen?" and "Add expense", the kinds of
   expense, "Paid by".
 - **A row opens with what is chosen in sight** (`src/ui/ChipSelect.tsx`, `scroll`): opened → at its start, or, when
-  the chosen label wouldn't show there as a whole, with that label in front → from then on it stays where your finger left it.
+  nothing of the chosen label would show there (the days: when it wouldn't show as a whole, `whole`), with that label in front → from then on it stays where your finger left it.
 - **Days for a moment** (`dayChoices` with `soFar`, `whenRules.ts`): today, then back to day 1. Days still to come aren't
   offered (a moment there was refused anyway) and no longer stand in front of the ones you want. Money keeps every day of
   the journey: a hotel can be paid ahead.

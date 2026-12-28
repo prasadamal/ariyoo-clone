@@ -725,13 +725,14 @@ camera_takes() {  # the phone's own camera app: its first questions, the shutter
     sleep 3
   done
 }
-gallery_id() {  # the phone's number for the photo with this name in its gallery
-  adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
+gallery_id() {  # the phone's number for the photo or clip with this name in its gallery
+  local kind=images; case "$1" in *.mp4) kind=video ;; esac
+  adb shell content query --uri content://media/external/$kind/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
 }
 kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
-into_gallery() {  # file in e2e/fixtures/photos, its name in the phone's gallery: says its number once the gallery knows it
-  local id
-  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$2" > /dev/null 2>&1
+into_gallery() {  # a file, or one in e2e/fixtures/photos, its name in the phone's gallery: says its number once the gallery knows it
+  local id file="$1"; [ -f "$file" ] || file="$E2E/fixtures/photos/$1"
+  adb push "$file" "/sdcard/Pictures/$2" > /dev/null 2>&1
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$2")" > /dev/null 2>&1
   for _ in $(seq 1 15); do
@@ -801,15 +802,12 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   # The photo is two minutes older than the clip: the moment gets the earlier time of the two.
   python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-1.jpg" "${day}T22:38" "$zone"
   python3 "$E2E/dated.py" "$E2E/fixtures/photos/clip.mp4" "$OUT/wf-clip-2.mp4" "${day}T22:40" "$zone"
-  adb push "$OUT/wf-gallery-1.jpg" /sdcard/Pictures/ > /dev/null 2>&1; adb push "$OUT/wf-clip-2.mp4" /sdcard/Pictures/ > /dev/null 2>&1
-  for f in wf-gallery-1.jpg wf-clip-2.mp4; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$f" > /dev/null 2>&1; done
-  sleep 6
+  say "    in the phone's gallery: $(into_gallery "$OUT/wf-gallery-1.jpg" wf-gallery-1.jpg), $(into_gallery "$OUT/wf-clip-2.mp4" wf-clip-2.mp4)"
   flow photo-and-clip 94-photo-and-clip.yaml; two_chosen
   flow everything-in-sight 95-everything-in-sight.yaml
   flow clip-kept 96-clip-kept.yaml
   python3 "$E2E/dated.py" "$E2E/fixtures/photos/long-clip.mp4" "$OUT/wf-clip-0.mp4" "${today}T$(adb shell date +%H:%M | tr -d '\r')" "$zone"
-  adb push "$OUT/wf-clip-0.mp4" /sdcard/Pictures/ > /dev/null 2>&1
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/wf-clip-0.mp4" > /dev/null 2>&1; sleep 6
+  say "    in the phone's gallery: $(into_gallery "$OUT/wf-clip-0.mp4" wf-clip-0.mp4)"
   flow a-long-clip 94-photo-and-clip.yaml; two_chosen 1
   expect "A clip of 75 seconds isn't taken, and the app says why" "$(too_long_said)" "it says so"
   if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]; then

@@ -49,7 +49,7 @@ export function WhenPicker({ startsOn, endsOn, day, onDay, time, onTime, timeErr
           Other date
         </Button>
       </View>
-      <ChipSelect scroll options={options.map(c => ({ value: c.day, label: c.label }))} value={day} onChange={onDay} />
+      <ChipSelect scroll whole options={options.map(c => ({ value: c.day, label: c.label }))} value={day} onChange={onDay} />
       {onTime ? (
         <>
           <Text style={{ fontWeight: '700', marginTop: 4 }}>Time</Text>
