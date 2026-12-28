@@ -130,7 +130,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const addingPhotos = picking != null;
   // While saving, how many of the moment's photos are stored so far.
   const [savedPhotos, setSavedPhotos] = useState<number | null>(null);
-  // The moment quietly takes its earliest photo's time (no pill); "Set when it happened" overrides it.
+  // The moment takes its earliest photo's time (shown in the box); "Set when it happened" overrides it.
   const [usePhotoTime, setUsePhotoTime] = useState(true);
   const photoTime = usePhotoTime ? earliestTakenAt(photos.map(p => p.takenAt)) : null;
   // A day and time set by hand (a moment written up after it happened): beats the photo's time.
@@ -144,7 +144,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const pickWhen = (w: string | null) => {
     setChosenWhen(w);
     setUseNow(w == null);
+    // "Use now" is meant for the photo's time too: until now the moment still got the photo's.
+    if (w == null && photoTime) setUsePhotoTime(false);
   };
+  // No photo left: the next one brings its own time again.
+  useEffect(() => {
+    if (!photos.length) setUsePhotoTime(true);
+  }, [photos.length]);
   const defaultWhen = everyday || useNow ? null : defaultMomentTime({ day: dayFilter, startsOn: trip.starts_on, endsOn: trip.ends_on });
   const [saving, setSaving] = useState(false);
   // A second tap on Save while the first is still running does nothing (checked before any await).
@@ -646,7 +652,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, trip.starts_on, trip.ends_on, everyday, times, newestFirst]);
 
-  const pills = useMemo(() => (everyday ? [] : datePills(trip.starts_on, trip.ends_on, allDays)), [everyday, trip.starts_on, trip.ends_on, allDays]);
+  const pills = useMemo(() => (everyday ? [] : datePills(trip.starts_on, trip.ends_on, allDays, trip.status === 'completed' ? null : toDayString(new Date()))), [everyday, trip.starts_on, trip.ends_on, trip.status, allDays]);
   const pickDay = (day: string | null) => {
     setDayFilter(day);
     setLimit(MOMENTS_PER_PAGE);
@@ -728,6 +734,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         addingPhotos={addingPhotos}
         savedPhotos={savedPhotos}
         photoTime={photoTime}
+        onNoPhotoTime={() => setUsePhotoTime(false)}
         when={chosenWhen ?? (photoTime ? null : defaultWhen)}
         onWhen={everyday ? undefined : pickWhen}
         startsOn={everyday ? null : trip.starts_on}

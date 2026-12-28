@@ -11,7 +11,7 @@ const phone = { OS: 'android', Version: 36 as number | string, asked: [] as Butt
 const opens = (what: string) => async () => { phone.opened.push(what); return { canceled: false, assets: [{ uri: `file:///${what}.jpg`, width: 1, height: 1 }] }; };
 const standIns: Record<string, unknown> = {
   'react-native': { Platform: phone, Alert: { alert: (_t: string, _b: unknown, buttons: Button[]) => phone.asked.push(buttons) } },
-  'expo-image-picker': { requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: opens('camera'), launchImageLibraryAsync: opens('gallery') },
+  'expo-image-picker': { UIImagePickerControllerQualityType: { High: 0 }, requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: opens('camera'), launchImageLibraryAsync: opens('gallery') },
   'expo-file-system/legacy': {},
   '../../lib/lockHold': { holdLock: (f: () => unknown) => f() },
 };
@@ -52,3 +52,13 @@ for (const [OS, version] of [['android', 29], ['android', 36], ['ios', '18.2']] 
     assert.deepEqual([(await photos)[0].fromCamera, phone.opened], [true, ['camera']]);
   });
 }
+
+test('a moment takes clips too: the camera asks photo or clip in a second step (Android shows three buttons at most)', async () => {
+  const { pickPhotos } = on('android', 36);
+  const photos = pickPhotos(true, undefined, { videos: true });
+  assert.deepEqual(phone.asked[0].map(b => b.text), ['Camera', 'Choose from library', 'Cancel']);
+  phone.asked[0][0].onPress!();
+  assert.deepEqual(phone.asked[1].map(b => b.text), ['Take photo', 'Record a clip', 'Cancel']);
+  phone.asked[1][1].onPress!();
+  assert.deepEqual([(await photos)[0].fromCamera, phone.opened], [true, ['camera']]);
+});

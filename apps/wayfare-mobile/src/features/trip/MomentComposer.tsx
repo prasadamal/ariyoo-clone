@@ -59,8 +59,10 @@ type Props = {
   addingPhotos?: boolean;
   /** While saving: how many photos are stored so far (the rest show a spinner). Null when not saving. */
   savedPhotos?: number | null;
-  /** The moment's time, taken from its earliest photo (tap × to use now instead). */
+  /** The moment's time, taken from its earliest photo. Shown like one you set; its × calls onNoPhotoTime. */
   photoTime?: string | null;
+  /** Use the time now, not the photo's. */
+  onNoPhotoTime?: () => void;
   /** A day and time you set for the moment (written up later): it beats the photo's time and now. */
   when?: string | null;
   onWhen?: (iso: string | null) => void;
@@ -84,10 +86,10 @@ function TrayPill({ icon, label, onPress, onRemove, removeLabel, danger }: { ico
   const { colors } = useAppTheme();
   const fg = danger ? colors.danger : colors.onSurfaceVariant;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, borderRadius: 17, paddingLeft: 12, paddingRight: onRemove ? 4 : 12, gap: 6, backgroundColor: colors.surfaceVariant }}>
-      <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole={onPress ? 'button' : undefined}>
-        {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-        <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }} maxFontSizeMultiplier={1.4} numberOfLines={1}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, maxWidth: '100%', borderRadius: 17, paddingLeft: 12, paddingRight: onRemove ? 4 : 12, gap: 6, backgroundColor: colors.surfaceVariant }}>
+      <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }} accessibilityRole={onPress ? 'button' : undefined}>
+        {icon ? <Icon name={icon} size={16} color={danger ? fg : colors.primary} /> : null}
+        <Text style={{ color: fg, fontWeight: '600', fontSize: 13, flexShrink: 1 }} maxFontSizeMultiplier={1.4} numberOfLines={1}>{label}</Text>
       </Pressable>
       {onRemove ? (
         <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={removeLabel ?? 'Remove'} style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
@@ -143,25 +145,31 @@ export function MomentComposer(p: Props) {
     setWhenOpen(false);
   };
   const voiceCount = p.voiceCount ?? 0;
-  // The place isn't a chip: the pin below turns purple once one is added (tap it to change or clear).
-  const hasTray = p.photos.length > 0 || Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(p.addingPhotos) || Boolean(p.photoTime) || Boolean(p.when) || Boolean(p.place);
+  // The time the moment gets when it isn't "now": the one you set, else its earliest photo's.
+  const at = p.when ?? p.photoTime ?? null;
+  // Everything added is in sight at once, on as many lines as it takes. (It used to be one row to swipe
+  // sideways: with two photos, a place and money in it, nobody saw that the voice note was there too.)
+  const hasPictures = p.photos.length > 0 || Boolean(p.addingPhotos);
+  const hasPills = Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(at) || Boolean(p.place);
+  // Up to ten pictures: from the fifth on they are a little smaller, so ten are two lines of five.
+  const side = p.photos.length + (p.addingPhotos ? 1 : 0) > 4 ? 52 : 60;
+  const thumb = { width: side, height: side, borderRadius: 12 };
   const openPlaceSheet = () => {
     setPlaceText(p.place?.name ?? '');
     setPlaceOpen(true);
   };
-  // A fixed height keeps the sideways tray from stretching on Android (chips grew and touched the border).
-  const trayHeight = (p.photos.length || p.addingPhotos ? 60 : 34) + 14;
   // The chosen mood's emoji replaces the smiley button itself (no extra chip).
   const moodEmoji = p.mood ? p.mood.split(' ')[0] : '';
 
   const openMoney = () => setMoneyOpen(true);
 
   // Each tool has a one-word name under its icon, so ₹ (money spent) and the clock are easy to find.
-  const named = (name: string, button: ReactNode) => (
+  // The icon and name of what the moment already has are in the brand colour.
+  const named = (name: string, button: ReactNode, active = false) => (
     <View style={styles.toolCol}>
       {button}
       {/* Six names side by side: larger than this they became "Ph…", "Voi…" on a small phone. */}
-      <Text style={[styles.toolName, { color: colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+      <Text style={[styles.toolName, { color: active ? colors.primary : colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
         {name}
       </Text>
     </View>
@@ -177,15 +185,16 @@ export function MomentComposer(p: Props) {
         accessibilityLabel={label}
         iconColor={active ? colors.primary : colors.onSurfaceVariant}
         style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
-      />
+        accessibilityState={{ selected: active, disabled }}
+      />,
+      active
     );
 
   return (
     // While you type, the box outline turns the brand colour so it's clear where the words go.
     <View style={[styles.box, { backgroundColor: colors.surface, borderColor: focused ? colors.primary : colors.border, borderWidth: focused ? 2 : 1, padding: focused ? 7 : 8 }]}>
-      {hasTray ? (
-        <View style={{ height: trayHeight }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tray} keyboardShouldPersistTaps="handled">
+      {hasPictures ? (
+        <View style={styles.tray}>
           {p.photos.map((photo, i) => {
             // A ring while the thumbnail draws, and while saving until this photo is stored.
             const busy = !loaded[photo.uri] || (p.savedPhotos != null && i >= p.savedPhotos);
@@ -193,19 +202,19 @@ export function MomentComposer(p: Props) {
               <View key={photo.uri + i}>
                 <Image
                   source={{ uri: photo.uri }}
-                  style={[styles.thumb, { backgroundColor: colors.surfaceVariant }]}
+                  style={[thumb, { backgroundColor: colors.surfaceVariant }]}
                   contentFit="cover"
                   accessibilityLabel={`${photo.video ? 'Video clip' : 'Photo'} ${i + 1}${busy ? ', loading' : ''}`}
                   onLoad={() => setLoaded(prev => (prev[photo.uri] ? prev : { ...prev, [photo.uri]: true }))}
                   onError={() => setLoaded(prev => ({ ...prev, [photo.uri]: true }))}
                 />
                 {photo.video && !busy ? (
-                  <View style={[styles.thumb, styles.playBadge]} pointerEvents="none">
+                  <View style={[thumb, styles.playBadge]} pointerEvents="none">
                     <Icon name="play-circle" size={26} color="#fff" />
                   </View>
                 ) : null}
                 {busy ? (
-                  <View style={[styles.thumb, styles.busy]} pointerEvents="none">
+                  <View style={[thumb, styles.busy]} pointerEvents="none">
                     <ActivityIndicator color="#fff" />
                   </View>
                 ) : null}
@@ -213,7 +222,8 @@ export function MomentComposer(p: Props) {
                   <Pressable
                     onPress={() => p.onPhotos(p.photos.filter((_, j) => j !== i))}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove photo ${i + 1}`}
+                    accessibilityLabel={`Remove ${photo.video ? 'video clip' : 'photo'} ${i + 1}`}
+                    hitSlop={{ top: 4, right: 4, bottom: 10, left: 10 }}
                     style={[styles.remove, { backgroundColor: colors.inverseSurface }]}
                   >
                     <Icon name="close" size={12} color={colors.inverseOnSurface} />
@@ -223,14 +233,24 @@ export function MomentComposer(p: Props) {
             );
           })}
           {p.addingPhotos ? (
-            <View style={[styles.thumb, { backgroundColor: colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="Adding photos" accessibilityRole="progressbar">
+            <View style={[thumb, { backgroundColor: colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="Adding photos" accessibilityRole="progressbar">
               <ActivityIndicator color={colors.primary} />
             </View>
           ) : null}
-          {p.when ? (
-            <TrayPill icon="calendar-clock" label={whenLabel(p.when)} onPress={openWhen} onRemove={() => p.onWhen?.(null)} removeLabel="Use the time now instead" />
+        </View>
+      ) : null}
+      {hasPills ? (
+        <View style={styles.tray}>
+          {/* The time you set, or the one the photo brought along (tap it to change it, × for now). */}
+          {at ? (
+            <TrayPill
+              icon="calendar-clock"
+              label={whenLabel(at)}
+              onPress={p.onWhen ? openWhen : undefined}
+              onRemove={p.when ? () => p.onWhen?.(null) : p.onNoPhotoTime}
+              removeLabel="Use the time now instead"
+            />
           ) : null}
-          {/* A photo's own time is used quietly (no pill): the moment lands on the day it was taken. */}
           {p.place ? (
             <TrayPill
               icon={p.place.verified ? 'map-marker-check' : 'map-marker'}
@@ -254,7 +274,6 @@ export function MomentComposer(p: Props) {
           ))}
           {/* Recording: tap anywhere on the pill to stop. */}
           {p.recording ? <TrayPill icon="record-circle" label="Recording · tap to stop" onPress={p.voiceBusy ? undefined : p.onToggleVoice} danger /> : null}
-        </ScrollView>
         </View>
       ) : null}
 
@@ -317,7 +336,8 @@ export function MomentComposer(p: Props) {
                 iconColor={colors.onSurfaceVariant}
                 style={{ margin: 0 }}
               />
-            )
+            ),
+            Boolean(moodEmoji)
           )}
         >
           {p.mood ? <Menu.Item key="none" title="No mood" leadingIcon="close" onPress={() => { p.onMood(''); setMoodOpen(false); }} /> : null}
@@ -332,13 +352,12 @@ export function MomentComposer(p: Props) {
             />
           ))}
         </Menu>
-        {/* Photos and money show in the tray above, so their buttons stay plain. */}
-        {tool('camera-outline', 'Add photos', p.onAddPhotos, false, p.recording || Boolean(p.addingPhotos) || p.savedPhotos != null, 'Photo')}
+        {tool('camera-outline', 'Add photos', p.onAddPhotos, hasPictures, p.recording || Boolean(p.addingPhotos) || p.savedPhotos != null, 'Photo')}
         {tool(
           p.recording ? 'stop-circle' : 'microphone-outline',
           p.recording ? 'Stop recording' : p.voiceFull ? 'This moment holds all the voice notes it can' : 'Record a voice note',
           p.onToggleVoice,
-          p.recording,
+          p.recording || voiceCount > 0,
           p.voiceBusy || (!p.recording && Boolean(p.voiceFull)),
           p.recording ? 'Stop' : 'Voice'
         )}
@@ -346,7 +365,7 @@ export function MomentComposer(p: Props) {
         {p.onPlace ? named(
           'Place',
           <IconButton
-            icon="map-marker-outline"
+            icon={p.place ? 'map-marker' : 'map-marker-outline'}
             size={22}
             loading={p.placeBusy}
             onPress={p.onPlaceHere ?? openPlaceSheet}
@@ -354,12 +373,14 @@ export function MomentComposer(p: Props) {
             disabled={p.recording || p.placeBusy}
             accessibilityLabel={p.onPlaceHere ? 'Add where you are now' : 'Add a place'}
             accessibilityHint={p.onPlaceHere ? 'Long-press to type a place instead' : undefined}
-            iconColor={colors.onSurfaceVariant}
-            style={{ margin: 0 }}
-          />
+            iconColor={p.place ? colors.primary : colors.onSurfaceVariant}
+            style={{ margin: 0, backgroundColor: p.place ? colors.primaryContainer : 'transparent' }}
+            accessibilityState={{ selected: Boolean(p.place), disabled: p.recording || Boolean(p.placeBusy) }}
+          />,
+          Boolean(p.place)
         ) : null}
-        {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, false, p.recording, 'Money')}
-        {p.onWhen ? tool('calendar-clock', p.when ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(p.when), p.recording, 'When') : null}
+        {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, Boolean(p.money), p.recording, 'Money')}
+        {p.onWhen ? tool('calendar-clock', at ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(at), p.recording, 'When') : null}
         <View style={{ flex: 1 }} />
         <IconButton
           icon="send"
@@ -451,8 +472,7 @@ export function MomentComposer(p: Props) {
 
 const styles = StyleSheet.create({
   box: { borderRadius: 20, borderWidth: 1, padding: 8, marginBottom: 16 },
-  tray: { gap: 8, alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, flexGrow: 0 },
-  thumb: { width: 60, height: 60, borderRadius: 12 },
+  tray: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 2 },
   playBadge: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.18)' },
   busy: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   remove: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

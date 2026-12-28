@@ -79,6 +79,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
 
+- **Not live yet, 28 December:** what the owner found on their own phone. The moment box shows everything that was added, with
+  its icons in colour; days without an end date; a photo's time with Morning, Noon, Evening or Night; a cover that can be moved so
+  faces show; video clips ("The moment box, days, clips and covers", in the same paper). On branch `claude/audit-dec26`. JavaScript only,
+  so it can go over the air. **Wayfare's Play file, build 14, was made before it.**
+
 **Supabase is on its Pro plan since 28 December,** for Wayfare and TwoTickets together. It makes a
 [copy of each database every day](https://supabase.com/docs/guides/platform/backups), keeps seven of them, and never pauses a
 project. Look once at Supabase, project wayfare, Database, Backups, whether the first copy is there. The copies hold no files:
@@ -289,7 +294,10 @@ branch's work (over-the-air fixes, native Google sign-in, the deep-check fixes) 
 8. **iOS:** nothing has been run on an iPhone; the builds and checks are Android only.
 
 ### Known limits (fine for now, worth knowing)
-- Video clips are on hold (photos, words, voice notes and money work).
+- Video clips stay on the phone they were added on: no backup, not on the trip link. Backing them up costs storage; that is the
+  owner's decision.
+- The trip link's page doesn't follow a cover that was moved in the app yet (a change to the live database, `story_cover`, and the website).
+- Android's share menu offers Wayfare for photos and text, not for videos, until a new native build.
 - Only camera **JPEG** photos say when they were taken; HEIC, PNG and WebP shares use the time of sharing.
 - Social features (feed, chat, board) are switched off. If they come back, one chat menu can have more
   than Android's 3 buttons.

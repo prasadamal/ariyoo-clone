@@ -1,5 +1,5 @@
-import { parseCoverLayout, resolveCover, type CoverPhoto } from './coverLayout';
-import { getDb, type LocalEntryMedia, type LocalTrip } from './localDb';
+import { galleryPhotoName, parseCoverLayout, pointOf, resolveCover, serializeCoverLayout, type CoverPhoto, type CoverPoint } from './coverLayout';
+import { getDb, setTripCover, updateTrip, type LocalEntryMedia, type LocalTrip } from './localDb';
 import { resolveMediaUri } from './media';
 
 /**
@@ -41,6 +41,8 @@ export type CoverPictures = {
   style: 'photo' | 'collage';
   /** Pictures to draw, in order (files on this phone or signed links). Empty: no photo yet. */
   uris: string[];
+  /** Where each picture sits in its frame, in the same order. */
+  points: CoverPoint[];
   /** The photos' ids, in the same order (empty for a photo chosen from the phone's gallery). */
   ids: string[];
   /** How many photos the journey has. */
@@ -76,10 +78,24 @@ export async function tripCoverPictures(
   if (layout.style === 'auto' && (use === 'app' || trip.cover_uri)) {
     const uri = await tripCoverUri(trip).catch(() => null);
     const total = use === 'share' ? (await listTripPhotos(trip.id)).length : 0;
-    return { style: 'photo', uris: uri ? [uri] : [], ids: [], total };
+    return { style: 'photo', uris: uri ? [uri] : [], points: uri ? [pointOf(layout, trip.cover_uri ? galleryPhotoName(uri) : null)] : [], ids: [], total };
   }
   const photos = await listTripPhotos(trip.id);
   const resolved = resolveCover(layout, asCoverPhotos(photos));
   const found = await photoUris(resolved.ids, photos);
-  return { style: found.uris.length >= 2 ? 'collage' : 'photo', ...found, total: photos.length };
+  return { style: found.uris.length >= 2 ? 'collage' : 'photo', ...found, points: found.ids.map(id => pointOf(layout, id)), total: photos.length };
+}
+
+/**
+ * A photo from the gallery as the journey's cover, and where it sits in its frame; null takes it off.
+ * It takes the place of a photo or collage chosen from the journey's moments.
+ */
+export async function saveGalleryCover(tripId: string, uri: string | null, point?: CoverPoint | null) {
+  await setTripCover(tripId, uri);
+  await updateTrip(tripId, { cover_layout: galleryCoverLayout(uri, point) });
+}
+
+/** What is kept of it beside the photo itself. */
+export function galleryCoverLayout(uri: string | null, point?: CoverPoint | null): string {
+  return serializeCoverLayout({ style: 'auto', media: [], ...(uri && point ? { focus: { [galleryPhotoName(uri)]: point } } : {}) });
 }

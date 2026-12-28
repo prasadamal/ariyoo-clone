@@ -29,7 +29,7 @@ How they behave: `docs/state-machines/WAYFARE.md`, "Continue with Apple" and "iP
 - Apple's button is above Google's, on iPhone only. Google signs in through Apple's secure sign-in window, so no Google client for iPhone is needed.
 - The Lock Screen shows a timer and the distance only: no journey title, place or coordinates.
 - A Live Activity may fail; recording never may because of it.
-- Social features and video are switched off.
+- Social features are switched off. Video clips are on since 28 December and stay on the phone.
 - **Android's native fingerprint must stay `0a94112cc979c6f7394915755f8f16afe4848046` at Expo** (here in the container it reads `268a0ac9e77e52c18d786240893bb4b052033f4d`), or fixes over the air stop reaching the builds on phones. `expo-widgets` is left out of Android for that reason (`package.json`, `expo.autolinking`). Compare it before and after every change: `npx expo-updates fingerprint:generate --platform android`.
 - Don't change the version name 1.0.0 for Android.
 

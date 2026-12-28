@@ -452,7 +452,7 @@ export default function SettingsScreen() {
           <ToggleRow
             icon="image-move"
             title="Save photos to gallery"
-            body="Photos you take in Wayfare are copied to your gallery when you save the moment."
+            body="Photos and clips you take in Wayfare are copied to your gallery when you save the moment."
             value={galleryCopy}
             onChange={toggleGalleryCopy}
           />

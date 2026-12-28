@@ -1,3 +1,4 @@
+import type { CoverPoint } from './coverLayout';
 import { getRates } from './currency';
 import { formatSpendLine, splitSpend, type MoneyAmount } from './currencyMath';
 import type { LocalTrip } from './localDb';
@@ -14,6 +15,8 @@ export type TripRow = LocalTrip & {
   cover: string | null;
   /** The cover's pictures when it is a collage (2 to 5), else null. */
   covers: string[] | null;
+  /** Where each of the cover's pictures sits in its frame. */
+  coverPoints: CoverPoint[];
 };
 
 /** Stats, spend in the journey's currency and the cover picture, for the cards being shown. */
@@ -32,6 +35,7 @@ export async function prepareTripRows(list: LocalTrip[]): Promise<TripRow[]> {
         unconverted: spend.pending,
         cover: pictures?.uris[0] ?? null,
         covers: pictures && pictures.uris.length >= 2 ? pictures.uris : null,
+        coverPoints: pictures?.points ?? [],
       };
     })
   );

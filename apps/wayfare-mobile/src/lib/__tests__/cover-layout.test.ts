@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collageGrid, coverLayoutToRemote, parseCoverLayout, pickedForYou, resolveCover, serializeCoverLayout } from '../coverLayout';
+import { canMovePhoto, collageGrid, coverLayoutToRemote, movedPoint, parseCoverLayout, PHOTO_POINT, pickedForYou, pointOf, resolveCover, serializeCoverLayout } from '../coverLayout';
 
 const photo = (id: string, recordedAt: string, addedAt = recordedAt) => ({ id, recordedAt, addedAt });
 const photos = [
@@ -27,6 +27,40 @@ test('the cloud gets the cover only once the phone has set one', () => {
   assert.equal(coverLayoutToRemote(null), undefined);
   assert.equal(coverLayoutToRemote(''), undefined);
   assert.deepEqual(coverLayoutToRemote('{"style":"photo","media":["b2"]}'), { style: 'photo', media: ['b2'] });
+});
+
+test('where a photo sits is kept for the cover’s own photos only, and goes to the cloud and back', () => {
+  const focus = { a1: { x: 50, y: 10 }, b1: { x: 0, y: 100 }, gone: { x: 1, y: 1 } };
+  const saved = serializeCoverLayout({ style: 'collage', media: ['a1', 'b1', 'c1'], focus });
+  assert.equal(saved, '{"style":"collage","media":["a1","b1","c1"],"focus":{"a1":[50,10],"b1":[0,100]}}');
+  const back = parseCoverLayout(JSON.stringify(coverLayoutToRemote(saved)));
+  assert.deepEqual(back.focus, { a1: { x: 50, y: 10 }, b1: { x: 0, y: 100 } });
+  assert.deepEqual([pointOf(back, 'b1'), pointOf(back, 'c1'), pointOf(back, null)], [{ x: 0, y: 100 }, PHOTO_POINT, PHOTO_POINT]);
+  // A gallery photo: by its file's name. A photo put back where every photo starts needs no note.
+  assert.equal(serializeCoverLayout({ style: 'auto', media: ['a1'], focus: { 'x.jpg': { x: 50, y: 0 } } }), '{"style":"auto","media":[],"focus":{"x.jpg":[50,0]}}');
+  assert.equal(serializeCoverLayout({ style: 'photo', media: ['a1'], focus: { a1: PHOTO_POINT } }), '{"style":"photo","media":["a1"]}');
+  // What can't be read is left out; too far is brought back to the edge.
+  assert.deepEqual(parseCoverLayout({ style: 'photo', media: ['a'], focus: { a: [120, -4], b: ['1', 2], c: null, d: [1] } }).focus, { a: { x: 100, y: 0 } });
+  assert.equal(parseCoverLayout({ style: 'photo', media: ['a'], focus: 'top' }).focus, undefined);
+  // The cloud takes at most 1024 bytes: five long ids, all moved, stay well below.
+  const ids = Array.from({ length: 5 }, (_, i) => `${i}0000000-0000-4000-8000-000000000000`);
+  assert.ok(serializeCoverLayout({ style: 'collage', media: ids, focus: Object.fromEntries(ids.map(id => [id, { x: 100, y: 100 }])) }).length < 600);
+});
+
+test('a photo follows the finger and stops at its edges', () => {
+  const frame = { width: 300, height: 200 };
+  const tall = { width: 900, height: 1200 }; // drawn 300 × 400: half of it is outside the frame
+  assert.deepEqual(movedPoint({ x: 50, y: 50 }, { dx: 0, dy: 50 }, frame, tall), { x: 50, y: 25 }, 'pulled down, its top comes nearer');
+  assert.deepEqual(movedPoint({ x: 50, y: 50 }, { dx: 80, dy: -50 }, frame, tall), { x: 50, y: 75 }, 'nothing is hidden at its sides');
+  assert.deepEqual(movedPoint({ x: 50, y: 25 }, { dx: 0, dy: 900 }, frame, tall), { x: 50, y: 0 });
+  assert.deepEqual(movedPoint({ x: 50, y: 25 }, { dx: 0, dy: -900 }, frame, tall), { x: 50, y: 100 });
+  const wide = { width: 1600, height: 400 }; // drawn 800 × 200
+  assert.deepEqual(movedPoint({ x: 50, y: 25 }, { dx: 100, dy: 30 }, frame, wide), { x: 30, y: 25 });
+  assert.ok(canMovePhoto(frame, tall) && canMovePhoto(frame, wide));
+  // The same shape as its frame, or not loaded yet: the page scrolls as ever.
+  assert.ok(!canMovePhoto(frame, { width: 1500, height: 1000 }));
+  assert.ok(!canMovePhoto(frame, { width: 0, height: 0 }) && !canMovePhoto({ width: 0, height: 0 }, tall));
+  assert.deepEqual(movedPoint(PHOTO_POINT, { dx: 9, dy: 9 }, frame, { width: 0, height: 0 }), PHOTO_POINT);
 });
 
 test('picked for you: the first photo of each day in date order, then the rest', () => {

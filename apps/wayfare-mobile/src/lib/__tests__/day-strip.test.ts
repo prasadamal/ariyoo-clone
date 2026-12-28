@@ -48,6 +48,25 @@ test('date pills: trip days plus other days with moments, in order', () => {
   );
 });
 
+test('a journey without an end date has every day up to today, also those without a moment', () => {
+  const days = (start: string | null, moments: string[], today: string | null, end: string | null = null) => datePills(start, end, moments, today).map(p => p.label);
+  // Until 28 December 2026 only days with a moment showed: one moment on day 1, and there was nothing else to choose.
+  assert.deepEqual(days('2026-12-24', ['2026-12-24'], '2026-12-28'), ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5']);
+  assert.deepEqual(days('2026-12-24', [], '2026-12-25'), ['Day 1', 'Day 2']);
+  assert.deepEqual(days('2026-12-24', ['2026-12-20'], '2026-12-25'), ['Pre-trip', 'Day 1', 'Day 2']);
+  // Not begun yet, begun today, or finished (no today given): as before.
+  assert.deepEqual(days('2026-12-24', [], '2026-12-20'), []);
+  assert.deepEqual(days('2026-12-24', ['2026-12-24'], '2026-12-24'), []);
+  assert.deepEqual(days('2026-12-24', ['2026-12-24', '2026-12-27'], null), ['Day 1', 'Day 4']);
+  // An end date still decides, and a journey without any dates goes by its moments.
+  assert.deepEqual(days('2026-12-24', [], '2026-12-28', '2026-12-25'), ['Day 1', 'Day 2']);
+  assert.deepEqual(days(null, ['2026-12-20', '2026-12-22'], '2026-12-28'), ['Day 1', 'Day 3']);
+  // Years ago: its first days, the days with moments, and today; never hundreds more.
+  const old = datePills('2023-05-10', null, ['2023-05-12', '2024-01-01'], '2026-12-28');
+  assert.equal(old.length, 122);
+  assert.deepEqual([old[0].label, old[119].label, old[120].day, old[121].day], ['Day 1', 'Day 120', '2024-01-01', '2026-12-28']);
+});
+
 test('day names: Day n during the trip, Pre-trip / After trip outside it', () => {
   const all = ['2026-11-27', '2026-11-28', '2026-11-30', '2026-12-01', '2026-12-03'];
   assert.equal(tripDayLabel('2026-11-30', '2026-11-30', '2026-12-01', all), 'Day 1');

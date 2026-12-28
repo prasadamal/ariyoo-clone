@@ -4,6 +4,7 @@ import { Button, Switch, Text } from 'react-native-paper';
 import { TextInput } from './TextInput';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { formatDateRange, formatDay, parseDay, toDayString } from '../lib/format';
+import { pickedRange } from '../lib/whenRules';
 import { useAppLock } from '../context/AppLockContext';
 import { useAppTheme } from '../theme';
 import { Icon } from './Icon';
@@ -21,7 +22,8 @@ type Props = {
 
 /**
  * Start and end date picked on ONE calendar: tap the first day, then the last day. A single day
- * (tap it twice) is a one-day trip. Days are stored as YYYY-MM-DD.
+ * (tap it twice) is a one-day trip; only a first day means there is no end date yet (it used to be saved
+ * as a one-day trip, and then every moment could only go on "Day 1"). Days are stored as YYYY-MM-DD.
  */
 export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', split = false }: Props) {
   const { colors } = useAppTheme();
@@ -111,8 +113,7 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', sp
           endLabel="End"
           onConfirm={({ startDate, endDate }) => {
             setOpen(false);
-            const start = startDate ? toDayString(startDate) : null;
-            onChange({ startsOn: start, endsOn: endDate ? toDayString(endDate) : start });
+            onChange(pickedRange(startDate, endDate));
           }}
         />
       )}

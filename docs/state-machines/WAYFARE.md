@@ -197,7 +197,7 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **Continue with Google** (`googleSignIn.ts`, `auth-callback.tsx`): Supabase OAuth in a browser sheet (`expo-web-browser`), back to `wayfare://auth-callback` (web: `/auth-callback`), then `setSession` / `exchangeCodeForSession`; AuthRouteGuard moves on to Journeys. If the server's Google provider is off (`/auth/v1/settings` → `external.google`), the button says Google isn't switched on yet. First-time Google accounts get a username from the email (`handle_new_user`).
 - **Quiet back-up while the app is open** (`SyncContext`, `shouldAutoSync`): a check every 30 s starts a sync when the app is in front, nothing is syncing, something is waiting (`countPendingSync`) and the last automatic sync was at least 60 s ago, so a new journey or moment is backed up within about a minute (before, only on sign-in, coming back to the app, pull-to-refresh or Sync now). After an automatic sync that fails or leaves errors the wait doubles (2, 4, 8, then 10 minutes at most, `nextAutoSyncGap`), so a row the server keeps refusing can't trigger a full download every minute; a clean sync resets it to a minute.
 - **Voice-note shortcut with no journey on the road** goes to Journeys with a toast (the diary has no voice notes). **Google sign-ups** take their name from Google (`20261128110000_google_signup_profile.sql`: display_name, then full_name, then name, then the email's first part).
-- **Video clips on hold** (founder, 29 Nov): `VIDEO_ENABLED` off in `src/lib/features.ts` (EXPO_PUBLIC_WAYFARE_VIDEO=1 restores it). `pickPhotos` offers photos only (no "Record a clip", library is images only); share-in keeps photos and words, counts held clips (`heldClips`) and says they can't be saved yet; the Android share menu no longer lists Wayfare for videos. Clips added earlier still play.
+- **Video clips on hold** (founder, 29 Nov): ended on 28 December 2026; see "The moment box, days, clips and covers".
 - **Trip notes on hold** (founder, 30 Nov): ended in December 2026; `NOTES_ENABLED` and `EXPO_PUBLIC_WAYFARE_NOTES` are removed (see the Notes tab below).
 - **Home tiles** (founder, 30 Nov): `homeTiles` gives each journey its own tile while they fit (3 slots, more on tall screens); only when they do not fit do whole groups fold, finished first, then coming up, then on the road.
 - **One welcome screen** (founder, 30 Nov): `/login` and `/register` both show `AuthScreen`; "Continue with Google" serves new and returning people; the email form switches between "Sign in" and "New account". UPI ID in Settings is part of crew (hidden). The sign-out box is a live dialog that follows the backup.
@@ -707,3 +707,37 @@ goes on. Wayfare then starts at its first page (`app/index.tsx`), which sends pe
   both on Android 14: once grey, in the app without the repair; once the page was there but the screen reader could not see it.
 - **Before Expo SDK 58:** there the `router` imported from expo-router can end a store build after such a change
   ([expo 51859](https://github.com/expo/expo/issues/51859)). Take a version with that repair, and run `text-size` first.
+
+## The moment box, days, clips and covers (28 December 2026)
+
+From the owner's own phone, five faults of one evening. All of it is JavaScript; the native fingerprint is unchanged.
+
+- **Everything added is in sight** (`MomentComposer.tsx`): photos and clips on top, then the time, the place, the money and the
+  voice notes, on as many lines as it takes. It was one row to swipe sideways, and what lay to its right (often the voice note)
+  looked as if it had not been added. From the fifth photo on they are a little smaller, so ten are two lines on a small phone.
+- **The icon of what is in the moment is in the brand colour,** with its name: photo, voice, place, money, when, mood. The screen
+  reader says "selected".
+- **The time of a photo** shows in the box, with × for "now". Until then the moment took it without a word, and "Use now" in the
+  panel was ignored while a photo had a time of its own. Several photos: the earliest one counts.
+- **Morning, Noon, Evening, Night** (`DAY_PARTS`, `dayPartOf` in `whenRules.ts`): the one that fits the time is chosen by itself
+  (from 05:00, 12:00, 17:00 and 21:00). Before, it was only for exactly 08:00, 13:00 and 19:00, so a photo's 22:52 showed none.
+  A tap on another one sets its time; a tap on the chosen one keeps the exact time.
+- **Only "Day 1" could be chosen,** for two reasons. In the calendar a tap on the first day and "Done" saved a journey of one day
+  (`pickedRange`: now it has no end date). And the days above the moments of a journey without an end date were only those with a
+  moment (`datePills`: now every day up to today, at most 120). "Other date" in the panel opens a calendar, for days outside the
+  journey's dates; it also helps a journey that was saved with one day too few. Ending such a journey (`lastDayOf`) takes today,
+  but the last moment's day when that is more than 30 days ago.
+- **Video clips are back** (`VIDEO_ENABLED`; `EXPO_PUBLIC_WAYFARE_VIDEO=0` switches them off): "Add photos" asks for the camera (then
+  "Take photo" or "Record a clip") or the library, which offers photos and clips. The rules are the old ones: 60 seconds, 150 MB,
+  three clips a moment, **on this phone only**, never uploaded and not on the trip link. New: a clip's own time counts as a photo's does
+  (`videoTime.ts` reads it from the file's index, a few lines, never the whole clip), and a clip recorded in Wayfare is copied to the
+  gallery like its photos, because nothing else keeps a second one. Android's share menu still offers Wayfare for photos and
+  text only: that list is native, and a change to it would cut the builds on phones off from updates over the air.
+- **A cover can be moved** (`CoverPhoto.tsx`, `movedPoint` in `coverLayout.ts`): drag the photo on the cover page (in a collage each one),
+  on "New journey" and on "Edit". Kept in per cent of what lies outside the frame, in `cover_layout.focus` (`{"photo id": [x, y]}`; a gallery
+  photo by the name of its file), so it holds for every shape: journey page, tiles, link card, recap. A photo never moved sits near its
+  top (`PHOTO_POINT`), not in its middle, where faces were cut off. Older apps ignore `focus`, and drop it when they save the cover again;
+  the trip link's page (website, `story_cover`) doesn't use it yet.
+- **Choosing a cover in "Edit"** had no effect while a photo or a collage of the journey's own was the cover; now it takes its place
+  (`saveGalleryCover`).
+- **Checks:** `when-rules`, `day-strip`, `video-time`, `cover-layout` and `camera-old-phones` tests; on a phone `CHECKS=moment-box`.
