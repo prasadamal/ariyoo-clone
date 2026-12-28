@@ -420,7 +420,7 @@ if [ "$CHECKS" = large-text ]; then
   say "    a screen of $SCREEN with $LETTERS times the usual size of text"
   adb shell wm size "$SCREEN"; adb shell wm density 320; adb shell settings put system font_scale "$LETTERS"; sleep 3
   adb shell pm clear $PKG > /dev/null 2>&1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 12; picture large-first-page
-  for p in second third; do adb shell input swipe 600 600 100 600 200; sleep 2; picture large-$p-page; done
+  for p in second third; do finger 600 620 600 520 420 320 220 120; sleep 2; picture large-$p-page; done
 fi
 flow sign-up 00-signup.yaml
 short_run_ends() {  # only some of the checks were wanted: delete the account and say how it went
