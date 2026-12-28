@@ -1,0 +1,8 @@
+appId: app.ariyoo.wayfare
+name: Settings - the dark theme
+---
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 30000
+- tapOn: "Dark"

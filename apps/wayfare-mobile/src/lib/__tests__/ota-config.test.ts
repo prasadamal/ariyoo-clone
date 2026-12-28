@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { SourceSkips } from 'expo/fingerprint';
-import appConfig from '../../../app.config';
+import appConfig, { LAUNCH_WAIT_MS } from '../../../app.config';
 import { bundleProblems, noMatchingBuildMessage, parsePublishArgs, profileForChannel, updateEnv, versionLabel } from '../otaRules';
 
 const root = path.resolve(__dirname, '../../..');
@@ -12,11 +12,14 @@ const eas = JSON.parse(fs.readFileSync(path.join(root, 'eas.json'), 'utf8'));
 const fingerprint = require(path.join(root, 'fingerprint.config.js'));
 const config = appConfig({ config: {}, projectRoot: root, staticConfigPath: null, packageJsonPath: null } as never);
 
-test('fixes come from this project on EAS Update and never hold up opening the app', () => {
+test('fixes come from this project on EAS Update, and a start waits a little for a new one', () => {
   const projectId = (config.extra as { eas: { projectId: string } }).eas.projectId;
   assert.equal(config.updates?.url, `https://u.expo.dev/${projectId}`);
-  // 0: open straight away with what's on the phone (offline included); a fix is used from the next start.
+  // The wait for a new fix is written by a plugin (withLatestFixOnOpen) so it stays out of the fingerprint;
+  // the config keeps 0, so the fingerprint is the same as the store builds made before it.
   assert.equal(config.updates?.fallbackToCacheTimeout, 0);
+  // Long enough for a fix to download on mobile data; no longer than a person waits at a start screen.
+  assert.ok(LAUNCH_WAIT_MS >= 3000 && LAUNCH_WAIT_MS <= 15000, `LAUNCH_WAIT_MS ${LAUNCH_WAIT_MS}`);
   assert.equal(config.updates?.checkAutomatically, 'ON_LOAD');
   assert.notEqual(config.updates?.enabled, false);
   // A fix only reaches builds with exactly the same native code.

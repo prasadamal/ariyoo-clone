@@ -2,17 +2,16 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## The final audit of 26 December 2026: live since 27 December
+## The final audit of 26 December 2026: live since 27 and 28 December
 
 - **Wayfare's database:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
   `20261226170000_security_round2.sql` ran on 27 December. They deleted nothing and fit every version on phones.
 - **The website, with TwoTickets' web version,** updated itself with the merge on 27 December, the date in both privacy
   policies.
-- **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
-  (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
-  "Wayfare 1.0.0+01a2b576".
-- **Found while testing it, 27 December.** Fourteen repairs are on the branch `claude/audit-dec26`. They have no native
-  code, so phones get them over the air after the merge:
+- **Wayfare's phones** (builds 8 to 11) get the corrections over the air (`.eas/workflows/wayfare-ota.yml`, from `main`):
+  the first ones since 27 December, the fourteen below since 28 December. A phone has all of them when the last line of
+  Settings begins with "Wayfare 1.0.0+01a2ba56".
+- **Found while testing it, 27 December.** Fourteen repairs, live since 28 December:
   - *A blank app.* Choose another cover picture and tap "Cancel", delete a moment you were just changing, or delete a journey
     with a half-written moment on it: the whole app went blank until it was closed and opened again. Nothing was lost. Now the
     page just closes ("Pages left on purpose" in `docs/state-machines/WAYFARE.md`).
@@ -20,8 +19,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
     backup waits, and a live link that was stopped still shows its last place. With the repair ("A connection that dies
     without a word", in the same paper) a stopped link ended after 28 seconds on a test phone; without
-    it, not within 20 minutes. Until then: flight mode on for ten seconds and off again. (Closing Wayfare helps too, but
-    not while a route is being recorded.) TwoTickets has the same repair, for its next Play build.
+    it, not within 20 minutes. TwoTickets has the same repair, for its next Play build.
   - *A refused call.* Now and then Android refuses a call to the diary on the phone, a fault in Expo's library. The Route
     page then said "No route yet" over a recorded route until it asked again, and what was being saved could be lost.
     With the repair Wayfare makes such a call again at once ("A call to the diary that Android refuses", in the same
@@ -56,20 +54,39 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     in "When did it happen?". Now it has its own place.
   - *The camera on Android 7 to 9* never opened: the ready-made part Wayfare uses wants a permission there that Wayfare leaves
     out on purpose. Those phones now go straight to the gallery. **The next Play build can bring the camera back** (the
-    permission with `maxSdkVersion` 28), but only after these repairs have gone out over the air: it changes the native part.
+    permission with `maxSdkVersion` 28). It changes the native part, so builds 8 to 11 get no more updates over the air from then on.
   - *Small ones:* with the phone's largest text the first pages, some buttons and the words on shared pictures were cut off or
     lay on top of each other. Android's Back on Journeys showed Journeys once more, for every journey deleted before, instead
     of leaving the app. And the search still showed what had just been deleted from it. (The last three points: "Small and old
     phones", "Very large text" and "Pages left on purpose", in the same paper.)
   - *Tried:* the app with all fourteen went through the whole phone check on Android 14 and 16 (158 of 158 each), and each
     repair has its own check there. Older phones have been tried too: Android 9 (photos) and 11 (the whole check, and photos).
+  - *Arrived:* five test phones fetched update 01a2ba56 over the air on 28 December and passed: [leaving a
+    page](https://github.com/prasadamal/ariyoo-clone/actions/runs/52204991919), [typing](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205003218),
+    [a long voice note](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205015594), [a route after Android ended the
+    app](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205029660) and [a dead
+    connection](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205043328).
+- **"A new version is ready. Restart":** until now a correction sent over the air ran only after Wayfare had been closed and
+  opened again. In build 12 the start screen waits up to ten seconds for one, and for what comes later one line on
+  Journeys and on the sign-in page says that it is there, and one tap restarts into it. Never by itself, and not while a
+  route records or a live link is on ("A new version is ready", in the same paper).
+  A Play build has everything that was in `main` when it was built: merge first, build last.
+- **Wayfare could come back as an empty page** until it was closed: after text and display size were changed almost at the same
+  moment (Android 14 and 16). Found while the line above was tried, and repaired with it ("One window at a time", in the same paper).
+  It is JavaScript only, so it can also go over the air. A much rarer standstill at such a moment is a known fault of the
+  animation library; its repair comes with Expo SDK 58 (same paper).
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
 
-Only the owner can do these: the two secrets the database backups wait for (`WAYFARE_DB_URL` and
-`WAYFARE_BACKUP_PASSPHRASE`, in the backups repository), then one backup by hand; and the website's protective headers, in
-Render's dashboard (Render reads no headers from this repository).
+**Supabase is on its Pro plan since 28 December,** for Wayfare and TwoTickets together. It makes a
+[copy of each database every day](https://supabase.com/docs/guides/platform/backups), keeps seven of them, and never pauses a
+project. Look once at Supabase, project wayfare, Database, Backups, whether the first copy is there. The copies hold no files:
+a photo deleted on the server is gone.
+
+Only the owner can do these: the website's protective headers, in Render's dashboard (Render reads no headers from this
+repository). And, less urgent now, a second copy of the database outside Supabase: the two secrets `WAYFARE_DB_URL` and
+`WAYFARE_BACKUP_PASSPHRASE` in the backups repository, then one backup by hand.
 
 **Two new forms in Play Console,** both with a last day (Google's rules of 2026):
 
@@ -82,7 +99,7 @@ Render's dashboard (Render reads no headers from this repository).
   plans to earn money with them point that way. From 1 March 2027, store pages in the EU and the UK then show the name,
   address and phone number; without a business, only the email address and the country.
 
-## Now (27 Dec 2026)
+## Now (28 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
@@ -148,15 +165,9 @@ Render's dashboard (Render reads no headers from this repository).
   `CI_SIGNUP_SECRET` with the sign-up function; old test accounts on the live database, but not the demo account whose
   login is in Play Console (App access): Google's reviewers sign in with it; iOS submit IDs (only for an iOS launch).
   Cancel on Google's sheet opens the browser on purpose, for older phones.
-- **Supabase's paid plan, before many people come** (Pro: $25 a month, and about $10 for the second
-  project). The free plan gives every project of the account together
-  [1 GB of files and 5 GB of traffic a month](https://supabase.com/docs/guides/platform/billing-on-supabase).
-  A backed-up photo takes about 0.3 MB, so some 3,000 photos from everyone together fill it. TwoTickets'
-  server runs there too since 25 December, and its film posters use the same 5 GB and 500,000 calls a month
-  (step 10 in its `WHATS_LEFT.md`). Past the limits, after a warning, Supabase can
-  [restrict all projects of the account](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
-  TwoTickets included. Pro has 100 GB and 250 GB, leaked-password protection, never pauses a project, and makes
-  [daily backups](https://supabase.com/docs/guides/platform/backups) of the database; the free plan makes none.
+- **Supabase's Pro plan: done on 28 December** ($25 a month, and about $10 for the second project). It has 100 GB of files and
+  250 GB of traffic a month for both apps together; a backed-up photo takes about 0.3 MB. Now possible too: refusing passwords
+  that are known from leaks (Supabase, Authentication).
 - **Weather (Open-Meteo), before Wayfare earns money:** its free service is for
   [apps without subscriptions or ads](https://open-meteo.com/en/terms), up to 10,000 requests a day.
   Before adding either, or with thousands of travellers a day, take its

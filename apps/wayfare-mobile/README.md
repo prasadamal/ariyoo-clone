@@ -104,9 +104,17 @@ See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `sto
 ## Shipping a fix without a store review
 
 Store builds include `expo-updates`, so a JavaScript-only fix (screens, wording, logic) reaches
-phones in hours instead of waiting for a Play review. Phones check at every start, download in the
-background, and use the fix from the start after. Opening the app never waits for it, offline
-included.
+phones in hours instead of waiting for a Play review. Phones check at every start. From store
+build 12, the start screen waits up to 10 seconds (`LAUNCH_WAIT_MS` in `app.config.ts`) for a new fix
+and opens on it; with no fix or no network it opens as soon as the check ends. A fix that takes longer,
+or arrives while Wayfare is open, needs no closing either: Journeys and the sign-in page say "A new
+version is ready. Restart", and one tap restarts into it (docs/state-machines/WAYFARE.md, "A new version
+is ready"). Builds 11 and earlier open straight away and use a fix from the start after; the line
+reaches them with the first fix that carries it.
+
+**A new store build has everything that was in `main` when it was built**, and its own code is newer
+than every fix sent before. So merge first and build last: whoever installs it has the newest code
+from the first opening.
 
 **The way that works today is Expo's own workflow**, "Wayfare fix to installed apps (production)"
 (`.eas/workflows/wayfare-ota.yml`). It runs the unit tests and the script below on Expo's machine,
@@ -144,7 +152,7 @@ The script (`scripts/publish-update.cjs`) refuses to publish when:
 How the big apps do it, and how to do it here:
 
 1. **Try it on a preview build first.** Build one with `eas build --profile preview`. It listens on
-   the `preview` channel, so publish there, open the app twice, and check the fix.
+   the `preview` channel, so publish there, open the app, tap "Restart" once the line shows, and check the fix.
 2. **Roll out gradually** (GitHub or a terminal; Expo's workflow sends to everyone). Start production
    at `--rollout 20`. In the EAS dashboard (Updates), watch launches and failed launches, then raise
    the rollout with `npx eas-cli@27.10.0 update:edit --rollout-percentage 100`.

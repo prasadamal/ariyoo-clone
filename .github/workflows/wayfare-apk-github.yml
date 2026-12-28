@@ -19,14 +19,94 @@ on:
         description: 'Sign-in checks: also update from the older APK of this run, over the journal made with it'
         type: string
         default: ''
+      test_updates:
+        description: 'Only a test app that asks the phone check''s own stand-in for Expo''s update server, with the updates it is offered (device checks: checks = new-version, apk_name = wayfare-test-updates)'
+        type: boolean
+        default: false
+      launch_wait:
+        description: 'With test_updates: how long (milliseconds) the start screen of that test app waits for a new version, for example 10000; empty: as in app.config.ts (device checks: checks = new-version-wait)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
   actions: read
 
 jobs:
+  # For the phone check of "A new version is ready. Restart". The address of the stand-in server is written into this one
+  # copy of the Android project, never into app.config.ts: a store build can't get it.
+  test-updates:
+    if: ${{ inputs.test_updates }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/wayfare-mobile
+    env:
+      # Public values, as below.
+      EXPO_PUBLIC_SUPABASE_URL: https://ujtylwimukufmbungnju.supabase.co
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 534971964929-biga0qvh5e8vjjl88ta0imqckk0stnu3.apps.googleusercontent.com
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w
+      # The test machine, seen from the emulator.
+      UPDATES_AT: http://10.0.2.2:4010/updates
+      LAUNCH_WAIT: ${{ inputs.launch_wait }}
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/wayfare-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Check the code first
+        run: npm run verify
+      - name: Work out the fingerprint, as an update would
+        # Before Gradle runs (its own files in node_modules would change it), then handed to Gradle, which puts it in the app.
+        run: |
+          npx expo-updates runtimeversion:resolve --platform android | tee fingerprint.json
+          FINGERPRINT=$(node -p 'JSON.parse(require("fs").readFileSync("fingerprint.json", "utf8")).runtimeVersion')
+          echo "FINGERPRINT=$FINGERPRINT" >> "$GITHUB_ENV"
+          echo "EXPO_UPDATES_FINGERPRINT_OVERRIDE=$FINGERPRINT" >> "$GITHUB_ENV"
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: This copy asks the stand-in server, without https
+        run: |
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i -E "s|(expo.modules.updates.EXPO_UPDATE_URL\" android:value=\")[^\"]+|\1$UPDATES_AT|; s|<application |<application android:usesCleartextTraffic=\"true\" |" $manifest
+          grep -c "EXPO_UPDATE_URL\" android:value=\"$UPDATES_AT\"" $manifest
+          grep -c 'usesCleartextTraffic="true"' $manifest
+          if [ -n "$LAUNCH_WAIT" ]; then
+            sed -i -E "s|(expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS\" android:value=\")[^\"]+|\1$LAUNCH_WAIT|" $manifest
+            grep -c "EXPO_UPDATES_LAUNCH_WAIT_MS\" android:value=\"$LAUNCH_WAIT\"" $manifest
+          fi
+      - name: Build the test app
+        working-directory: apps/wayfare-mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx4g"
+      - name: Make the updates it is offered
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk wayfare-test-updates.apk
+          built=$(unzip -p wayfare-test-updates.apk assets/fingerprint)
+          echo "in the app: $built, for an update: $FINGERPRINT" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$built" = "$FINGERPRINT" ]
+          npx expo export --platform android --output-dir updates
+          npx expo export --platform android --no-bytecode --output-dir "$RUNNER_TEMP/readable"
+          npx expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
+          node e2e/make-updates.mjs updates "$RUNNER_TEMP/readable" "$FINGERPRINT" "$UPDATES_AT" "$RUNNER_TEMP/expo-config.json" | tee updates/ids.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wayfare-test-updates
+          path: |
+            apps/wayfare-mobile/wayfare-test-updates.apk
+            apps/wayfare-mobile/updates
+          retention-days: 7
+
   apk:
-    if: ${{ !inputs.apk_run }}
+    if: ${{ !inputs.apk_run && !inputs.test_updates }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -124,7 +204,7 @@ jobs:
   # Signing in: what a new person sees, Google's page in the browser, the way back, no signal.
   sign-in-checks:
     needs: apk
-    if: ${{ !cancelled() && (needs.apk.result == 'success' || inputs.apk_run) }}
+    if: ${{ !cancelled() && !inputs.test_updates && (needs.apk.result == 'success' || inputs.apk_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

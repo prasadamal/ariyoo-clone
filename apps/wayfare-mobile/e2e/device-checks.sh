@@ -20,14 +20,21 @@
 # CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
+# CHECKS=new-version only the line "A new version is ready. Restart" (about 20 minutes): needs a build made with test_updates, and
+#   as the third argument the folder with the updates it is offered; CHECKS=new-version-wait the same with launch_wait;
+# CHECKS=text-size only the phone's text and display size changed while Wayfare is open, on the sign-in page, again and again (no account;
+#   DEAD_WAIT: how many times); CHECKS=text-size-journeys the same on Journeys, signed in;
+# CHECKS=two-accounts only two accounts on one phone (about 15 minutes; the server allows five test accounts at a time, this takes two);
 # CHECKS=introduction only the first pages, turned by several kinds of finger (no account, about 5 minutes);
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
 # TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
 set -u
+# Two helpers with one name: the second takes over, and what was written for the first stops the whole check half-way.
+twice=$(grep -oE '^ *[a-z_]+\(\)' "$0" | tr -d ' ' | sort | uniq -d); [ -z "$twice" ] || { echo "Two helpers are called $twice"; exit 1; }
 CHECKS="${CHECKS:-all}"
-APK="$1"; OUT="$2"; PKG=app.ariyoo.wayfare
+APK="$1"; OUT="$2"; UPDATES="${3:-}"; PKG=app.ariyoo.wayfare
 mkdir -p "$OUT/screens"
 E2E="$(cd "$(dirname "$0")" && pwd)"
 SUM="$OUT/summary.md"
@@ -50,8 +57,9 @@ if adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "- Install: PASS"; 
 # for the whole run; the log is taken up again after the phone's connection to this computer has restarted.
 # So is a fault that Android doesn't call a crash: React Native ends everything inside the app, and the screen stays blank.
 ( while :; do adb wait-for-device; adb logcat -v time -T 1 -e 'asked again|handleHostException'; sleep 1; done >> "$OUT/asked-again.txt" 2> /dev/null ) & ASKED_PID=$!
-trap 'pkill -P "$ASKED_PID" 2>/dev/null; kill "$ASKED_PID" 2>/dev/null' EXIT
-went_blank() { grep -aoE 'handleHostException\(message = ".*"\)' "$1" | sed -E 's/^handleHostException\(message = "(.*)"\)$/\1/' | sort | uniq -c | sed -E 's/^ *([0-9]+) (.*)$/\1 x \2/' | paste -sd';' -; }
+# What still runs beside the check would keep the test machine busy until its time is up, long after the check stopped.
+trap 'for beside in $(jobs -p); do kill "$beside" $(pgrep -P "$beside") 2>/dev/null; done' EXIT
+went_blank() { grep -aoE 'handleHostException\(message = ".*"\)' "$1" | grep -v "broken on purpose" | sed -E 's/^handleHostException\(message = "(.*)"\)$/\1/' | sort | uniq -c | sed -E 's/^ *([0-9]+) (.*)$/\1 x \2/' | paste -sd';' -; }
 asked_again() {
   say "- Calls to the diary that Android refused and the app made again: $(grep -a "asked again" "$OUT/asked-again.txt" | sort -u | grep -c .)"
   local blank; blank=$(went_blank "$OUT/asked-again.txt")
@@ -133,9 +141,15 @@ finger() {  # height, then each place (x) it passes: down at the first, lifted a
   for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
   adb shell "$way; input motionevent UP $x $y"
 }
+screen() {  # name: Android's list of what is on screen now. It can't make one while a page keeps moving; then nothing, never the list from before
+  local i; for i in 1 2 3; do
+    if adb shell uiautomator dump "/sdcard/$1.xml" 2>&1 | grep -q 'dumped to'; then adb shell cat "/sdcard/$1.xml"; return; fi
+    sleep 1
+  done
+  return 1
+}
 texts() {  # what is on screen now, for the log when a step fails
-  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
-  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
+  screen now | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
 }
 
 last_touches() {  # what the phone sent the app last: action, place and time, the newest ten
@@ -187,6 +201,8 @@ how_it_went() {  # the last lines, and the end of the run
   [ "$fails" = 0 ]; exit
 }
 
+open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
+start_again() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
 alive() { adb shell pidof $PKG > /dev/null 2>&1 && echo yes || echo no; }
 closed_by_android() {  # the app goes to the background and Android closes it; no if it would not
   adb shell input keyevent KEYCODE_HOME; sleep 3
@@ -258,7 +274,7 @@ expect() {  # label, actual, wanted (regex)
 DAYS='^Day [0-9]+ · '; KINDS='^(Food|Stay|Transport|Others|Permits|Activities)$'; LABELS='^(Wi-Fi password|Address|Check-in|Phone|Other)$'
 row() {  # row | chosen | at, labels (regex), one of them: what row_check.py reads from the screen as it is now
   for _ in 1 2 3; do
-    adb shell uiautomator dump /sdcard/row.xml > /dev/null 2>&1; adb shell cat /sdcard/row.xml > "$OUT/row.xml" 2>/dev/null
+    screen row > "$OUT/row.xml"
     grep -q "<node" "$OUT/row.xml" && break; sleep 2
   done
   python3 "$E2E/row_check.py" "$1" "$OUT/row.xml" "$2" "${3:-}"
@@ -399,6 +415,81 @@ leaving_on_purpose() {  # Cancel, a moment deleted, a journey deleted: each whil
   flow deleted-from-search 89-deleted-from-search.yaml; picture 89-search-again
 }
 
+plain() {  # picture: a page of one colour makes a small file. Once the page was there and only the screen reader could not see it.
+  if [ "$(wc -c < "$1")" -lt 60000 ]; then echo "the picture is plain"; else echo "the picture shows a page"; fi
+}
+# The stand-in for Expo's update server ("A new version is ready. Restart", below), and a small phone with larger text.
+serve_updates() {  # ready only once it says so: on a busy machine that has taken 8 seconds, and the app asks at its start
+  local i; node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
+  UPDATES_PID=$!; for i in $(seq 1 60); do grep -q "offers updates" "$OUT/update-server.log" && return; sleep 1; done
+  say "    the stand-in update server did not start: $(tail -1 "$OUT/update-server.log" | cut -c1-200)"
+}
+offers() { if [ -n "${1:-}" ]; then echo "$1" > "$OUT/offer"; else rm -f "$OUT/offer"; fi; }
+small_phone() { adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.3; sleep 2; }
+usual_phone() { adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 2; }
+# ---- Text or display size changed in the phone's settings: Android then builds the app's window again while its code goes on, and
+# Wayfare starts at its first page, which sends people on. In front, as with the tile in quick settings (text alone, or both at once),
+# and while the app is off the screen.
+somewhere() {  # pattern: waits up to about half a minute for a page with words
+  local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done; return 1
+}
+stands_still() {  # did React Native begin to open the last window, and never get to it? Then it hangs, whatever the page's own code does.
+  adb logcat -d | grep -oE "(start|stop)Surface\(surfaceId = [0-9]+\): (Schedule|Execute)" | awk '/startSurface/ { s += /Schedule/ ? 1 : -1 } END { exit !(s > 0) }'
+}
+text_size() {  # the page's words, how often. "2@80": only the last kind, 80 times, with a fresh app after each failure: to compare two apps
+  local words="$1" times="${2%@*}" only="" how i empty tried=0 big before early seen hung=0 why
+  case "$2" in *@*) only=${2#*@} ;; esac
+  adb logcat -G 16M
+  # The last two are more than a person can: that is when Android closes a window that React Native has not started yet.
+  for how in "text in front" "text and display in front" "text while away" "screen, display and text at once" "display, then text at once, eight times"; do
+    if [ -n "$only" ]; then case "$how" in display*) ;; *) continue ;; esac; fi
+    empty=0; early=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; display*) times=${only:-40} ;; esac
+    for i in $(seq 1 "$times"); do
+      tried=$((tried + 1)); adb logcat -c; before=$SECONDS
+      [ $big = no ] && big=yes || big=no
+      case "$how" in "text while away") adb shell input keyevent KEYCODE_HOME; sleep 2 ;; esac
+      case "$how" in "text and display in front") if [ $big = yes ]; then adb shell wm density 360; else adb shell wm density reset; fi ;; esac
+      case "$how" in
+        screen*) if [ $big = yes ]; then small_phone; else usual_phone; fi ;;
+        display*) adb shell 'for n in 1 2 3 4; do wm density 360; sleep 0.0$((RANDOM % 10)); settings put system font_scale 1.3; sleep 0.$((5 + RANDOM % 5)); wm density reset; sleep 0.0$((RANDOM % 10)); settings put system font_scale 1.0; sleep 0.$((5 + RANDOM % 5)); done' ;;
+        *) if [ $big = yes ]; then adb shell settings put system font_scale 1.15; else adb shell settings put system font_scale 1.0; fi ;;
+      esac
+      case "$how" in "text while away") sleep 2; adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1 ;; esac
+      sleep 2
+      somewhere "$words"; seen=$?; before=$((SECONDS - before))
+      # The moment that once left the page empty: Android has closed a window that React Native has not started yet. It comes by chance.
+      adb logcat -d | grep -q "Trying to stop surface that hasn't started yet" && early=$((early + 1))
+      # Ten times are enough; without that moment, a pass says little.
+      [ $seen = 0 ] && [ $early = 10 ] && [ -z "$only" ] && { times=$i; break; }
+      [ $seen = 0 ] && continue
+      empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
+      why="React Native opened the window"; if stands_still; then hung=$((hung + 1)); why="React Native stands still"; fi
+      say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts); $(plain "$OUT/screens/text-size-$tried.png"); $why)"
+      if [ $empty = 1 ] || { [ $hung = 1 ] && [ "$why" = "React Native stands still" ]; }; then  # what every part of the app waits for; and Android's own notes, if it ended the app because it hung
+        adb root > /dev/null 2>&1; sleep 2; adb wait-for-device
+        adb shell "debuggerd -b \$(pidof $PKG)" > "$OUT/threads-$tried.txt" 2>&1
+        adb shell 'f=$(ls -t /data/anr/* 2> /dev/null | head -1); [ -n "$f" ] && cat "$f"' < /dev/null > "$OUT/hung-$tried.txt" 2>&1
+      fi
+      if [ -n "$only" ]; then start_again; somewhere "$words" || say "      closing the app does not help"; continue; fi
+      adb shell am start -W -a android.intent.action.VIEW -d wayfare://login $PKG > /dev/null 2>&1; sleep 4; say "      after a link: $(texts | cut -c1-120)"
+      adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
+      # Seen often enough: the next ones only cost time.
+      [ $empty = 5 ] && { times=$i; break; }
+    done
+    usual_phone; sleep 1
+    if [ $empty = 0 ]; then say "- $how: Wayfare shows its page each time: PASS ($times of $times; a window closed before it had started: $early times)"; else say "- $how: Wayfare shows its page each time: FAIL (empty $empty of $times times, in $hung of all of them React Native stood still; a window closed before it had started: $early times)"; fi
+    somewhere "$words" || start_again
+  done
+}
+if [ "$CHECKS" = text-size ]; then
+  # With an app that asks for updates: a new version waits meanwhile, as it did when a page once stayed empty.
+  if [ -n "$UPDATES" ]; then serve_updates; offers last; fi
+  start_again; if somewhere "Skip"; then adb shell input tap $(row at '^Skip$' '^Skip$'); fi; sleep 3
+  if [ -n "$UPDATES" ]; then if somewhere "A new version is ready"; then say "    a new version waits"; else say "    no new version arrived"; fi; fi
+  if somewhere "Continue with Google"; then text_size "Continue with Google" "${DEAD_WAIT:-15}"; else say "- The sign-in page opens: FAIL (on screen: $(texts))"; fi
+  kill "${UPDATES_PID:-}" 2> /dev/null; how_it_went
+fi
+
 # Journeys need an account: each run signs up with a throwaway account made here (never stored, the
 # password never printed) and deletes it at the end through Settings, which tests both screens.
 CI_TAG="$(date +%s)$((RANDOM % 1000))"
@@ -462,8 +553,28 @@ if grep -q "Flow sign-up: FAIL" "$SUM"; then
   say "    accounts at a time (supabase/functions/signup): are too many phone checks running at once?"
   short_run_ends
 fi
+# ---- Release checks 2 and 3 (store/DEVICE_ACCEPTANCE.md): two accounts on one phone. ----
+# A backs up and signs out keeping its journeys; B signs in and must see them covered, with
+# "Sign out" double-tapped; A comes back (A -> B -> A); B then chooses "Start fresh" (A's journeys
+# leave the phone) and is deleted; A signs in on the emptied phone and gets its journeys back
+# from the cloud backup.
+two_accounts() {
+  flow sign-out-keep 10-sign-out-keep.yaml
+  flow b-sees-a-covered 11-account-b-sees-cover.yaml
+  if grep -q "Too many test accounts" "$SUM"; then
+    say "    The server has five of these accounts already and made none for B, so the steps with B say nothing about the app. Run CHECKS=two-accounts by itself."
+  fi
+  flow a-back-no-conflict 12-sign-in-a.yaml
+  flow sign-out-keep-again 10-sign-out-keep.yaml
+  flow b-starts-fresh 13-account-b-starts-fresh.yaml
+  flow delete-account-b 99-delete-account.yaml
+  if grep -q "Flow delete-account-b: FAIL" "$SUM"; then say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."; fi
+  flow a-restored-from-backup 12-sign-in-a.yaml
+}
+if [ "$CHECKS" = two-accounts ]; then flow plan 01-plan.yaml; flow second-journey 03-second-journey.yaml; two_accounts; short_run_ends; fi
 if [ "$CHECKS" = rows ]; then rows_in_panels; short_run_ends; fi
 if [ "$CHECKS" = leaving ]; then leaving_on_purpose; short_run_ends; fi
+if [ "$CHECKS" = text-size-journeys ]; then text_size "Where to next\?|Start a journey" "${DEAD_WAIT:-15}"; short_run_ends; fi
 # ---- Typing: every letter has to arrive, in a panel just as on a page. One key press for each letter, as a quick person
 # types, again and again; then what the box holds is read from the screen.
 box() {  # at, a label (regex): where that text box can be tapped | text: what is in the box being typed in
@@ -533,7 +644,6 @@ take_back() {  # permissions: taken back, and Android forgets what was answered.
   done
   sleep 5; say "    taken back: $*; its process runs: $(alive)"
 }
-open_wayfare() { adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; }
 notice() {  # words, label: a message that shows for a few seconds after opening. Looked for on the phone itself, which is quicker
   local seen; seen=$(adb shell "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do uiautomator dump /sdcard/notice.xml > /dev/null 2>&1; if grep -q '$1' /sdcard/notice.xml; then echo seen; break; fi; done" | tr -d '\r')
   adb exec-out screencap -p > "$OUT/screens/notice-$(date +%H%M%S).png"
@@ -623,7 +733,7 @@ into_gallery() {  # file in e2e/fixtures/photos, its name in the phone's gallery
   echo "$id"
 }
 in_the_picker() { adb shell uiautomator dump /sdcard/pick.xml > /dev/null 2>&1; adb shell cat /sdcard/pick.xml > "$OUT/pick.xml" 2>/dev/null; ! grep -q "package=\"$PKG\"" "$OUT/pick.xml"; }
-press() {  # x, y, how many thousandths of a second. Android 11's file browser takes no notice of "input tap" (13 taps on a
+finger_at() {  # x, y, how many thousandths of a second. Android 11's file browser takes no notice of "input tap" (13 taps on a
   # folder, and nothing opened): there the finger comes through the virtual phone's own touch screen.
   if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -eq 30 ]; then
     adb emu event mouse "$1" "$2" 0 1 >> "$OUT/finger.txt" 2>&1; sleep "$(awk "BEGIN {print $3 / 1000}")"
@@ -640,9 +750,9 @@ two_chosen() {  # two photos in Android's own picker, then the button that hands
     step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
     set -- $step
     case "${1:-}" in
-      go) press "$2" "$3" 100 ;;
-      tap) press "$2" "$3" 100; chosen=$((chosen + 1)) ;;
-      hold) press "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
+      go) finger_at "$2" "$3" 100 ;;
+      tap) finger_at "$2" "$3" 100; chosen=$((chosen + 1)) ;;
+      hold) finger_at "$2" "$3" 1200; chosen=$((chosen + 1)) ;;
     esac
     sleep 3
   done
@@ -725,19 +835,7 @@ if [ "$before" = closed ] && [ "$after" = closed ]; then say "- Light swipe keep
 flow firm-swipe-opens-list 05-firm-swipe.yaml
 if [ "$(listopen)" = closed ]; then say "- Back closes All trips: PASS"; else say "- Back closes All trips: FAIL"; fi
 
-# ---- Release checks 2 and 3 (store/DEVICE_ACCEPTANCE.md): two accounts on one phone. ----
-# A backs up and signs out keeping its journeys; B signs in and must see them covered, with
-# "Sign out" double-tapped; A comes back (A -> B -> A); B then chooses "Start fresh" (A's journeys
-# leave the phone) and is deleted; A signs in on the emptied phone and gets its journeys back
-# from the cloud backup.
-flow sign-out-keep 10-sign-out-keep.yaml
-flow b-sees-a-covered 11-account-b-sees-cover.yaml
-flow a-back-no-conflict 12-sign-in-a.yaml
-flow sign-out-keep-again 10-sign-out-keep.yaml
-flow b-starts-fresh 13-account-b-starts-fresh.yaml
-flow delete-account-b 99-delete-account.yaml
-if grep -q "Flow delete-account-b: FAIL" "$SUM"; then say "    NOTE: ${B_EMAIL} may still exist; remove it in the admin console."; fi
-flow a-restored-from-backup 12-sign-in-a.yaml
+two_accounts
 fi  # CHECKS
 
 # ---- Release checks 5 and 6: route recording and live location, independently. ----
@@ -1121,6 +1219,149 @@ ended_by_android() {
 }
 if [ "$CHECKS" = ended ]; then
   ended_by_android
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
+# ---- "A new version is ready. Restart" (src/components/NewVersionLine.tsx). The app is a test build (the APK workflow with
+# test_updates) that asks a stand-in for Expo's update server (update-server.mjs) on this machine, and only here.
+LINE='^A new version is ready\. Restart$'
+line() {  # 0: it shows, 1: it doesn't, 2: the screen could not be read
+  local now; now=$(texts); [ -n "$now" ] || return 2
+  tr '|' '\n' <<< "$now" | grep -qE "$LINE"
+}
+no_line() {  # seconds: it doesn't show in all that time, and the screen was really read
+  local until=$((SECONDS + $1)) seen read=no
+  while :; do
+    line; seen=$?; [ $seen = 0 ] && return 1; [ $seen = 1 ] && read=yes
+    [ $SECONDS -lt $until ] || break; sleep 1
+  done
+  [ $read = yes ]
+}
+line_within() {  # seconds
+  local until=$((SECONDS + $1))
+  while [ $SECONDS -lt $until ]; do line && return 0; sleep 1; done
+  return 1
+}
+tap_line() {  # name of the pictures of the moments after the tap
+  local i at; for i in 1 2 3; do at=$(row at "$LINE" "$LINE"); [ -n "$at" ] && break; sleep 2; done
+  if [ -n "$at" ]; then adb shell input tap $at; else say "    the check could not find where to tap the line"; fi
+  for i in 1 2 3 4 5 6; do picture "$1-$i"; done
+}
+offered() { grep -c "asked, offered $1\"" "$OUT/updates.jsonl"; }
+journeys() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare:///" $PKG > /dev/null 2>&1; sleep 3; }
+comes_up() {  # pattern: waits up to about half a minute for it
+  local i; for i in $(seq 1 12); do texts | grep -qE "$1" && return 0; sleep 1; done
+  return 1
+}
+runs() {  # what, offer: Settings must show that one, and the phone's own list too
+  local got wanted; wanted=$(awk -v n="$2" '$1 == n { print $2 }' "$UPDATES/ids.txt")
+  maestro test --test-output-dir "$OUT/screens" "$E2E/maestro/90-version.yaml" > "$OUT/90-version.log" 2>&1; picture 90-version
+  got=$(texts | tr '|' '\n' | grep -oE '^Wayfare [0-9.]+[^ ]* · ' | head -1)
+  if [ "${got#*+}" = "$wanted · " ] && updates now | grep -q "update $wanted"; then say "- $1: PASS ($got$(updates now))"; else say "- $1: FAIL (Settings: ${got:-no version}; the phone: $(updates now); wanted $wanted)"; fi
+}
+new_version() {
+  local before tapped i seen
+  if [ -z "$UPDATES" ]; then say "- A new version: FAIL (this app was not built with test_updates)"; return; fi
+  serve_updates
+
+  # Made for a build with other native code: it is offered to the phone, but never to a person.
+  offers other-build; start_again
+  if ! no_line 30 || [ "$(offered other-build)" = 0 ]; then say "- A version for another build is never offered: FAIL (the server offered it $(offered other-build) times)"; else say "- A version for another build is never offered: PASS (the server offered it $(offered other-build) times)"; fi
+
+  # Opened by a link. After the restart it must be on Journeys, not on the link's page once more.
+  offers first; adb shell am force-stop $PKG; sleep 1
+  adb shell am start -W -a android.intent.action.VIEW -d "wayfare://safety" $PKG > /dev/null 2>&1
+  comes_up "Share live for" || say "    the link did not open its page (on screen: $(texts))"
+  journeys
+  if line_within 90; then say "- A new version that has arrived is offered on Journeys: PASS"; else say "- A new version that has arrived is offered on Journeys: FAIL (on screen: $(texts))"; tail -4 "$OUT/updates.jsonl" | cut -c1-300 >> "$SUM"; crashlog new-version; return; fi
+  picture 90-new-version
+  tapped=$SECONDS; tap_line 90-restarting
+  if comes_up "Device test trip" && ! texts | grep -q "Share live for"; then say "- Restart opens Journeys, signed in, with the journal, and not the old link again: PASS (within $((SECONDS - tapped)) s)"; else say "- Restart opens Journeys, signed in, with the journal, and not the old link again: FAIL (on screen: $(texts))"; crashlog restart; fi
+  sleep 4
+  if ! no_line 2; then say "- The line is gone after the restart: FAIL"; else say "- The line is gone after the restart: PASS"; fi
+  runs "One tap on Restart, and the new version runs" first
+
+  # While a route records or a live link is on, nothing is offered: a restart could miss a position.
+  offers; flow route-and-live-new-version 14-route-and-live-on.yaml
+  offers later; start_again; seen=""
+  for i in $(seq 1 30); do [ "$(updates has "$(awk '$1 == "later" { print $2 }' "$UPDATES/ids.txt")")" = yes ] && { seen=yes; break; }; sleep 3; done
+  journeys; sleep 5; picture 91-route-and-live
+  if [ -z "$seen" ]; then say "- Nothing is offered while a route and a live link are on: FAIL (the new version did not arrive)"; elif ! no_line 15; then say "- Nothing is offered while a route and a live link are on: FAIL"; else say "- Nothing is offered while a route and a live link are on: PASS (it had arrived)"; fi
+  flow live-stop-new-version 17-live-stop-online.yaml; journeys
+  if ! no_line 15; then say "- Nor while only the route is on: FAIL"; else say "- Nor while only the route is on: PASS"; fi
+  flow route-off-new-version 39-route-off-again.yaml; journeys
+  if line_within 20; then say "- It is offered once both have stopped: PASS"; else say "- It is offered once both have stopped: FAIL (on screen: $(texts))"; start_again; line_within 30; fi
+
+  # The dark theme, for the pictures.
+  flow dark-theme 91-dark.yaml; journeys; sleep 2; picture 92-new-version-dark
+  line && tap_line 92-restarting-dark; sleep 6
+  runs "... and one tap runs that one" later
+
+  # A version that breaks at its start, after a tap on Restart. On a small phone with larger text, for the picture.
+  offers broken; small_phone; start_again
+  if line_within 90; then
+    picture 93-new-version-small; tap_line 93-restarting; sleep 12
+    say "    12 seconds after restarting into a version that breaks: the app runs: $(alive); on screen: $(texts | cut -c1-160)"; picture 93-after-the-break
+  else say "- The next new version is offered too: FAIL (on screen: $(texts))"; fi
+  usual_phone
+  for i in 1 2 3; do start_again; comes_up "Device test trip" && break; done
+  if comes_up "Device test trip"; then say "- A version that breaks at its start is dropped, and Wayfare opens again: PASS (opened $i time(s))"; else say "- A version that breaks at its start is dropped, and Wayfare opens again: FAIL (on screen: $(texts))"; crashlog broken-restart; fi
+  runs "... with the version from before" later
+  before=$(offered broken); start_again
+  if ! no_line 40; then say "- The broken version is not offered again: FAIL"; picture 93-offered-again; elif [ "$(offered broken)" -gt "$before" ]; then say "- The broken version is not offered again: PASS (the server offered it $(($(offered broken) - before)) more times)"; else say "- The broken version is not offered again: FAIL (the app did not ask)"; fi
+
+  # Left open: it looks again when it comes back to the front, but not more than once an hour.
+  offers last; before=$(offered last); adb shell input keyevent KEYCODE_HOME; sleep 3; open_wayfare; sleep 10
+  if [ "$(offered last)" = "$before" ]; then say "- Back after a moment, it does not ask for a new version: PASS"; else say "- Back after a moment, it does not ask for a new version: FAIL (asked $(($(offered last) - before)) times)"; fi
+  adb shell input keyevent KEYCODE_HOME; sleep 2; phone_clock 7200; open_wayfare
+  if line_within 60; then say "- Back after two hours, it finds the new version without being closed: PASS"; else say "- Back after two hours, it finds the new version without being closed: FAIL (asked $(($(offered last) - before)) times; on screen: $(texts))"; fi
+  phone_clock 0
+
+  # Before signing in: a freshly installed app gets it on the page where people sign in.
+  adb shell pm clear $PKG > /dev/null 2>&1; small_phone; start_again
+  if comes_up "Skip"; then adb shell input tap $(row at '^Skip$' '^Skip$'); fi
+  if line_within 90; then say "- Somebody who is not signed in gets the new version on the sign-in page: PASS"; picture 94-new-version-sign-in-small; else say "- Somebody who is not signed in gets the new version on the sign-in page: FAIL (on screen: $(texts))"; fi
+  usual_phone; sleep 3
+  if line_within 90; then
+    picture 94-new-version-sign-in; tap_line 94-restarting
+    if comes_up "Continue with Google" && sleep 4 && no_line 2; then say "- ... and one tap opens the sign-in page again, without the line: PASS"; else say "- ... and one tap opens the sign-in page again, without the line: FAIL (on screen: $(texts))"; fi
+  fi
+  offers
+  flow sign-in-on-the-new-version 92-sign-in-again.yaml
+  kill "$UPDATES_PID" 2> /dev/null
+}
+# The same line beside a start screen that waits some seconds for a new version (the APK workflow with launch_wait): what comes
+# in that time runs at once, and the line is for the rest.
+new_version_with_wait() {
+  local i before
+  if [ -z "$UPDATES" ]; then say "- A new version: FAIL (this app was not built with test_updates)"; return; fi
+  serve_updates
+  offers first; before=$SECONDS; start_again
+  if comes_up "Device test trip"; then say "- Wayfare opens while a new version is waiting for it: PASS (within $((SECONDS - before)) s)"; else say "- Wayfare opens while a new version is waiting for it: FAIL (on screen: $(texts))"; fi
+  if ! no_line 15; then say "- The start screen waited for it, so there is no line: FAIL"; picture 95-line-after-wait; else say "- The start screen waited for it, so there is no line: PASS"; fi
+  runs "It runs from the first opening, without a tap" first
+  # Broken: the start screen waits for it too, and runs it at once. Before the clock below: with the clock set back, Android
+  # takes the server's answer from before for a new one, and asks nobody.
+  offers broken
+  for i in 1 2 3 4; do start_again; comes_up "Device test trip" && break; done
+  if [ "$(offered broken)" = 0 ]; then say "- A version that breaks at its start is dropped: FAIL (it was never asked for)"; elif comes_up "Device test trip"; then say "- A version that breaks at its start is dropped: PASS (Wayfare opened at start $i, the server offered it $(offered broken) times)"; else say "- A version that breaks at its start is dropped: FAIL (on screen: $(texts))"; crashlog broken-wait; fi
+  runs "... with the version from before" first
+  if ! no_line 20; then say "- ... and it is not offered: FAIL"; picture 95-line-after-broken; else say "- ... and it is not offered: PASS"; fi
+
+  offers last; journeys; adb shell input keyevent KEYCODE_HOME; sleep 2; phone_clock 7200; open_wayfare
+  if line_within 60; then say "- Left open, it offers the next one: PASS"; else say "- Left open, it offers the next one: FAIL (on screen: $(texts))"; fi
+  phone_clock 0; before=$SECONDS; tap_line 95-restarting
+  if comes_up "Device test trip" && sleep 3 && no_line 2; then say "- One tap on Restart opens Journeys, without the line: PASS (within $((SECONDS - before)) s)"; else say "- One tap on Restart opens Journeys, without the line: FAIL (on screen: $(texts))"; fi
+  runs "... with the next version" last
+  offers; kill "$UPDATES_PID" 2> /dev/null
+}
+if [ "$CHECKS" = new-version-wait ]; then
+  new_version_with_wait
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
+if [ "$CHECKS" = new-version ]; then
+  new_version
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
   short_run_ends
 fi

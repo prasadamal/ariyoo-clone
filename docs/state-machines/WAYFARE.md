@@ -647,3 +647,63 @@ search result still stood there as before.
   the finger comes through the virtual phone's own touch screen there, with a pause at each place. Without the pauses the
   movement took 0.02 seconds and the introduction stayed on its first page; with them it turns
   8 of 8 times ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201504594)).
+
+## A new version is ready (28 December 2026)
+
+A fix that comes over the air is fetched while Wayfare opens, and until now it ran only from the next start: somebody who had
+just installed the app had to close it and open it again. Now one line says "A new version is ready. Restart"
+(`NewVersionLine.tsx`), on Journeys and on the sign-in page (a repair of signing in is needed most there).
+
+- **Fetched, then offered.** The phone reports the fix as downloaded → Wayfare asks the server once whether it can run here
+  (`newVersion.ts`) → the line shows. Without signal it shows too. A fix that crashed at its start on this phone is never run
+  again, yet the phone reports it as downloaded at every start: the server's answer is then `updatePreviouslyFailed`, and
+  nothing is offered.
+- **Nothing that a restart can't change.** The phone also reports as downloaded a fix made for a build with other native code,
+  which it never runs, and the fix that is running already, when the start itself waited for it. Neither is offered.
+- **One tap** → "Restarting…" in the page's own colours → Wayfare starts again with the fix, on Journeys. It never restarts by
+  itself, and the line is only on pages where nothing can be half-written.
+- **Not while a route records or a live link is on:** a restart could miss a position. Looked at when the page comes up and once
+  more at the tap. When both have stopped, the line shows.
+- **Left open for days**, Wayfare looks for a fix when it comes back to the front, at most once an hour. If it can't get through,
+  it asks again the next time.
+- **The link that opened the app** is handed over once more by Android after such a restart. It was opened already, so for the
+  first ten seconds such a link goes to the start page (`oldLink.ts`, `app/+native-intent.tsx`).
+- **If the fix crashes right after the tap**, the next opening drops it and runs the code from before.
+- **Checks**: `new-version.test.ts`; on the emulator `CHECKS=new-version` with a test app built by the APK workflow with
+  `test_updates`. That app asks a stand-in for Expo's update server on the test machine (`e2e/update-server.mjs`). The
+  address is written into that one copy of the Android project, never into `app.config.ts`. With `launch_wait` that app's start
+  screen waits for a new version, and `CHECKS=new-version-wait` looks at both together: what arrives in that time runs at once,
+  and the line is for the rest.
+- **From store build 12** the start screen waits up to ten seconds for a fix (`withLatestFixOnOpen` in `app.config.ts`), so most
+  fixes run at the first start and the line is for what comes later.
+
+## One window at a time (28 December 2026)
+
+Android builds the app's window again when the size of the text or of the display changes, or the language, while the app's code
+goes on. Wayfare then starts at its first page (`app/index.tsx`), which sends people on.
+
+- **The fault:** two changes right behind each other → Android closes a window that React Native has not started yet ("Trying to
+  stop surface that hasn't started yet" in the phone's log) → React Native starts it all the same and never ends it → two
+  Wayfares run, one of them seen by nobody. expo-router (57.0.32) keeps the page changes of all windows in one list, and the
+  older window took them: the one on the screen stayed on its empty first page, at every later change too, until the app was
+  closed. Only a link still opened a page; links don't go through that list.
+- **Now** (`src/lib/newestWindow.tsx`, called in `index.js`): every window has a number, and the numbers go up. A newer window is
+  there → the app in the older one ends. An older one that starts late shows nothing. Android only; not for the page that sets
+  up a home-screen widget, a window of its own beside the app.
+- **Checks:** `newest-window.test.ts` shows the fault and the repair with expo-router's own list and React's own timing.
+  `CHECKS=text-size` changes text and display size while Wayfare is open, on the sign-in page (`text-size-journeys`: signed in),
+  and says how often the bad moment came. Without the repair it left the page empty for good all 25 times (both apps, Android
+  14 and 16). With it the page was there 35 of 36 times; the 36th time the app stood still, which is the next point. The
+  fairest comparison is `dead_wait: 2@80` on Android 16, six phones for each app: 16 of 480 changes left the older app's page
+  empty, none of 480 the repaired one's.
+- **Another fault, not ours and not repaired:** now and then the whole app stands still until it is closed. Seen three times in
+  more than 1,300 changes, all on Android 16, in the older app (once) and in the repaired one (twice), and only when text and
+  display size were changed within a tenth of a second, again and again. React Native closes a window and waits until nobody
+  reads its list of windows; the animation library (`react-native-reanimated` 4.5.1) reads that list a second time in the
+  middle of its own reading, and waits for the closing. Android's own notes of such a standstill show just that, and it is a
+  known fault ([8579](https://github.com/software-mansion/react-native-reanimated/issues/8579)), repaired in 4.6.0. Expo SDK 57
+  wants 4.5.1; SDK 58 comes with 4.7.1. The check says "React Native stands still" when it meets it.
+- **Not explained:** in 1,140 ordinary changes of the text size in TwoTickets, without that moment, a page went wrong twice,
+  both on Android 14: once grey, in the app without the repair; once the page was there but the screen reader could not see it.
+- **Before Expo SDK 58:** there the `router` imported from expo-router can end a store build after such a change
+  ([expo 51859](https://github.com/expo/expo/issues/51859)). Take a version with that repair, and run `text-size` first.
