@@ -20,6 +20,7 @@
 # CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
+# CHECKS=introduction only the first pages, turned by several kinds of finger (no account, about 5 minutes);
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
 # TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
@@ -124,8 +125,8 @@ POINTS=yes; [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ] 
 finger() {  # height, then each place (x) it passes: down at the first, lifted at the last
   local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift
   if [ $POINTS = no ]; then
-    for x in "$@"; do adb emu event mouse "$x" "$y" 0 1 > /dev/null 2>&1; done
-    adb emu event mouse "$x" "$y" 0 0 > /dev/null 2>&1; return
+    for x in "$@"; do adb emu event mouse "$x" "$y" 0 1 >> "$OUT/finger.txt" 2>&1; done
+    adb emu event mouse "$x" "$y" 0 0 >> "$OUT/finger.txt" 2>&1; return
   fi
   shift
   for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
@@ -135,6 +136,33 @@ texts() {  # what is on screen now, for the log when a step fails
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
   adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
 }
+
+last_touches() {  # what the phone sent the app last: action, place and time, the newest ten
+  adb shell dumpsys input 2>/dev/null | sed -n '/RecentQueue/,/PendingEvent/p' | grep 'MotionEvent' |
+    sed -E -e 's/.*eventTime=([0-9]+).*action=([A-Z_]+).*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*/\2 \3 at \1/' \
+      -e 's/.*action=([0-9]+),.*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*age=([0-9.]+)ms.*/\1 \2 \4 ago/' | paste -sd'|' - | cut -c1-900
+}
+if [ "$CHECKS" = introduction ]; then
+  # Which finger turns the introduction's first page? Each one twice, on the picture and on the words, from a fresh start.
+  turned=0; tried=0
+  for how in steps slow-steps swipe-300 swipe-700 steps slow-steps swipe-300 swipe-700; do
+    for y in 1000 1750; do
+      adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 7
+      case "$how" in
+        steps) finger $y 900 880 780 640 500 360 240 150 ;;
+        slow-steps) finger $y 900 890 870 840 800 750 700 640 580 520 460 400 340 280 220 180 150 ;;
+        swipe-*) adb shell input swipe 900 $y 150 $y "${how#swipe-}" ;;
+      esac
+      sleep 3; now=$(texts); tried=$((tried + 1))
+      if echo "$now" | grep -q "A page for every day" && ! echo "$now" | grep -q "Every trip, kept as it happened"; then turned=$((turned + 1)); say "    $how at $y: turned"
+      else say "    $how at $y: NOT turned (the phone sent: $(last_touches))"; adb exec-out screencap -p > "$OUT/screens/not-turned-$tried.png"; fi
+    done
+  done
+  say "- The introduction turned its page: $turned of $tried"
+  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1; adb shell cat /sdcard/now.xml > "$OUT/introduction.xml" 2>/dev/null
+  adb shell dumpsys activity top > "$OUT/views.txt" 2>/dev/null; adb logcat -d > "$OUT/logcat-introduction.txt" 2>/dev/null
+  asked_again; exit 0
+fi
 
 # The first two pages a new person sees: small pictures of these go into the run's log.
 adb exec-out screencap -p > "$OUT/screens/00-first-page.png"
