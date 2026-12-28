@@ -135,9 +135,15 @@ finger() {  # height, then each place (x) it passes: down at the first, lifted a
   for x in "$@"; do way="$way; input motionevent MOVE $x $y"; done
   adb shell "$way; input motionevent UP $x $y"
 }
+screen() {  # name: Android's list of what is on screen now. It can't make one while a page keeps moving; then nothing, never the list from before
+  local i; for i in 1 2 3; do
+    if adb shell uiautomator dump "/sdcard/$1.xml" 2>&1 | grep -q 'dumped to'; then adb shell cat "/sdcard/$1.xml"; return; fi
+    sleep 1
+  done
+  return 1
+}
 texts() {  # what is on screen now, for the log when a step fails
-  adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
-  adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
+  screen now | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -80 | paste -sd'|' -
 }
 
 last_touches() {  # what the phone sent the app last: action, place and time, the newest ten
@@ -260,7 +266,7 @@ expect() {  # label, actual, wanted (regex)
 DAYS='^Day [0-9]+ · '; KINDS='^(Food|Stay|Transport|Others|Permits|Activities)$'; LABELS='^(Wi-Fi password|Address|Check-in|Phone|Other)$'
 row() {  # row | chosen | at, labels (regex), one of them: what row_check.py reads from the screen as it is now
   for _ in 1 2 3; do
-    adb shell uiautomator dump /sdcard/row.xml > /dev/null 2>&1; adb shell cat /sdcard/row.xml > "$OUT/row.xml" 2>/dev/null
+    screen row > "$OUT/row.xml"
     grep -q "<node" "$OUT/row.xml" && break; sleep 2
   done
   python3 "$E2E/row_check.py" "$1" "$OUT/row.xml" "$2" "${3:-}"
@@ -1129,15 +1135,32 @@ fi
 # ---- "A new version is ready. Restart" (src/components/NewVersionLine.tsx). The app is a test build (the APK workflow with
 # test_updates) that asks a stand-in for Expo's update server (update-server.mjs) on this machine, and only here.
 LINE='^A new version is ready\. Restart$'
-line() { texts | tr '|' '\n' | grep -qE "$LINE"; }
+line() {  # 0: it shows, 1: it doesn't, 2: the screen could not be read
+  local now; now=$(texts); [ -n "$now" ] || return 2
+  tr '|' '\n' <<< "$now" | grep -qE "$LINE"
+}
+no_line() {  # seconds: it doesn't show in all that time, and the screen was really read
+  local until=$((SECONDS + $1)) seen read=no
+  while :; do
+    line; seen=$?; [ $seen = 0 ] && return 1; [ $seen = 1 ] && read=yes
+    [ $SECONDS -lt $until ] || break; sleep 1
+  done
+  [ $read = yes ]
+}
 line_within() {  # seconds
   local until=$((SECONDS + $1))
   while [ $SECONDS -lt $until ]; do line && return 0; sleep 1; done
   return 1
 }
 tap_line() {  # name of the pictures of the moments after the tap
-  local i at; at=$(row at "$LINE" "$LINE"); adb shell input tap $at
+  local i at; for i in 1 2 3; do at=$(row at "$LINE" "$LINE"); [ -n "$at" ] && break; sleep 2; done
+  if [ -n "$at" ]; then adb shell input tap $at; else say "    the check could not find where to tap the line"; fi
   for i in 1 2 3 4 5 6; do picture "$1-$i"; done
+}
+serve_updates() {  # ready only once it says so: on a busy machine that has taken 8 seconds, and the app asks at its start
+  local i; node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
+  UPDATES_PID=$!; for i in $(seq 1 60); do grep -q "offers updates" "$OUT/update-server.log" && return; sleep 1; done
+  say "    the stand-in update server did not start: $(tail -1 "$OUT/update-server.log" | cut -c1-200)"
 }
 offers() { if [ -n "${1:-}" ]; then echo "$1" > "$OUT/offer"; else rm -f "$OUT/offer"; fi; }
 offered() { grep -c "asked, offered $1\"" "$OUT/updates.jsonl"; }
@@ -1149,7 +1172,7 @@ comes_up() {  # pattern: waits up to about half a minute for it
 }
 runs() {  # what, offer: Settings must show that one, and the phone's own list too
   local got wanted; wanted=$(awk -v n="$2" '$1 == n { print $2 }' "$UPDATES/ids.txt")
-  maestro test --test-output-dir "$OUT/screens" "$E2E/maestro/90-version.yaml" > "$OUT/90-version.log" 2>&1
+  maestro test --test-output-dir "$OUT/screens" "$E2E/maestro/90-version.yaml" > "$OUT/90-version.log" 2>&1; picture 90-version
   got=$(texts | tr '|' '\n' | grep -oE '^Wayfare [0-9.]+[^ ]* · ' | head -1)
   if [ "${got#*+}" = "$wanted · " ] && updates now | grep -q "update $wanted"; then say "- $1: PASS ($got$(updates now))"; else say "- $1: FAIL (Settings: ${got:-no version}; the phone: $(updates now); wanted $wanted)"; fi
 }
@@ -1158,12 +1181,11 @@ usual_phone() { adb shell wm size reset; adb shell wm density reset; adb shell s
 new_version() {
   local before tapped i seen
   if [ -z "$UPDATES" ]; then say "- A new version: FAIL (this app was not built with test_updates)"; return; fi
-  node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
-  UPDATES_PID=$!; sleep 2
+  serve_updates
 
   # Made for a build with other native code: it is offered to the phone, but never to a person.
   offers other-build; start_again
-  if line_within 30 || [ "$(offered other-build)" = 0 ]; then say "- A version for another build is never offered: FAIL (the server offered it $(offered other-build) times)"; else say "- A version for another build is never offered: PASS (the server offered it $(offered other-build) times)"; fi
+  if ! no_line 30 || [ "$(offered other-build)" = 0 ]; then say "- A version for another build is never offered: FAIL (the server offered it $(offered other-build) times)"; else say "- A version for another build is never offered: PASS (the server offered it $(offered other-build) times)"; fi
 
   # Opened by a link. After the restart it must be on Journeys, not on the link's page once more.
   offers first; adb shell am force-stop $PKG; sleep 1
@@ -1175,7 +1197,7 @@ new_version() {
   tapped=$SECONDS; tap_line 90-restarting
   if comes_up "Device test trip" && ! texts | grep -q "Share live for"; then say "- Restart opens Journeys, signed in, with the journal, and not the old link again: PASS (within $((SECONDS - tapped)) s)"; else say "- Restart opens Journeys, signed in, with the journal, and not the old link again: FAIL (on screen: $(texts))"; crashlog restart; fi
   sleep 4
-  if line; then say "- The line is gone after the restart: FAIL"; else say "- The line is gone after the restart: PASS"; fi
+  if ! no_line 2; then say "- The line is gone after the restart: FAIL"; else say "- The line is gone after the restart: PASS"; fi
   runs "One tap on Restart, and the new version runs" first
 
   # While a route records or a live link is on, nothing is offered: a restart could miss a position.
@@ -1183,9 +1205,9 @@ new_version() {
   offers later; start_again; seen=""
   for i in $(seq 1 30); do [ "$(updates has "$(awk '$1 == "later" { print $2 }' "$UPDATES/ids.txt")")" = yes ] && { seen=yes; break; }; sleep 3; done
   journeys; sleep 5; picture 91-route-and-live
-  if [ -z "$seen" ]; then say "- Nothing is offered while a route and a live link are on: FAIL (the new version did not arrive)"; elif line_within 15; then say "- Nothing is offered while a route and a live link are on: FAIL"; else say "- Nothing is offered while a route and a live link are on: PASS (it had arrived)"; fi
+  if [ -z "$seen" ]; then say "- Nothing is offered while a route and a live link are on: FAIL (the new version did not arrive)"; elif ! no_line 15; then say "- Nothing is offered while a route and a live link are on: FAIL"; else say "- Nothing is offered while a route and a live link are on: PASS (it had arrived)"; fi
   flow live-stop-new-version 17-live-stop-online.yaml; journeys
-  if line_within 15; then say "- Nor while only the route is on: FAIL"; else say "- Nor while only the route is on: PASS"; fi
+  if ! no_line 15; then say "- Nor while only the route is on: FAIL"; else say "- Nor while only the route is on: PASS"; fi
   flow route-off-new-version 39-route-off-again.yaml; journeys
   if line_within 20; then say "- It is offered once both have stopped: PASS"; else say "- It is offered once both have stopped: FAIL (on screen: $(texts))"; start_again; line_within 30; fi
 
@@ -1205,7 +1227,7 @@ new_version() {
   if comes_up "Device test trip"; then say "- A version that breaks at its start is dropped, and Wayfare opens again: PASS (opened $i time(s))"; else say "- A version that breaks at its start is dropped, and Wayfare opens again: FAIL (on screen: $(texts))"; crashlog broken-restart; fi
   runs "... with the version from before" later
   before=$(offered broken); start_again
-  if line_within 40; then say "- The broken version is not offered again: FAIL"; picture 93-offered-again; elif [ "$(offered broken)" -gt "$before" ]; then say "- The broken version is not offered again: PASS (the server offered it $(($(offered broken) - before)) more times)"; else say "- The broken version is not offered again: FAIL (the app did not ask)"; fi
+  if ! no_line 40; then say "- The broken version is not offered again: FAIL"; picture 93-offered-again; elif [ "$(offered broken)" -gt "$before" ]; then say "- The broken version is not offered again: PASS (the server offered it $(($(offered broken) - before)) more times)"; else say "- The broken version is not offered again: FAIL (the app did not ask)"; fi
 
   # Left open: it looks again when it comes back to the front, but not more than once an hour.
   offers last; before=$(offered last); adb shell input keyevent KEYCODE_HOME; sleep 3; open_wayfare; sleep 10
@@ -1221,7 +1243,7 @@ new_version() {
   usual_phone; sleep 3
   if line_within 90; then
     picture 94-new-version-sign-in; tap_line 94-restarting
-    if comes_up "Continue with Google" && sleep 4 && ! line; then say "- ... and one tap opens the sign-in page again, without the line: PASS"; else say "- ... and one tap opens the sign-in page again, without the line: FAIL (on screen: $(texts))"; fi
+    if comes_up "Continue with Google" && sleep 4 && no_line 2; then say "- ... and one tap opens the sign-in page again, without the line: PASS"; else say "- ... and one tap opens the sign-in page again, without the line: FAIL (on screen: $(texts))"; fi
   fi
   offers
   flow sign-in-on-the-new-version 92-sign-in-again.yaml
@@ -1232,22 +1254,21 @@ new_version() {
 new_version_with_wait() {
   local i before
   if [ -z "$UPDATES" ]; then say "- A new version: FAIL (this app was not built with test_updates)"; return; fi
-  node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
-  UPDATES_PID=$!; sleep 2
+  serve_updates
   offers first; before=$SECONDS; start_again
   if comes_up "Device test trip"; then say "- Wayfare opens while a new version is waiting for it: PASS (within $((SECONDS - before)) s)"; else say "- Wayfare opens while a new version is waiting for it: FAIL (on screen: $(texts))"; fi
-  if line_within 15; then say "- The start screen waited for it, so there is no line: FAIL"; picture 95-line-after-wait; else say "- The start screen waited for it, so there is no line: PASS"; fi
+  if ! no_line 15; then say "- The start screen waited for it, so there is no line: FAIL"; picture 95-line-after-wait; else say "- The start screen waited for it, so there is no line: PASS"; fi
   runs "It runs from the first opening, without a tap" first
   offers later; journeys; adb shell input keyevent KEYCODE_HOME; sleep 2; phone_clock 7200; open_wayfare
   if line_within 60; then say "- Left open, it offers the next one: PASS"; else say "- Left open, it offers the next one: FAIL (on screen: $(texts))"; fi
   phone_clock 0; before=$SECONDS; tap_line 95-restarting
-  if comes_up "Device test trip" && sleep 3 && ! line; then say "- One tap on Restart opens Journeys, without the line: PASS (within $((SECONDS - before)) s)"; else say "- One tap on Restart opens Journeys, without the line: FAIL (on screen: $(texts))"; fi
+  if comes_up "Device test trip" && sleep 3 && no_line 2; then say "- One tap on Restart opens Journeys, without the line: PASS (within $((SECONDS - before)) s)"; else say "- One tap on Restart opens Journeys, without the line: FAIL (on screen: $(texts))"; fi
   runs "... with the next version" later
   offers broken
   for i in 1 2 3 4; do start_again; comes_up "Device test trip" && break; done
   if comes_up "Device test trip"; then say "- A version that breaks at its start is dropped: PASS (Wayfare opened at start $i)"; else say "- A version that breaks at its start is dropped: FAIL (on screen: $(texts))"; crashlog broken-wait; fi
   runs "... with the version from before" later
-  if line_within 20; then say "- ... and it is not offered: FAIL"; else say "- ... and it is not offered: PASS"; fi
+  if ! no_line 20; then say "- ... and it is not offered: FAIL"; else say "- ... and it is not offered: PASS"; fi
   offers; kill "$UPDATES_PID" 2> /dev/null
 }
 if [ "$CHECKS" = new-version-wait ]; then
