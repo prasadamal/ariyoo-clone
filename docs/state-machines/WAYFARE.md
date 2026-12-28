@@ -641,8 +641,9 @@ search result still stood there as before.
   to be sent first.
 - **Photos from the gallery** were never tried on a phone before: `CHECKS=photos` chooses two in Android's own picker (on Android 7
   to 11 its file browser) and looks for two different pictures in the journal ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52160677724),
-  [14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52164968887), [16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52165571648)).
+  [11](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201895833), [14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52164968887), [16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52165571648)). Android 11's
+  file browser takes no notice of `input tap`; there the phone's own touch screen is used.
 - **The phone check on old versions**: it runs from Android 8 on. Android 9 has no command for a finger's movement point by point, so
   the finger comes through the virtual phone's own touch screen there, with a pause at each place. Without the pauses the
-  movement took 0.02 seconds and the introduction stayed on its first page; with swipes of 0.3 and 0.7 seconds it turned
-  8 of 8 times ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52200495373)).
+  movement took 0.02 seconds and the introduction stayed on its first page; with them it turns
+  8 of 8 times ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201504594)).

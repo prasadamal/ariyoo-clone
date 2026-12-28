@@ -62,7 +62,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     of leaving the app. And the search still showed what had just been deleted from it. (The last three points: "Small and old
     phones", "Very large text" and "Pages left on purpose", in the same paper.)
   - *Tried:* the app with all fourteen went through the whole phone check on Android 14 and 16 (158 of 158 each), and each
-    repair has its own check there. The older phones have been tried too: Android 9 (photos) and 11 (the whole check).
+    repair has its own check there. Older phones have been tried too: Android 9 (photos) and 11 (the whole check, and photos).
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
