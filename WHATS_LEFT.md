@@ -71,7 +71,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   into it. Never by itself, and not while a route records or a live link is on ("A new version is ready", in the same paper).
   A Play build has everything that was in `main` when it was built: merge first, build last.
 - **Wayfare could come back as an empty page** until it was closed: after text and display size were changed almost at the same
-  moment. Found while the line above was tried, on Android 16, and repaired with it ("One window at a time", in the same paper).
+  moment (Android 14 and 16). Found while the line above was tried, and repaired with it ("One window at a time", in the same paper).
   It is JavaScript only, so it can also go over the air.
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name

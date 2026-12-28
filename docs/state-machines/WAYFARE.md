@@ -690,6 +690,9 @@ goes on. Wayfare then starts at its first page (`app/index.tsx`), which sends pe
   up a home-screen widget, a window of its own beside the app.
 - **Checks:** `newest-window.test.ts` shows the fault and the repair with expo-router's own list and React's own timing.
   `CHECKS=text-size` changes text and display size while Wayfare is open, on the sign-in page (`text-size-journeys`: signed in),
-  and says how often the bad moment came. The phone runs with the repair are under way.
+  and says how often the bad moment came. Without the repair it left the page empty for good each time (Android 14 and 16).
+  With it the page was there: once in Wayfare on Android 14, ten times in TwoTickets on 14 and 16, which has the same file.
+- **Not explained:** in 1,140 ordinary changes of the text size in TwoTickets, without that moment, a page went wrong twice,
+  both on Android 14: once grey, in the app without the repair; once the page was there but the screen reader could not see it.
 - **Before Expo SDK 58:** there the `router` imported from expo-router can end a store build after such a change
   ([expo 51859](https://github.com/expo/expo/issues/51859)). Take a version with that repair, and run `text-size` first.

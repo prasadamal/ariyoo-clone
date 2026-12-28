@@ -414,6 +414,9 @@ leaving_on_purpose() {  # Cancel, a moment deleted, a journey deleted: each whil
   flow deleted-from-search 89-deleted-from-search.yaml; picture 89-search-again
 }
 
+plain() {  # picture: a page of one colour makes a small file. Once the page was there and only the screen reader could not see it.
+  if [ "$(wc -c < "$1")" -lt 60000 ]; then echo "the picture is plain"; else echo "the picture shows a page"; fi
+}
 # The stand-in for Expo's update server ("A new version is ready. Restart", below), and a small phone with larger text.
 serve_updates() {  # ready only once it says so: on a busy machine that has taken 8 seconds, and the app asks at its start
   local i; node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
@@ -454,7 +457,7 @@ text_size() {  # the page's words, how often
       [ $seen = 0 ] && [ $early = 10 ] && { times=$i; break; }
       [ $seen = 0 ] && continue
       empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
-      say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts))"
+      say "    $how, change $i: nothing after $before s (the app runs: $(alive); on screen: $(texts); $(plain "$OUT/screens/text-size-$tried.png"))"
       adb shell am start -W -a android.intent.action.VIEW -d wayfare://login $PKG > /dev/null 2>&1; sleep 4; say "      after a link: $(texts | cut -c1-120)"
       adb shell input keyevent KEYCODE_HOME; sleep 2; open_wayfare; if somewhere "$words"; then say "      leaving the app and coming back helps"; else say "      leaving the app and coming back does not help"; start_again; somewhere "$words" || say "      nor does closing it"; fi
       # Seen often enough: the next ones only cost time.
