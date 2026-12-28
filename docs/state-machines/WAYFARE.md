@@ -674,3 +674,22 @@ just installed the app had to close it and open it again. Now one line says "A n
   address is written into that one copy of the Android project, never into `app.config.ts`. With `launch_wait` that app's start
   screen waits for a new version, and `CHECKS=new-version-wait` looks at both together: what arrives in that time runs at once,
   and the line is for the rest.
+
+## One window at a time (28 December 2026)
+
+Android builds the app's window again when the size of the text or of the display changes, or the language, while the app's code
+goes on. Wayfare then starts at its first page (`app/index.tsx`), which sends people on.
+
+- **The fault:** two changes right behind each other → Android closes a window that React Native has not started yet ("Trying to
+  stop surface that hasn't started yet" in the phone's log) → React Native starts it all the same and never ends it → two
+  Wayfares run, one of them seen by nobody. expo-router (57.0.32) keeps the page changes of all windows in one list, and the
+  older window took them: the one on the screen stayed on its empty first page, at every later change too, until the app was
+  closed. Only a link still opened a page; links don't go through that list.
+- **Now** (`src/lib/newestWindow.tsx`, called in `index.js`): every window has a number, and the numbers go up. A newer window is
+  there → the app in the older one ends. An older one that starts late shows nothing. Android only; not for the page that sets
+  up a home-screen widget, a window of its own beside the app.
+- **Checks:** `newest-window.test.ts` shows the fault and the repair with expo-router's own list and React's own timing.
+  `CHECKS=text-size` changes text and display size while Wayfare is open, on the sign-in page (`text-size-journeys`: signed in),
+  and says how often the bad moment came. The phone runs with the repair are under way.
+- **Before Expo SDK 58:** there the `router` imported from expo-router can end a store build after such a change
+  ([expo 51859](https://github.com/expo/expo/issues/51859)). Take a version with that repair, and run `text-size` first.
