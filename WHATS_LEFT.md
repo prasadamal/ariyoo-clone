@@ -61,6 +61,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     phones", "Very large text" and "Pages left on purpose", in the same paper.)
   - *Tried:* the app with all fourteen went through the whole phone check on Android 14 and 16 (158 of 158 each), and each
     repair has its own check there. Older phones have been tried too: Android 9 (photos) and 11 (the whole check, and photos).
+  - *Arrived:* five test phones fetched update 01a2ba56 over the air on 28 December and passed: [leaving a
+    page](https://github.com/prasadamal/ariyoo-clone/actions/runs/52204991919), [typing](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205003218),
+    [a long voice note](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205015594), [a route after Android ended the
+    app](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205029660) and [a dead
+    connection](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205043328).
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
