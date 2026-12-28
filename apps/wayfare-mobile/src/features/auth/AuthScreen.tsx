@@ -3,6 +3,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, SegmentedButtons, Text } from 'react-native-paper';
+import { NewVersionLine } from '../../components/NewVersionLine';
 import { PRIVACY_URL, TERMS_URL } from '../../config';
 import { useAuth } from '../../context/AuthContext';
 import { appleSignInSupported, signInWithApple } from '../../lib/appleSignIn';
@@ -330,8 +331,9 @@ export function AuthScreen({ initial }: { initial: Mode }) {
 
   return (
     <Screen contentStyle={{ flexGrow: 1, justifyContent: 'space-between', paddingTop: 28 }}>
-      {/* Top: who we are, in one breath. */}
+      {/* Top: who we are, in one breath. A new version first: it may be the one that puts signing in right. */}
       <View style={{ gap: 10 }}>
+        <NewVersionLine />
         <Image source={LOGO} style={{ width: 60, height: 36 }} tintColor={colors.primary} contentFit="contain" accessibilityLabel="Wayfare" />
         <Text style={{ fontSize: 32, lineHeight: 38, fontWeight: '900', letterSpacing: -0.8, marginTop: 6 }}>
           {forJourney ? 'Journeys need an account' : 'Keep your diary safe'}

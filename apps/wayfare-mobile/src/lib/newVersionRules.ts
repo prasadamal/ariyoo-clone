@@ -1,0 +1,13 @@
+/** When Wayfare asks for a newer version of its own code, and when it offers one that it downloaded. Pure, tested. */
+
+/** An app that is only brought back to the front asks again after this long. Every start asks anyway. */
+export const ASK_EVERY_MS = 60 * 60 * 1000;
+
+/** `since`: how long ago it asked (msSince in phoneClock.ts). */
+export const timeToAsk = (since: number) => since >= ASK_EVERY_MS;
+
+/**
+ * False for a version that broke at its start on this phone. The phone never runs it again, but reports it as
+ * downloaded at every start: "Restart" would change nothing, each time.
+ */
+export const runsHere = (answer: { reason?: string }) => answer.reason !== 'updatePreviouslyFailed';
