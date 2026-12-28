@@ -121,11 +121,12 @@ fi
 # A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
 # step, and on a busy phone it lifts the finger far from where it last was, and nothing moves.
 # Android 9 has no "input motionevent": there the finger comes through the virtual phone's own touch screen.
+# With a pause at each place: without one the whole movement takes 20 thousandths of a second, and nothing on the screen follows.
 POINTS=yes; [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ] || adb shell input 2>&1 | grep -q motionevent || POINTS=no
 finger() {  # height, then each place (x) it passes: down at the first, lifted at the last
   local y="$1" x="$2" way="input motionevent DOWN $2 $1"; shift
   if [ $POINTS = no ]; then
-    for x in "$@"; do adb emu event mouse "$x" "$y" 0 1 >> "$OUT/finger.txt" 2>&1; done
+    for x in "$@"; do adb emu event mouse "$x" "$y" 0 1 >> "$OUT/finger.txt" 2>&1; sleep 0.04; done
     adb emu event mouse "$x" "$y" 0 0 >> "$OUT/finger.txt" 2>&1; return
   fi
   shift
@@ -140,7 +141,7 @@ texts() {  # what is on screen now, for the log when a step fails
 last_touches() {  # what the phone sent the app last: action, place and time, the newest ten
   adb shell dumpsys input 2>/dev/null | sed -n '/RecentQueue/,/PendingEvent/p' | grep 'MotionEvent' |
     sed -E -e 's/.*eventTime=([0-9]+).*action=([A-Z_]+).*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*/\2 \3 at \1/' \
-      -e 's/.*action=([0-9]+),.*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*age=([0-9.]+)ms.*/\1 \2 \4 ago/' | paste -sd'|' - | cut -c1-900
+      -e 's/.*action=([A-Z_0-9]+),.*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*age=([0-9.]+)ms.*/\1 \2 \4 ago/' | paste -sd'|' - | cut -c1-900
 }
 if [ "$CHECKS" = introduction ]; then
   # Which finger turns the introduction's first page? Each one twice, on the picture and on the words, from a fresh start.
