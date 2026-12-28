@@ -6,10 +6,63 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 - **Wayfare's database:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
   `20261226170000_security_round2.sql` ran on 27 December. They deleted nothing and fit every version on phones.
-- **The website, with TwoTickets' web version,** updates itself when the branch `claude/audit-dec26` is merged (27 December,
-  the date in both privacy policies).
-- **Wayfare's phones** (builds 8 to 11) get the corrections over the air right after the merge
-  (`.eas/workflows/wayfare-ota.yml`, from `main`). Nothing in them is native code, so they fit.
+- **The website, with TwoTickets' web version,** updated itself with the merge on 27 December, the date in both privacy
+  policies.
+- **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
+  (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
+  "Wayfare 1.0.0+01a2b576".
+- **Found while testing it, 27 December.** Fourteen repairs are on the branch `claude/audit-dec26`. They have no native
+  code, so phones get them over the air after the merge:
+  - *A blank app.* Choose another cover picture and tap "Cancel", delete a moment you were just changing, or delete a journey
+    with a half-written moment on it: the whole app went blank until it was closed and opened again. Nothing was lost. Now the
+    page just closes ("Pages left on purpose" in `docs/state-machines/WAYFARE.md`).
+  - *A dead connection.* After a tunnel or a stretch without signal the phone can be online while the connection Wayfare
+    has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
+    backup waits, and a live link that was stopped still shows its last place. With the repair ("A connection that dies
+    without a word", in the same paper) a stopped link ended after 28 seconds on a test phone; without
+    it, not within 20 minutes. Until then: flight mode on for ten seconds and off again. (Closing Wayfare helps too, but
+    not while a route is being recorded.) TwoTickets has the same repair, for its next Play build.
+  - *A refused call.* Now and then Android refuses a call to the diary on the phone, a fault in Expo's library. The Route
+    page then said "No route yet" over a recorded route until it asked again, and what was being saved could be lost.
+    With the repair Wayfare makes such a call again at once ("A call to the diary that Android refuses", in the same
+    paper). Provoked on test phones, 3 of 48,000 writes were lost without it, and none with it.
+  - *Ended by Android during a route.* When Android ends Wayfare off the screen, for example because the phone runs short
+    of memory, it starts the app again by itself for the next position, but without any screen. Wayfare didn't take
+    positions in then: the route got a hole, and a live link stood still until somebody opened the app. With the repair
+    both go on ("A start without any screen", in the same paper). It can't help when a phone's battery saver stops the
+    app completely; the phone's battery setting "Unrestricted" for Wayfare is there for that.
+  - *Lost letters.* Whoever types quickly in a panel (a note, a plan, an expense, a moment's place or time) or in a question
+    can lose a letter: "Taxi to the fort" became "Txi to the fort". On a test phone with Android 16 that happened in 18 of
+    45 texts. With the repair ("Typing in a panel or a question", in the same paper) every text was right. Boxes on a
+    normal page were never affected, and TwoTickets isn't either.
+  - *A flight in a route,* a small one. The distance of a route leaves out a flight, but the drawing of the heights under it
+    didn't ("10.0 km" above, "2016.5 km" under it), and landing higher up counted as a climb: 3,000 m after a flight from
+    Delhi to Leh, enough for the badge "Climber". Now a flight is neither distance nor a climb.
+  - *Heights below the sea.* Android counts a height from a mathematical globe, not from the sea, and around South India the
+    sea lies almost 100 m below that globe: a route along a beach in Kochi stood at −95 m, and a pass in Ladakh 25 m too
+    low. Now every new position is corrected ("Heights above the sea", in the same paper). Routes recorded before keep
+    their old heights.
+  - *A route that stays empty.* Android's question for the location also offers "Approximate", a kilometre or two off. No
+    route can be drawn from that, but Wayfare said "Recording" anyway. Now it doesn't start, and says why and what to do
+    ("The exact location for a route", in the same paper).
+  - *A long voice note.* A phone lets an app listen only while it is on the screen, and the screen goes dark by itself, after
+    half a minute on most phones. Nobody touches the phone while speaking, so a long voice note had a hole, and Wayfare
+    didn't say so. Left for another app, the whole recording was gone if Android ended Wayfare meanwhile. Now the screen
+    stays on while somebody speaks or listens, and leaving the app keeps what was said ("A voice note and the screen", in
+    the same paper).
+  - *One tap too few.* While something was being written, the first tap on another page of the journey (Plan, Money, ...), on a
+    day, or on the kind of an expense only closed the keyboard. Now one tap is enough.
+  - *A time out of reach.* On phones with a narrow screen (360 wide, a common size), "Evening" lay under the buttons
+    in "When did it happen?". Now it has its own place.
+  - *The camera on Android 7 to 9* never opened: the ready-made part Wayfare uses wants a permission there that Wayfare leaves
+    out on purpose. Those phones now go straight to the gallery. **The next Play build can bring the camera back** (the
+    permission with `maxSdkVersion` 28), but only after these repairs have gone out over the air: it changes the native part.
+  - *Small ones:* with the phone's largest text the first pages, some buttons and the words on shared pictures were cut off or
+    lay on top of each other. Android's Back on Journeys showed Journeys once more, for every journey deleted before, instead
+    of leaving the app. And the search still showed what had just been deleted from it. (The last three points: "Small and old
+    phones", "Very large text" and "Pages left on purpose", in the same paper.)
+  - *Tried:* the app with all fourteen went through the whole phone check on Android 14 and 16 (158 of 158 each), and each
+    repair has its own check there. Older phones have been tried too: Android 9 (photos) and 11 (the whole check, and photos).
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
@@ -146,6 +199,16 @@ Render's dashboard (Render reads no headers from this repository).
 - **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
   `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
   right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.
+- **Still open, found on 27 December:** when the phone's clock is set back by hand during a route, no more positions reach
+  Wayfare until the clock has caught up. `expo-location` (57.0.24, and 58.0.24 too) leaves out a position whose time isn't
+  later than the last one's. The repair is one comparison in its `LocationTaskConsumer.kt`, by `elapsedRealtimeNanos`
+  instead of `time`, as a patch, so it waits for a store build too. Until then a restart of the phone helps: the route goes
+  on once Wayfare is opened (`CHECKS=clock-route`, on Android 14 and 16). Phones that set their time by themselves never
+  have this, also not in another time zone. An emulator gives its positions the phone's time; one from satellites has
+  [the satellites' time](https://developer.android.com/reference/android/location/Location), so a real phone may never
+  show it outdoors.
+- **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
+  `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
 
 ## Earlier (4 Dec 2026)
 

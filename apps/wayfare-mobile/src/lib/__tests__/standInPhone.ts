@@ -22,8 +22,8 @@ export const account = (expiresInSec: number, access_token = 'h.p.s') =>
 
 export type Connection = (url: string, init: RequestInit) => Promise<Response>;
 
-/** The app just opened on this phone. `pass` lets time go by quickly. */
-export function phone(t: TestContext, connection: Connection, session: string | null) {
+/** The app just opened on this phone. `pass` lets time go by quickly. `second` is the app's other line (secondLine.ts). */
+export function phone(t: TestContext, connection: Connection, session: string | null, second: Connection = connection) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   stored.clear();
   if (session) stored.set('sb-ref-auth-token', session);
@@ -34,7 +34,8 @@ export function phone(t: TestContext, connection: Connection, session: string | 
   // Only while these load: every other test sees the real modules.
   const loader = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
   const realLoad = loader._load;
-  loader._load = (request, ...rest) => (request in standIns ? standIns[request] : realLoad.call(loader, request, ...rest));
+  const here: Record<string, unknown> = { ...standIns, 'whatwg-fetch': { fetch: async (input: string, init: RequestInit) => second(String(input), init) } };
+  loader._load = (request, ...rest) => (request in here ? here[request] : realLoad.call(loader, request, ...rest));
   const forget = () => { for (const m of own) delete require.cache[m]; };
   forget();
   try {

@@ -21,8 +21,8 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W13 Trip privacy / link sharing | `src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `apps/corporate-web/wayfare/share/index.html`, share-link migrations | private ↔ link/public; link created → shared → disabled/unavailable | Keep private default and server link authorization. No publication is implied by exporting a file. |
 | W14 Journal entry capture | `app/entry/[id].tsx`, `src/features/trip/JournalTab.tsx` | new/edit → saving → saved/error; delete → pending tombstone | Preserve offline saves. Attachments and entry save are separate effects requiring recovery on partial failure. Keep. |
 | W15 Photo picking / viewing / removal | `src/features/trip/photoPicker.ts`, `src/components/EntryMediaStrip.tsx`, `src/ui/PhotoGrid.tsx` | permission → pick/cancel → persist → attach; viewer closed/open; remove → pending sync | Keep local durable file before metadata. Device/storage failure tests remain required. |
-| W16 Voice recording / playback | `src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx` | idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended | Audio recorder lifecycle is native; leave APIs unchanged. Follow-up: cancellation/audio-mode cleanup and single recorder ownership. |
-| W17 Route recording | `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx` | stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared | Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen. |
+| W16 Voice recording / playback | `src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx` | idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended | Audio recorder lifecycle is native; leave APIs unchanged. One recorder at a time, cancelled cleanly (`recordingLifecycle.ts`). See "A voice note and the screen". |
+| W17 Route recording | `src/lib/positionTask.ts`, `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx` | stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared | Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Ended by Android off the screen, the app is started again without a screen for the next position, and `positionTask.ts` takes it in. Device checks cover close-and-reopen and both ends. |
 | W18 Shared location service | `src/lib/locationTask.ts` | off / trip-only / live-only / trip-and-live | One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. A live link that runs out moves live-only → off and trip-and-live → trip-only by itself (`settleLocation`). |
 | W19 Live link lifecycle | `src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html` | creating → active → expired/ended; location → throttled push → updated / retry | Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards. |
 | W20 Route export | `src/lib/geoExport.ts`, `src/features/trip/RouteTab.tsx` | building → file written → native share / fallback → complete/cancel/error | Export is not automatic publishing. Keep. |
@@ -150,7 +150,11 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **Ingest limits** (`20261202090000_app_ingest_limits.sql`): insert triggers cap usage events, crash reports and feedback per install per hour and for everyone per day; `prune_app_events()` runs nightly via pg_cron where available. Phone-check accounts are confirmed only for addresses the device-check script approved with `CI_SIGNUP_SECRET` (`20261202091000_ci_signup_approvals.sql`).
 - **Diary photos and day mood** (`journal.tsx`, `diaryBlocks.ts`): a photo is a line of its own in the page text (`[[photo:<media id>]]`; `stripRich` hides it everywhere else). The page is text boxes with photos between them; a new photo goes on the line after the cursor (no cursor yet: the end), the cursor moves under it, and ↑/↓/× move it a line or remove it (media deleted first, then the line). Photos from before keep showing under the writing. The smiley under the page sets the entry's `mood`, saved on the page's save chain; a page holding only a mood is kept. The mood calendar shows the diary mood as the day's mood, else the first moment mood.
 - **Live location start** (`locationTask.ts`): if location updates won't start after the link is created, the link is ended at once and the error says so.
-- **Location after reopening** (`locationLifecycle.ts`, `LocationResume` in `app/_layout.tsx`): route recording or a live link that was on when the app was closed (or killed by the phone) starts the location service again on open; if it can't (permission taken away) the route stops saying "Recording" and a toast says so.
+- **Location after reopening** (`locationLifecycle.ts`, `LocationResume` in `app/_layout.tsx`): route recording or a live link that was on when the app was stopped completely starts the location service again on open (ended only to free memory, it comes back by itself: "A start without any screen"); if it can't (permission taken away) the route stops saying "Recording" and a toast says so. With only a live link on, the toast says that the link isn't updated any more.
+- **The exact location for a route** (`whyNotLocation` in `locationLifecycle.ts`): Android's question for the location also offers "Approximate", a kilometre or two off (iPhones have the same). A route leaves out every position that is more than 75 m off, so until 27 December 2026 it said "Recording" and stayed empty. Now it doesn't start, and the page says why and what to do: start again and choose the precise location (Android asks once more), or turn it on in the phone's settings. A route that was recording when the location was changed to approximate stops when the app is opened, with the toast. A live link works with an approximate location: its page draws how exact it is. An SOS text says it too ("±2000 m"). Checks: `location-lifecycle.test.ts`, `route-permission.test.ts` (the app's own start on a stand-in phone); on the emulator `CHECKS=permission`, which also answers "Only this time", puts the phone away, and takes the permission back while a route records (all right on [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52158807234) and [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52162905311)). Maestro's `launchApp` allows an app everything, so no other phone check ever sees one of Android's questions.
+- **A voice note and the screen** (`useScreenOn.ts`, `useLeftWhileRecording.ts`): the phone lets Wayfare listen only while it is on the screen; the audio library pauses the recorder the moment the app leaves it (recording on would need a foreground service of its own, so a store build). Until 27 December 2026 the screen went dark by itself while somebody spoke, after half a minute on most phones, and the voice note had a hole: the pill still said "Recording". Measured on Android 16 with a screen that goes dark after 15 seconds: of 95 seconds, 28 were kept ([run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52141825548)). Left for another app, all of it was gone if Android ended Wayfare meanwhile, because a recording that was never stopped can't be played. Now the screen stays on while a voice note records, and while one can be heard playing (one that never loads doesn't keep it on). Left all the same (a call, another app, the power button), the recording stops at once and waits in the moment box, which is written to the phone at once too: off the screen Android runs no timer. Back in the app a message says so. Checks: `voice-note-left.test.ts`; on the emulator `CHECKS=long-voice` (75 seconds without a touch, the length read from the file; the note played, with the screen dark again after its end; then the app left and ended while recording) and `CHECKS=first-time` (Android's questions for the microphone, the camera and notifications, each answered with a no and a yes; the microphone is off after stopping and after leaving). Before, 30 of 99 seconds were kept on [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52143149527) and 28 of 95 on [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52141825548); now 92 of 96 ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52163289966)) and 94 of 98 ([Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52159036290)).
+- **Messages at the bottom** (`readingTime.ts`): 3.5 seconds, 7 with a button, and longer for a long text (1.5 seconds plus 60 ms a letter). "Route recording stopped…" was gone before most people could have read it.
+- **Very large text** (Android goes up to 200 %): words to read grow with the phone's setting; words that belong to a picture of a fixed size don't (`PictureText.tsx`: the introduction's three pictures, the story picture, the link card). They ran out of the picture or were cut off on what people shared. The introduction measures the room its words leave: with large text the picture gets smaller, then goes, and the page scrolls. Buttons have a least height instead of a fixed one, so their words are never cut. Where names stand in narrow columns, or are a heading already, they stop growing at the size that still fits (the row under the moment box, the three numbers of a route, a new journey's title). Checks: `welcome-large-text.test.ts`, `recap-rules.test.ts`, `small-screens.test.ts`; on the emulator `CHECKS=large-text`, a 360 x 800 phone with 200 % text, whose pictures are there to be looked at (every step right on [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52198949968)). Left as it is: "Change" beside the date in Edit moment runs off the edge there; the whole line is the button.
 - **Stopping all location** (`stopAllLocationUpdates`, used by sign-out, delete account and the ownership wipe): the live link is ended and the route cleared before the service is changed once, so no location notification is left running after "Account deleted".
 - **Remove journals from this phone** (`wipeDevice.ts`) also clears emergency contacts, the SOS name, any check-in, saved UPI IDs, packing reminders and unsaved copies.
 - **Usage counts** are stored without the account (`app_events.user_id` stays null); Settings says "linked to a random ID for this install, not your account".
@@ -203,6 +207,8 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **Cloud backup is a choice** (`cloudBackupPref.ts`, `SyncContext`, `useCloudBackup.ts`): states per account on this phone: unknown → off / on, saved under `wayfare_cloud_backup_v1:<user>`. With no saved choice it starts **on** only when this phone already holds the account's synced rows (an update never stops someone's backups) or the account already has trips/entries in the cloud (`hasCloudJournal`: a new phone restores); otherwise **off**. If the cloud can't be asked (offline), it's off for now and nothing is saved, so the next launch asks again. Sync scope is `account && cloudOn`: with backup off nothing syncs (auto, foreground or interval). The Journeys cloud icon (off: `cloud-off-outline`, "Cloud backup is off. Turn it on") asks "Back up to the cloud?" and only a yes turns it on; Settings has a "Cloud backup" switch (turning it off asks first). Journey edits push straight to the cloud only when backup is on. Trip links (trip menu, recap, wrapped) ask to turn backup on first, and a guest is offered sign-in. Live location does not depend on backup.
 - **Guests get journeys** (`useCanStartJourney` is true): "Continue without an account" lands on Journeys; journeys, moments, plans and money stay on the phone. Signing in later adopts them (W03) and they stay local until backup is turned on.
 - **Journey wrapped** (`journeyWrapped.ts`, `app/trip/wrapped/[id].tsx`): a journey is tracked when its route has at least 2 points and 0.1 km. It is one card, laid out like the year in travel: a persona, four big numbers (distance, days, moments, highest point or photos), the route's shape, where you went, and up to four tiles (longest day, busiest day, mood, climb, time moving, photos, voice notes; `wrappedHighlights` leaves out anything that would read as zero). Below the card: share it as a picture, and the trip link (made after the backup question). It opens from the trip menu, the Route tab, and "Complete & see wrapped" when finishing a tracked journey.
+- **Distance and heights** (`wayAlong` in `geo.ts`): the distance of a route, the metres climbed, the drawing of the heights and the wrapped story follow one rule: a flight, or a gap faster than 200 km/h, is neither distance nor a climb. Until 27 December 2026 the drawing counted it as distance (a walk of 5 km, a flight, another walk: "10.0 km" above it, "2016.5 km" under it), and "Climbed" as a climb (from Delhi to Leh: 3,000 m). Nor is a height a climb that changes by more than 50 m and faster than 5 m a second (`heightJumped`): Google's location service can go on giving out the old height at a new place (on the test phone with Android 14 for 45 seconds, and then 883 m more all at once; with Android 16 it didn't). Checks: `stats.test.ts`; on the emulator the route goes on 11 km away and 900 m up (`sub/route-numbers.yaml`; right on [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52138849296) and [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52161690781)).
+- **Heights above the sea** (`seaLevel.ts`): an iPhone says how high it is above the sea; Android counts from a smooth mathematical globe (WGS84), and around South India the sea lies almost 100 m below that. Until 27 December 2026 a route along a beach in Kochi lay at −95 m; real phones confirmed it. A table of EGM96, a number for every 2 degrees, corrects each position as it comes in: for routes, the pin of a moment and the SOS text. Routes recorded before keep their old heights. A position without a height (Android then says exactly 0) has none. Checks: `sea-level.test.ts`, `start-without-screen.test.ts`; on the emulator "The diary keeps heights above the sea".
 - **Money on an existing moment** (`MoneySheet.tsx`, `app/entry/[id].tsx`): Edit moment can add, change or remove the money spent; it is the moment's linked expense (settlements are ignored), and it moves day with the moment.
 - **Small changes**: the "Recording route" pill on Journeys opens that journey's Route tab (`?tab=route`); the expense category "Gear" is retired from the picker and "Others" takes its place (old Gear expenses keep their label); the Route tab explains Precise (a point every 15 s or 10 m) vs Battery saver (about every minute or 25 m); the quick-actions widget draws its own icons (`widgetIcons.ts`, `SvgWidget`).
 - **Device checks**: account A turns backup on at its first sign-out ("Back up to the cloud?" → Back up) before the restore checks; new flows check the recording pill (29), journey wrapped (30, after 30a records a Precise route while the script steps the emulator's GPS: battery saver gets no GPS fixes on the emulator) and money added while editing (24); the guest check makes a journey without an account and confirms it survives an offline cold start.
@@ -458,3 +464,186 @@ Android closed the app arrive.
   Try again; photos beyond what the server signs (500) are counted in a line instead of missing silently.
 - **Checks**: `two-phones.test.ts`, `live-share-no-signal.test.ts`, `ownership.test.ts`, `lock-hold.test.ts`,
   `app-modal.test.ts`, `record-pass.test.ts`, `supabase/tests/test_zz_security_round2.sql`.
+
+## A connection that dies without a word (27 December 2026)
+
+Android sends all of the app's requests to the server over one open connection. After a tunnel or a long stretch without
+signal it can be dead without anyone saying so, while new connections work. Giving up on a request (`timeLimit.ts`) doesn't
+close the connection under it, so every retry went into the same dead one, and by using it kept the phone from closing it.
+
+- **The line to the server** (`secondLine.ts`): first line → no answer has begun after 15 s → second line → the first has
+  rested for 6.5 minutes → one request tries it again, on a new connection, while the others go on over the second →
+  answered: first line. The second line is the `fetch` that comes with React Native (`whatwg-fetch`); its connections are
+  separate from those of Expo's `fetch`, which is the app's normal one.
+- **Both dead**: the first is left alone until it has rested, because the phone closes a connection that nobody used for
+  five minutes. Asked sooner, it would answer from the dead one, and the five minutes would begin again.
+- **What changes nothing**: requests that fail at once (no signal), and requests the app takes back.
+- **The silent request** isn't sent again by the line. Who asked decides that: a stopped live link after 15 s, the backup
+  after a minute, a position with the next reading. A write is never sent twice behind their back.
+- **Off the screen** Android stops the app's timers, but not while a reading is being worked on (`expo-task-manager`), so
+  the limits hold there too.
+- **Photos** go up with `expo-file-system`, which has a time limit of its own that lets Android notice a dead connection.
+- For Android, where this was reproduced. An iPhone has not been checked for it.
+- **Measured** on Android 14, the app's connection cut on purpose, before and after: a stopped link ends (over 20 minutes,
+  28 s), a moment written then is backed up (over 20 minutes, 95 s), a position reaches the link with the app off the
+  screen (16.5 minutes, 81 s), a stopped link ends when the new connection dies too (18 minutes, 4.5 minutes).
+- **Versions without it**: flight mode on for ten seconds and off again ended the link in 11 s, also during a route.
+  Swiping the app away and opening it again took 7 s, but does nothing while a route is being recorded: Android keeps the
+  process for the location service, and the dead connection with it.
+- **Checks**: `second-line.test.ts`, `live-share-no-signal.test.ts`, and on the emulator `CHECKS=dead-line`,
+  `dead-line-away` and `dead-line-ways-out`, which cut exactly the app's open connections.
+
+## Android 16's allowance doesn't stop a route (27 December 2026)
+
+Android hands every position to Wayfare in a short job. Off the screen an app may spend
+[half an hour a day on such jobs](https://developer.android.com/topic/performance/power/power-details), since Android 16
+[also while a location service runs](https://developer.android.com/about/versions/16/behavior-changes-all). With a live
+link on and no signal, Wayfare holds a position for up to 20 s, so it looked as if a long route could stop. It doesn't:
+
+- **Measured** on Android 16, no charger, 15 minutes allowed, a route and a live link on, 42 minutes without signal: the
+  positions were held for 22 minutes in all, Android had counted none of it, and the route went on.
+- **Why**: each position Android hands over puts Wayfare on its list of exceptions for 20 seconds (`LOCATION_PROVIDER` in
+  `dumpsys deviceidle` and `dumpsys activity processes`), and the counting stays off for 3 more minutes.
+- **So don't let go of a position early.** Android then stops the app's timers, and a phone in the pocket may fall asleep
+  while the position is still on its way to the live link.
+- **Check**: on the emulator `CHECKS=allowance`, about an hour. It fails if Android ever ends the exception.
+
+**The phone in a pocket.** An emulator counts as charging, so its Android never sleeps, and the other checks don't see a route
+the way most are recorded. `CHECKS=pocket` takes the charger away and switches the screen off, then counts for three minutes
+each: awake, in Android's light sleep, in its deep sleep, and with Battery Saver on. Every position was in
+the diary each time, and the live link had the newest one ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52165661424), [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52139908031)).
+Battery Saver lets only an app on the screen have positions ("FOREGROUND_ONLY"); a route with its notification counts as that.
+The battery savers some makers add on top (Xiaomi, Samsung and others) are not in an emulator.
+
+## A call to the diary that Android refuses (27 December 2026)
+
+Expo's library finds the open database, and every question to it, by a number in a list. On Android it reads that list
+without the lock under which others change it ([expo#50939](https://github.com/expo/expo/pull/50939), repaired in Expo
+58.2, not for Expo 57). While the list is being enlarged, something open can look closed, and the call is refused before
+it begins: "Cannot use shared object that was already released", or "… to the SharedObject, because it doesn't contain
+valid id". It can hit a write as well as a read.
+
+- **Seen** once, on Android 16 in a full check: the Route page said "No route yet" over 7.5 km of route. Twelve seconds
+  later recording was started, the page asked again, and the route was there at once. Starting from that page also changed
+  the accuracy from Precise to Battery saver. 144 more openings (`CHECKS=open-route`) didn't show it again.
+- **Provoked** with a throwaway app ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52096852936),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52100494506)): 120 starts, each with 400 readings
+  and 400 writes on two databases of its own, while thousands of other objects entered the list. With the library alone 10
+  calls were refused; 5 readings failed, and 3 of 48,000 writes were missing afterwards. With `refusedCall.ts` 11 refused
+  calls were made again; nothing failed, and each of the 48,000 writes was there once.
+- **A call to the diary** (`refusedCall.ts`): refused → made again at once → again after 10, 50 and 250 ms → only then an
+  error. A reading begins again as a whole; of a write each of its three steps by itself, so nothing is written twice.
+- **The Route page** says that there is no route only once it has read it. Recording starts with the accuracy that was
+  chosen last; the page used to write its own default over it.
+- **Elsewhere**: requests to the server, photos being made smaller and voice notes use the same list, with a handful of
+  calls each. A refusal there is a failed try like any other: the app or the person tries again.
+- **With Expo 58.2 or later** `refusedCall.ts` can go.
+- **Checks**: `refused-call.test.ts`, on the library's own code; the tests of backup, restore and two phones run with every
+  seventh call refused; on the emulator `CHECKS=open-route`, and every check says how many calls were made again.
+
+## A start without any screen (27 December 2026)
+
+Off the screen Android can end Wayfare, for example when the phone runs short of memory. While a route or a live link is
+on, it starts the app again by itself for the next position, within three seconds on the test phones, and the location
+service with its notification too. No screen is shown then, so expo-router loads no screen's file, not even
+`app/_layout.tsx`. That was the only place where the app told the phone what takes a position in.
+
+- **Before**, with `CHECKS=ended` ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52103698548),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52103706386)): a route was being recorded, a live link was
+  on, and the app's process was ended twice. 28 and 21 positions came in the 100 seconds after the first end; none was
+  saved, and the live link stood still until Wayfare was opened. The positions waited in memory: opening saved those from
+  after the second end, but only 5 and 4 of those from before it.
+- **Now** `index.js` tells the phone at every start (`positionTask.ts`). The diary and the server's code load with the
+  first position: Android also starts Wayfare without a screen for the home-screen widgets, which don't need them.
+- **After**, the same check ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52107929296),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52108172083)): 20 of 21 positions were saved after the first
+  end on both, 24 of 25 and 20 of 21 after the second. The live link went on each time.
+- **Over the air**: Android's own start runs the newest update on the phone, like any other start (measured with
+  `UPDATE=01a2b576` in [this run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52106009301)), so phones get the repair
+  without a new build.
+- **What it can't do**: when a phone's battery saver stops the app completely, as "Force stop" does, Android starts nothing
+  again. The route goes on when Wayfare is opened ("Location after reopening"). The phone's battery setting "Unrestricted" for
+  Wayfare is there to prevent it.
+- **Checks**: `start-without-screen.test.ts` runs the app's own start file without any screen.
+
+## Typing in a panel or a question (27 December 2026)
+
+Panels (`Sheet.tsx`, through `@gorhom/portal`) and questions (Paper's `Portal`) hand on what they show one step late. At
+every letter React Native compared the box with the screen's old text and put it back to that, and a step later forward
+again. A letter typed in between was lost, and Android started the keyboard anew: "Taxi to the fort" became "Txi to the
+fort". On a page the screen's answer comes in the same step, so boxes there were never affected.
+
+- **Measured** with `CHECKS=typing`: "Taxi to the fort" 45 times in a panel and 45 times on a page, 0.15 to 0.3 seconds
+  between two letters, a third of them while the phone was busy. Texts that came out right:
+
+  | Test phone | On a page | In a panel, before | In a panel, now |
+  | --- | --- | --- | --- |
+  | Android 14 | 45 of 45 | [39 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52115207927) | [45 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52118065117) |
+  | Android 16 | 45 of 45 | [27 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52115222621) | [45 of 45](https://github.com/prasadamal/ariyoo-clone/actions/runs/52118049568) |
+
+- **Now** the box keeps what is typed into it (`src/ui/typedText.ts`): typed → shown at once, told to the screen → the
+  screen says the same: nothing to do | the screen says something of its own (a time that got its colon, a refused sign, a
+  title emptied by another label): that is shown | no answer within 100 ms: the screen's text is shown.
+- **Which box where**: `TextInput` on a page, `SheetTextInput` in a `Sheet`, `DialogTextInput` in a `Dialog`. A test fails
+  when a plain one is put into a panel or a question.
+- **Why it stayed unseen**: the phone test typed a word again when a letter was missing and put that down to the emulator.
+  On pages it never had to (0 of 42), in panels in 9 of 30 cases. Every word is typed once now and has to be right.
+- **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`.
+
+## Pages left on purpose (27 December 2026)
+
+**A blank app.** While a page holds something unsaved, "Discard changes?" is on guard (`useDiscardGuard.ts`), and the page
+stack switches off a menu of the title bar that only iPhones have. When the page may go, the guard is switched off, the menu
+on again and the page away, all in one moment. On Android, React Native takes pages away first and changes title bars after; a
+title bar that is changed when its page has just gone throws an error that ends everything inside the app. The screen stayed
+blank until Wayfare was closed and opened again. Nothing was lost.
+
+- **Where**: the cover page, something tapped, then "Cancel"; a moment changed, then deleted after all; a journey deleted while
+  a moment on it was half-written. Saving was never affected, nor "Discard" in the question.
+- **Before**, with `CHECKS=leaving` ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149473709),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149485027)): blank each time, in all three places.
+- **After**: never blank ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52156589130),
+  [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52161604410)).
+- **Now** that menu is off on Android from the start (`src/ui/steadyTitleBar.ts`), so the title bar is the same with the guard on
+  and off. `steady-title-bar.test.ts` runs the library's own page stack and compares what its title bars are given.
+- **Why it stayed unseen**: no phone check had left a page this way, and Android doesn't count it as a crash. Every phone check
+  now looks for the message React Native leaves in the log ("The app never went blank").
+
+**Back on Journeys.** A page that had done its work (a journey deleted, something shared into Wayfare, a widget's button) was
+replaced with Journeys: a second one on top of the one already open. Android's Back then showed Journeys once more instead of
+leaving the app, one time for each, and all of them stayed in memory. Now such a page goes back to the one it was opened from
+(`src/lib/goBack.ts`; `app/quick/[action].tsx` for the widgets). After signing in from inside the app the page is still
+replaced: what lies under it may belong to the time before. Checks: `go-back.test.ts`; on the emulator `CHECKS=leaving`:
+one page too many before ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52154296763),
+[Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52154298873)), right now
+([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52156589130), [Android 16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52161604410)).
+
+**The search** (`app/find.tsx`) reads the journal each time it is shown. It read it once, so a moment changed or deleted from a
+search result still stood there as before.
+
+## Small and old phones (27 December 2026)
+
+- **A tap while the keyboard is open.** React Native spends the first tap inside a sideways row on closing the keyboard. So the
+  journey's pages (Journal, Plan, ...), the days, and the kinds and days in "Add expense" needed two taps while something was
+  being written ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52144659256): "Notes" tapped, still on
+  Journal). These rows now say `keyboardShouldPersistTaps="handled"`; `small-screens.test.ts` lists the ones that have no text box
+  near them. On the emulator: `CHECKS=rows`; one tap is enough now ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52157827761)).
+- **A text box in a row that wraps** (`WhenPicker.tsx`). On a phone 360 wide, "When did it happen?" has its times on two lines.
+  React Native's layout engine lets a text box that stands directly in such a row grow as high as all its lines together, which
+  pushed "Evening" down under the panel's buttons. A plain `View` around the box keeps its height. The rule holds for every text
+  box in a row with `flexWrap`. On the emulator: `CHECKS=large-text` with `1.0@720x1280`; it failed on "Evening" before
+  ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52149495795)) and passes there now ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52159503944)).
+- **The camera on Android 7 to 9.** `expo-image-picker` asks for the storage permission before it opens the camera there, and
+  Wayfare leaves that permission out on purpose (`blockedPermissions` in `app.config.ts`), so the camera was refused every time
+  ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52146111847)). Those phones now go straight to the gallery
+  ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52160677724); `canOpenCamera` in `photoPicker.ts`), which needs no permission. To give them the camera back, the next store build can name
+  the permission with `maxSdkVersion` 28. It changes the native part, so everything that goes over the air to builds 8 to 11 has
+  to be sent first.
+- **Photos from the gallery** were never tried on a phone before: `CHECKS=photos` chooses two in Android's own picker (on Android 7
+  to 11 its file browser) and looks for two different pictures in the journal ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52160677724),
+  [11](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201895833), [14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52164968887), [16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52165571648)). Android 11's
+  file browser takes no notice of `input tap`; there the phone's own touch screen is used.
+- **The phone check on old versions**: it runs from Android 8 on. Android 9 has no command for a finger's movement point by point, so
+  the finger comes through the virtual phone's own touch screen there, with a pause at each place. Without the pauses the
+  movement took 0.02 seconds and the introduction stayed on its first page; with them it turns
+  8 of 8 times ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201504594)).

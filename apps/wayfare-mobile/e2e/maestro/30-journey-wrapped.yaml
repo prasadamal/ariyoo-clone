@@ -4,11 +4,9 @@ name: A journey with a recorded route has its own wrapped story
 # 30a started a Precise route and device-checks.sh let the emulator's GPS walk for a while: stop it,
 # then open the journey afresh (its numbers are worked out when it opens).
 - runFlow: sub/to-trip-route.yaml
-- tapOn: "Stop recording"
-- extendedWaitUntil:
-    visible: "Start recording"
-    timeout: 30000
+- runFlow: sub/route-stop.yaml
 - takeScreenshot: 30-precise-route
+- runFlow: sub/route-numbers.yaml
 - launchApp:
     stopApp: true
 - extendedWaitUntil:

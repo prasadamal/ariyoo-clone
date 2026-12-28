@@ -87,7 +87,7 @@ function TrayPill({ icon, label, onPress, onRemove, removeLabel, danger }: { ico
     <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, borderRadius: 17, paddingLeft: 12, paddingRight: onRemove ? 4 : 12, gap: 6, backgroundColor: colors.surfaceVariant }}>
       <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole={onPress ? 'button' : undefined}>
         {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-        <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }} numberOfLines={1}>{label}</Text>
+        <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }} maxFontSizeMultiplier={1.4} numberOfLines={1}>{label}</Text>
       </Pressable>
       {onRemove ? (
         <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={removeLabel ?? 'Remove'} style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
@@ -160,7 +160,8 @@ export function MomentComposer(p: Props) {
   const named = (name: string, button: ReactNode) => (
     <View style={styles.toolCol}>
       {button}
-      <Text style={[styles.toolName, { color: colors.onSurfaceVariant }]} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+      {/* Six names side by side: larger than this they became "Ph…", "Voi…" on a small phone. */}
+      <Text style={[styles.toolName, { color: colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
         {name}
       </Text>
     </View>
@@ -438,7 +439,7 @@ export function MomentComposer(p: Props) {
             Use now
           </Button>
           <View style={{ flex: 1 }} />
-          <Button mode="contained" onPress={applyWhen} contentStyle={{ paddingHorizontal: 12, height: 44 }}>
+          <Button mode="contained" onPress={applyWhen} contentStyle={{ paddingHorizontal: 12, minHeight: 44 }}>
             Set time
           </Button>
         </View>

@@ -559,6 +559,8 @@ function CoverHero({
           maxLength={120}
           accessibilityLabel="Journey title"
           testID="journey-title"
+          // As a heading it is large already; larger still, its question took two lines and the second was cut off.
+          maxFontSizeMultiplier={1.15}
           style={{
             color: '#fff',
             fontSize: title.length > 32 ? 22 : 28,

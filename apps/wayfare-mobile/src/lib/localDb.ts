@@ -7,6 +7,7 @@ import { uuid } from './id';
 import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
 import { clearMomentDraft, momentDraftFiles } from './momentDraftStore';
 import { addressAfterMove } from './movedFolder';
+import { openAskingAgain } from './refusedCall';
 
 /** Bump when adding a migration step in `migrate()`. */
 const SCHEMA_VERSION = 7;
@@ -148,7 +149,7 @@ let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 export function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const database = await SQLite.openDatabaseAsync('wayfare.db');
+      const database = await openAskingAgain(() => SQLite.openDatabaseAsync('wayfare.db'));
       await migrate(database);
       await followMovedFiles(database).catch(() => undefined);
       return database;

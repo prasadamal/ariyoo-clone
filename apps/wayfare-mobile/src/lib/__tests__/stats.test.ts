@@ -87,6 +87,51 @@ test('the drawing of a long route keeps its highest and lowest point', () => {
   assert.deepEqual(profile.map(p => p.km), profile.map(p => p.km).sort((a, b) => a - b));
 });
 
+test('the drawing of a route is as long as its distance', () => {
+  // Two walks of 5 km with a flight of 2,000 km in between, three hours without a position.
+  const walk = climb(6);
+  const landed = climb(6, Date.parse(walk[5].recorded_at) + 3 * 3_600_000).map(p => ({ ...p, latitude: p.latitude - 18 }));
+  const flown = [...walk, ...landed];
+  const km = trackDistanceKm(flown);
+  assert.ok(km > 9.9 && km < 10.1, `distance ${km}`);
+  assert.equal(elevationProfile(flown).at(-1)!.km, km);
+  // Positions without a height (found through Wi-Fi in a town) are part of the way too.
+  const bends = climb(11).map((p, i) => (i % 2 ? { ...p, longitude: p.longitude + 0.01, altitude_m: null } : p));
+  const profile = elevationProfile(bends);
+  assert.equal(profile.length, 6);
+  assert.equal(profile.at(-1)!.km, trackDistanceKm(bends));
+});
+
+test('a flight up into the mountains is no climb', () => {
+  // A walk on flat ground in Delhi, 90 minutes without a position, and 600 m on foot above Leh.
+  const delhi = climb(6).map((p, i) => ({ ...p, latitude: 28.6 + i * 0.009, longitude: 77.2, altitude_m: 216 }));
+  const leh = climb(6, Date.parse(delhi[5].recorded_at) + 90 * 60_000).map((p, i) => ({ ...p, latitude: 34.15 + i * 0.009, longitude: 77.57, altitude_m: 3500 + i * 120 }));
+  const there = elevationStats([...delhi, ...leh]);
+  assert.equal(there.gainM, 600);
+  assert.equal(there.lossM, 0);
+  assert.equal(there.maxM, 4100);
+  assert.equal(there.minM, 216);
+  // A drive up the same mountain, two hours without signal, still is one: it counts as distance too.
+  const drive = climb(6, Date.parse(leh[5].recorded_at) + 2 * 3_600_000).map((p, i) => ({ ...p, latitude: 34.6 + i * 0.009, longitude: 77.57, altitude_m: 5000 }));
+  assert.equal(elevationStats([...leh, ...drive]).gainM, 1500);
+});
+
+/** A walk north with these heights, one reading every 15 seconds: a route in Precise. */
+const every15s = (alts: number[], start = Date.parse('2026-01-01T00:00:00Z'), latitude = 34.15): TrackPoint[] =>
+  alts.map((altitude_m, i) => ({ recorded_at: new Date(start + i * 15_000).toISOString(), latitude: latitude + i * 0.0002, longitude: 77.57, altitude_m }));
+
+test('a height that comes late, or is wrong for a while, is no climb', () => {
+  // After a jump the phone can go on giving out the old height: here for the first minute in Leh.
+  const delhi = every15s([216, 216, 216, 216, 216, 216], undefined, 28.6);
+  const leh = every15s([216, 216, 216, 216, 3256, 3257, 3259, 3266, 3272, 3276], Date.parse(delhi[5].recorded_at) + 90 * 60_000);
+  assert.deepEqual([elevationStats([...delhi, ...leh]).gainM, elevationStats([...delhi, ...leh]).lossM], [20, 0]);
+  // Half a minute 200 m too high, on a flat road: neither up nor down.
+  assert.deepEqual([elevationStats(every15s([10, 11, 10, 210, 212, 211, 11, 10, 11])).gainM, elevationStats(every15s([10, 11, 10, 210, 212, 211, 11, 10, 11])).lossM], [0, 0]);
+  // A cable car (4 m a second) and a steep road still count, and so does what the phone saw only now and then.
+  assert.equal(elevationStats(every15s([1000, 1060, 1120, 1180, 1240, 1300])).gainM, 300);
+  assert.equal(elevationStats(every15s([1000, 1000, 1000, 1000, 1045, 1045, 1045, 1045, 1090, 1090])).gainM, 90);
+});
+
 test('a route recorded for months still opens', () => {
   // 150,000 readings: about three months of cycling at one every 15 seconds.
   const points = flat(Array.from({ length: 150_000 }, (_, i) => 500 + (i % 400)));

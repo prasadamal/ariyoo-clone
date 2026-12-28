@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: Stop the voice note, save the moment and play it
+---
+- tapOn: "Recording . tap to stop"
+- extendedWaitUntil:
+    visible: "Voice note"
+    timeout: 20000
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: "Play Voice note.*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 67-voice-note
+- tapOn: "Play Voice note.*"
+- extendedWaitUntil:
+    visible: "Pause Voice note.*"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Play Voice note.*"
+    timeout: 40000

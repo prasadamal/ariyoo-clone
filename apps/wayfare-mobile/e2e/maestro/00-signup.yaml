@@ -15,13 +15,11 @@ name: Sign up (a throwaway account made for this run; deleted at the end)
 # The welcome screen shows Google only. The email form (with a switch between "Sign in" and
 # "New account") is for these checks: it opens from a link nothing in the app shows.
 - openLink: "wayfare://login?email=1"
-- extendedWaitUntil:
-    visible: "New account"
-    timeout: 30000
+# With very large text the switch is further down than the screen is tall, so look for it while scrolling.
 - scrollUntilVisible:
     element: "New account"
     direction: DOWN
-    timeout: 10000
+    timeout: 40000
 - tapOn: "New account"
 - scrollUntilVisible:
     element: "Your name"

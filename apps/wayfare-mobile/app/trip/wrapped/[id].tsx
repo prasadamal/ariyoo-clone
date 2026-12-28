@@ -234,7 +234,7 @@ export default function JourneyWrappedScreen() {
             </LinearGradient>
           </View>
 
-          <Button mode="contained" icon="share-variant" buttonColor="#fff" textColor="#3f0263" style={{ marginTop: 18 }} contentStyle={{ height: 48 }} onPress={shareCard} loading={sharing} disabled={sharing}>
+          <Button mode="contained" icon="share-variant" buttonColor="#fff" textColor="#3f0263" style={{ marginTop: 18 }} contentStyle={{ minHeight: 48 }} onPress={shareCard} loading={sharing} disabled={sharing}>
             Share my journey
           </Button>
 
@@ -250,7 +250,7 @@ export default function JourneyWrappedScreen() {
                 </View>
               ) : null}
               {canLink ? (
-                <Button mode="outlined" icon="link-variant" textColor="#fff" style={{ marginTop: linkUrl ? 10 : 0, borderColor: '#ffffff80' }} contentStyle={{ height: 48 }} onPress={shareLink} loading={linking} disabled={linking}>
+                <Button mode="outlined" icon="link-variant" textColor="#fff" style={{ marginTop: linkUrl ? 10 : 0, borderColor: '#ffffff80' }} contentStyle={{ minHeight: 48 }} onPress={shareLink} loading={linking} disabled={linking}>
                   {linkUrl ? 'Share trip link' : 'Make and share the trip link'}
                 </Button>
               ) : null}

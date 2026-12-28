@@ -46,17 +46,28 @@ export function cleanTrack<T extends TrackPoint>(points: T[]): T[] {
   });
 }
 
+/**
+ * The way along a cleaned track, for each of its points: the metres and the flights so far. A flight, or any gap faster
+ * than MAX_SPEED_KMH, is no distance.
+ */
+function wayAlong(clean: TrackPoint[]) {
+  let meters = 0;
+  let flights = 0;
+  return clean.map((p, i) => {
+    const dt = i ? seconds(clean[i - 1].recorded_at, p.recorded_at) : 0;
+    if (dt > 0) {
+      const d = haversineM(clean[i - 1], p);
+      if ((d / dt) * 3.6 <= MAX_SPEED_KMH) meters += d;
+      else flights++;
+    }
+    return { meters, flights };
+  });
+}
+
 /** Distance along a cleaned track, ignoring flights / gaps faster than MAX_SPEED_KMH. */
 export function trackDistanceKm(points: TrackPoint[]) {
-  const clean = cleanTrack(points);
-  let meters = 0;
-  for (let i = 1; i < clean.length; i++) {
-    const dt = seconds(clean[i - 1].recorded_at, clean[i].recorded_at);
-    if (dt <= 0) continue;
-    const d = haversineM(clean[i - 1], clean[i]);
-    if ((d / dt) * 3.6 <= MAX_SPEED_KMH) meters += d;
-  }
-  return meters / 1000;
+  const way = wayAlong(cleanTrack(points));
+  return (way[way.length - 1]?.meters ?? 0) / 1000;
 }
 
 export type ElevationStats = {
@@ -100,44 +111,53 @@ export function rangeOf(numbers: readonly number[]): [number, number] {
 
 const saneAltitude = (a: unknown): a is number => typeof a === 'number' && a > -500 && a < 9000;
 
-/** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted. */
+/** The heights along a route, smoothed: a lone jump can't become the "highest point" or count as a climb. */
+function heightsAlong(points: TrackPoint[]) {
+  const clean = cleanTrack(points);
+  const way = wayAlong(clean);
+  const heights = clean.flatMap((p, i) => (saneAltitude(p.altitude_m) ? [{ km: way[i].meters / 1000, alt: p.altitude_m, flights: way[i].flights, at: p.recorded_at }] : []));
+  const alts = smoothAltitudes(heights.map(h => h.alt));
+  return heights.map((h, i) => ({ ...h, alt: alts[i] }));
+}
+
+/**
+ * Whether the height changed without a climb between two readings: a flight (landing in Leh is no climb), or more than
+ * 50 m and faster than 5 m a second, which no road does. Android can go on giving out the old height for a while after
+ * the place has changed, and the right one then comes all at once.
+ */
+const heightJumped = (a: { alt: number; flights: number; at: string }, b: typeof a) =>
+  a.flights !== b.flights || Math.abs(b.alt - a.alt) > Math.max(50, 5 * seconds(a.at, b.at));
+
+/** Elevation gain/loss with a hysteresis band so GPS altitude noise is not counted, nor a height that jumped. */
 export function elevationStats(points: TrackPoint[], noiseBandM = 8): ElevationStats {
-  const raw = cleanTrack(points)
-    .map(p => p.altitude_m)
-    .filter(saneAltitude);
-  if (!raw.length) return { gainM: 0, lossM: 0, minM: null, maxM: null };
-  // A lone jump can't become the "highest point" or count as a climb.
-  const alts = smoothAltitudes(raw);
+  const heights = heightsAlong(points);
+  if (!heights.length) return { gainM: 0, lossM: 0, minM: null, maxM: null };
   let gain = 0;
   let loss = 0;
-  let anchor = alts[0];
-  for (const a of alts) {
-    const diff = a - anchor;
+  let last = heights[0];
+  let anchor = last.alt;
+  for (const h of heights) {
+    if (heightJumped(last, h)) anchor = h.alt;
+    last = h;
+    const diff = h.alt - anchor;
     if (diff >= noiseBandM) {
       gain += diff;
-      anchor = a;
+      anchor = h.alt;
     } else if (diff <= -noiseBandM) {
       loss -= diff;
-      anchor = a;
+      anchor = h.alt;
     }
   }
-  const [minM, maxM] = rangeOf(alts);
+  const [minM, maxM] = rangeOf(heights.map(h => h.alt));
   return { gainM: Math.round(gain), lossM: Math.round(loss), minM, maxM };
 }
 
-/** Cumulative-distance vs altitude series for an elevation chart. */
+/** Cumulative-distance vs altitude series for an elevation chart, as long as the route's distance above it (trackDistanceKm). */
 export function elevationProfile(points: TrackPoint[], maxSamples = 120) {
-  const clean = cleanTrack(points).filter(p => saneAltitude(p.altitude_m));
-  // The same smoothing as the stats, so the chart never shows a spike the "highest point" left out.
-  const alts = smoothAltitudes(clean.map(p => p.altitude_m as number));
-  const series: { km: number; alt: number }[] = [];
-  let meters = 0;
-  for (let i = 0; i < clean.length; i++) {
-    if (i > 0) meters += haversineM(clean[i - 1], clean[i]);
-    series.push({ km: meters / 1000, alt: alts[i] });
-  }
+  const series = heightsAlong(points);
   if (!series.length) return series;
   // The highest and the lowest point always stay, so "High" under the drawing is the "High point" above it.
+  const alts = series.map(p => p.alt);
   const keep = new Set(downsample(series, maxSamples));
   for (const alt of rangeOf(alts)) keep.add(series[alts.indexOf(alt)]);
   return series.filter(p => keep.has(p));

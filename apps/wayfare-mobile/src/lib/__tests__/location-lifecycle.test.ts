@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { movedSince } from '../liveShareLifecycle';
-import { resumeLocationOnLaunch, settleLocation, stopAllLocation, wantsLocationUpdates } from '../locationLifecycle';
+import { onlyApproximate, resumeLocationOnLaunch, settleLocation, stopAllLocation, wantsLocationUpdates, whyNotLocation } from '../locationLifecycle';
+import { userMessage } from '../userMessage';
 
 test('route or live link wants location updates', () => {
   assert.equal(wantsLocationUpdates({ tripId: null, live: false }), false);
@@ -40,13 +41,14 @@ test('a live link that cannot be ended leaves everything as it was (retryable)',
   assert.deepEqual(calls, ['endLive']);
 });
 
-function resumeIO(intent: { tripId: string | null; live: boolean }, refreshFails = false, running = false) {
+function resumeIO(intent: { tripId: string | null; live: boolean }, refreshFails = false, running = false, approximate = false) {
   const calls: string[] = [];
   return {
     calls,
     io: {
       intent: async () => intent,
       running: async () => running,
+      onlyApproximate: async () => approximate,
       refresh: async () => { calls.push('refresh'); if (refreshFails) throw new Error('no permission'); },
       clearTrip: async () => { calls.push('clearTrip'); },
     },
@@ -77,6 +79,43 @@ test('on open, if the service cannot start the route stops claiming to record', 
   const { calls, io } = resumeIO({ tripId: 't1', live: true }, true);
   assert.equal(await resumeLocationOnLaunch(io), 'route-stopped');
   assert.deepEqual(calls, ['refresh', 'clearTrip']);
+});
+
+test('on open, a live link alone that cannot go on is never called a route', async () => {
+  const { calls, io } = resumeIO({ tripId: null, live: true }, true);
+  assert.equal(await resumeLocationOnLaunch(io), 'live-paused');
+  assert.deepEqual(calls, ['refresh']);
+});
+
+test('on open with only the approximate location left, a route stops and a live link goes on', async () => {
+  const route = resumeIO({ tripId: 't1', live: false }, false, true, true);
+  assert.equal(await resumeLocationOnLaunch(route.io), 'route-stopped');
+  assert.deepEqual(route.calls, ['clearTrip', 'refresh']); // cleared first, so the phone\u2019s service stops
+  const both = resumeIO({ tripId: 't1', live: true }, false, true, true);
+  assert.equal(await resumeLocationOnLaunch(both.io), 'route-stopped');
+  assert.deepEqual(both.calls, ['clearTrip', 'refresh']);
+  const live = resumeIO({ tripId: null, live: true }, false, true, true);
+  assert.equal(await resumeLocationOnLaunch(live.io), 'resumed');
+  assert.deepEqual(live.calls, ['refresh']);
+});
+
+test('a route needs the exact location, a live link doesn\u2019t, and the traveller reads why', () => {
+  const exact = { granted: true, canAskAgain: true, android: { accuracy: 'fine' } };
+  const rough = { granted: true, canAskAgain: true, android: { accuracy: 'coarse' } };
+  const roughIPhone = { granted: true, canAskAgain: true, ios: { accuracy: 'reduced' } };
+  assert.deepEqual([exact, { granted: true, ios: { accuracy: 'full' } }, { granted: true }, rough, roughIPhone].map(onlyApproximate), [false, false, false, true, true]);
+  assert.equal(whyNotLocation(exact, 'route'), null);
+  assert.equal(whyNotLocation(rough, 'live'), null);
+  assert.match(whyNotLocation(rough, 'route')!, /approximate location is too rough/);
+  assert.match(whyNotLocation(roughIPhone, 'route')!, /approximate location is too rough/);
+  const no = { granted: false, canAskAgain: true, android: { accuracy: 'none' } };
+  assert.match(whyNotLocation(no, 'live')!, /permission is required/);
+  assert.match(whyNotLocation({ ...no, canAskAgain: false }, 'route')!, /phone\u2019s settings/);
+  // What the page shows is this text, not its own "Could not start recording" (userMessage drops long or technical words).
+  for (const answer of [rough, no, { ...no, canAskAgain: false }]) {
+    const why = whyNotLocation(answer, 'route')!;
+    assert.equal(userMessage(new Error(why), 'Could not start recording'), why);
+  }
 });
 
 function settleIO(intent: { tripId: string | null; live: boolean }, o: { running?: boolean; startedForLive?: boolean; onScreen?: boolean } = {}) {

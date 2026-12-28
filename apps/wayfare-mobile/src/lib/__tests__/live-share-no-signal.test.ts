@@ -142,3 +142,28 @@ test('"Stop sharing" does not wait for an older link that is still looking for s
   await pass(60_000, () => stopped > 0);
   assert.ok(stopped - tapped < 1000, `the phone stopped ${(stopped - tapped) / 1000} s after the tap`);
 });
+
+test('back in signal, but the open connection has died without a word: the stopped link ends within a minute', async t => {
+  const ended: string[] = [];
+  const answer = async (url: string, init: RequestInit) => {
+    if (init.method === 'PATCH') ended.push(new URL(url).searchParams.get('id')!);
+    return Response.json(init.method === 'GET' ? [] : { id: 'link-1', expires_at: new Date(Date.now() + 8 * 3600_000).toISOString() });
+  };
+  let dead = false;
+  const { live, pass } = openApp(t, async (url, init) => {
+    if (!dead) return answer(url, init);
+    return new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('given up'))));
+  }, account(80_000), answer);
+  let on = false;
+  void live.createLiveShare({ hours: 8, label: null, ...HERE }).then(() => { on = true; });
+  await pass(5000, () => on);
+  dead = true;
+  let said = '';
+  const tapped = Date.now();
+  void live.stopLiveShareHere(nothing).then(r => { said = r; });
+  await pass(10_000, () => said !== '');
+  assert.equal(said, 'pending');
+  await pass(5 * 60_000, () => ended.length > 0);
+  assert.deepEqual(ended, ['eq.link-1']);
+  assert.ok(Date.now() - tapped < 60_000, `after ${(Date.now() - tapped) / 1000} s`);
+});

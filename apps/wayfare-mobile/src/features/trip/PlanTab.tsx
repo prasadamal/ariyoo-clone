@@ -351,7 +351,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
             </Button>
           ) : null}
           <View style={{ flex: 1 }} />
-          <Button mode="contained" onPress={saveSheet} contentStyle={{ paddingHorizontal: 14, height: 44 }}>
+          <Button mode="contained" onPress={saveSheet} contentStyle={{ paddingHorizontal: 14, minHeight: 44 }}>
             {sheet?.item ? 'Save' : 'Add plan'}
           </Button>
         </View>

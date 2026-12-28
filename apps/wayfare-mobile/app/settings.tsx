@@ -7,7 +7,7 @@ import { Children, useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
-import { TextInput } from '../src/ui/TextInput';
+import { DialogTextInput } from '../src/ui/TextInput';
 import { PLAY_STORE_URL, PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
 import { useAppLock } from '../src/context/AppLockContext';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
@@ -596,7 +596,7 @@ export default function SettingsScreen() {
                 ? 'This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.'
                 : 'This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this phone. It cannot be undone.'}
             </Text>
-            <TextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} style={{ marginTop: 12 }} />
+            <DialogTextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} style={{ marginTop: 12 }} />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDeleteOpen(false)} disabled={deleting}>

@@ -179,7 +179,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         />
         <Button
           mode="contained"
-          contentStyle={{ height: 50 }}
+          contentStyle={{ minHeight: 50 }}
           style={{ borderRadius: 26 }}
           onPress={() => {
             setConfirmEmail(null);
@@ -259,7 +259,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
 
       {mode === 'signin' ? (
         <>
-          <Button mode="contained" onPress={submitSignIn} loading={loading} disabled={loading || !email || !password} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+          <Button mode="contained" onPress={submitSignIn} loading={loading} disabled={loading || !email || !password} contentStyle={{ minHeight: 50 }} style={{ borderRadius: 26 }}>
             Sign in
           </Button>
           <Link href="/forgot-password" asChild>
@@ -320,7 +320,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
               I am 18 or older and agree to the {link('Terms of Use', TERMS_URL)} (including our zero-tolerance policy for objectionable content) and the {link('Privacy Policy', PRIVACY_URL)}.
             </Text>
           </Pressable>
-          <Button mode="contained" onPress={submitSignUp} loading={loading} disabled={!signUpValid || loading} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+          <Button mode="contained" onPress={submitSignUp} loading={loading} disabled={!signUpValid || loading} contentStyle={{ minHeight: 50 }} style={{ borderRadius: 26 }}>
             Sign up with email
           </Button>
         </>

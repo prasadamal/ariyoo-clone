@@ -8,6 +8,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { useToast } from '../src/context/ToastContext';
 import { canEditTrip } from '../src/lib/crewRules';
 import { ensureEverydayTrip } from '../src/lib/everyday';
+import { goBackOrHome } from '../src/lib/goBack';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
@@ -116,7 +117,7 @@ export default function SharedIntoWayfare() {
     resetShareIntent();
     if (backToApp) {
       // Back to the app you shared from (Wayfare steps aside, it doesn't close your journal).
-      router.replace('/');
+      goBackOrHome();
       BackHandler.exitApp();
     }
   };
@@ -151,7 +152,7 @@ export default function SharedIntoWayfare() {
       <Text style={{ color: colors.muted, marginBottom: 14 }}>Pick the journey, then keep it as a moment or a note.</Text>
 
       <Text style={{ fontWeight: '700', marginBottom: 8 }}>Journey</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
         {trips.map(t => {
           const on = t.id === tripId;
           const everyday = t.trip_type === 'everyday';
@@ -240,7 +241,7 @@ export default function SharedIntoWayfare() {
       <Button
         onPress={() => {
           resetShareIntent();
-          router.replace('/');
+          goBackOrHome();
         }}
         style={{ marginTop: 6 }}
       >

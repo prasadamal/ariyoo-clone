@@ -315,7 +315,7 @@ export function PackingTab({ trip, onChanged }: Props) {
           right={<TextInput.Affix text={`${newName.length}/${MAX_LIST_NAME}`} />}
         />
         {nameProblem ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 6 }}>{nameProblem}</Text> : null}
-        <Button mode="contained" disabled={!newName.trim() || Boolean(nameProblem)} onPress={createList} style={{ marginTop: 14 }} contentStyle={{ height: 46 }}>
+        <Button mode="contained" disabled={!newName.trim() || Boolean(nameProblem)} onPress={createList} style={{ marginTop: 14 }} contentStyle={{ minHeight: 46 }}>
           Create checklist
         </Button>
       </Sheet>

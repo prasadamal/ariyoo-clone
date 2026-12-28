@@ -1,4 +1,4 @@
-// Registers the background location task as early as possible (background relaunches need it).
+// First what takes new positions in: some may have waited for this start. Without a screen, index.js sees to it.
 import '../src/lib/locationTask';
 import { flushTelemetry, installGlobalErrorReporting, reportError, track } from '../src/lib/telemetry';
 
@@ -34,6 +34,7 @@ import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
 import { needsAccount } from '../src/lib/accountRoutes';
+import { steadyTitleBar } from '../src/ui/steadyTitleBar';
 
 // Before anything is on screen: the first share can be the one that opened the app.
 noteSharedOriginals();
@@ -208,7 +209,8 @@ function LocationResume() {
     done.current = true;
     void resumeLocationUpdates()
       .then(result => {
-        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your location. Start it again from the journey.');
+        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your exact location. Start it again from the journey.');
+        if (result === 'live-paused') toast('Your live link isn’t updated any more: Wayfare couldn’t use your location. Stop sharing in Safety, then start again.');
       })
       .catch(error => { void reportError(error, 'location-resume'); });
   }, [journalReady, ownerConflict, toast]);
@@ -250,6 +252,7 @@ function RootStack() {
         until this phone's journal is confirmed for the account. */}
     <Stack key={user?.id ?? 'guest'}
       screenOptions={{
+        ...steadyTitleBar,
         headerStyle: { backgroundColor: c.background },
         headerTintColor: c.onSurface,
         headerTitleStyle: { fontWeight: '700' },

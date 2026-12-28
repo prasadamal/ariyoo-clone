@@ -11,7 +11,10 @@ type Multi<T extends string> = { multi: true; value: T[]; onChange: (v: T[]) => 
 
 type Props<T extends string> = { options: ChipOption<T>[]; scroll?: boolean } & (Single<T> | Multi<T>);
 
-/** `scroll`: one row to swipe sideways. It opens with the chosen chip in sight, however far along it is. */
+/**
+ * `scroll`: one row to swipe sideways. It opens with the chosen chip in sight, however far along it is. A chip tapped while
+ * the keyboard is open is chosen by that tap ("handled"): without it, the first tap only closed the keyboard.
+ */
 export function ChipSelect<T extends string>(props: Props<T>) {
   const { colors } = useAppTheme();
   const row = useRef<ScrollView>(null);
@@ -60,6 +63,7 @@ export function ChipSelect<T extends string>(props: Props<T>) {
       <ScrollView
         ref={row}
         horizontal
+        keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
         onLayout={e => {

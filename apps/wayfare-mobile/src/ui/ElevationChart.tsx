@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Text } from 'react-native-paper';
-import { formatAltitude } from '../lib/format';
+import { formatAltitude, formatKm } from '../lib/format';
 import { useAppTheme } from '../theme';
 
 /** Area chart of altitude against distance travelled. */
@@ -11,15 +11,16 @@ export function ElevationChart({ series, height = 110 }: { series: { km: number;
   const width = 300;
   const data = useMemo(() => {
     if (series.length < 2) return null;
-    const maxKm = series[series.length - 1].km || 1;
+    const km = series[series.length - 1].km;
+    const maxKm = km || 1;
     const alts = series.map(s => s.alt);
     const min = Math.min(...alts);
     const max = Math.max(...alts);
     const span = max - min || 1;
-    const x = (km: number) => (km / maxKm) * width;
+    const x = (at: number) => (at / maxKm) * width;
     const y = (alt: number) => height - 6 - ((alt - min) / span) * (height - 18);
     const line = series.map((s, i) => `${i ? 'L' : 'M'}${x(s.km).toFixed(1)},${y(s.alt).toFixed(1)}`).join(' ');
-    return { line, area: `${line} L${width},${height} L0,${height} Z`, min, max, maxKm };
+    return { line, area: `${line} L${width},${height} L${x(series[0].km).toFixed(1)},${height} Z`, min, max, km };
   }, [series, height]);
   if (!data) return null;
   return (
@@ -38,7 +39,7 @@ export function ElevationChart({ series, height = 110 }: { series: { km: number;
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
         <Text style={{ fontSize: 11, color: colors.muted }}>Low {formatAltitude(data.min)}</Text>
-        <Text style={{ fontSize: 11, color: colors.muted }}>{data.maxKm.toFixed(1)} km</Text>
+        <Text style={{ fontSize: 11, color: colors.muted }}>{formatKm(data.km)}</Text>
         <Text style={{ fontSize: 11, color: colors.muted }}>High {formatAltitude(data.max)}</Text>
       </View>
     </View>

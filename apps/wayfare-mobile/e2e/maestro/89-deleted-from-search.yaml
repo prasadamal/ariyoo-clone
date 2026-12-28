@@ -1,0 +1,38 @@
+appId: app.ariyoo.wayfare
+name: A journey found by searching, then deleted
+---
+# device-checks.sh has just opened "New journey" with the title and the dates filled in.
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 30000
+- openLink: "wayfare://find"
+- extendedWaitUntil:
+    visible: "Find that café in Kochi.*"
+    timeout: 20000
+- inputText: "Lighthouse"
+- extendedWaitUntil:
+    visible: "Lighthouse trip"
+    timeout: 10000
+- tapOn: "Lighthouse trip"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000
+- tapOn: "Journey options"
+- extendedWaitUntil:
+    visible: "Delete journey"
+    timeout: 10000
+- tapOn: "Delete journey"
+- extendedWaitUntil:
+    visible: "Delete journey\\?"
+    timeout: 10000
+- tapOn: "Delete"
+# Back where it was found, and the search knows.
+- extendedWaitUntil:
+    visible: "Nothing found for.*"
+    timeout: 20000
+- assertNotVisible: "Lighthouse trip"

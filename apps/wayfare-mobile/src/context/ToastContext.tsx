@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { Snackbar } from 'react-native-paper';
+import { readingTime } from '../lib/readingTime';
 import { userMessage } from '../lib/userMessage';
 
 type Toast = { message: string; action?: { label: string; onPress: () => void } };
@@ -25,8 +26,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           key={current.id}
           visible={current.visible}
           onDismiss={() => hide(current.id)}
-          // With something to tap, long enough to read it and reach the button.
-          duration={current.action ? 7000 : 3500}
+          duration={readingTime(current.message, Boolean(current.action))}
           action={current.action ? { label: current.action.label, onPress: current.action.onPress } : undefined}
           style={{ marginBottom: 72 }}
         >

@@ -23,6 +23,12 @@ export type PickedPhoto = {
 
 export type PhotoSource = 'camera' | 'library';
 
+/**
+ * Whether this phone lets Wayfare open its camera. On Android 7 to 9 the picker library also wants the storage permission,
+ * which Wayfare doesn't have, so it refuses every time: there, take the photo with the phone's own camera and choose it.
+ */
+export const canOpenCamera = () => Platform.OS !== 'android' || Number(Platform.Version) >= 29;
+
 const toPicked = (a: ImagePicker.ImagePickerAsset): PickedPhoto => ({
   uri: a.uri,
   width: a.width,
@@ -73,6 +79,8 @@ export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) =>
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
+    const library = go(() => fromLibrary(multiple, opts.videos), 'library');
+    if (!canOpenCamera()) return library();
     const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
     // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
     // asks "photo or clip" in a second step.
@@ -81,7 +89,7 @@ export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) =>
       : go(fromCamera);
     Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? 'Video clips stay on this phone (they are not backed up).' : undefined, [
       { text: opts.videos ? 'Camera' : 'Take photo', onPress: camera },
-      { text: 'Choose from library', onPress: go(() => fromLibrary(multiple, opts.videos), 'library') },
+      { text: 'Choose from library', onPress: library },
       cancel,
     ], { cancelable: true, onDismiss: () => resolve([]) });
   });

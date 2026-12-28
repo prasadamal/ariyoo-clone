@@ -48,10 +48,10 @@ export function UsageConsentSheet() {
         <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>Tied to a random ID for this phone, not to you or your account.</Text>
         <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>Crash reports, with personal details removed, are sent either way so we can fix what breaks.</Text>
       </View>
-      <Button mode="contained" onPress={() => void answer(true)} style={{ marginTop: 18, borderRadius: 26 }} contentStyle={{ height: 50 }}>
+      <Button mode="contained" onPress={() => void answer(true)} style={{ marginTop: 18, borderRadius: 26 }} contentStyle={{ minHeight: 50 }}>
         Yes, share
       </Button>
-      <Button mode="text" textColor={colors.onSurface} onPress={() => void answer(false)} style={{ marginTop: 6 }} contentStyle={{ height: 46 }}>
+      <Button mode="text" textColor={colors.onSurface} onPress={() => void answer(false)} style={{ marginTop: 6 }} contentStyle={{ minHeight: 46 }}>
         No thanks
       </Button>
       <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 6 }}>You can change both any time in Settings.</Text>
