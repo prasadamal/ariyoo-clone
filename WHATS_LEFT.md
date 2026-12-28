@@ -2,17 +2,16 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## The final audit of 26 December 2026: live since 27 December
+## The final audit of 26 December 2026: live since 27 and 28 December
 
 - **Wayfare's database:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
   `20261226170000_security_round2.sql` ran on 27 December. They deleted nothing and fit every version on phones.
 - **The website, with TwoTickets' web version,** updated itself with the merge on 27 December, the date in both privacy
   policies.
-- **Wayfare's phones** (builds 8 to 11) have been getting the corrections over the air since 27 December
-  (`.eas/workflows/wayfare-ota.yml`, from `main`). A phone has them when the last line of Settings begins with
-  "Wayfare 1.0.0+01a2b576".
-- **Found while testing it, 27 December.** Fourteen repairs are on the branch `claude/audit-dec26`. They have no native
-  code, so phones get them over the air after the merge:
+- **Wayfare's phones** (builds 8 to 11) get the corrections over the air (`.eas/workflows/wayfare-ota.yml`, from `main`):
+  the first ones since 27 December, the fourteen below since 28 December. A phone has all of them when the last line of
+  Settings begins with "Wayfare 1.0.0+01a2ba56".
+- **Found while testing it, 27 December.** Fourteen repairs, live since 28 December:
   - *A blank app.* Choose another cover picture and tap "Cancel", delete a moment you were just changing, or delete a journey
     with a half-written moment on it: the whole app went blank until it was closed and opened again. Nothing was lost. Now the
     page just closes ("Pages left on purpose" in `docs/state-machines/WAYFARE.md`).
@@ -20,8 +19,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     has open is dead, and nobody says so. Wayfare then goes on sending into it for a quarter of an hour and longer: the
     backup waits, and a live link that was stopped still shows its last place. With the repair ("A connection that dies
     without a word", in the same paper) a stopped link ended after 28 seconds on a test phone; without
-    it, not within 20 minutes. Until then: flight mode on for ten seconds and off again. (Closing Wayfare helps too, but
-    not while a route is being recorded.) TwoTickets has the same repair, for its next Play build.
+    it, not within 20 minutes. TwoTickets has the same repair, for its next Play build.
   - *A refused call.* Now and then Android refuses a call to the diary on the phone, a fault in Expo's library. The Route
     page then said "No route yet" over a recorded route until it asked again, and what was being saved could be lost.
     With the repair Wayfare makes such a call again at once ("A call to the diary that Android refuses", in the same
@@ -56,7 +54,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     in "When did it happen?". Now it has its own place.
   - *The camera on Android 7 to 9* never opened: the ready-made part Wayfare uses wants a permission there that Wayfare leaves
     out on purpose. Those phones now go straight to the gallery. **The next Play build can bring the camera back** (the
-    permission with `maxSdkVersion` 28), but only after these repairs have gone out over the air: it changes the native part.
+    permission with `maxSdkVersion` 28). It changes the native part, so builds 8 to 11 get no more updates over the air from then on.
   - *Small ones:* with the phone's largest text the first pages, some buttons and the words on shared pictures were cut off or
     lay on top of each other. Android's Back on Journeys showed Journeys once more, for every journey deleted before, instead
     of leaving the app. And the search still showed what had just been deleted from it. (The last three points: "Small and old
@@ -82,7 +80,7 @@ Render's dashboard (Render reads no headers from this repository).
   plans to earn money with them point that way. From 1 March 2027, store pages in the EU and the UK then show the name,
   address and phone number; without a business, only the email address and the country.
 
-## Now (27 Dec 2026)
+## Now (28 Dec 2026)
 
 - **Live:** everything in `main`. The website updates itself after each merge, and so does the Ariyoo server; the web
   version of TwoTickets there has the new People tab, and since 25 December its server is TwoTickets' Supabase function
