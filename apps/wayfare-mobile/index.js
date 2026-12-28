@@ -10,4 +10,5 @@ if (Platform.OS === 'android') {
 
 if (Platform.OS !== 'web') require('./src/lib/positionTask');
 
+require('./src/lib/newestWindow').oneWindowAtATime();
 require('expo-router/entry');
