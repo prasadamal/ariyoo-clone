@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import Module from 'node:module';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { ASK_EVERY_MS, runsHere, timeToAsk } from '../newVersionRules';
+import { ASK_EVERY_MS, fitsBuild, runsHere, timeToAsk } from '../newVersionRules';
 
 const root = path.join(__dirname, '..', '..', '..');
 
@@ -25,6 +25,15 @@ test('a version that broke at its start on this phone is not offered again; any 
   // The word is expo-updates' own: an upgrade that changes it has to be noticed.
   const types = fs.readFileSync(path.join(root, 'node_modules/expo-updates/build/Updates.types.d.ts'), 'utf8');
   assert.match(types, /UPDATE_PREVIOUSLY_FAILED = "updatePreviouslyFailed"/);
+});
+
+test('a version made for a build with other native code is not offered', () => {
+  assert.equal(fitsBuild({ runtimeVersion: '0a94112c' }, '0a94112c'), true);
+  assert.equal(fitsBuild({ runtimeVersion: '03d68acb' }, '0a94112c'), false);
+  // Not said by one side: the phone itself decides what it runs.
+  assert.equal(fitsBuild({}, '0a94112c'), true);
+  assert.equal(fitsBuild(undefined, '0a94112c'), true);
+  assert.equal(fitsBuild({ runtimeVersion: '0a94112c' }, null), true);
 });
 
 /** Links from outside, as Wayfare's code sees them after that many restarts inside the running app. */

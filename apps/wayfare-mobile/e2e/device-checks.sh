@@ -1190,8 +1190,8 @@ new_version() {
   if line_within 20; then say "- It is offered once both have stopped: PASS"; else say "- It is offered once both have stopped: FAIL (on screen: $(texts))"; start_again; line_within 30; fi
 
   # The dark theme, for the pictures.
-  adb shell cmd uimode night yes > /dev/null 2>&1; sleep 4; picture 92-new-version-dark
-  line && tap_line 92-restarting-dark; sleep 6; adb shell cmd uimode night no > /dev/null 2>&1; sleep 3
+  flow dark-theme 91-dark.yaml; journeys; sleep 2; picture 92-new-version-dark
+  line && tap_line 92-restarting-dark; sleep 6
   runs "... and one tap runs that one" later
 
   # A version that breaks at its start, after a tap on Restart. On a small phone with larger text, for the picture.
@@ -1224,7 +1224,7 @@ new_version() {
     if comes_up "Continue with Google" && sleep 4 && ! line; then say "- ... and one tap opens the sign-in page again, without the line: PASS"; else say "- ... and one tap opens the sign-in page again, without the line: FAIL (on screen: $(texts))"; fi
   fi
   offers
-  flow sign-in-on-the-new-version 12-sign-in-a.yaml
+  flow sign-in-on-the-new-version 92-sign-in-again.yaml
   kill "$UPDATES_PID" 2> /dev/null
 }
 if [ "$CHECKS" = new-version ]; then

@@ -11,3 +11,12 @@ export const timeToAsk = (since: number) => since >= ASK_EVERY_MS;
  * downloaded at every start: "Restart" would change nothing, each time.
  */
 export const runsHere = (answer: { reason?: string }) => answer.reason !== 'updatePreviouslyFailed';
+
+/**
+ * False for a version made for a build with other native code. The phone never runs one, but reports it as downloaded.
+ * Expo's server doesn't send any; this is for the day it does.
+ */
+export function fitsBuild(made: object | undefined, build: string | null) {
+  const madeFor = made && 'runtimeVersion' in made ? made.runtimeVersion : null;
+  return !madeFor || !build || madeFor === build;
+}
