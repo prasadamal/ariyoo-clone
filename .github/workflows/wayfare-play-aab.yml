@@ -85,6 +85,12 @@ jobs:
             printf '%s' "$FIREBASE_FILE" > "$RUNNER_TEMP/google-services.json"
             echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
             echo "Using google-services.json from the WAYFARE_GOOGLE_SERVICES_JSON secret."
+          elif [ -f google-services.json ]; then
+            # The copy kept in the repository. Expo's build steps leave out files that .gitignore names, so hand it
+            # over by path, the way Expo's own servers do; the fingerprint then matches Expo's builds.
+            cp google-services.json "$RUNNER_TEMP/google-services.json"
+            echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+            echo "Using apps/wayfare-mobile/google-services.json."
           else
             # Expo's local build skips file variables, so fetch the file ourselves (only a Sensitive one can be read).
             npx --yes eas-cli@27.10.0 env:pull --environment production --path "$RUNNER_TEMP/eas.env" --non-interactive > /dev/null
