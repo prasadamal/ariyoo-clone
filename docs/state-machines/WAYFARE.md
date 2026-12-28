@@ -690,8 +690,17 @@ goes on. Wayfare then starts at its first page (`app/index.tsx`), which sends pe
   up a home-screen widget, a window of its own beside the app.
 - **Checks:** `newest-window.test.ts` shows the fault and the repair with expo-router's own list and React's own timing.
   `CHECKS=text-size` changes text and display size while Wayfare is open, on the sign-in page (`text-size-journeys`: signed in),
-  and says how often the bad moment came. Without the repair it left the page empty for good each time (Android 14 and 16).
-  With it the page was there: once in Wayfare on Android 14, ten times in TwoTickets on 14 and 16, which has the same file.
+  and says how often the bad moment came. Without the repair it left the page empty for good all 25 times (both apps, Android
+  14 and 16). With it the page was there 35 of 36 times; the 36th time the app stood still, which is the next point. The
+  fairest comparison is `dead_wait: 2@80` on Android 16, six phones for each app: 16 of 480 changes left the older app's page
+  empty, none of 480 the repaired one's.
+- **Another fault, not ours and not repaired:** now and then the whole app stands still until it is closed. Seen three times in
+  more than 1,300 changes, all on Android 16, in the older app (once) and in the repaired one (twice), and only when text and
+  display size were changed within a tenth of a second, again and again. React Native closes a window and waits until nobody
+  reads its list of windows; the animation library (`react-native-reanimated` 4.5.1) reads that list a second time in the
+  middle of its own reading, and waits for the closing. Android's own notes of such a standstill show just that, and it is a
+  known fault ([8579](https://github.com/software-mansion/react-native-reanimated/issues/8579)), repaired in 4.6.0. Expo SDK 57
+  wants 4.5.1; SDK 58 comes with 4.7.1. The check says "React Native stands still" when it meets it.
 - **Not explained:** in 1,140 ordinary changes of the text size in TwoTickets, without that moment, a page went wrong twice,
   both on Android 14: once grey, in the app without the repair; once the page was there but the screen reader could not see it.
 - **Before Expo SDK 58:** there the `router` imported from expo-router can end a store build after such a change
