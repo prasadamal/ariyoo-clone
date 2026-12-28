@@ -21,7 +21,7 @@
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=new-version only the line "A new version is ready. Restart" (about 20 minutes): needs a build made with test_updates, and
-#   as the third argument the folder with the updates it is offered;
+#   as the third argument the folder with the updates it is offered; CHECKS=new-version-wait the same with launch_wait;
 # CHECKS=introduction only the first pages, turned by several kinds of finger (no account, about 5 minutes);
 # CHECKS=large-text only everyday things on a small phone with very large text (DEAD_WAIT: the size, 2.0 if left out; also with a screen, 1.0@720x1280).
 # TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
@@ -1227,6 +1227,34 @@ new_version() {
   flow sign-in-on-the-new-version 92-sign-in-again.yaml
   kill "$UPDATES_PID" 2> /dev/null
 }
+# The same line beside a start screen that waits some seconds for a new version (the APK workflow with launch_wait): what comes
+# in that time runs at once, and the line is for the rest.
+new_version_with_wait() {
+  local i before
+  if [ -z "$UPDATES" ]; then say "- A new version: FAIL (this app was not built with test_updates)"; return; fi
+  node "$E2E/update-server.mjs" 4010 "$OUT" "$UPDATES" > "$OUT/update-server.log" 2>&1 &
+  UPDATES_PID=$!; sleep 2
+  offers first; before=$SECONDS; start_again
+  if comes_up "Device test trip"; then say "- Wayfare opens while a new version is waiting for it: PASS (within $((SECONDS - before)) s)"; else say "- Wayfare opens while a new version is waiting for it: FAIL (on screen: $(texts))"; fi
+  if line_within 15; then say "- The start screen waited for it, so there is no line: FAIL"; picture 95-line-after-wait; else say "- The start screen waited for it, so there is no line: PASS"; fi
+  runs "It runs from the first opening, without a tap" first
+  offers later; journeys; adb shell input keyevent KEYCODE_HOME; sleep 2; phone_clock 7200; open_wayfare
+  if line_within 60; then say "- Left open, it offers the next one: PASS"; else say "- Left open, it offers the next one: FAIL (on screen: $(texts))"; fi
+  phone_clock 0; before=$SECONDS; tap_line 95-restarting
+  if comes_up "Device test trip" && sleep 3 && ! line; then say "- One tap on Restart opens Journeys, without the line: PASS (within $((SECONDS - before)) s)"; else say "- One tap on Restart opens Journeys, without the line: FAIL (on screen: $(texts))"; fi
+  runs "... with the next version" later
+  offers broken
+  for i in 1 2 3 4; do start_again; comes_up "Device test trip" && break; done
+  if comes_up "Device test trip"; then say "- A version that breaks at its start is dropped: PASS (Wayfare opened at start $i)"; else say "- A version that breaks at its start is dropped: FAIL (on screen: $(texts))"; crashlog broken-wait; fi
+  runs "... with the version from before" later
+  if line_within 20; then say "- ... and it is not offered: FAIL"; else say "- ... and it is not offered: PASS"; fi
+  offers; kill "$UPDATES_PID" 2> /dev/null
+}
+if [ "$CHECKS" = new-version-wait ]; then
+  new_version_with_wait
+  adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device
+  short_run_ends
+fi
 if [ "$CHECKS" = new-version ]; then
   new_version
   adb shell settings put global auto_time 1; adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device

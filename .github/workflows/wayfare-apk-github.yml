@@ -23,6 +23,10 @@ on:
         description: 'Only a test app that asks the phone check''s own stand-in for Expo''s update server, with the updates it is offered (device checks: checks = new-version, apk_name = wayfare-test-updates)'
         type: boolean
         default: false
+      launch_wait:
+        description: 'With test_updates: how long (milliseconds) the start screen of that test app waits for a new version, for example 10000; empty: as in app.config.ts (device checks: checks = new-version-wait)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w
       # The test machine, seen from the emulator.
       UPDATES_AT: http://10.0.2.2:4010/updates
+      LAUNCH_WAIT: ${{ inputs.launch_wait }}
       CI: '1'
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +80,10 @@ jobs:
           sed -i -E "s|(expo.modules.updates.EXPO_UPDATE_URL\" android:value=\")[^\"]+|\1$UPDATES_AT|; s|<application |<application android:usesCleartextTraffic=\"true\" |" $manifest
           grep -c "EXPO_UPDATE_URL\" android:value=\"$UPDATES_AT\"" $manifest
           grep -c 'usesCleartextTraffic="true"' $manifest
+          if [ -n "$LAUNCH_WAIT" ]; then
+            sed -i -E "s|(expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS\" android:value=\")[^\"]+|\1$LAUNCH_WAIT|" $manifest
+            grep -c "EXPO_UPDATES_LAUNCH_WAIT_MS\" android:value=\"$LAUNCH_WAIT\"" $manifest
+          fi
       - name: Build the test app
         working-directory: apps/wayfare-mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx4g"
