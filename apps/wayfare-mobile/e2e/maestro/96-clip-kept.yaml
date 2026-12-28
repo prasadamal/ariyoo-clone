@@ -6,6 +6,8 @@ name: Save it, and play the clip
     element: ".* 1 of 2.*"
     direction: DOWN
     timeout: 40000
+    # Well into the page: half in sight at the bottom, a tap on it landed on Android 9's own Back button under it.
+    centerElement: true
 - waitForAnimationToEnd
 - takeScreenshot: 96-saved
 - tapOn: ".* 1 of 2.*"
