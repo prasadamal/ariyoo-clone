@@ -1,0 +1,141 @@
+name: Wayfare Play build (GitHub, no Expo build credit)
+
+# Makes the signed Android App Bundle (.aab) that you upload to Play Console, on GitHub's free machines instead of
+# Expo's build servers. It runs Expo's own build steps here (`eas build --local`), so it uses none of Expo's monthly
+# free builds. It runs only when you press Run workflow, uploads nothing to Play and changes nothing in the code.
+#
+# What it uses from Expo (through the EXPO_TOKEN repository secret, the same one quick updates use):
+# - the upload key Expo keeps for app.ariyoo.wayfare, so Play accepts the file like every earlier build;
+# - the build number Expo keeps (remote version source, eas.json). Each run takes the next number, shared with
+#   Expo's own builds, so a number is never used twice.
+#
+# One-time setup: expo.dev → Account settings → Access tokens → Create token. Then in GitHub: Settings →
+# Secrets and variables → Actions → New repository secret, name EXPO_TOKEN, paste the token.
+#
+# Then: Actions → "Wayfare Play build (GitHub, no Expo build credit)" → Run workflow (branch main). When it ends,
+# download "wayfare-play-aab" from the run's page and upload the .aab in Play Console.
+on:
+  workflow_dispatch:
+    inputs:
+      test_only:
+        description: 'Test only: build with a throwaway key and no Expo token. Play will NOT accept this file.'
+        type: boolean
+        default: false
+  # TEMPORARY, for the first test run from the draft branch; removed before review.
+  push:
+    branches: [claude/github-play-build]
+    paths: [.github/workflows/wayfare-play-aab.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wayfare-play-aab
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/wayfare-mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      TEST_ONLY: ${{ (inputs.test_only || github.event_name == 'push') && '1' || '' }}
+      # The SHA-1 of the upload key that signed Wayfare builds 1 to 11 on Expo. Play only accepts files signed
+      # with this key. Change it only if you ask Google for a new upload key.
+      UPLOAD_KEY_SHA1: ''
+      CI: '1'
+    steps:
+      - name: Check the Expo token
+        working-directory: .
+        run: |
+          if [ -z "$EXPO_TOKEN" ] && [ "$TEST_ONLY" != 1 ]; then
+            echo "::error::Add the EXPO_TOKEN repository secret first (see the top of .github/workflows/wayfare-play-aab.yml)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/wayfare-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Check the code first
+        run: npm run verify
+
+      # The real build: Expo's build steps on this machine, with the production profile from eas.json.
+      - name: Build the Play file (Expo's steps, on GitHub)
+        if: ${{ env.TEST_ONLY != '1' }}
+        run: |
+          npx --yes eas-cli@27.10.0 build --platform android --profile production --local \
+            --non-interactive --output "$RUNNER_TEMP/wayfare.aab"
+
+      # Test only: the same app compiled into an .aab, signed with a key made for this run and thrown away.
+      - name: Test only - build with a throwaway key
+        if: ${{ env.TEST_ONLY == '1' }}
+        env:
+          # Public values, the same as the production profile in eas.json.
+          EXPO_PUBLIC_SUPABASE_URL: https://ujtylwimukufmbungnju.supabase.co
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 534971964929-biga0qvh5e8vjjl88ta0imqckk0stnu3.apps.googleusercontent.com
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqdHlsd2ltdWt1Zm1idW5nbmp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTczMjQsImV4cCI6MjEwNjI5MzMyNH0.CJPE_jPoEHbu0UC9GxYyAlk0IkxPZCSBjem26X3mj1w
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -alias test -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass testpass -keypass testpass -dname "CN=Throwaway test key, O=NOT FOR PLAY" > /dev/null 2>&1
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/test.jks" \
+            -Pandroid.injected.signing.store.password=testpass \
+            -Pandroid.injected.signing.key.alias=test \
+            -Pandroid.injected.signing.key.password=testpass
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/wayfare.aab"
+          rm -f "$RUNNER_TEMP/test.jks"
+
+      - name: Check the file (signature, key, app ID, build number)
+        working-directory: .
+        run: |
+          aab="$RUNNER_TEMP/wayfare.aab"
+          jarsigner -verify "$aab" > /dev/null
+          sha1=$(keytool -printcert -jarfile "$aab" | grep -m1 'SHA1:' | sed 's/.*SHA1: //')
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          bt() { java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$aab" --xpath "$1"; }
+          app_id=$(bt /manifest/@package)
+          code=$(bt /manifest/@android:versionCode)
+          name=$(bt /manifest/@android:versionName)
+          if [ "$app_id" != app.ariyoo.wayfare ]; then echo "::error::App ID is $app_id, not app.ariyoo.wayfare"; exit 1; fi
+          out="wayfare-${name}-build${code}-${GITHUB_SHA::7}"
+          if [ "$TEST_ONLY" = 1 ]; then out="TEST-NOT-FOR-PLAY-$out"; fi
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$aab" "$RUNNER_TEMP/out/$out.aab"
+          {
+            echo "### $out.aab"
+            echo "- App ID: $app_id"
+            echo "- Version: $name, build number (version code) $code"
+            echo "- Signed with key SHA-1: $sha1"
+            if [ "$TEST_ONLY" = 1 ]; then echo "- **Test only:** throwaway key, Play will not accept this file."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TEST_ONLY" != 1 ] && [ -n "$UPLOAD_KEY_SHA1" ] && [ "$sha1" != "$UPLOAD_KEY_SHA1" ]; then
+            echo "::error::This file is signed with $sha1, not Wayfare's upload key $UPLOAD_KEY_SHA1. Play would refuse it."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.TEST_ONLY == '1' && 'wayfare-test-aab-not-for-play' || 'wayfare-play-aab' }}
+          path: ${{ runner.temp }}/out/*.aab
+          retention-days: 14
+
+  # TEMPORARY: reads the upload key of Expo build 11 (already in Play) so the check above can compare with it.
+  expo-key:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsSL --retry 3 -o b11.aab https://expo.dev/artifacts/eas/hEVLEVb7f5UYgxyFPcMcnRA6gpsDY8vONAu6nKlUVHQ.aab
+          keytool -printcert -jarfile b11.aab | grep -E 'Owner|SHA1|SHA256' | tee -a "$GITHUB_STEP_SUMMARY"
