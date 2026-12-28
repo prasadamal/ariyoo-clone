@@ -432,9 +432,9 @@ somewhere() {  # pattern: waits up to about half a minute for a page with words
 text_size() {  # the page's words, how often
   local words="$1" times="$2" how i empty tried=0 big before early seen
   adb logcat -G 16M
-  # The last one is what a phone check does, and more than a person can: three changes in a second.
-  for how in "text in front" "text and display in front" "text while away" "screen, display and text at once" "six quick changes of the text"; do
-    empty=0; early=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; six*) times=60 ;; esac
+  # The last two are more than a person can: that is when Android closes a window that React Native has not started yet.
+  for how in "text in front" "text and display in front" "text while away" "screen, display and text at once" "display, then text at once, eight times"; do
+    empty=0; early=0; big=no; case "$how" in screen*) times=$((times * 3)) ;; display*) times=40 ;; esac
     for i in $(seq 1 "$times"); do
       tried=$((tried + 1)); adb logcat -c; before=$SECONDS
       [ $big = no ] && big=yes || big=no
@@ -442,8 +442,7 @@ text_size() {  # the page's words, how often
       case "$how" in "text and display in front") if [ $big = yes ]; then adb shell wm density 360; else adb shell wm density reset; fi ;; esac
       case "$how" in
         screen*) if [ $big = yes ]; then small_phone; else usual_phone; fi ;;
-        six*) # The gaps differ, so that some change meets the window just while it starts.
-          adb shell "for s in 1.15 1.0 1.3 1.0 1.15; do settings put system font_scale \$s; sleep 0.$((RANDOM % 4))$((RANDOM % 10)); done; settings put system font_scale $([ $big = yes ] && echo 1.3 || echo 1.0)" ;;
+        display*) adb shell 'for n in 1 2 3 4; do wm density 360; sleep 0.0$((RANDOM % 10)); settings put system font_scale 1.3; sleep 0.$((5 + RANDOM % 5)); wm density reset; sleep 0.0$((RANDOM % 10)); settings put system font_scale 1.0; sleep 0.$((5 + RANDOM % 5)); done' ;;
         *) if [ $big = yes ]; then adb shell settings put system font_scale 1.15; else adb shell settings put system font_scale 1.0; fi ;;
       esac
       case "$how" in "text while away") sleep 2; adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1 ;; esac
@@ -451,7 +450,7 @@ text_size() {  # the page's words, how often
       somewhere "$words"; seen=$?; before=$((SECONDS - before))
       # The moment that once left the page empty: Android has closed a window that React Native has not started yet. It comes by chance.
       adb logcat -d | grep -q "Trying to stop surface that hasn't started yet" && early=$((early + 1))
-      # Six quick changes go on until the moment came ten times, or it was no real test.
+      # Ten times are enough; without that moment, a pass says little.
       [ $seen = 0 ] && [ $early = 10 ] && { times=$i; break; }
       [ $seen = 0 ] && continue
       empty=$((empty + 1)); picture "text-size-$tried"; adb logcat -d > "$OUT/logcat-text-size-$tried.txt"
