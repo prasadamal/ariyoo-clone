@@ -741,4 +741,5 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
   the trip link's page (website, `story_cover`) doesn't use it yet.
 - **Choosing a cover in "Edit"** had no effect while a photo or a collage of the journey's own was the cover; now it takes its place
   (`saveGalleryCover`).
-- **Checks:** `when-rules`, `day-strip`, `video-time`, `cover-layout` and `camera-old-phones` tests; on a phone `CHECKS=moment-box`.
+- **Checks:** `when-rules`, `day-strip`, `video-time`, `cover-layout` and `camera-old-phones` tests; on a phone `CHECKS=moment-box`
+  (a clip of 75 seconds is refused there, with the reason).

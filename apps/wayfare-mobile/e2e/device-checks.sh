@@ -776,6 +776,14 @@ cover_kept() {  # journey: how its cover is kept in the diary on the phone
   for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
   python3 -c "import sqlite3, sys; print(*[r[0] for r in sqlite3.connect(sys.argv[1]).execute('SELECT cover_layout FROM trips WHERE title = ?', [sys.argv[2]])])" "$at/wayfare.db" "$1" 2>&1 | tail -1
 }
+too_long_said() {  # the message goes away by itself after some seconds: Android's list of what is on screen is read at once
+  local i
+  for i in 1 2 3 4; do
+    if grep -q "Clips can be up to 60 seconds" "$OUT/pick.xml"; then picture 104-clip-too-long; echo "it says so"; return; fi
+    in_the_picker
+  done
+  picture 104-clip-too-long; echo "not a word"
+}
 differ() { if cmp -s "$OUT/screens/$1.png" "$OUT/screens/$2.png"; then echo "the same picture"; else echo "another picture"; fi; }
 moment_box() {  # an open-ended journey, a moment with everything in it, clips, and a cover that is moved
   local today day zone
@@ -794,6 +802,11 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   flow photo-and-clip 94-photo-and-clip.yaml; two_chosen
   flow everything-in-sight 95-everything-in-sight.yaml
   flow clip-kept 96-clip-kept.yaml
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/long-clip.mp4" "$OUT/wf-clip-0.mp4" "${today}T$(adb shell date +%H:%M | tr -d '\r')" "$zone"
+  adb push "$OUT/wf-clip-0.mp4" /sdcard/Pictures/ > /dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/wf-clip-0.mp4" > /dev/null 2>&1; sleep 6
+  flow a-long-clip 94-photo-and-clip.yaml; two_chosen 1
+  expect "A clip of 75 seconds isn't taken, and the app says why" "$(too_long_said)" "it says so"
   if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]; then
     flow record-a-clip 97-record-a-clip.yaml; camera_takes; flow recorded-clip-kept 98-recorded-clip-kept.yaml
   fi
@@ -1603,6 +1616,9 @@ sleep 3
 expect "Recording stopped from the app" "$(locsvc stopped)" stopped
 adb shell pkill -INT screenrecord > /dev/null 2>&1; sleep 4
 if adb pull /sdcard/fgs.mp4 "$OUT/fgs-location-video.mp4" > /dev/null 2>&1; then say "- Play Console location video saved: fgs-location-video.mp4"; else say "- Play Console location video: not recorded (screen recording unavailable)"; fi
+# Out of the phone's gallery again: the photo checks further down choose the newest pictures there.
+adb shell rm -f /sdcard/fgs.mp4 > /dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/fgs.mp4" > /dev/null 2>&1
 # Start the next checks from the home screen (Android would otherwise reopen the Safety page).
 adb shell am force-stop $PKG
 
