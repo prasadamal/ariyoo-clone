@@ -66,6 +66,10 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
     [a long voice note](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205015594), [a route after Android ended the
     app](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205029660) and [a dead
     connection](https://github.com/prasadamal/ariyoo-clone/actions/runs/52205043328).
+- **"A new version is ready. Restart":** until now a correction sent over the air ran only after Wayfare had been closed and
+  opened again. In the next Play build one line on Journeys and on the sign-in page says that it is there, and one tap restarts
+  into it. Never by itself, and not while a route records or a live link is on ("A new version is ready", in the same paper).
+  A Play build has everything that was in `main` when it was built: merge first, build last.
 - **Cleaned up:** the pictures left behind by an account deleted on 23 December, and the old deletion program
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.

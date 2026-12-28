@@ -658,6 +658,8 @@ just installed the app had to close it and open it again. Now one line says "A n
   (`newVersion.ts`) → the line shows. Without signal it shows too. A fix that crashed at its start on this phone is never run
   again, yet the phone reports it as downloaded at every start: the server's answer is then `updatePreviouslyFailed`, and
   nothing is offered.
+- **Nothing that a restart can't change.** The phone also reports as downloaded a fix made for a build with other native code,
+  which it never runs, and the fix that is running already, when the start itself waited for it. Neither is offered.
 - **One tap** → "Restarting…" in the page's own colours → Wayfare starts again with the fix, on Journeys. It never restarts by
   itself, and the line is only on pages where nothing can be half-written.
 - **Not while a route records or a live link is on:** a restart could miss a position. Looked at when the page comes up and once
@@ -669,4 +671,6 @@ just installed the app had to close it and open it again. Now one line says "A n
 - **If the fix crashes right after the tap**, the next opening drops it and runs the code from before.
 - **Checks**: `new-version.test.ts`; on the emulator `CHECKS=new-version` with a test app built by the APK workflow with
   `test_updates`. That app asks a stand-in for Expo's update server on the test machine (`e2e/update-server.mjs`). The
-  address is written into that one copy of the Android project, never into `app.config.ts`.
+  address is written into that one copy of the Android project, never into `app.config.ts`. With `launch_wait` that app's start
+  screen waits for a new version, and `CHECKS=new-version-wait` looks at both together: what arrives in that time runs at once,
+  and the line is for the rest.
