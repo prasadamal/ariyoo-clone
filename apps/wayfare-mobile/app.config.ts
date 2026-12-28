@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ExpoConfig, ConfigContext } from 'expo/config';
-import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withInfoPlist, withMainActivity } from 'expo/config-plugins';
+import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withExpoPlist, withInfoPlist, withMainActivity } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'app.ariyoo.wayfare';
 const BG = '#ffffff';
@@ -85,8 +85,31 @@ const withWholeLines: ConfigPlugin = c =>
     return cfg;
   });
 
+/**
+ * How long a start waits for a fix that came out since the phone last opened Wayfare (milliseconds). The start screen stays
+ * up while the phone checks, and if a new fix downloads in that time, Wayfare opens on it straight away: nobody has to close
+ * and open the app again to get it. No fix, or no network: it opens on what's on the phone as soon as the check ends. A slow
+ * download that runs past this is used from the next start, as before.
+ * Written here as a plugin, not as updates.fallbackToCacheTimeout, it stays out of the fingerprint, so store builds with and
+ * without it share one runtime version and every fix reaches both. It changes when Expo's own code starts, not what a fix
+ * can call.
+ */
+export const LAUNCH_WAIT_MS = 10_000;
+const withLatestFixOnOpen: ConfigPlugin = c =>
+  withExpoPlist(
+    withAndroidManifest(c, cfg => {
+      const app = AndroidConfig.Manifest.getMainApplicationOrThrow(cfg.modResults);
+      AndroidConfig.Manifest.addMetaDataItemToMainApplication(app, 'expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS', String(LAUNCH_WAIT_MS));
+      return cfg;
+    }),
+    cfg => {
+      cfg.modResults.EXUpdatesLaunchWaitMs = LAUNCH_WAIT_MS;
+      return cfg;
+    }
+  );
+
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withWholeLines(withFreshStart(withoutGwpAsan(withOnlyLocationBackgroundMode({
+  withLatestFixOnOpen(withWholeLines(withFreshStart(withoutGwpAsan(withOnlyLocationBackgroundMode({
     ...config,
     name: 'Wayfare',
     slug: 'wayfare',
@@ -99,8 +122,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     runtimeVersion: { policy: 'fingerprint' },
     updates: {
       url: `https://u.expo.dev/${easProjectId}`,
-      // Open straight away with what's on the phone; a fix downloads in the background and is used
-      // from the next start. Wayfare must open instantly, offline included.
+      // Check for a fix at every start. The wait for it is set by withLatestFixOnOpen (LAUNCH_WAIT_MS), not here,
+      // so that it stays out of the fingerprint; this 0 is overwritten in the native files.
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
     },
@@ -346,4 +369,4 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
-  }))));
+  })))));

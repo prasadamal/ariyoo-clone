@@ -104,11 +104,13 @@ See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `sto
 ## Shipping a fix without a store review
 
 Store builds include `expo-updates`, so a JavaScript-only fix (screens, wording, logic) reaches
-phones in hours instead of waiting for a Play review. Phones check at every start, download in the
-background, and use the fix from the start after. Opening the app never waits for it, offline
-included. Nobody has to close Wayfare for it: once a fix has arrived, Journeys and the sign-in page say
-"A new version is ready. Restart", and one tap restarts into it (docs/state-machines/WAYFARE.md, "A new
-version is ready").
+phones in hours instead of waiting for a Play review. Phones check at every start. From store
+build 12, the start screen waits up to 10 seconds (`LAUNCH_WAIT_MS` in `app.config.ts`) for a new fix
+and opens on it; with no fix or no network it opens as soon as the check ends. A fix that takes longer,
+or arrives while Wayfare is open, needs no closing either: Journeys and the sign-in page say "A new
+version is ready. Restart", and one tap restarts into it (docs/state-machines/WAYFARE.md, "A new version
+is ready"). Builds 11 and earlier open straight away and use a fix from the start after; the line
+reaches them with the first fix that carries it.
 
 **A new store build has everything that was in `main` when it was built**, and its own code is newer
 than every fix sent before. So merge first and build last: whoever installs it has the newest code

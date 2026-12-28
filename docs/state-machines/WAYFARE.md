@@ -674,6 +674,8 @@ just installed the app had to close it and open it again. Now one line says "A n
   address is written into that one copy of the Android project, never into `app.config.ts`. With `launch_wait` that app's start
   screen waits for a new version, and `CHECKS=new-version-wait` looks at both together: what arrives in that time runs at once,
   and the line is for the rest.
+- **From store build 12** the start screen waits up to ten seconds for a fix (`withLatestFixOnOpen` in `app.config.ts`), so most
+  fixes run at the first start and the line is for what comes later.
 
 ## One window at a time (28 December 2026)
 
