@@ -24,3 +24,14 @@ test('the recap picture is story-shaped (9:16) and saved at 1080 × 1920', () =>
   assert.match(src, /height: \(W \* 16\) \/ 9/);
   assert.match(src, /width: 1080, height: 1920/);
 });
+
+test('the words on a shared picture keep their size, whatever text size the phone is set to', () => {
+  const read = (file: string) => fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
+  const recap = read('app/trip/recap/[id].tsx');
+  const story = recap.slice(recap.indexOf('<View ref={frame}'), recap.indexOf('{canLink ? ('));
+  for (const [name, card] of [['the story picture', story], ['the link card', read('src/ui/StoryCard.tsx')]]) {
+    assert.match(card, /<PictureText /, name);
+    assert.doesNotMatch(card, /<Text\b/, name);
+  }
+  assert.match(read('src/ui/PictureText.tsx'), /<Text allowFontScaling=\{false\}/);
+});

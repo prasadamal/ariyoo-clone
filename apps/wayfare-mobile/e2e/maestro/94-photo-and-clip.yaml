@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: A photo and a video clip from the phone's gallery
+---
+- runFlow: sub/open-open-trip.yaml
+- tapOn: "Add photos"
+# Android 7 to 9 go straight to the gallery.
+- runFlow:
+    when:
+      visible: "Choose from library"
+    commands:
+      - takeScreenshot: 94-photos-or-a-clip
+      - tapOn: "Choose from library"

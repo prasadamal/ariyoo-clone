@@ -6,16 +6,20 @@ import { Alert, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'reac
 import { IconButton, Text } from 'react-native-paper';
 import { EntryVoiceNotes } from '../../components/EntryVoiceNotes';
 import { deleteEntryMedia, listEntryMedia, type LocalEntry, type LocalEntryMedia } from '../../lib/localDb';
-import { isAudio, resolveMediaUri } from '../../lib/media';
+import { isAudio, isVideoUri, resolveMediaUri } from '../../lib/media';
 import { splitMentions } from '../../lib/mentions';
 import { foldsMoment, isShortMoment, moodTint, shortWeather } from '../../lib/momentStyle';
 import { formatMoney } from '../../lib/momentMoney';
 import { stripRich } from '../../lib/richText';
-import { splitTranscripts } from '../../lib/transcript';
+import { PLACEHOLDER_BODIES, splitTranscripts } from '../../lib/transcript';
 import { useAppTheme } from '../../theme';
+import { useSafeAction } from '../../context/ToastContext';
 import { Icon } from '../../ui/Icon';
 import { PhotoViewer } from '../../ui/PhotoGrid';
 import { Sheet, SheetActions, type SheetAction } from '../../ui/Sheet';
+import { PersonBadge } from '../../components/PersonBadge';
+import type { PersonFace } from '../../lib/partnerFaces';
+import { useToast } from '../../context/ToastContext';
 
 type Props = {
   entry: LocalEntry;
@@ -28,13 +32,19 @@ type Props = {
   canEdit?: boolean;
   /** Who wrote it, when it was someone else in a shared journey ("@anna"). */
   author?: string;
+  /** In a shared journey: the writer's initials badge, shown in place of the name. */
+  face?: PersonFace;
+  /**
+   * The owner looking at a Trip Partner's moment: the only option is to take it out of the journey (it
+   * moves to the partner's own journal). The owner never edits it.
+   */
+  onTakeOut?: () => void;
   tripId: string;
   onChanged: () => void;
   onAddPhotos: () => void;
   onDelete: () => void;
 };
 
-const PLACEHOLDER_BODIES = new Set(['📷', '🎬', '🎙 Voice note', '💰']);
 const FOLD_LINES = 4;
 const PHOTO_RADIUS = 16;
 const GAP = 2;
@@ -46,8 +56,12 @@ const GAP = 2;
  * Tap a photo to see it full screen; tap long words to open or fold them; ⋯ or a long-press opens
  * Edit / Add photos / Remove photo / Delete. The date lives in the day heading above.
  */
-export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare, canEdit = true, author, tripId, onChanged, onAddPhotos, onDelete }: Props) {
+export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare, canEdit: canEditOwn = true, author, face, onTakeOut, tripId, onChanged, onAddPhotos, onDelete }: Props) {
   const { colors, dark } = useAppTheme();
+  const toast = useToast();
+  // A partner's moment, for the owner: its menu only takes it out of the journey.
+  const canEdit = canEditOwn || Boolean(onTakeOut);
+  const tryTo = useSafeAction();
   const [photos, setPhotos] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
   const [hasVoice, setHasVoice] = useState(false);
   const [width, setWidth] = useState(0);
@@ -93,15 +107,18 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: async () => {
-          await deleteEntryMedia(m.id);
-          await load();
-          onChanged();
-        },
+        onPress: () =>
+          tryTo(async () => {
+            await deleteEntryMedia(m.id);
+            await load();
+            onChanged();
+          }, undefined, 'Could not remove the photo. Try again.'),
       },
     ]);
 
-  const actions: SheetAction[] = [
+  const actions: SheetAction[] = onTakeOut ? [
+    { icon: 'tray-arrow-up', label: 'Take out of the trip', hint: `It moves to ${face?.name ?? author ?? 'their'}\u2019s own journal. Only they can change it.`, danger: true, onPress: () => { setMenu(false); onTakeOut(); } },
+  ] : [
     { icon: 'pencil-outline', label: 'Edit', onPress: () => { setMenu(false); router.push(`/entry/${e.id}`); } },
     { icon: 'image-plus', label: 'Add photos', onPress: () => { setMenu(false); onAddPhotos(); } },
     ...(menuPhoto != null && photos[menuPhoto]
@@ -124,7 +141,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       onPress={() => setViewer(i)}
       onLongPress={openPhotoMenu(i)}
       delayLongPress={350}
-      accessibilityLabel={`Photo ${i + 1} of ${photos.length}, ${a11yWhen}. Tap to enlarge${canEdit ? ', long press for options' : ''}.`}
+      accessibilityLabel={`${isVideoUri(photos[i].uri) ? 'Video clip' : 'Photo'} ${i + 1} of ${photos.length}, ${a11yWhen}. Tap to ${isVideoUri(photos[i].uri) ? 'play' : 'enlarge'}${canEdit ? ', long press for options' : ''}.`}
       style={{ width: w, height: h }}
     >
       <MediaThumb uri={photos[i].uri} style={{ width: w, height: h }} transition={150} small={w < 140} />
@@ -204,7 +221,11 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
     >
       {/* Top: who (in a shared journey), the time, the mood; ⋯ for options. */}
       <View style={styles.head}>
-        {author ? <Text style={{ fontWeight: '800', fontSize: 13.5, color: colors.primary }} numberOfLines={1}>{author}</Text> : null}
+        {face ? (
+          <PersonBadge face={face} onPress={() => toast(face.username ? `${face.name} \u00b7 @${face.username}` : face.name)} />
+        ) : author ? (
+          <Text style={{ fontWeight: '800', fontSize: 13.5, color: colors.primary }} numberOfLines={1}>{author}</Text>
+        ) : null}
         <Text style={{ fontWeight: '800', fontSize: 13.5, color: colors.onSurface }} accessibilityLabel={a11yWhen}>
           {time}
         </Text>
@@ -242,7 +263,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
               {folds ? <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13.5, marginTop: 4 }}>{expanded ? 'Show less' : 'Read more'}</Text> : null}
             </Pressable>
           ) : null}
-          {hasVoice ? <EntryVoiceNotes entryId={e.id} refreshKey={mediaKey} inset={0} canEdit={canEdit} transcripts={spoken.said} /> : null}
+          {hasVoice ? <EntryVoiceNotes entryId={e.id} refreshKey={mediaKey} inset={0} canEdit={canEditOwn} transcripts={spoken.said} /> : null}
           {meta.length ? <View style={styles.meta}>{meta}</View> : null}
         </View>
       ) : null}

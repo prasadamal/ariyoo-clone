@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { PostCard } from '../../src/components/PostCard';
@@ -85,7 +86,8 @@ export default function PostScreen() {
   if (!post) return <EmptyState icon="eye-off-outline" title="Post unavailable" body="It may have been deleted, hidden after reports, or shared with followers only." />;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    // automaticOffset measures the header above, so the comment box ends exactly at the keyboard on both phones.
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding" automaticOffset>
       <FlatList
         data={comments}
         keyExtractor={c => c.id}

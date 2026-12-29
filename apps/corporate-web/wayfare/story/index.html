@@ -14,15 +14,15 @@
   <meta property="og:site_name" content="Wayfare" />
   <meta property="og:title" content="A Wayfare journey" />
   <meta property="og:description" content="A travel journey shared from Wayfare, day by day." />
-  <meta property="og:image" content="https://ariyoo.app/assets/og-image.png" />
+  <meta property="og:image" content="https://ariyoo.app/assets/og-wayfare.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <!-- Only this site, Supabase and Google Fonts: no other scripts, images or connections. -->
+  <!-- Only this site and Supabase: no other scripts, images or connections. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <style>
-    :root { --ink: #1c1917; --muted: #52525b; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --soft: #f6effb; }
-    @media (prefers-color-scheme: dark) { :root { --ink: #f3eef8; --muted: #a89fb5; --bg: #110d16; --card: #1b1622; --line: #33124a; --accent: #c77dff; --soft: #241a2e; } }
+    :root { --ink: #1c1917; --muted: #52525b; --bg: #ffffff; --card: #ffffff; --line: #eadcf4; --accent: #6a01a3; --on-accent: #fff; --soft: #f6effb; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #f3eef8; --muted: #a89fb5; --bg: #110d16; --card: #1b1622; --line: #33124a; --accent: #c77dff; --on-accent: #111827; --soft: #241a2e; } }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); line-height: 1.55; }
     .hero { position: relative; min-height: 46vh; max-height: 520px; display: flex; flex-direction: column; justify-content: flex-end; color: #fff;
@@ -62,14 +62,17 @@
     .viewer .next { right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); }
     .viewer .count { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; color: #fff; font-size: .85rem; opacity: .85; }
     .note { background: var(--soft); border-radius: 16px; padding: 1rem; color: var(--muted); }
+    .note button { display: block; min-height: 44px; margin-top: .7rem; padding: 0 1.2rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 700 1rem system-ui, sans-serif; cursor: pointer; }
+    .note button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     .cta { margin-top: 2rem; text-align: center; display: grid; gap: .6rem; justify-items: center; }
-    .cta a { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 800; padding: .7rem 1.4rem; border-radius: 999px; }
+    .cta a { display: inline-block; background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 800; padding: .7rem 1.4rem; border-radius: 999px; }
     .cta small { color: var(--muted); }
     .report { margin-top: 1.4rem; text-align: center; font-size: .8rem; color: var(--muted); }
     .report a { color: var(--muted); }
   </style>
 </head>
 <body>
+<!--email_off-->
   <header class="hero" id="hero">
     <div class="brand"><img src="/wayfare/web/wayfare-mark-white.png" width="56" height="31" alt="Wayfare" /></div>
     <span class="eyebrow" id="eyebrow">A Wayfare journey</span>
@@ -81,8 +84,7 @@
     <div class="cta">
       <strong>Journaled on Wayfare</strong>
       <small>A travel journal for moments, photos and voice notes, even offline.</small>
-      <!-- Wayfare is in a closed test, so the Play listing is not open to everyone yet. At launch, link
-           https://play.google.com/store/apps/details?id=app.ariyoo.wayfare here instead. -->
+      <!-- A link to Google Play once Wayfare is public (tools/launch-day.mjs). -->
       <a href="/wayfare/">See Wayfare and how to join the test</a>
     </div>
     <p class="report">
@@ -90,10 +92,10 @@
       <a id="report" href="mailto:support@ariyoo.app?subject=Report%20a%20Wayfare%20story">Report this page</a>.
       Intimate images or impersonation are taken down within 2 hours.
     </p>
-    <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
-      <span aria-hidden="true">from</span>
+    <p class="from-ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
+      <span>from</span>
       <span aria-hidden="true" style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line,#e5e5ea)"><img src="/wayfare/web/ariyoo-logo.png" width="16" height="16" alt="" /></span>
-      <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
+      <strong style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
     </p>
   </main>
   <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Photo" hidden>
@@ -126,7 +128,7 @@
 
       let data;
       try {
-        data = await window.wayfareRpc('get_trip_story', { p_share_id: share });
+        data = await window.wayfareRpc('get_trip_story', { p_share_id: share }, 30000);
       } catch (e) {
         return fail('Could not load the journey. Check your connection and try again.');
       }
@@ -141,7 +143,15 @@
       const dates = t.starts_on
         ? fmt(day(t.starts_on), { day: 'numeric', month: 'short' }) + (t.ends_on && t.ends_on !== t.starts_on ? ' – ' + fmt(day(t.ends_on), { day: 'numeric', month: 'short', year: 'numeric' }) : ', ' + day(t.starts_on).getFullYear())
         : '';
-      const moments = data.moments || [];
+      // What the app stores for a moment without words of its own, and lines that are a voice note written
+      // out: voice notes and money never show here, and neither does a moment that has nothing else.
+      const STAND_INS = ['\u{1F4F7}', '\u{1F3AC}', '\u{1F4B0}', '\u{1F399} Voice note'];
+      const wordsOf = m => {
+        const body = (m.body || '').trim();
+        if (STAND_INS.includes(body) || (m.place_name && body === '\u{1F4CD} ' + m.place_name)) return '';
+        return body.split('\n').filter(line => !line.startsWith('\u{1F399} ')).join('\n').trim();
+      };
+      const moments = (data.moments || []).filter(m => wordsOf(m) || m.mood || m.place_name || (m.photos || []).length);
       const photoCount = moments.reduce((n, m) => n + (m.photos || []).length, 0);
       $('sub').textContent = [t.destination, dates, moments.length + (moments.length === 1 ? ' moment' : ' moments'), photoCount ? photoCount + (photoCount === 1 ? ' photo' : ' photos') : '']
         .filter(Boolean).join(' · ');
@@ -151,17 +161,37 @@
       // The links last 10 minutes, so a photo that fails later (read slowly, opened late) is signed again.
       const paths = moments.flatMap(m => m.photos || []);
       const sign = async () => {
+        const limit = new AbortController();
+        const timer = setTimeout(() => limit.abort(), 20000);
         try {
           const cfg = window.WAYFARE_CONFIG;
           const res = await fetch(cfg.supabaseUrl + '/functions/v1/story-photos', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey },
             body: JSON.stringify({ share }),
+            signal: limit.signal,
           });
           return res.ok ? (await res.json()).urls || {} : null;
-        } catch (e) { return null; /* photos are optional */ }
+        } catch (e) { return null; } finally { clearTimeout(timer); }
       };
-      const urls = (paths.length && (await sign())) || {};
+      // The words show without the photos, but never as if there were none: one more try, then it says so.
+      let signed = paths.length ? await sign() : {};
+      if (!signed) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        signed = await sign();
+      }
+      const urls = signed || {};
+      const lost = paths.filter(p => !urls[p]).length;
+      const photoNote = [];
+      if (lost) {
+        const note = el('p', { class: 'note', role: 'status', text: signed ? lost + ' of ' + paths.length + ' photos can’t be shown on this page.' : 'The photos could not be loaded.' });
+        if (!signed) {
+          const again = el('button', { type: 'button', text: 'Try again' });
+          again.addEventListener('click', () => location.reload());
+          note.append(again);
+        }
+        photoNote.push(note);
+      }
       let signedAt = Date.now();
       // The cover chosen in the app (one photo or a collage), else the first photo.
       const coverPaths = ((data.cover && data.cover.photos) || []).filter(p => urls[p]).slice(0, 5);
@@ -209,7 +239,7 @@
         const section = el('section', { class: 'day' }, el('h2', { text: label(d) + ' · ' + fmt(day(d), { weekday: 'short', day: 'numeric', month: 'short' }) }));
         for (const m of list) {
           const when = new Date(m.recorded_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-          const text = (m.body || '').replace(/^\u{1F4F7}$/u, '').trim();
+          const text = wordsOf(m);
           const photos = (m.photos || []).filter(p => urls[p]);
           section.append(el('article', { class: 'moment' },
             el('time', { text: when + (m.mood ? ' · ' + m.mood : '') }),
@@ -224,7 +254,7 @@
         }
         out.push(section);
       }
-      story.replaceChildren(...out);
+      story.replaceChildren(...photoNote, ...out);
       if (!all.length) return;
       story.querySelectorAll('.photos button').forEach(b => b.setAttribute('aria-label', 'Open photo ' + (Number(b.dataset.index) + 1) + ' of ' + all.length));
 
@@ -296,5 +326,6 @@
       });
     })();
   </script>
+<!--/email_off-->
 </body>
 </html>

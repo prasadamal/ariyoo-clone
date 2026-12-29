@@ -1,0 +1,13 @@
+appId: app.ariyoo.wayfare
+name: The photo is in the moment box; save it
+---
+- extendedWaitUntil:
+    visible: "Photo 1"
+    timeout: 60000
+- takeScreenshot: 71-photo-in-the-box
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: "Photo 1 of 1, .*"
+    direction: DOWN
+    timeout: 40000
+- takeScreenshot: 71-photo-saved

@@ -6,9 +6,10 @@ import { countPendingSync, countPhoneOnlyMedia, hasSyncedJournal } from '../lib/
 import type { PhoneOnly } from '../lib/backupStatus';
 import { readCloudBackup, writeCloudBackup } from '../lib/cloudBackupPref';
 import { hasCloudJournal, syncAll, type SyncResult } from '../lib/sync';
-import { flushStoryStops } from '../lib/shareTrip';
+import { flushStoryStops } from '../lib/storyStops';
 import { listPendingStops } from '../lib/storyStopQueue';
 import { initialSyncState, syncReducer, type SyncState } from '../lib/syncState';
+import { msSince } from '../lib/phoneClock';
 import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MIN_GAP_MS, nextAutoSyncGap, shouldAutoSync } from '../lib/syncRules';
 import { useAuth } from './AuthContext';
 import { userMessage } from '../lib/userMessage';
@@ -18,6 +19,8 @@ type Ctx = {
   syncing: boolean;
   lastSyncAt: string | null;
   lastErrors: string[];
+  /** The last backup ended because the server stopped answering. */
+  noAnswer: boolean;
   /** Changes waiting to upload; null when they couldn't be counted. */
   pending: number | null;
   /** Cover photos and video clips kept on this phone only (never backed up); null when not counted. */
@@ -75,6 +78,9 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const lastAuto = useRef(0);
   // Grows after failed automatic syncs (see nextAutoSyncGap), back to a minute after a clean one.
   const autoGap = useRef(AUTO_SYNC_MIN_GAP_MS);
+  // The last backup failed: tried again by itself, also when nothing new is waiting. Otherwise Home went
+  // on saying "No connection" after the signal was back.
+  const failed = useRef(false);
 
   const refreshPending = useCallback(async () => {
     setPending(await countPendingSync().catch(() => null));
@@ -89,12 +95,14 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     const promise = (async () => {
       try {
         const result = await syncAll(scope);
+        failed.current = result.errors.length > 0;
         dispatch({ type: 'finished', scope, request, result, at: new Date().toISOString() });
         if (inFlight.current?.request === request && (result.pushed.track_points || result.pushed.trips)) {
           void refreshProfile();
         }
         return result;
       } catch (e) {
+        failed.current = true;
         dispatch({ type: 'failed', scope, request, error: userMessage(e, 'Sync failed') });
         return null;
       } finally {
@@ -108,6 +116,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     inFlight.current = null;
+    failed.current = false;
     dispatch({ type: 'reset', scope });
   }, [scope]);
 
@@ -119,7 +128,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', state => {
       if (state !== 'active') return;
       refreshPending();
-      if (Date.now() - lastAuto.current < MIN_AUTO_INTERVAL_MS) return;
+      if (msSince(lastAuto.current) < MIN_AUTO_INTERVAL_MS) return;
       lastAuto.current = Date.now();
       syncNow();
     });
@@ -131,8 +140,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
           !shouldAutoSync({
             appState: AppState.currentState,
             syncing: inFlight.current != null,
-            waiting,
-            sinceLastAutoMs: Date.now() - lastAuto.current,
+            waiting: waiting || (failed.current ? 1 : 0),
+            sinceLastAutoMs: msSince(lastAuto.current),
             gapMs: autoGap.current,
           })
         )
@@ -179,7 +188,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   }, [account]);
 
   return (
-    <SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, pending, phoneOnly, syncNow, refreshPending, cloudOn, setCloudOn }}>
+    <SyncContext.Provider value={{ phase: current.phase, syncing: current.phase === 'syncing', lastSyncAt: current.lastSyncAt, lastErrors: current.errors, noAnswer: current.noAnswer, pending, phoneOnly, syncNow, refreshPending, cloudOn, setCloudOn }}>
       {children}
     </SyncContext.Provider>
   );

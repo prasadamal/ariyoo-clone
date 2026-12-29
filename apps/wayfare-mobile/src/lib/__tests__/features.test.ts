@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CREW_ENABLED, isHiddenSocialRoute, SOCIAL_ENABLED } from '../features';
+import { CREW_ENABLED, isHiddenSocialRoute, PARTNERS_ENABLED, SOCIAL_ENABLED } from '../features';
+
+test('Trip Partners is on unless a build switches it off', () => {
+  assert.equal(PARTNERS_ENABLED, process.env.EXPO_PUBLIC_WAYFARE_PARTNERS !== '0');
+});
 
 test('this version ships with social and crew switched off', () => {
   assert.equal(SOCIAL_ENABLED, false);

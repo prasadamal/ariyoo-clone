@@ -20,6 +20,7 @@ import { travellersHeadingTo } from '../../src/social/places';
 import type { BoardPost, HeadingTraveller } from '../../src/social/types';
 import { useFeed } from '../../src/social/useFeed';
 import { useAppTheme } from '../../src/theme';
+import { DataCredit } from '../../src/ui/DataCredit';
 import { Avatar } from '../../src/ui/Avatar';
 import { Hero } from '../../src/ui/Hero';
 import { Icon } from '../../src/ui/Icon';
@@ -152,6 +153,7 @@ export default function PlaceScreen() {
               </ScrollView>
             </>
           ) : null}
+          {forecast.length || weather ? <DataCredit of="weather" style={{ marginTop: 8 }} /> : null}
 
           <SectionHeader title="Highlights" />
           {d.highlights.map(h => (

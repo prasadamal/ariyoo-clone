@@ -12,6 +12,37 @@ on:
       - apps/wayfare-mobile/e2e/**
       - .github/workflows/wayfare-device-checks.yml
   workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android version: 30 is Android 11, 33 is Android 13, 34 is Android 14, 36 is Android 16'
+        type: choice
+        options: ['26', '28', '29', '30', '31', '33', '34', '35', '36']
+        default: '34'
+      apk_run:
+        description: 'Take the APK from this run of the APK workflow (the number in its address); empty: the newest one'
+        type: string
+        default: ''
+      apk_name:
+        description: "The name of that run's file, when it isn't wayfare-apk"
+        type: string
+        default: 'wayfare-apk'
+      update:
+        description: 'With an app that asks for updates: the first signs of an update (as 01a2b576). The app first gets it over the air, and is checked with its code'
+        type: string
+        default: ''
+      checks:
+        description: 'all, or live-end for only the checks that move the clock: a live link that runs out by itself, and the clock set back by hand (about 20 minutes); live-away for only the link that ends off screen; rows for only the rows of labels inside a panel (about 12 minutes); leaving for only pages left on purpose while they hold something unsaved (about 10 minutes); dead-line for only the connection that dies without a word; dead-line-away for only the one that dies while the app is off the screen; dead-line-ways-out for only what helps an older version then, closing it or flight mode; clock-route for only a route that is recording while the clock is set back by hand; allowance for only a long route without a charger (about an hour); open-route for only the Route page, opened from a closed app again and again; ended for only a route that goes on after Android has ended the app off the screen; widgets for only the home-screen widgets, added while the app isn''t running; typing for only words typed quickly in a panel and on a page; typing-busy for only a hundred words typed in a panel on a busy phone (about 40 minutes); permission for only Android''s question for the location, answered in other ways than Precise, and taken back; first-time for only Android''s questions at somebody''s first voice note, photo and reminder; photos for only photos chosen in Android''s own picker and, on Android 7 to 9, where "Take photo" leads; moment-box for only a journey without an end date, a moment with everything in it, clips and a cover that is moved; long-voice for only a voice note that is longer than the screen stays on; large-text for everyday things on a small phone with very large text; pocket for a route and a live link with the screen off, Android asleep, and Battery Saver; introduction for only the first pages, turned by several kinds of finger; text-size for only the phone''s text and display size changed while Wayfare is open, on the sign-in page (no account); text-size-journeys for the same on Journeys; two-accounts for only two accounts on one phone (about 15 minutes); new-version for only the line that offers a new version (with an app built with test_updates, about 20 minutes); new-version-wait for the same with a start screen that waits for a new version (test_updates and launch_wait)'
+        type: choice
+        options: ['all', 'live-end', 'live-away', 'rows', 'leaving', 'dead-line', 'dead-line-away', 'dead-line-ways-out', 'clock-route', 'allowance', 'open-route', 'ended', 'widgets', 'typing', 'typing-busy', 'permission', 'first-time', 'photos', 'moment-box', 'long-voice', 'large-text', 'pocket', 'introduction', 'text-size', 'text-size-journeys', 'two-accounts', 'new-version', 'new-version-wait']
+        default: all
+      dead_wait:
+        description: 'the three of dead-line: how many seconds the app may take to get through; allowance: how many seconds without signal; open-route: rounds of six; text-size: how many changes of each kind, or 2@80 for only the quickest kind, 80 times, to compare two apps; large-text: size of the text, also with a screen, like 1.0@720x1280; empty: what the check allows'
+        type: string
+        default: ''
+      time_zone:
+        description: "The phone's time zone, like Asia/Kolkata; empty: UTC, as the emulator starts"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -47,12 +78,13 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       # The newest APK, even when its own run failed a check: that run is marked failed, and asking
       # for "success" would silently test an older APK instead.
       - name: Get the newest APK
+        if: ${{ !inputs.apk_run }}
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: wayfare-apk-github.yml
@@ -61,6 +93,14 @@ jobs:
           search_artifacts: true
           name: wayfare-apk
           path: apk
+      - name: Get the APK of one run
+        if: ${{ inputs.apk_run }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.apk_name }}
+          path: apk
+          run-id: ${{ inputs.apk_run }}
+          github-token: ${{ github.token }}
       - name: Which APK this is
         run: ls apk/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit the APK (permissions, 16 KB pages, signing, exported parts)
@@ -74,25 +114,57 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install Maestro (scripted UI flows)
-        run: curl -fsSL "https://get.maestro.mobile.dev" | bash
-      - name: Run on an Android phone emulator (Pixel 6, Android 14)
+        # The download fails now and then. Without the tool every tap "fails" and the app looks broken: try again, then stop.
+        run: |
+          for try in 1 2 3; do
+            curl -fsSL --max-time 60 "https://get.maestro.mobile.dev" | timeout 180 bash || true
+            if [ -x "$HOME/.maestro/bin/maestro" ]; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::The tool that taps (Maestro) could not be downloaded, so the app was not checked. Run this again."
+          exit 1
+      - name: Run on an Android phone emulator (Pixel 6)
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Approves this run's throwaway test accounts with the sign-up service (see device-checks.sh).
           CI_SIGNUP_SECRET: ${{ secrets.WAYFARE_CI_SIGNUP_SECRET }}
+          CHECKS: ${{ inputs.checks || 'all' }}
+          DEAD_WAIT: ${{ inputs.dead_wait }}
+          UPDATE: ${{ inputs.update }}
+          TIME_ZONE: ${{ inputs.time_zone }}
         with:
-          api-level: 34
+          api-level: ${{ inputs.api_level || 34 }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          # The emulator with Android 10 gives an app only 16 MB, and Wayfare ran out of memory there. The other ones let it use more.
+          heap-size: ${{ inputs.api_level == '29' && '96M' || '' }}
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash apps/wayfare-mobile/e2e/device-checks.sh "$(ls apk/*.apk)" device-results
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ (inputs.checks == 'first-time' || inputs.checks == 'moment-box') && 'emulated' || 'none' }} -camera-front none
+          script: bash apps/wayfare-mobile/e2e/device-checks.sh "$(ls apk/*.apk)" device-results "$(ls -d apk/updates 2>/dev/null)"
       - name: Report
         if: always()
         run: |
           { echo '```'; cat audit.txt; echo '```'; cat device-results/summary.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
           echo "===== REPORT ====="; cat audit.txt; cat device-results/summary.md 2>/dev/null
+      - name: The first pages and the rows in panels, as small pictures in the log
+        if: always()
+        run: |
+          pip install --quiet pillow && python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob('device-results/screens/00-*.png') + glob.glob('device-results/screens/4[678]-*.png') + glob.glob('device-results/screens/5*-*.png')):
+              try:
+                  picture = Image.open(path).convert('RGB')
+              except OSError:
+                  continue
+              picture.thumbnail((540, 1200))
+              out = io.BytesIO()
+              picture.save(out, 'JPEG', quality=60)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 8000):
+                  print(f'PIC {os.path.basename(path)} {i // 8000} {text[i:i + 8000]}')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

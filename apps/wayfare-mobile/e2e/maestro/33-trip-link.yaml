@@ -1,0 +1,5 @@
+appId: app.ariyoo.wayfare
+name: Make a trip link while the photos just added are still going up
+---
+- runFlow: sub/open-test-trip.yaml
+- runFlow: sub/make-trip-link.yaml

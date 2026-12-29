@@ -7,9 +7,14 @@ export const SOCIAL_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_SOCIAL === '1';
 // for this version. Turn it back on with EXPO_PUBLIC_WAYFARE_CREW=1; nothing was deleted.
 export const CREW_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_CREW === '1';
 
-// Video clips in moments are on hold for this version: no recording, picking or sharing clips in.
-// Clips added before stay and play. EXPO_PUBLIC_WAYFARE_VIDEO=1 turns adding them back on.
-export const VIDEO_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1';
+// Trip Partners (people from a trip add their own moments, invited by username): on since Dec 29, 2026
+// (server: 20261229130000_trip_partners_on.sql). EXPO_PUBLIC_WAYFARE_PARTNERS=0 switches it off in a build.
+export const PARTNERS_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_PARTNERS !== '0';
+
+// Video clips in moments: recorded or picked from the gallery, kept on this phone only (never uploaded).
+// EXPO_PUBLIC_WAYFARE_VIDEO=0 switches adding them off; clips added before stay and play. Android's share
+// menu offers Wayfare for videos only in an app built with EXPO_PUBLIC_WAYFARE_VIDEO=1 (app.config.ts).
+export const VIDEO_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_VIDEO !== '0';
 
 /** Screens that only exist for crew (invite links). */
 export const CREW_ROUTES = new Set(['invite']);

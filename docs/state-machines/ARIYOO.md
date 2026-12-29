@@ -61,6 +61,16 @@ These change rows above; the table keeps the earlier review for history.
 - **New A21 push:** permission undetermined → asked once (first question, or when turning on expert mode) → token registered to the signed-in account → removed on sign-out. Payloads carry a session id, never message text. Tapping one opens that conversation.
 - **A17 release:** Expo SDK 57. There is no built-in server address; `npm run preflight` blocks a store build that lacks `EXPO_PUBLIC_API_URL` or the EAS project id.
 
+## Launch audit (22 December 2026)
+
+- **A01 session end:** `apps/mobile/src/lib/session.ts:endsSession` decides which refusals sign the app out: a 401 for the *current* token, never one for a mistyped password (change password, delete account) or the late answer to an older token. Signing out clears this phone at once; the request that stops alerts carries the old token and is not waited for.
+- **A12 sockets:** each connection also joins `user-<id>`; suspension, deletion and a password change end that member's open connections immediately (`services/api/src/io.ts:endConnections`). In the chat, a connection the server closed or refused → conversation reloaded (which signs out when the sign-in is over) → tried again after five seconds.
+- **A13 password change:** old password verified → changed → every sign-in made with the old password refused (the token carries a mark of the password it was made with) → this phone goes on with the new token from the answer. A wrong current password answers 401 `WRONG_PASSWORD` and changes nothing.
+- **A16 waiting:** a request still open after five seconds shows that the server may be starting (`src/design/SlowNote.tsx`); a timeout or the host's 502/503/504 page says so instead of blaming the password or the connection. The chat list shows "No conversations yet" only after the server has answered.
+- **A19 moderation:** photos from a reported conversation can be opened by the moderator, no others.
+- **A21 push:** alerts go out in batches of 100 (Expo refuses larger requests); a failed batch does not stop the rest.
+- **Keyboard:** every screen and dialog with a text box uses `src/design/Keyboard.tsx`; `tests/keyboard.test.cjs` checks it. Not yet seen on a phone.
+
 Verification: `apps/mobile` → `npm run verify`; `services/api` → `npm test`, then `scripts/smoke-flow.mjs` against a migrated PostgreSQL database (CI runs it), which covers matching, the claim race, chat boundaries, photos, resolving and thanks, blocking, reporting, moderation and deletion end to end. Device acceptance remains a release gate: `apps/mobile/store/SUBMISSION_CHECKLIST.md` §5.
 
 Still open: self-service password reset (needs an email provider), idempotent sends, closing a conversation by choice, ratings, and the Angular web app's parity with these safety features (it gained terms acceptance only).

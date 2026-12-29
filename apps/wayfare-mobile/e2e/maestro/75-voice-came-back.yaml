@@ -1,0 +1,8 @@
+appId: app.ariyoo.wayfare
+name: After Android ended the app - what was said until it was left is still in the box
+---
+- runFlow: sub/open-test-trip.yaml
+- extendedWaitUntil:
+    visible: "Voice note"
+    timeout: 15000
+- takeScreenshot: 75-voice-came-back

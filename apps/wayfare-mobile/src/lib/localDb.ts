@@ -1,11 +1,16 @@
 import { labelsToCopy } from './packing';
 import { withJournalLock } from './journalGate';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 import { uuid } from './id';
 import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
+import { clearMomentDraft, momentDraftFiles } from './momentDraftStore';
+import { addressAfterMove } from './movedFolder';
+import { openAskingAgain } from './refusedCall';
 
 /** Bump when adding a migration step in `migrate()`. */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 export type LocalTrip = {
   id: string;
@@ -41,6 +46,8 @@ export type LocalTrip = {
   my_role?: string | null;
   /** People in the journey including the owner; 0 when it isn't shared. */
   crew_count?: number | null;
+  /** 1: its trip link was turned on or off here since the last backup. Only then does the link go up with it. */
+  share_changed?: number | null;
 };
 
 /** Rows anyone in a shared journey can see carry their author; null means you wrote it. */
@@ -142,8 +149,9 @@ let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 export function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const database = await SQLite.openDatabaseAsync('wayfare.db');
+      const database = await openAskingAgain(() => SQLite.openDatabaseAsync('wayfare.db'));
       await migrate(database);
+      await followMovedFiles(database).catch(() => undefined);
       return database;
     })().catch(e => {
       dbPromise = null;
@@ -153,11 +161,25 @@ export function getDb() {
   return dbPromise;
 }
 
+/** iPhone: photos, voice notes and covers saved before the app's folder moved get today's address. */
+async function followMovedFiles(database: SQLite.SQLiteDatabase) {
+  if (Platform.OS !== 'ios') return;
+  for (const [table, column] of [['entry_media', 'local_uri'], ['trips', 'cover_uri']] as const) {
+    const rows = await database.getAllAsync<{ id: string; uri: string }>(`SELECT id, ${column} AS uri FROM ${table} WHERE ${column} LIKE 'file:%'`);
+    const moved = rows.map(r => ({ id: r.id, to: addressAfterMove(r.uri, FileSystem.documentDirectory) })).filter(r => r.to);
+    if (!moved.length) continue;
+    await database.withTransactionAsync(async () => {
+      for (const r of moved) await database.runAsync(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [r.to, r.id]);
+    });
+  }
+}
+
+/** True when it was missing. */
 async function addColumnIfMissing(database: SQLite.SQLiteDatabase, table: string, column: string, ddl: string) {
   const cols = await database.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
-  if (!cols.some(c => c.name === column)) {
-    await database.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
-  }
+  if (cols.some(c => c.name === column)) return false;
+  await database.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  return true;
 }
 
 async function migrate(database: SQLite.SQLiteDatabase) {
@@ -304,6 +326,12 @@ async function migrate(database: SQLite.SQLiteDatabase) {
   // v6: the cover from the journey's own photos (one photo or a collage), synced.
   await addColumnIfMissing(database, 'trips', 'cover_layout', 'TEXT');
 
+  // v7: whether a journey's trip link was changed here since the last backup. Edits already waiting
+  // can't say, so their link goes up with them, as before.
+  if (await addColumnIfMissing(database, 'trips', 'share_changed', 'INTEGER NOT NULL DEFAULT 0')) {
+    await database.execAsync("UPDATE trips SET share_changed = 1 WHERE sync_status = 'pending'");
+  }
+
   await database.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -327,8 +355,8 @@ export async function upsertTrip(trip: LocalTrip) {
   const database = await getDb();
   await database.runAsync(
     `INSERT INTO trips (id, title, trip_type, destination, starts_on, ends_on, visibility, companions, status, notes,
-       share_id, place_key, open_to_meet, currency, budget_total, dest_lat, dest_lng, sync_status, updated_at, cover_layout)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       share_id, place_key, open_to_meet, currency, budget_total, dest_lat, dest_lng, sync_status, updated_at, cover_layout, share_changed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        title=excluded.title, trip_type=excluded.trip_type, destination=excluded.destination,
        starts_on=excluded.starts_on, ends_on=excluded.ends_on, visibility=excluded.visibility,
@@ -336,7 +364,7 @@ export async function upsertTrip(trip: LocalTrip) {
        share_id=excluded.share_id, place_key=excluded.place_key, open_to_meet=excluded.open_to_meet,
        currency=excluded.currency, budget_total=excluded.budget_total, dest_lat=excluded.dest_lat,
        dest_lng=excluded.dest_lng, sync_status=excluded.sync_status, updated_at=excluded.updated_at,
-       cover_layout=COALESCE(excluded.cover_layout, trips.cover_layout)`,
+       cover_layout=COALESCE(excluded.cover_layout, trips.cover_layout), share_changed=excluded.share_changed`,
     [
       trip.id,
       trip.title,
@@ -359,6 +387,7 @@ export async function upsertTrip(trip: LocalTrip) {
       trip.updated_at,
       // Null keeps the saved cover: a copy from an app or cloud that doesn't know covers never erases it.
       trip.cover_layout ?? null,
+      trip.share_changed ? 1 : 0,
     ]
   );
 }
@@ -367,16 +396,18 @@ export async function upsertTrip(trip: LocalTrip) {
 export async function updateTrip(id: string, patch: Partial<LocalTrip>) {
   const trip = await getTrip(id);
   if (!trip) return null;
-  const next: LocalTrip = { ...trip, ...patch, id, sync_status: 'pending', updated_at: now() };
+  const share_changed = trip.share_changed || 'visibility' in patch || 'share_id' in patch ? 1 : 0;
+  const next: LocalTrip = { ...trip, ...patch, id, share_changed, sync_status: 'pending', updated_at: now() };
   await upsertTrip(next);
   return next;
 }
 
-async function tombstone(table: SyncedTable, id: string, storagePath: string | null = null) {
+export async function tombstone(table: SyncedTable, id: string, storagePath: string | null = null) {
   const database = await getDb();
   await database.runAsync(
     `INSERT INTO deleted_records (table_name, id, storage_path, deleted_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(table_name, id) DO UPDATE SET deleted_at = excluded.deleted_at`,
+     ON CONFLICT(table_name, id) DO UPDATE SET deleted_at = excluded.deleted_at,
+       storage_path = COALESCE(excluded.storage_path, storage_path)`,
     [table, id, storagePath, now()]
   );
 }
@@ -404,7 +435,8 @@ export async function deleteTrip(id: string) {
     await database.runAsync('DELETE FROM track_points WHERE trip_id = ?', [id]);
     await database.runAsync('DELETE FROM trips WHERE id = ?', [id]);
   });
-  // Its photos, voice notes, clips and cover go from the phone too.
+  // Its photos, voice notes, clips and cover go from the phone too, and a moment not saved yet.
+  await clearMomentDraft(id).catch(() => undefined);
   await deleteUnusedFiles([...media.map(m => m.local_uri), trip?.cover_uri], mediaUrisInUse);
 }
 
@@ -419,7 +451,8 @@ export async function mediaUrisInUse(): Promise<string[]> {
 
 /** Once per launch, a little after start: deletes media files left behind (see mediaTidy). */
 export function tidyMediaFilesSoon(delayMs = 15000) {
-  setTimeout(() => void sweepUnusedMediaOnce(mediaUrisInUse), delayMs);
+  // A voice note in a moment not saved yet isn't in the database, but it is still wanted.
+  setTimeout(() => void sweepUnusedMediaOnce(async () => [...(await mediaUrisInUse()), ...(await momentDraftFiles())]), delayMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -594,6 +627,18 @@ export async function setTripCover(tripId: string, uri: string | null) {
   if (before?.cover_uri && before.cover_uri !== uri) await deleteUnusedFiles([before.cover_uri], mediaUrisInUse);
 }
 
+/**
+ * A journey's trip link as the cloud has it: another phone may have turned it off (or a moderator),
+ * whatever else was edited here since. A change made here that still waits stays.
+ */
+export async function setTripLink(tripId: string, visibility: string, shareId: string | null) {
+  const database = await getDb();
+  await database.runAsync(
+    'UPDATE trips SET visibility = ?, share_id = ? WHERE id = ? AND share_changed = 0 AND (visibility IS NOT ? OR share_id IS NOT ?)',
+    [visibility, shareId, tripId, visibility, shareId]
+  );
+}
+
 /** Crew details from the cloud. Separate from upsertTrip so a local edit can never change them. */
 export async function setTripShare(
   tripId: string,
@@ -635,7 +680,7 @@ export async function pendingRowsInTrip(tripId: string) {
 
 export async function discardPendingInTrip(tripId: string) {
   const database = await getDb();
-  await database.runAsync("UPDATE trips SET sync_status = 'synced', updated_at = '1970-01-01T00:00:00.000Z' WHERE id = ? AND sync_status = 'pending'", [tripId]);
+  await database.runAsync("UPDATE trips SET sync_status = 'synced', share_changed = 0, updated_at = '1970-01-01T00:00:00.000Z' WHERE id = ? AND sync_status = 'pending'", [tripId]);
   for (const table of ['entries', 'expenses', 'itinerary_items', 'entry_media']) {
     await database.runAsync(
       `UPDATE ${table} SET sync_status = 'synced', updated_at = '1970-01-01T00:00:00.000Z' WHERE trip_id = ? AND sync_status = 'pending'`,
@@ -936,13 +981,14 @@ export async function listPendingTrackPoints(limit = 500, skipTripIds: string[] 
 /** Marks a row synced only if it was not edited again while the upload was in flight. */
 export async function markSynced(table: SyncedTable, id: string, updatedAt?: string) {
   const database = await getDb();
+  const done = table === 'trips' ? "sync_status = 'synced', share_changed = 0" : "sync_status = 'synced'";
   if (updatedAt) {
-    await database.runAsync(`UPDATE ${table} SET sync_status = 'synced' WHERE id = ? AND updated_at = ?`, [
+    await database.runAsync(`UPDATE ${table} SET ${done} WHERE id = ? AND updated_at = ?`, [
       id,
       updatedAt,
     ]);
   } else {
-    await database.runAsync(`UPDATE ${table} SET sync_status = 'synced' WHERE id = ?`, [id]);
+    await database.runAsync(`UPDATE ${table} SET ${done} WHERE id = ?`, [id]);
   }
 }
 
@@ -979,18 +1025,22 @@ export async function getRowMeta(table: SyncedTable, id: string) {
   );
 }
 
+/** The backed-up rows on this phone that aren't among `keepIds` (what the cloud has). */
+export async function syncedIdsNotIn(table: SyncedTable, keepIds: Set<string>) {
+  const database = await getDb();
+  // A shared journey you lost access to counts even with unsent changes: they can no longer be saved.
+  const rows = await database.getAllAsync<{ id: string }>(
+    `SELECT id FROM ${table} WHERE sync_status = 'synced'${table === 'trips' ? ' OR owner_id IS NOT NULL' : ''}`
+  );
+  return rows.map(r => r.id).filter(id => !keepIds.has(id));
+}
+
 /** Removes synced rows the cloud no longer has (deleted on another device). */
 export async function removeSyncedRowsNotIn(table: Exclude<SyncedTable, 'trips'>, keepIds: Set<string>) {
   const database = await getDb();
-  const rows = await database.getAllAsync<{ id: string }>(`SELECT id FROM ${table} WHERE sync_status = 'synced'`);
-  let removed = 0;
-  for (const r of rows) {
-    if (!keepIds.has(r.id)) {
-      await database.runAsync(`DELETE FROM ${table} WHERE id = ?`, [r.id]);
-      removed++;
-    }
-  }
-  return removed;
+  const gone = await syncedIdsNotIn(table, keepIds);
+  for (const id of gone) await database.runAsync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+  return gone.length;
 }
 
 /** Removes a journey and everything in it from this phone only (nothing is deleted in the cloud). */
@@ -1007,20 +1057,65 @@ export async function forgetTrip(tripId: string) {
   });
 }
 
+/**
+ * Trip Partners: your own moments in someone else's journey that never reached the cloud, when the journey
+ * goes away from this phone (you left, were removed, or it was deleted). They move into your everyday
+ * journal with their photos and voice notes, so nothing you wrote is lost. Returns how many moved.
+ *
+ * Runs inside a backup (which already holds the journal lock), so it doesn't use ensureEverydayTrip; it
+ * picks the journal the same way (lowest id) and makes one like it when there is none.
+ */
+export async function moveMyPendingMoments(fromTripId: string) {
+  const database = await getDb();
+  const ids = await database.getAllAsync<{ id: string }>(
+    "SELECT id FROM entries WHERE trip_id = ? AND author_id IS NULL AND sync_status = 'pending'",
+    [fromTripId]
+  );
+  if (!ids.length) return 0;
+  const now = new Date().toISOString();
+  let journal = await database.getFirstAsync<{ id: string }>("SELECT id FROM trips WHERE trip_type = 'everyday' ORDER BY id ASC LIMIT 1");
+  if (!journal) {
+    journal = { id: uuid() };
+    await upsertTrip({
+      id: journal.id,
+      title: 'Everyday journal',
+      trip_type: 'everyday',
+      destination: null,
+      starts_on: null,
+      ends_on: null,
+      visibility: 'private',
+      companions: null,
+      status: 'active',
+      notes: null,
+      share_id: null,
+      place_key: null,
+      open_to_meet: 0,
+      currency: 'INR',
+      budget_total: null,
+      dest_lat: null,
+      dest_lng: null,
+      sync_status: 'pending',
+      updated_at: now,
+    });
+  }
+  const to = journal.id;
+  await database.withTransactionAsync(async () => {
+    for (const { id } of ids) {
+      await database.runAsync(
+        "UPDATE entry_media SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE entry_id = ? AND author_id IS NULL",
+        [to, now, id]
+      );
+      await database.runAsync("UPDATE entries SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE id = ?", [to, now, id]);
+    }
+  });
+  return ids.length;
+}
+
 /** Trips deleted elsewhere (or a shared journey you left or were removed from): remove them locally. */
 export async function removeSyncedTripsNotIn(keepIds: Set<string>) {
-  const database = await getDb();
-  // A shared journey you lost access to goes even with unsent changes: they can no longer be saved.
-  const rows = await database.getAllAsync<{ id: string }>(
-    "SELECT id FROM trips WHERE sync_status = 'synced' OR owner_id IS NOT NULL"
-  );
-  let removed = 0;
-  for (const r of rows) {
-    if (keepIds.has(r.id)) continue;
-    await forgetTrip(r.id);
-    removed++;
-  }
-  return removed;
+  const gone = await syncedIdsNotIn('trips', keepIds);
+  for (const id of gone) await forgetTrip(id);
+  return gone.length;
 }
 
 /** Moments and photos of one journey still waiting to upload (a story shows them once they're up). */
@@ -1101,11 +1196,32 @@ export async function hasSyncedJournal() {
   return Boolean(row?.c);
 }
 
-/** Wipes the on-device journal (used when another account takes over this device). */
-export function wipeLocalData() {
-  return withJournalLock(wipeLocalDataLocked);
+let removals = 0;
+let lastRemoval: Promise<unknown> = Promise.resolve();
+/** True from the moment a removal is asked for (it may wait for a running backup) until it is done. */
+export const removingJournals = () => removals > 0;
+/** Resolves once the removal that was asked for, if any, is done. */
+export const removalDone = () => lastRemoval;
+
+/**
+ * Wipes the on-device journal (used when another account takes over this device). Pass a running
+ * backup: it finishes first, so photos that are still going up aren't lost.
+ */
+export function wipeLocalData(backup?: Promise<unknown>): Promise<void> {
+  removals += 1;
+  const removal = (async () => {
+    try {
+      await backup;
+      await withJournalLock(wipeLocalRows);
+    } finally {
+      removals -= 1;
+    }
+  })();
+  lastRemoval = removal.catch(() => undefined);
+  return removal;
 }
-async function wipeLocalDataLocked() {
+/** The same, for work that already holds the journal. */
+export async function wipeLocalRows() {
   const database = await getDb();
   await database.execAsync(`
     DELETE FROM entry_media;

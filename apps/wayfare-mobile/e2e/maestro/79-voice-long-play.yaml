@@ -1,0 +1,11 @@
+appId: app.ariyoo.wayfare
+name: Play the long voice note and then leave the phone alone
+---
+- scrollUntilVisible:
+    element: "Play Voice note.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Play Voice note.*"
+- extendedWaitUntil:
+    visible: "Pause Voice note.*"
+    timeout: 10000

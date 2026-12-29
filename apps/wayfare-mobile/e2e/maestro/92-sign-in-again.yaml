@@ -1,0 +1,11 @@
+appId: app.ariyoo.wayfare
+name: Sign in on a freshly installed app (its journey was never backed up)
+---
+- runFlow:
+    file: sub/sign-in.yaml
+    env:
+      EMAIL: ${CI_EMAIL}
+      PASS: ${CI_PASS}
+- extendedWaitUntil:
+    visible: "Where to next\\?|Start a journey"
+    timeout: 120000

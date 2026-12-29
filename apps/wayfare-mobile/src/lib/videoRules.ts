@@ -13,3 +13,8 @@ export function videoProblem(v: Pick<PickedVideo, 'durationMs' | 'fileSize'>): s
   if (v.fileSize != null && v.fileSize > MAX_VIDEO_MB * 1024 * 1024) return `That clip is over ${MAX_VIDEO_MB} MB. Try a shorter one.`;
   return null;
 }
+
+/** A video clip's file on this phone (clips are always stored with their video extension). */
+export function isVideoUri(uri: string | null | undefined) {
+  return /\.(mp4|mov|m4v|webm|3gp)$/i.test(uri ?? '');
+}

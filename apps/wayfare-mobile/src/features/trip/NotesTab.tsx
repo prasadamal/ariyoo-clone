@@ -6,13 +6,14 @@ import { canEditTrip } from '../../lib/crewRules';
 import { getTrip, updateTrip, type LocalTrip } from '../../lib/localDb';
 import { openLink } from '../../lib/openLink';
 import { linkParts } from '../../lib/shareInRules';
-import { changeNote, isPlaceNote, MAX_NOTE_TITLE, MAX_NOTES_TEXT, NOTE_KINDS, noteIcon, notesFit, parseNotes, serializeNotes, type TripNote } from '../../lib/tripNotes';
+import { changeNote, isPlaceNote, MAX_NOTE_TITLE, MAX_NOTES_TEXT, NOTE_KINDS, noteIcon, noteKind, notesFit, parseNotes, serializeNotes, type TripNote } from '../../lib/tripNotes';
 import { userMessage } from '../../lib/userMessage';
 import { useToast } from '../../context/ToastContext';
 import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { PackingTab } from './PackingTab';
+import { DEVICE } from '../../lib/device';
 
 type Props = {
   trip: LocalTrip;
@@ -38,6 +39,8 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
   // The note being added (original null) or changed (the note as it was read); the sheet is open while set.
   const [sheet, setSheet] = useState<{ original: TripNote | null } | null>(null);
   const [title, setTitle] = useState('');
+  // "Other" was tapped: it has no title of its own to show that by.
+  const [other, setOther] = useState(false);
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   // A second tap while a save is running does nothing (checked before any await).
@@ -57,11 +60,13 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
 
   const openAdd = () => {
     setTitle('');
+    setOther(false);
     setText('');
     setSheet({ original: null });
   };
   const openEdit = (n: TripNote) => {
     setTitle(n.title ?? '');
+    setOther(true);
     setText(n.text);
     setSheet({ original: n });
   };
@@ -76,7 +81,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
     setSaving(true);
     try {
       const fresh = await getTrip(trip.id);
-      if (!fresh) throw new Error('That journey is no longer on this phone.');
+      if (!fresh) throw new Error(`That journey is no longer on this ${DEVICE}.`);
       const next = change(parseNotes(fresh.notes));
       if (!next) {
         // Keeps the sheet open with what was typed, so nothing is lost.
@@ -209,7 +214,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
       )}
 
       {canEdit ? (
-        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 8 }} contentStyle={{ height: 50 }}>
+        <Button mode="contained" icon="plus" onPress={openAdd} style={{ marginTop: 8 }} contentStyle={{ minHeight: 50 }}>
           Add a note
         </Button>
       ) : null}
@@ -217,11 +222,16 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
       <Sheet visible={!!sheet} onDismiss={() => setSheet(null)} title={sheet?.original ? 'Edit note' : 'New note'}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           {NOTE_KINDS.map(k => {
-            const on = k === 'Other' ? false : title === k;
+            const on = noteKind(title, other) === k;
             return (
               <Pressable
                 key={k}
-                onPress={() => setTitle(k === 'Other' ? '' : k)}
+                onPress={() => {
+                  setOther(k === 'Other');
+                  // "Other" clears the name of another kind, but keeps a title you typed yourself.
+                  if (k !== 'Other') setTitle(k);
+                  else if (noteKind(title, false) !== 'Other') setTitle('');
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 style={{ height: 34, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.primary : colors.surfaceVariant }}
@@ -233,7 +243,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
         </View>
         <SheetTextInput mode="outlined" label="Title" value={title} onChangeText={setTitle} maxLength={MAX_NOTE_TITLE} />
         <SheetTextInput mode="outlined" label="Note" value={text} onChangeText={setText} multiline maxLength={4000} style={{ marginTop: 10, minHeight: 96, maxHeight: 220 }} />
-        <Button mode="contained" onPress={save} loading={saving} disabled={saving || !text.trim()} style={{ marginTop: 14 }} contentStyle={{ height: 48 }}>
+        <Button mode="contained" onPress={save} loading={saving} disabled={saving || !text.trim()} style={{ marginTop: 14 }} contentStyle={{ minHeight: 48 }}>
           Save note
         </Button>
         {sheet?.original ? (

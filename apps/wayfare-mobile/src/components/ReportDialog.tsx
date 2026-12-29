@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Button, Dialog, Portal, RadioButton, Text } from 'react-native-paper';
-import { TextInput } from '../ui/TextInput';
+import { DialogTextInput } from '../ui/TextInput';
 import { useToast } from '../context/ToastContext';
 import { REPORT_REASONS, report } from '../social/moderation';
 import type { ReportReason, ReportTarget } from '../social/types';
@@ -50,7 +50,7 @@ export function ReportDialog({ visible, onDismiss, targetType, targetId, onBlock
                 <RadioButton.Item key={r.value} value={r.value} label={r.label} style={{ paddingVertical: 2 }} />
               ))}
             </RadioButton.Group>
-            <TextInput
+            <DialogTextInput
               mode="outlined"
               label="Details (optional)"
               value={details}

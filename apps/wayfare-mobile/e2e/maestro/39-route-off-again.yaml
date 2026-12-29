@@ -1,0 +1,5 @@
+appId: app.ariyoo.wayfare
+name: Stop the route that went on after its live link ran out
+---
+- runFlow: sub/to-trip-route.yaml
+- runFlow: sub/route-stop.yaml

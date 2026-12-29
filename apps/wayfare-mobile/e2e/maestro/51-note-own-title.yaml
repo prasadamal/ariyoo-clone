@@ -1,0 +1,19 @@
+appId: app.ariyoo.wayfare
+name: Notes - Other with a title of your own is saved
+---
+# device-checks.sh has just chosen Other in the open panel.
+- tapOn: "Title"
+# Typed once: "Prking" came out here on 27 December 2026, and the keyboard's own suggestion made it look right.
+- inputText: "Parking"
+- hideKeyboard
+- tapOn: "Note"
+- inputText: "Level 2"
+- hideKeyboard
+- tapOn: "Save note"
+- extendedWaitUntil:
+    notVisible: "New note"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: ".*Parking.*"
+- takeScreenshot: 51-note-own-title

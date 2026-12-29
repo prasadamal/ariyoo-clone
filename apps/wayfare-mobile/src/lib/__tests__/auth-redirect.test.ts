@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newPasswordProblem, parseAuthRedirect } from '../authRedirect';
+import { newPasswordProblem, parseAuthRedirect, resetLinkProblem } from '../authRedirect';
 
 test('reads recovery tokens from the link fragment', () => {
   assert.deepEqual(parseAuthRedirect('wayfare://reset-password#access_token=a.b.c&expires_in=3600&refresh_token=r1&token_type=bearer&type=recovery'), {
@@ -35,4 +35,10 @@ test('new password rules', () => {
 test('a return link with tokens straight on it is not an accepted Google result (only a code is)', () => {
   assert.equal(parseAuthRedirect('wayfare://auth-callback#access_token=a&refresh_token=b').kind, 'tokens');
   assert.equal(parseAuthRedirect('wayfare://auth-callback?code=abc').kind, 'code');
+});
+
+test('a reset link never takes the place of someone else who is signed in', () => {
+  assert.equal(resetLinkProblem('me', null), null);
+  assert.equal(resetLinkProblem('me', 'me'), null);
+  assert.match(resetLinkProblem('somebody', 'me')!, /another Wayfare account.*Sign out/);
 });

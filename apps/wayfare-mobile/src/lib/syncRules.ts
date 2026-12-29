@@ -24,9 +24,23 @@ export function shouldApplyRemote(
  * A non-empty result is always trustworthy. An empty one is trusted only when this same sync proved
  * the account can read its own data (a signed-out or expired session can also return "nothing"),
  * so deleting the last expense on one phone now removes it from the other phone too.
+ * `complete` is false when the list can't hold everything it should (the shared journeys weren't
+ * known): your own rows came back, but friends' moments didn't, and would have been removed.
  */
-export function mayReconcile(remoteCount: number, accessVerified: boolean) {
-  return remoteCount > 0 || accessVerified;
+export function mayReconcile(remoteCount: number, accessVerified: boolean, complete = true) {
+  return complete && (remoteCount > 0 || accessVerified);
+}
+
+const NO_ANSWER = /network|fetch|abort|time[d -]*out|resolve host|failed to connect|connection|end of stream|offline/i;
+
+/**
+ * The server never answered (no signal, or it took too long), as opposed to refusing one row. A
+ * refusal carries the server's code. Then trying the other rows one by one is pointless, and on a
+ * dead connection each try would wait its full minute.
+ */
+export function neverAnswered(error: { message?: string; code?: string | null } | null | undefined): boolean {
+  if (!error || /^(PGRST\d+|[0-9A-Z]{5})$/.test(error.code ?? '')) return false;
+  return NO_ANSWER.test(error.message ?? '');
 }
 
 /** How often the app checks whether something is waiting to be backed up while it is open. */

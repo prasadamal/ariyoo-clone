@@ -8,22 +8,30 @@ window.WAYFARE_CONFIG = {
 };
 
 // Small helpers shared by the viewers (no innerHTML with user content anywhere).
-window.wayfareRpc = async function (fn, args) {
+// `ms`: give up after that long.
+window.wayfareRpc = async function (fn, args, ms) {
   const cfg = window.WAYFARE_CONFIG;
   if (!cfg || cfg.supabaseUrl.includes('YOUR_PROJECT')) {
     throw new Error('This viewer is not configured yet (docs/wayfare-config.js).');
   }
-  const res = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + fn, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: cfg.supabaseAnonKey,
-      Authorization: 'Bearer ' + cfg.supabaseAnonKey,
-    },
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) throw new Error('Could not load (' + res.status + ')');
-  return res.json();
+  const limit = ms && new AbortController();
+  const timer = ms && setTimeout(() => limit.abort(), ms);
+  try {
+    const res = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.supabaseAnonKey,
+        Authorization: 'Bearer ' + cfg.supabaseAnonKey,
+      },
+      body: JSON.stringify(args),
+      signal: limit ? limit.signal : undefined,
+    });
+    if (!res.ok) throw new Error('Could not load (' + res.status + ')');
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 window.wayfareEl = function (tag, attrs) {

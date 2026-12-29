@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ExpoConfig, ConfigContext } from 'expo/config';
-import { ConfigPlugin, withAndroidManifest, withInfoPlist } from 'expo/config-plugins';
+import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withExpoPlist, withInfoPlist, withMainActivity } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'app.ariyoo.wayfare';
 const BG = '#ffffff';
@@ -38,8 +38,78 @@ const withoutGwpAsan: ConfigPlugin = c =>
     return cfg;
   });
 
+// The next two change how Android's own part behaves, not what a fix over the air can call. Written here, they stay out of
+// the fingerprint, so fixes keep reaching the store builds made before them. In a file of their own they would count.
+
+/**
+ * Android closes apps in the background to free memory. Opening one again, it first repeats what the app was opened with
+ * the last time (a share, a link, a shortcut, a notification), and hands over what was tapped just now a moment later,
+ * before Wayfare's own code runs. Expo's start screen takes the first for new and loses the second, Google's answer from
+ * the browser included. Here the first is dropped, and the second counts as what opened the app. Opened from the list of
+ * recent apps, there is nothing new either.
+ */
+const withFreshStart: ConfigPlugin = c =>
+  withMainActivity(c, cfg => {
+    const start = 'override fun onCreate(savedInstanceState: Bundle?) {';
+    if (cfg.modResults.contents.includes('addOnNewIntentListener')) return cfg; // written already
+    if (!cfg.modResults.contents.includes(start)) throw new Error(`Expo's MainActivity changed, there is no "${start}" in it: see withFreshStart in app.config.ts`);
+    cfg.modResults.contents = cfg.modResults.contents.replace(start, () => `${start}
+    val fromRecents = (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+    if (savedInstanceState != null || fromRecents) {
+      intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+      expo.modules.linking.ExpoLinkingModule.initialURL = null
+    }
+    // Only what Expo did not take comes here, because the app was not loaded yet: the libraries look at it as at a start.
+    addOnNewIntentListener {
+      intent = it
+      it.data?.let { url -> expo.modules.linking.ExpoLinkingModule.initialURL = url }
+      expo.modules.quickactions.QuickActionsReactActivityLifecycleListener(this).onCreate(this, null)
+      expo.modules.shareintent.ExpoShareIntentReactActivityLifecycleListener(this).onCreate(this, null)
+      expo.modules.notifications.service.delegates.ExpoNotificationLifecycleListener().onCreate(this, null)
+    }`);
+    return cfg;
+  });
+
+/**
+ * React Native makes a line's box as wide as its letters' official widths. Since Android 15 a text also asks for room for
+ * ink that leans over its edge ("jaipur trip", handwriting), and then moves its last word to a second line that nobody sees.
+ * This keeps the way of Android 14, as React Native's coming versions do (ReactTextView, setUseBoundsForWidth).
+ */
+const withWholeLines: ConfigPlugin = c =>
+  withAndroidStyles(c, cfg => {
+    const style = (name: string, parent: string | undefined, item: string, value: string) => {
+      cfg.modResults = AndroidConfig.Styles.assignStylesValue(cfg.modResults, { add: true, parent: { name, parent }, name: item, value });
+    };
+    style('AppText', 'Widget.AppCompat.TextView', 'android:useBoundsForWidth', 'false');
+    style('AppTheme', undefined, 'android:textViewStyle', '@style/AppText');
+    return cfg;
+  });
+
+/**
+ * How long a start waits for a fix that came out since the phone last opened Wayfare (milliseconds). The start screen stays
+ * up while the phone checks, and if a new fix downloads in that time, Wayfare opens on it straight away: nobody has to close
+ * and open the app again to get it. No fix, or no network: it opens on what's on the phone as soon as the check ends. A slow
+ * download that runs past this is used from the next start, as before.
+ * Written here as a plugin, not as updates.fallbackToCacheTimeout, it stays out of the fingerprint, so store builds with and
+ * without it share one runtime version and every fix reaches both. It changes when Expo's own code starts, not what a fix
+ * can call.
+ */
+export const LAUNCH_WAIT_MS = 10_000;
+const withLatestFixOnOpen: ConfigPlugin = c =>
+  withExpoPlist(
+    withAndroidManifest(c, cfg => {
+      const app = AndroidConfig.Manifest.getMainApplicationOrThrow(cfg.modResults);
+      AndroidConfig.Manifest.addMetaDataItemToMainApplication(app, 'expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS', String(LAUNCH_WAIT_MS));
+      return cfg;
+    }),
+    cfg => {
+      cfg.modResults.EXUpdatesLaunchWaitMs = LAUNCH_WAIT_MS;
+      return cfg;
+    }
+  );
+
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withoutGwpAsan(withOnlyLocationBackgroundMode({
+  withLatestFixOnOpen(withWholeLines(withFreshStart(withoutGwpAsan(withOnlyLocationBackgroundMode({
     ...config,
     name: 'Wayfare',
     slug: 'wayfare',
@@ -52,12 +122,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     runtimeVersion: { policy: 'fingerprint' },
     updates: {
       url: `https://u.expo.dev/${easProjectId}`,
-      // Open straight away with what's on the phone; a fix downloads in the background and is used
-      // from the next start. Wayfare must open instantly, offline included.
+      // Check for a fix at every start. The wait for it is set by withLatestFixOnOpen (LAUNCH_WAIT_MS), not here,
+      // so that it stays out of the fingerprint; this 0 is overwritten in the native files.
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
     },
-    // 'web' is for the local browser preview only (npm run web); the app itself ships to ios and android.
+    // 'web' is the browser version at ariyoo.app/wayfare/app (scripts/build-web.mjs, public/, src/web/).
     platforms: ['ios', 'android', 'web'],
     orientation: 'portrait',
     scheme: 'wayfare',
@@ -295,8 +365,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         },
       ],
     ],
-    experiments: { typedRoutes: true },
+    // The browser version is served from a path of ariyoo.app. Only its build sets this, so phone builds don't change.
+    experiments: { typedRoutes: true, ...(process.env.WAYFARE_WEB_BASE_URL ? { baseUrl: process.env.WAYFARE_WEB_BASE_URL } : {}) },
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
-  }));
+  })))));

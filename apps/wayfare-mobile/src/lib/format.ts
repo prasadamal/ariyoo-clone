@@ -52,6 +52,14 @@ export function formatDay(day: string | null | undefined, opts: { weekday?: bool
   });
 }
 
+/** Dates that stay together at the end of a line; "no end date" may go to the next one (very large text cut it inside a word). */
+export function unbrokenDates(range: string) {
+  return range
+    .replace(/ /g, '\u00a0')
+    .replace(/–/g, '\u2060–\u2060')
+    .replace('\u00a0·\u00a0', '\u00a0· ');
+}
+
 export function formatDateRange(start: string | null | undefined, end: string | null | undefined) {
   const s = parseDay(start);
   const e = parseDay(end);

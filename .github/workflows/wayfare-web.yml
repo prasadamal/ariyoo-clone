@@ -1,0 +1,100 @@
+name: Wayfare in the browser (ariyoo.app/wayfare/app)
+
+# Builds the web version of Wayfare (the same screens as the phone app, for iPhone and computers in the browser) and uses
+# it like a person would, in the engines of Safari (iPhone), Chrome (Android) and Firefox, against a made-up server and a
+# made-up Google. It publishes nothing: the build is attached to the run as "wayfare-web" and is copied into
+# apps/corporate-web/wayfare/app by hand (docs: apps/wayfare-mobile/WEB.md). No Expo build is used.
+on:
+  pull_request:
+    paths: ['apps/wayfare-mobile/**', '.github/workflows/wayfare-web.yml']
+  push:
+    # Work branches too: Safari's and Firefox's engines are only here.
+    branches: [main, 'claude/**']
+    paths: ['apps/wayfare-mobile/**', '.github/workflows/wayfare-web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wayfare-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/wayfare-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/wayfare-mobile/package-lock.json
+      - run: npm ci
+      - name: Build the web version
+        run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wayfare-web
+          path: apps/wayfare-mobile/dist-web
+          retention-days: 14
+
+  browsers:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium, firefox]
+    defaults:
+      run:
+        working-directory: apps/wayfare-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: wayfare-web
+          path: apps/wayfare-mobile/dist-web
+      - name: Install the browser
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP" playwright@1.63.0
+          npx --prefix "$RUNNER_TEMP" playwright install --with-deps ${{ matrix.browser }}
+      - name: Use it
+        env:
+          WEB_SMOKE_BROWSERS: ${{ matrix.browser }}
+          NODE_PATH: ${{ runner.temp }}/node_modules
+        run: |
+          node scripts/serve-web.mjs &
+          sleep 2
+          node scripts/web-smoke.mjs
+      # Made-up people and journeys only. For reading a failed run from its log.
+      - name: Small pictures of what failed (base64)
+        if: failure()
+        run: |
+          pip install --quiet pillow && python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob('web-smoke/*FAILED*.png')):
+              picture = Image.open(path).convert('RGB')
+              picture.thumbnail((412, 900))
+              out = io.BytesIO()
+              picture.save(out, 'JPEG', quality=70)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 8000):
+                  print(f'PIC {os.path.basename(path)} {i // 8000} {text[i:i + 8000]}')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wayfare-web-smoke-${{ matrix.browser }}
+          path: apps/wayfare-mobile/web-smoke
+          retention-days: 14

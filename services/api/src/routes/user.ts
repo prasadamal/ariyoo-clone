@@ -3,7 +3,8 @@ import bcrypt from 'bcryptjs';
 import path from 'path';
 import { z } from 'zod';
 import { prisma } from '../prisma.js';
-import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { requireAuth, signToken, AuthRequest } from '../middleware/auth.js';
+import { endConnections } from '../io.js';
 import { containsBlockedContent } from '../lib/contentFilter.js';
 import { EXPO_TOKEN } from '../lib/push.js';
 import { passwordRule, publicSelf } from './auth.js';
@@ -50,10 +51,12 @@ userRouter.put('/updatepassword', requireAuth, async (req: AuthRequest, res) => 
   const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
   if (!user) return res.status(404).json({ message: 'User not found' });
   const ok = await bcrypt.compare(parsed.data.oldPassword, user.passwordHash);
-  if (!ok) return res.status(401).json({ message: 'Current password is incorrect' });
+  if (!ok) return res.status(401).json({ message: 'Current password is incorrect', code: 'WRONG_PASSWORD' });
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
-  res.json({ message: 'Password updated' });
+  // Every sign-in made with the old password ends now; this device goes on with the new token.
+  endConnections(user.id);
+  res.json({ message: 'Password updated', token: signToken({ ...user, passwordHash }) });
 });
 
 userRouter.post('/pushToken', requireAuth, async (req: AuthRequest, res) => {
@@ -98,6 +101,7 @@ export async function deleteAccount(userId: number): Promise<{ sessions: number;
     prisma.upload.deleteMany({ where: { name: { in: names } } }),
   ]);
   const files = removed.count;
+  endConnections(userId);
   return { sessions: sessionIds.length, files };
 }
 
@@ -107,7 +111,7 @@ userRouter.delete('/', requireAuth, async (req: AuthRequest, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
   if (!user) return res.status(404).json({ message: 'User not found' });
   if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
-    return res.status(401).json({ message: 'Password is incorrect' });
+    return res.status(401).json({ message: 'Password is incorrect', code: 'WRONG_PASSWORD' });
   }
   await deleteAccount(user.id);
   res.json({ ok: true, deleted: true });

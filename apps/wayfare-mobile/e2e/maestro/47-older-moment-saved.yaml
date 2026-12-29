@@ -1,0 +1,29 @@
+appId: app.ariyoo.wayfare
+name: Moments - the older day is kept, and the panel shows it again
+---
+# device-checks.sh has just chosen day 3 in the open panel.
+- tapOn: "Set time"
+- extendedWaitUntil:
+    notVisible: "When did it happen?"
+    timeout: 10000
+# The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: "Day 3 · .*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 47-older-moment-saved
+- tapOn:
+    text: "Moment options"
+    index: 0
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit moment"
+    timeout: 10000
+- tapOn: "When: .*"
+- extendedWaitUntil:
+    visible: "When did it happen?"
+    timeout: 10000
+- waitForAnimationToEnd

@@ -20,6 +20,7 @@ import { Screen } from '../../src/ui/Screen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../../src/ui/Icon';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
+import { canOpenCamera } from '../../src/features/trip/photoPicker';
 import { SOCIAL_ENABLED } from '../../src/lib/features';
 import { userMessage } from '../../src/lib/userMessage';
 
@@ -101,7 +102,9 @@ export default function EditProfileScreen() {
   };
   const hasPhoto = !removeAvatar && Boolean(avatarUri || profile.avatar_path);
   const photoActions: SheetAction[] = [
-    { icon: 'camera-outline', label: 'Take a photo', onPress: () => { setPhotoSheet(false); void takeAvatar().catch(e => toast(userMessage(e, 'Could not open the camera'))); } },
+    ...(canOpenCamera()
+      ? [{ icon: 'camera-outline', label: 'Take a photo', onPress: () => { setPhotoSheet(false); void takeAvatar().catch(e => toast(userMessage(e, 'Could not open the camera'))); } }]
+      : []),
     { icon: 'image-outline', label: 'Choose from gallery', onPress: () => { setPhotoSheet(false); void pickAvatar().catch(e => toast(userMessage(e, 'Could not open your photos'))); } },
     ...(hasPhoto
       ? [{ icon: 'delete-outline', label: 'Remove photo', hint: 'Your initials show instead', danger: true, onPress: () => { setPhotoSheet(false); setAvatarUri(null); setRemoveAvatar(true); } }]
@@ -115,13 +118,8 @@ export default function EditProfileScreen() {
     setBusy(true);
     try {
       let avatar_path = profile.avatar_path;
-      if (removeAvatar && profile.avatar_path) {
-        await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
-        avatar_path = null;
-      } else if (avatarUri) {
-        avatar_path = await uploadAvatar(avatarUri, avatarSize);
-        if (profile.avatar_path) await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
-      }
+      if (removeAvatar) avatar_path = null;
+      else if (avatarUri) avatar_path = await uploadAvatar(avatarUri, avatarSize);
       await updateMyProfile({
         display_name: name.trim() || null,
         username: username || profile.username,
@@ -136,6 +134,9 @@ export default function EditProfileScreen() {
           .slice(0, 8),
         avatar_path,
       });
+      // The old photo goes only once the profile no longer shows it: deleted first, a save that then
+      // failed left the profile without its picture.
+      if (profile.avatar_path && profile.avatar_path !== avatar_path) await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
       await refreshProfile();
       toast('Profile updated');
       router.back();

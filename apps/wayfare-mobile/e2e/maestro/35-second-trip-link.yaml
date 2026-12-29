@@ -1,0 +1,18 @@
+appId: app.ariyoo.wayfare
+name: A trip link for the second journey
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Second test trip"
+    timeout: 60000
+- waitForAnimationToEnd
+# Its tile on Journeys, not its row in All trips: with that list open, the words are found first on the
+# tile hidden underneath, and the tap lands on whichever journey's row is on top there.
+- tapOn: "Second test trip"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000
+- assertVisible: "Second test trip"
+- assertNotVisible: "Device test trip"
+- runFlow: sub/make-trip-link.yaml

@@ -20,6 +20,8 @@ import { ElevationChart } from '../../ui/ElevationChart';
 import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Icon } from '../../ui/Icon';
 import { mapAvailable, TripMap } from '../../ui/TripMap';
+import { ON_COMPUTER, ON_WEB, ONLY_WHILE_OPEN, USE_YOUR_PHONE } from '../../lib/onTheWeb';
+import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
 import { routeRecordingState } from '../../lib/routeRules';
 
@@ -37,7 +39,8 @@ function Stat({ icon, value, label }: { icon: string; value: string; label: stri
       <Text style={{ fontWeight: '900', fontSize: 18, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={{ color: colors.muted, fontSize: 12 }}>{label}</Text>
+      {/* Three columns: larger than this, "Distance" broke in the middle of the word on a small phone. */}
+      <Text style={{ color: colors.muted, fontSize: 12 }} maxFontSizeMultiplier={1.5}>{label}</Text>
     </View>
   );
 }
@@ -50,6 +53,8 @@ export function RouteTab({ trip, onChanged }: Props) {
   const { colors } = useAppTheme();
   const toast = useToast();
   const [points, setPoints] = useState<LocalTrackPoint[]>([]);
+  // Until the phone has read the route, the page doesn't say there is none.
+  const [loaded, setLoaded] = useState(false);
   const [tracking, setTracking] = useState(false);
   const [mode, setMode] = useState<TrackingMode>('battery');
   const [busy, setBusy] = useState(false);
@@ -61,6 +66,7 @@ export function RouteTab({ trip, onChanged }: Props) {
   const load = useCallback(async () => {
     const [pts, active, m, entries] = await Promise.all([listTrackPoints(trip.id), getActiveTrackingTripId(), getTrackingMode(), listEntries(trip.id).catch(() => [])]);
     setPoints(pts);
+    setLoaded(true);
     setTracking(active === trip.id);
     setMode(m);
     setMomentPins(
@@ -81,8 +87,8 @@ export function RouteTab({ trip, onChanged }: Props) {
   const elev = useMemo(() => elevationStats(points), [points]);
   const profile = useMemo(() => elevationProfile(points), [points]);
   const sketch = useMemo(() => (width ? sketchPath(clean, width, SKETCH_H, 22) : null), [clean, width]);
-  // A real map on phones (MapLibre, free OpenStreetMap tiles); the drawn shape in the browser
-  // preview, or if the map can't load (offline before it was ever opened).
+  // A real map (MapLibre, free OpenStreetMap tiles); the drawn shape if the map can't load
+  // (offline before it was ever opened).
   const pins = useMemo(() => [...momentPins, ...routeEnds(clean)], [momentPins, clean]);
   const showMap = mapAvailable && !mapFailed && pins.length > 0;
 
@@ -119,7 +125,7 @@ export function RouteTab({ trip, onChanged }: Props) {
         await stopTripTracking();
         toast('Route recording stopped');
       } else {
-        await startTripTracking(trip.id, mode);
+        await startTripTracking(trip.id); // with the accuracy that was chosen last
         toast('Recording your route');
       }
       await load();
@@ -175,7 +181,7 @@ export function RouteTab({ trip, onChanged }: Props) {
             <Circle cx={sketch.end.x} cy={sketch.end.y} r={8} fill={colors.secondary} stroke="#fff" strokeWidth={2.5} />
           </Svg>
           </View>
-        ) : (
+        ) : loaded ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <Icon name="map-marker-path" size={36} color={colors.primary} />
             <Text style={{ fontWeight: '800', marginTop: 8 }}>{recordState === 'completed' ? 'No route recorded' : 'No route yet'}</Text>
@@ -183,7 +189,7 @@ export function RouteTab({ trip, onChanged }: Props) {
               {recordState === 'completed' ? 'This journey was completed without a recorded route.' : 'Start recording when you set off. Your path is drawn here.'}
             </Text>
           </View>
-        )}
+        ) : null}
         </>
         )}
         {showMap && clean.length < 2 ? (
@@ -203,12 +209,12 @@ export function RouteTab({ trip, onChanged }: Props) {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Stat icon="map-marker-distance" value={formatKm(km)} label="Distance" />
-        <Stat icon="stairs-up" value={`${elev.gainM.toLocaleString('en-IN')} m`} label="Climbed" />
+        <Stat icon="map-marker-distance" value={loaded ? formatKm(km) : '—'} label="Distance" />
+        <Stat icon="stairs-up" value={loaded ? `${elev.gainM.toLocaleString('en-IN')} m` : '—'} label="Climbed" />
         <Stat icon="image-filter-hdr" value={formatAltitude(elev.maxM)} label="High point" />
       </View>
 
-      {profile.length > 2 ? (
+      {km > 0 && profile.length > 2 ? (
         <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: colors.surfaceVariant }}>
           <Text style={{ fontWeight: '800', marginBottom: 6 }}>Elevation</Text>
           <ElevationChart series={profile} />
@@ -217,7 +223,7 @@ export function RouteTab({ trip, onChanged }: Props) {
 
       {/* A recorded route makes a "journey wrapped" story (also in ⋯ on the cover). */}
       {!tracking && isTrackedJourney({ gpsPoints: clean.length, distanceKm: km }) ? (
-        <Button mode="contained-tonal" icon="creation-outline" onPress={() => router.push(`/trip/wrapped/${trip.id}` as never)} style={{ marginTop: 12 }} contentStyle={{ height: 46 }}>
+        <Button mode="contained-tonal" icon="creation-outline" onPress={() => router.push(`/trip/wrapped/${trip.id}` as never)} style={{ marginTop: 12 }} contentStyle={{ minHeight: 46 }}>
           See journey wrapped
         </Button>
       ) : null}
@@ -227,6 +233,10 @@ export function RouteTab({ trip, onChanged }: Props) {
         <View style={{ marginTop: 16, padding: 14, borderRadius: 16, backgroundColor: colors.surfaceVariant, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           <Icon name="flag-checkered" size={20} color={colors.primary} />
           <Text style={{ flex: 1, color: colors.onSurfaceVariant }}>This journey is complete, so its route is kept as it is. To record more, reopen it from ⋯ on the cover.</Text>
+        </View>
+      ) : ON_COMPUTER && !tracking ? (
+        <View style={{ marginTop: 16 }}>
+          <Notice tone="info" icon="cellphone" text={USE_YOUR_PHONE.route} />
         </View>
       ) : (
       <>
@@ -245,6 +255,7 @@ export function RouteTab({ trip, onChanged }: Props) {
           ? 'Precise: a GPS point every 15 seconds or 10 m, for walks, treks and twisty roads. Uses more battery.'
           : 'Battery saver: a point about every minute or 25 m. Good for drives and long days; the line is a little less exact.'}
       </Text>
+      {ON_WEB ? <View style={{ marginTop: 10 }}><Notice tone={tracking ? 'warning' : 'info'} icon="cellphone-lock" text={ONLY_WHILE_OPEN.route} /></View> : null}
       <Button
         mode="contained"
         icon={tracking ? 'stop-circle-outline' : 'record-circle-outline'}
@@ -253,7 +264,7 @@ export function RouteTab({ trip, onChanged }: Props) {
         disabled={busy}
         buttonColor={tracking ? colors.danger : undefined}
         style={{ marginTop: 12 }}
-        contentStyle={{ height: 48 }}
+        contentStyle={{ minHeight: 48 }}
       >
         {tracking ? 'Stop recording' : 'Start recording'}
       </Button>

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { registerPushToken, removePushToken } from '../social/notifications';
 import { CREW_ENABLED, SOCIAL_ENABLED } from './features';
+import { firstOpening } from './openedNotification';
 
 const PUSH_PREF_KEY = 'wayfare_push_pref_v1';
 const PUSH_TOKEN_KEY = 'wayfare_push_token_v1';
@@ -113,10 +114,16 @@ export async function refreshPushRegistration() {
   }
 }
 
-/** Unregisters this device from the current account before sign-out. */
+/** Unregisters this device from the current account before sign-out, which it holds up for 5 seconds at most. */
 export async function forgetPushToken() {
   const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
-  if (token) await removePushToken(token).catch(() => undefined);
+  if (!token) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    removePushToken(token).catch(() => undefined),
+    new Promise<void>(resolve => { timer = setTimeout(resolve, 5_000); }),
+  ]);
+  clearTimeout(timer);
 }
 
 export async function scheduleLocal(params: {
@@ -155,25 +162,31 @@ export async function setAppBadge(count: number) {
   await Notifications.setBadgeCountAsync(Math.max(0, count)).catch(() => undefined);
 }
 
-/** Opens the screen a tapped notification points to (also on cold start). */
-export function useNotificationRouting() {
+/**
+ * Opens the screen a tapped notification points to (also on cold start), once for each notification.
+ * `started`: the start page (app/index.tsx) has sent the person on. It asks for the next page each time
+ * it is drawn, so a screen opened at the same moment would be replaced by Journeys.
+ */
+export function useNotificationRouting(started: boolean) {
   useEffect(() => {
     configureNotifications();
-    let handled = false;
-    const go = (resp: Notifications.NotificationResponse | null) => {
+    if (!started) return;
+    let live = true;
+    const go = async (resp: Notifications.NotificationResponse | null) => {
       const url = resp?.notification.request.content.data?.url;
-      if (typeof url === 'string' && url.startsWith('/')) {
-        // Give the navigator a moment to mount on cold start.
-        setTimeout(() => router.push(url as never), handled ? 0 : 400);
-        handled = true;
-      }
+      if (!resp || typeof url !== 'string' || !url.startsWith('/')) return;
+      if (!(await firstOpening(resp)) || !live) return;
+      router.push(url as never);
     };
     try {
-      go(Notifications.getLastNotificationResponse());
+      void go(Notifications.getLastNotificationResponse());
     } catch {
       // no launch notification available
     }
-    const sub = Notifications.addNotificationResponseReceivedListener(go);
-    return () => sub.remove();
-  }, []);
+    const sub = Notifications.addNotificationResponseReceivedListener(resp => void go(resp));
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [started]);
 }

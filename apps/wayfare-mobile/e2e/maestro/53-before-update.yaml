@@ -1,0 +1,39 @@
+appId: app.ariyoo.wayfare
+name: (Older app) sign up, start a journey and write a moment
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Skip|Continue with Google"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- runFlow: sub/sign-up-b.yaml
+- extendedWaitUntil:
+    visible: "Start a journey"
+    timeout: 90000
+- tapOn: "Start a journey"
+- tapOn:
+    id: "journey-title"
+- inputText: "Device test trip"
+# Close the keyboard first: the cover form is short, so a swipe can't scroll it away.
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 30000
+- tapOn: "What happened.*"
+- inputText: "Written before the update"
+- hideKeyboard
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: ".*Written before the update.*"
+    direction: DOWN
+    timeout: 20000

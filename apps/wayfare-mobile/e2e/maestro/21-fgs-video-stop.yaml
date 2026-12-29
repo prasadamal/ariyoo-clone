@@ -2,7 +2,4 @@ appId: app.ariyoo.wayfare
 name: Play Console video, part 2 - back in the app, stop recording
 ---
 - runFlow: sub/to-trip-route.yaml
-- tapOn: "Stop recording"
-- extendedWaitUntil:
-    visible: "Start recording"
-    timeout: 30000
+- runFlow: sub/route-stop.yaml

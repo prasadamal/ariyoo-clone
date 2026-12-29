@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: Start a route, and allow the location only this time
+---
+- runFlow: sub/to-start-recording.yaml
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Only this time"
+    timeout: 20000
+- tapOn: "Only this time"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 30000

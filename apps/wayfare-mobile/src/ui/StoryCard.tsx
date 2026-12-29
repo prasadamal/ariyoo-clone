@@ -2,8 +2,10 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
+import type { CoverPoint } from '../lib/coverLayout';
 import { CoverCollage } from './CoverCollage';
+import { CoverPhoto } from './CoverPhoto';
+import { PictureText } from './PictureText';
 
 const LOGO = require('../../assets/logo-mark.png');
 
@@ -15,6 +17,8 @@ export type StoryCardContent = {
   line: string;
   /** The cover's pictures (1 to 5); none: the journey's illustration. */
   uris: string[];
+  /** Where each picture sits in its frame. */
+  points?: CoverPoint[];
   /** Illustration for a journey with no photos yet. */
   art: number;
 };
@@ -30,7 +34,7 @@ type Props = StoryCardContent & {
  * The wide card a trip link shows in chats: the cover (one photo or the collage) with the trip's
  * name and dates over it, and the Wayfare mark. Drawn on the phone and saved as a picture.
  */
-export function StoryCard({ title, place, line, uris, art, width, onReady }: Props) {
+export function StoryCard({ title, place, line, uris, points, art, width, onReady }: Props) {
   const s = width / 600;
   const height = (width * 630) / 1200;
   const pending = useRef(Math.min(uris.length, 5));
@@ -54,16 +58,11 @@ export function StoryCard({ title, place, line, uris, art, width, onReady }: Pro
   return (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: '#1b1218' }}>
       {uris.length >= 2 ? (
-        <CoverCollage uris={uris} gap={3 * s} instant onSettled={settle} />
+        <CoverCollage uris={uris} points={points} gap={3 * s} instant onSettled={settle} />
+      ) : uris[0] ? (
+        <CoverPhoto uri={uris[0]} point={points?.[0]} transition={0} onSettled={settle} />
       ) : (
-        <Image
-          source={uris[0] ? { uri: uris[0] } : art}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={0}
-          onLoad={uris[0] ? settle : undefined}
-          onError={uris[0] ? settle : undefined}
-        />
+        <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
       )}
       <LinearGradient colors={['rgba(0,0,0,0.42)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 90 * s }} />
       <LinearGradient
@@ -73,21 +72,21 @@ export function StoryCard({ title, place, line, uris, art, width, onReady }: Pro
       />
       <View style={{ position: 'absolute', top: 18 * s, left: 22 * s, flexDirection: 'row', alignItems: 'center', gap: 6 * s }}>
         <Image source={LOGO} style={{ width: 26 * s, height: 15 * s }} tintColor="#ffffff" contentFit="contain" />
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 * s }}>Wayfare</Text>
+        <PictureText style={{ color: '#fff', fontWeight: '800', fontSize: 14 * s }}>Wayfare</PictureText>
       </View>
       <View style={{ position: 'absolute', left: 22 * s, right: 22 * s, bottom: 20 * s }}>
         {place ? (
-          <Text style={{ color: '#ffffffe0', fontSize: 14 * s, marginBottom: 4 * s }} numberOfLines={1}>
+          <PictureText style={{ color: '#ffffffe0', fontSize: 14 * s, marginBottom: 4 * s }} numberOfLines={1}>
             {place}
-          </Text>
+          </PictureText>
         ) : null}
-        <Text style={{ color: '#fff', fontSize: 38 * s, lineHeight: 42 * s, fontWeight: '900', letterSpacing: -0.4 * s }} numberOfLines={2}>
+        <PictureText style={{ color: '#fff', fontSize: 38 * s, lineHeight: 42 * s, fontWeight: '900', letterSpacing: -0.4 * s }} numberOfLines={2}>
           {title}
-        </Text>
+        </PictureText>
         {line ? (
-          <Text style={{ color: '#ffffffcc', fontSize: 13 * s, marginTop: 6 * s }} numberOfLines={1}>
+          <PictureText style={{ color: '#ffffffcc', fontSize: 13 * s, marginTop: 6 * s }} numberOfLines={1}>
             {line}
-          </Text>
+          </PictureText>
         ) : null}
       </View>
     </View>

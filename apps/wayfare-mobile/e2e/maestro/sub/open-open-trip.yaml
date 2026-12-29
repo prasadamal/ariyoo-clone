@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: Open the journey without an end date from a fresh start
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Open end trip"
+    timeout: 60000
+- tapOn: "Open end trip"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000

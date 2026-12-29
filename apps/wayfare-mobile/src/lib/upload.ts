@@ -1,7 +1,8 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { supabaseAnonKey, supabaseUrl } from '../config';
-import { supabase } from './supabase';
+import { msSince } from './phoneClock';
+import { signedInSession, supabase } from './supabase';
 
 export type PreparedImage = { uri: string; width: number; height: number; mimeType: 'image/jpeg' };
 
@@ -55,9 +56,7 @@ export async function uploadFile(params: {
   upsert?: boolean;
 }) {
   if (!supabase) throw new Error('Cloud is not configured');
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Sign in to upload');
+  const { access_token: token } = await signedInSession('Sign in to upload');
   const info = await FileSystem.getInfoAsync(params.localUri);
   if (!info.exists) throw new Error('File is no longer on this device');
   const url = `${supabaseUrl}/storage/v1/object/${params.bucket}/${params.path
@@ -93,16 +92,16 @@ export function publicUrl(bucket: string, path: string | null | undefined) {
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
-const signedCache = new Map<string, { url: string; expires: number }>();
+const signedCache = new Map<string, { url: string; at: number; goodFor: number }>();
 
 /** Signed URL for private buckets, cached for most of its lifetime. */
 export async function signedUrl(bucket: string, path: string, expiresIn = 3600) {
   if (!supabase) return null;
   const key = `${bucket}/${path}`;
   const hit = signedCache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.url;
+  if (hit && msSince(hit.at) < hit.goodFor) return hit.url;
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresIn);
   if (error || !data?.signedUrl) return null;
-  signedCache.set(key, { url: data.signedUrl, expires: Date.now() + (expiresIn - 300) * 1000 });
+  signedCache.set(key, { url: data.signedUrl, at: Date.now(), goodFor: (expiresIn - 300) * 1000 });
   return data.signedUrl;
 }

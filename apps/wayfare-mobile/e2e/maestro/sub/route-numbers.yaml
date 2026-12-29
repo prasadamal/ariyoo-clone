@@ -1,0 +1,16 @@
+appId: app.ariyoo.wayfare
+name: Route - a flight is neither distance nor a climb, in the numbers and in the drawing under them
+---
+# The route went on 11 km away and 900 m up (device-checks.sh); a jump like that is a flight. Until 27 December 2026 it
+# counted in the drawing of the heights, and as a climb.
+- takeScreenshot: route-numbers
+- copyTextFrom:
+    text: "[0-9.,]+ k?m"
+    above: "Distance"
+- assertVisible:
+    text: ${maestro.copiedText}
+    below: "Elevation"
+# The walks before and after it went up less than 100 m in all.
+- assertVisible:
+    text: "[12]?[0-9]?[0-9] m"
+    above: "Climbed"

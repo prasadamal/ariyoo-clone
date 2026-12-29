@@ -1,16 +1,15 @@
 import type { Session, User } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured } from '../config';
 import { stopDeviceActivity, stopLocalDeviceActivity } from '../lib/deviceActivity';
 import { withJournalLock } from '../lib/journalGate';
 import { resolveJournalOwnership } from '../lib/ownership';
 import { countTrips } from '../lib/localDb';
-import { wipeDevice } from '../lib/wipeDevice';
+import { wipeDevice, wipeLeftovers } from '../lib/wipeDevice';
 import { clearWidgets } from '../widgets/widgetStore';
-import { isGuestMode, setGuestMode } from '../lib/session';
-import { supabase } from '../lib/supabase';
+import { returnUrl } from '../lib/returnUrl';
+import { endGuestMode, isGuestMode } from '../lib/session';
+import { keptSession, signOutThisPhone, supabase } from '../lib/supabase';
 import { getLocalOwner, setLocalOwner } from '../lib/sync';
 import { fetchMyProfile, touchLastActive } from '../social/profiles';
 import type { MyProfile } from '../social/types';
@@ -25,7 +24,7 @@ type AuthContextValue = {
   loading: boolean;
   /** Cloud is not configured in this build: journal-only mode. */
   offlineMode: boolean;
-  /** Signed out but chose to use the journal without an account. */
+  /** No account, on a phone that chose that before new people had to sign in (src/lib/session.ts). */
   guest: boolean;
   /** Signed in, but this device's journal belongs to another account. */
   ownerConflict: boolean;
@@ -36,7 +35,6 @@ type AuthContextValue = {
   signUp: (email: string, password: string, displayName: string, username?: string) => Promise<SignUpResult>;
   signOut: (opts?: { wipeLocal?: boolean }) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  continueAsGuest: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   resolveOwnerConflict: (choice: 'wipe' | 'signout') => Promise<void>;
 };
@@ -77,9 +75,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    let authChanged = false;
     void isGuestMode().then(value => { if (active) setGuest(value); }).catch(() => undefined).finally(() => { if (active) setGuestLoading(false); });
     if (!supabase) { setLoading(false); return () => { active = false; }; }
+    // The auth client gave a definite answer: a session, or signed out.
+    let answered = false;
     const applySession = (next: Session | null) => {
       if (!active) return;
       if (currentUser.current !== (next?.user.id ?? null)) ++accountEpoch.current;
@@ -87,14 +86,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(next);
       setLoading(false);
     };
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      authChanged = true;
-      applySession(next);
+    // Open with the account kept on this phone, signal or not. The auth client renews its token when
+    // it can (a session event below), or says SIGNED_OUT when the server no longer accepts it.
+    const openWithKept = async (last: boolean) => {
+      const kept = await keptSession().catch(() => null);
+      if (!active || answered || (!kept && !last)) return;
+      if (!kept || kept.user.id !== currentUser.current) applySession(kept);
+    };
+    void openWithKept(false);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (next || event === 'SIGNED_OUT') { answered = true; applySession(next); }
+      else void openWithKept(true); // "nobody", also said when the token couldn't be renewed
     });
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (!active || authChanged) return;
-      if (error) { setLoading(false); return; }
-      applySession(data.session);
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active || answered) return;
+      if (data.session) applySession(data.session);
+      else void openWithKept(true);
     }).catch(() => { if (active) setLoading(false); });
     return () => { active = false; sub.subscription.unsubscribe(); };
   }, []);
@@ -108,11 +115,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setOwnership({ userId, phase: 'checking' });
     void withJournalLock(async () => {
       const outcome = await resolveJournalOwnership(userId, current, {
-        owner: getLocalOwner, count: countTrips, adopt: setLocalOwner,
+        owner: getLocalOwner, count: countTrips, clear: wipeLeftovers, adopt: setLocalOwner,
       });
       if (!current() || outcome === 'stale') return;
       if (outcome === 'ready') {
-        await setGuestMode(false);
+        await endGuestMode();
         if (!current()) return;
         setGuest(false);
         void touchLastActive().catch(() => undefined);
@@ -128,6 +135,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     void refreshProfile();
   }, [refreshProfile]);
+  // Opened with no signal: the name comes once the token has been renewed.
+  const token = session?.access_token;
+  const hasProfile = profile !== null;
+  useEffect(() => {
+    if (token && !hasProfile) void refreshProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error('Cloud sign-in is not configured in this build');
@@ -169,7 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
       options: {
         data: { display_name: displayName, ...(username ? { username } : {}) },
-        emailRedirectTo: Linking.createURL('/login'),
+        emailRedirectTo: returnUrl('login'),
       },
     });
     if (error) throw error;
@@ -187,13 +201,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await wipeDevice();
       await setLocalOwner(null);
     }
-    if (supabase) {
-      const client = supabase;
-      // Waits for a sync that is running to finish first. Signed out halfway through, its reads came
-      // back empty and it then removed every backed-up journey from the phone, unsent moments too.
-      const { error } = await withJournalLock(() => client.auth.signOut());
-      if (error) throw error;
-    }
+    // Waits for a sync that is running to finish first. Signed out halfway through, its reads came
+    // back empty and it then removed every backed-up journey from the phone, unsent moments too.
+    await withJournalLock(signOutThisPhone);
     setOwnership({ userId: null, phase: 'ready' });
     setProfile(null);
     retryJournal();
@@ -202,15 +212,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const sendPasswordReset = useCallback(async (email: string) => {
     if (!supabase) throw new Error('Cloud is not configured in this build');
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: Linking.createURL('/reset-password') });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: returnUrl('reset-password') });
     if (error) throw error;
-  }, []);
-
-  const continueAsGuest = useCallback(async () => {
-    await setGuestMode(true);
-    setGuest(true);
-    // Journeys and the diary both work without an account (kept on this phone).
-    router.replace('/(tabs)');
   }, []);
 
   const resolveOwnerConflict = useCallback(
@@ -224,10 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       await stopLocalDeviceActivity();
-      if (supabase) {
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
-      }
+      await signOutThisPhone();
       setOwnership({ userId: null, phase: 'ready' });
       setProfile(null);
       // AuthRouteGuard returns to sign-in.
@@ -251,11 +251,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUp,
       signOut,
       sendPasswordReset,
-      continueAsGuest,
       refreshProfile,
       resolveOwnerConflict,
     }),
-    [session, profile, loading, guestLoading, offlineMode, guest, ownerConflict, journalReady, journalError, retryJournal, signIn, signUp, signOut, sendPasswordReset, continueAsGuest, refreshProfile, resolveOwnerConflict]
+    [session, profile, loading, guestLoading, offlineMode, guest, ownerConflict, journalReady, journalError, retryJournal, signIn, signUp, signOut, sendPasswordReset, refreshProfile, resolveOwnerConflict]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

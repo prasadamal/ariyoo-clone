@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { RefreshControl, SectionList, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, SectionList, Text as RNText, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { radius, space, type, useTokens } from '../../src/design/tokens';
+import { SlowNote } from '../../src/design/SlowNote';
 import { Avatar, Card, EmptyState, Notice, Pill } from '../../src/design/ui';
 import { api, errorCode, errorMessage } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
@@ -18,6 +19,8 @@ export default function SessionsTab() {
   const { c } = useTokens();
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [queue, setQueue] = useState<OpenQuestion[]>([]);
+  // "No conversations yet" is only true once the server has answered; it can take a minute to wake.
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [claiming, setClaiming] = useState<number | null>(null);
@@ -37,6 +40,7 @@ export default function SessionsTab() {
       if (id !== request.current) return;
       setSessions(mergeSessions(seeker.data, solver.data));
       setQueue(open.data);
+      setLoaded(true);
       setError('');
     } catch (e: unknown) {
       if (id === request.current) setError(errorMessage(e, 'Could not load your conversations. Pull down to try again.'));
@@ -115,14 +119,21 @@ export default function SessionsTab() {
         )}
         ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="💬"
-            title="No conversations yet"
-            body={user?.isSolver
-              ? 'New questions on your topics will appear here. Pull down to refresh.'
-              : 'Ask a question and a local will reply here, usually within the hour.'}
-            action={user?.isSolver ? undefined : <Button mode="contained" onPress={() => router.navigate('/(tabs)/home')} style={{ borderRadius: radius.md }}>Ask a question</Button>}
-          />
+          loaded ? (
+            <EmptyState
+              icon="💬"
+              title="No conversations yet"
+              body={user?.isSolver
+                ? 'New questions on your topics will appear here. Pull down to refresh.'
+                : 'Ask a question. When a local answers, the conversation opens here.'}
+              action={user?.isSolver ? undefined : <Button mode="contained" onPress={() => router.navigate('/(tabs)/home')} style={{ borderRadius: radius.md }}>Ask a question</Button>}
+            />
+          ) : error ? null : (
+            <View style={{ alignItems: 'center', paddingVertical: space.xxxl }}>
+              <ActivityIndicator color={c.accent} accessibilityLabel="Loading your conversations" />
+              <SlowNote waiting />
+            </View>
+          )
         }
         renderItem={({ item }) =>
           item.kind === 'open' ? (

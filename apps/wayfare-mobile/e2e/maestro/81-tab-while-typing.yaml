@@ -1,0 +1,28 @@
+appId: app.ariyoo.wayfare
+name: Journal - another page of the journey, tapped while a moment is being written
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Long test trip"
+    timeout: 60000
+- tapOn: "Long test trip"
+- extendedWaitUntil:
+    visible: "Budget"
+    timeout: 30000
+- tapOn: "What happened.*"
+- inputText: "Half a thought"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Notes"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- takeScreenshot: 81-tab-while-typing
+- extendedWaitUntil:
+    visible: "Packing list"
+    timeout: 5000
+# What was written is still there.
+- tapOn: "Journal"
+- extendedWaitUntil:
+    visible: "Half a thought"
+    timeout: 10000

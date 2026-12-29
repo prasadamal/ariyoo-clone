@@ -13,7 +13,7 @@
       "id": "W02",
       "flow": "Auth / guest / confirmation / reset",
       "sources": "`src/context/AuthContext.tsx`, `app/login.tsx`, `app/register.tsx`, `app/forgot-password.tsx`, `src/lib/session.ts`, `src/lib/googleSignIn.ts`, `src/lib/appleSignIn.ts`",
-      "transitions": "restoring → signed-out / guest / signed-in / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error",
+      "transitions": "restoring → signed-out / guest (older phones only) / signed-in (also with a token that can't be renewed yet) / offline-only; signup → confirmation-needed / session; Google / Apple sheet → token → Supabase session / cancelled / error",
       "decision": "Keep Supabase authority. One provider sign-in at a time (synchronous guard on the auth screen). Follow-up: hydration errors, reset recovery deep link, stale account profile responses.",
       "inventory": "WAYFARE.md"
     },
@@ -38,7 +38,7 @@
       "flow": "Biometric lock",
       "sources": "`src/context/AppLockContext.tsx`, `src/lib/settings.ts`",
       "transitions": "checking → disabled / locked → authenticating → unlocked / cancelled; background → locked",
-      "decision": "Hardware/enrolment/prompt are asynchronous. Follow-up: fail-closed policy for unavailable hardware and overlapping prompts requires device tests.",
+      "decision": "Hardware/enrolment/prompt are asynchronous. A setting or a phone that doesn't answer keeps it closed (Dec 2026).",
       "inventory": "WAYFARE.md"
     },
     {
@@ -54,7 +54,7 @@
       "flow": "Row replication / merge",
       "sources": "`src/lib/localDb.ts`, `src/lib/sync.ts`, `src/lib/syncRules.ts`",
       "transitions": "pending → pushed → synced; remote newer → merged; pending local edit → protected",
-      "decision": "Preserve updated_at guarded acknowledgement and pending-edit precedence. No DB schema/merge semantics changed.",
+      "decision": "Preserve updated_at guarded acknowledgement and pending-edit precedence. A trip link goes up only when it was changed on this phone.",
       "inventory": "WAYFARE.md"
     },
     {
@@ -100,7 +100,7 @@
     {
       "id": "W13",
       "flow": "Trip privacy / link sharing",
-      "sources": "`src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `docs/wayfare-share/index.html`, share-link migrations",
+      "sources": "`src/lib/shareTrip.ts`, `app/share/[shareId].tsx`, `apps/corporate-web/wayfare/share/index.html`, share-link migrations",
       "transitions": "private ↔ link/public; link created → shared → disabled/unavailable",
       "decision": "Keep private default and server link authorization. No publication is implied by exporting a file.",
       "inventory": "WAYFARE.md"
@@ -126,15 +126,15 @@
       "flow": "Voice recording / playback",
       "sources": "`src/lib/voiceNote.ts`, `src/components/EntryVoiceNotes.tsx`",
       "transitions": "idle → requesting permission → preparing → recording → stopping → saved / error / cancelled; playback paused/playing/ended",
-      "decision": "Audio recorder lifecycle is native; leave APIs unchanged. Follow-up: cancellation/audio-mode cleanup and single recorder ownership.",
+      "decision": "Audio recorder lifecycle is native; leave APIs unchanged. One recorder at a time, cancelled cleanly (`recordingLifecycle.ts`). See \"A voice note and the screen\".",
       "inventory": "WAYFARE.md"
     },
     {
       "id": "W17",
       "flow": "Route recording",
-      "sources": "`src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx`",
+      "sources": "`src/lib/positionTask.ts`, `src/lib/locationTask.ts`, `src/lib/locationState.ts`, `src/features/trip/RouteTab.tsx`",
       "transitions": "stopped → permission → starting → recording → stopping; battery ↔ precise; OS-stopped → stale marker cleared",
-      "decision": "Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Device checks cover close-and-reopen.",
+      "decision": "Persisted intent and actual OS task state differ. On app open, a persisted route/live intent restarts the OS service (`resumeLocationOnLaunch`); if it cannot start, the route intent is cleared. Ended by Android off the screen, the app is started again without a screen for the next position, and `positionTask.ts` takes it in. Device checks cover close-and-reopen and both ends.",
       "inventory": "WAYFARE.md"
     },
     {
@@ -142,13 +142,13 @@
       "flow": "Shared location service",
       "sources": "`src/lib/locationTask.ts`",
       "transitions": "off / trip-only / live-only / trip-and-live",
-      "decision": "One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running.",
+      "decision": "One OS service serves two purposes; stopping one must preserve the other. Stopping both (sign-out, delete, wipe) clears both intents first and changes the service once (`stopAllLocation`): a start immediately followed by a stop left the Android foreground service running. A live link that runs out moves live-only → off and trip-and-live → trip-only by itself (`settleLocation`).",
       "inventory": "WAYFARE.md"
     },
     {
       "id": "W19",
       "flow": "Live link lifecycle",
-      "sources": "`src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `docs/wayfare-live/index.html`",
+      "sources": "`src/lib/liveShare.ts`, `src/lib/locationState.ts`, `app/live/[id].tsx`, `apps/corporate-web/wayfare/live/index.html`",
       "transitions": "creating → active → expired/ended; location → throttled push → updated / retry",
       "decision": "Follow-up: revoke acknowledgement and account binding; local clearing must not imply remote revocation succeeded. Keep expiration safeguards.",
       "inventory": "WAYFARE.md"
@@ -294,15 +294,15 @@
       "flow": "Check-in scheduling",
       "sources": "`src/lib/safety.ts`",
       "transitions": "off → reminders scheduled → due → overdue → checked-in/cancelled",
-      "decision": "This is a local reminder, not an emergency monitoring service. Follow-up: handle partial scheduling failures.",
+      "decision": "This is a local reminder, not an emergency monitoring service. **Changed (Dec 2026):** one start or cancel at a time, so two quick taps leave one check-in and none that rings after you checked in; a timer that can't be set in full takes its first reminder back (`src/lib/__tests__/check-in.test.ts`).",
       "inventory": "WAYFARE.md"
     },
     {
       "id": "W38",
       "flow": "Notification permission / registration",
-      "sources": "`src/lib/notifications.ts`, `supabase/functions/push/index.ts`",
-      "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten",
-      "decision": "Native permission, preference and server token are distinct states. Keep; device/account-switch testing remains.",
+      "sources": "`src/lib/notifications.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`",
+      "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used",
+      "decision": "Native permission, preference and server token are distinct states. A tapped notification opens its page once, after the start page has sent the person on (it would replace a page opened at the same moment). Keep; device/account-switch testing remains.",
       "inventory": "WAYFARE.md"
     },
     {
@@ -351,6 +351,14 @@
       "sources": "`src/lib/everyday.ts`, `src/lib/everydayMemories.ts`, `app/journal.tsx`, `app/(tabs)/index.tsx`, `20261120000000_everyday_journal.sql`",
       "transitions": "absent → creating (single flight, journal lock) → ready; duplicates after sync → lowest id kept, entries moved; today unwritten → written; memories none → shown",
       "decision": "Stored as a private trip (`trip_type = 'everyday'`) so sync, media and backup are reused; excluded from journey lists, matching, safety trip lookup, travel trip counts and server `trips_count`. Device test of two-phone duplicate merge remains.",
+      "inventory": "WAYFARE.md"
+    },
+    {
+      "id": "W45",
+      "flow": "Trip Partners (invite, accept, add, leave)",
+      "sources": "`src/lib/tripPartners.ts`, `src/lib/tripPartnersRules.ts`, `src/lib/partnerFaces.ts`, `src/features/trip/TripPartnersSheet.tsx`, `src/components/PartnerInvites.tsx`, `src/components/PersonBadge.tsx`, `src/lib/sync.ts`, `20261229120000_trip_partners.sql`, `20261229130000_trip_partners_on.sql`",
+      "transitions": "username typed → previewed (ok / none / self / already / invited / later / full / busy) → invited → accepted / declined (quietly, or for good) / ended after 14 days; partner → adding open ↔ paused by owner; completed → open 7 more days → closed; partner → left (moments kept or deleted) / removed (kept or moved to their journal); trip deleted → partners' moments moved to their journals",
+      "decision": "Owner-only invites, nobody added without accepting. Partners read moments and people, add their own moments (photos and voice notes), change only their own; never the trip row (notes, budget), expenses, plan, route or packing. The trip's title and dates reach the partner's app through `partner_trip_cards`. Moments the owner takes out, or that a removal or deletion would lose, move to the partner's own everyday journal (server); their unsent ones move there on the phone. Initials badges with one colour per person.",
       "inventory": "WAYFARE.md"
     },
     {

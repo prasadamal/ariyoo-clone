@@ -1,8 +1,9 @@
 import type React from 'react';
 import { useRef, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useAppTheme } from '../theme';
+import { RefreshControl } from './PullToRefresh';
 
 type Props = {
   children: ReactNode;

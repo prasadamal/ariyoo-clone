@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: After Android closed the app - the half-written moment is still in the box, and saves once
+---
+- runFlow: sub/open-test-trip.yaml
+- extendedWaitUntil:
+    visible: ".*Half a moment by the lake.*"
+    timeout: 15000
+- takeScreenshot: 32-half-written-again
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Save moment"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 20000
+# Saved: leaving the journey doesn't ask about unsaved changes.
+- back
+- extendedWaitUntil:
+    visible: "Device test trip.*"
+    timeout: 15000
+- assertNotVisible: "Discard changes\\?"

@@ -1,0 +1,7 @@
+appId: app.ariyoo.wayfare
+name: A moment, half-written
+---
+- runFlow: sub/open-test-trip.yaml
+- tapOn: "What happened.*"
+- inputText: "Half a moment by the lake"
+- assertVisible: ".*Half a moment by the lake.*"

@@ -1,0 +1,9 @@
+appId: app.ariyoo.wayfare
+name: Make the run's account from the sign-in screen
+---
+- runFlow: sub/sign-up-b.yaml
+- extendedWaitUntil:
+    visible: "Where to next\\?|Start a journey|Guest test trip"
+    timeout: 90000
+- assertNotVisible: "Your journal is only on this phone.*"
+- takeScreenshot: 43-signed-in

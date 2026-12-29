@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { Button, Dialog, Portal, SegmentedButtons, Text } from 'react-native-paper';
-import { TextInput } from '../../src/ui/TextInput';
+import { DialogTextInput } from '../../src/ui/TextInput';
 import { ConversationRow } from '../../src/components/ConversationRow';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { useInbox } from '../../src/context/InboxContext';
@@ -132,7 +132,7 @@ function Chats() {
           <Dialog.Title>Join a crew</Dialog.Title>
           <Dialog.Content>
             <Text style={{ color: colors.muted, marginBottom: 8 }}>Enter the 8-character invite code a friend shared.</Text>
-            <TextInput mode="outlined" label="Invite code" value={code} onChangeText={t => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={8} />
+            <DialogTextInput mode="outlined" label="Invite code" value={code} onChangeText={t => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={8} />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setJoinOpen(false)}>Cancel</Button>

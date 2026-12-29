@@ -1,0 +1,10 @@
+appId: app.ariyoo.wayfare
+name: Record a clip with the phone's camera
+---
+- runFlow: sub/open-open-trip.yaml
+- tapOn: "Add photos"
+- tapOn: "Camera"
+- tapOn: "Record a clip"
+- extendedWaitUntil:
+    notVisible: "Add photos"
+    timeout: 20000

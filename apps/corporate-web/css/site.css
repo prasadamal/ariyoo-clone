@@ -76,7 +76,7 @@ strong { font-weight: 700; }
 /* Header and footer */
 .site-header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 12px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; }
+.brand { display: inline-flex; flex: none; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; }
 .brand:hover { color: var(--ink); }
 .brand img { border-radius: 9px; }
 .site-header nav { display: flex; gap: 4px; }
@@ -177,9 +177,9 @@ strong { font-weight: 700; }
 .shots .phone img { border-radius: 24px; }
 .shots figcaption { text-align: center; color: var(--muted); font-size: .9rem; font-weight: 600; margin-top: 12px; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 64px); align-items: start; }
-.split p { color: var(--ink-soft); }
+.split p:not(.eyebrow) { color: var(--ink-soft); }
 .link-cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.link-cards a { display: grid; gap: 4px; padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: var(--ink); height: 100%; }
+.link-cards a { display: grid; align-content: start; gap: 4px; padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: var(--ink); height: 100%; }
 .link-cards a:hover { border-color: var(--brand); color: var(--ink); }
 .link-cards span { color: var(--brand); margin-bottom: 6px; }
 .link-cards small { color: var(--muted); font-size: .88rem; }
@@ -209,7 +209,7 @@ strong { font-weight: 700; }
 .faq details[open] summary::after { content: '–'; }
 .faq details p { color: var(--ink-soft); margin: 0 0 18px; }
 .grievance p { color: var(--ink-soft); margin: 0 0 8px; }
-.prose { font-size: 1rem; }
+.prose { font-size: 1rem; overflow-wrap: break-word; }
 .prose h2 { font-size: 1.3rem; margin: 2em 0 .6em; padding-top: 1.2em; border-top: 1px solid var(--line); max-width: none; }
 .prose p, .prose li { color: var(--ink-soft); }
 .prose li + li { margin-top: 6px; }
@@ -247,6 +247,11 @@ strong { font-weight: 700; }
 }
 /* Three header links leave no room for the name on small phones: the logo alone links home. */
 @media (max-width: 440px) {
-  .brand span { display: none; }
+  .site-header .brand span { display: none; }
   .site-header nav a { padding: 8px 9px; }
+}
+/* The smallest phones (320px): logo and three links side by side, nothing squeezed or cut off. */
+@media (max-width: 350px) {
+  .site-header nav { gap: 0; }
+  .site-header nav a { padding: 8px 7px; }
 }

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { getDestination } from '../content/destinations';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../lib/features';
+import type { CoverPoint } from '../lib/coverLayout';
 import { formatDateRange } from '../lib/format';
 import type { LocalTrip } from '../lib/localDb';
 import { chipKind, tileCount, tripStatus, type TripStatus } from '../lib/tripList';
@@ -86,6 +87,7 @@ type Props = {
 export function TripCard({ trip, synopsis, tracking, coverUri, coverUris, showUpload = true, large = false, groupCount, onPress, height, pinned, onLongPress, imageKey }: Props) {
   const cover = coverUri === undefined ? trip.cover_uri : coverUri;
   const collage = coverUris === undefined ? (trip as { covers?: string[] | null }).covers ?? null : coverUris;
+  const points = (trip as { coverPoints?: CoverPoint[] }).coverPoints;
   const { colors } = useAppTheme();
   const status = tripStatus(trip);
   // A group tile stands for several journeys, so it keeps their shared status.
@@ -110,7 +112,7 @@ export function TripCard({ trip, synopsis, tracking, coverUri, coverUris, showUp
       accessibilityLabel={`${trip.title}, ${STATUS[chip].label}${pinned ? ', pinned' : ''}${stacked ? `, one of ${groupCount}` : ''}`}
       accessibilityHint={onLongPress ? (pinned ? 'Long-press to unpin' : 'Long-press to pin to the top') : undefined}
     >
-      <TripCover uri={cover} uris={collage} imageKey={imageKey} art={coverArtFor(trip.trip_type, trip.id)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
+      <TripCover uri={cover} uris={collage} points={points} imageKey={imageKey} art={coverArtFor(trip.trip_type, trip.id)} gradient={[colors.heroStart, colors.heroEnd]} style={{ borderRadius: 22, padding: compact ? 12 : snug ? 13 : 18, minHeight: height ?? (large ? 190 : 160), justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StatusChip status={chip} count={groupCount} />
           {pinned ? (

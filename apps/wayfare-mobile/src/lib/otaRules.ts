@@ -96,12 +96,24 @@ export function bundleProblems(bundle: string, env: Record<string, string | unde
   return problems;
 }
 
-export function noMatchingBuildMessage(channel: string, platform: Platform, runtimeVersion: string) {
+/**
+ * Why nothing went out. Store builds carry Google's Firebase file (app.config.ts), so it is part of
+ * their native fingerprint: on a machine without it nothing ever matches, whatever the fix is.
+ */
+export function noMatchingBuildMessage(channel: string, platform: Platform, runtimeVersion: string, firebaseFileFound = true) {
   return [
     `No finished ${platform} store build on channel "${channel}" has this native code (runtime ${runtimeVersion.slice(0, 12)}…).`,
-    'An update would reach no one. Either the native side changed since the store build (a new or',
-    'upgraded native library, a permission, an icon, app.config.ts) and this needs a new store build,',
-    'or there is no store build on this channel yet.',
+    ...(platform === 'android' && !firebaseFileFound
+      ? [
+          "The likely reason is not the fix: Google's Firebase file is not on this machine, and store builds",
+          'carry it. Point GOOGLE_SERVICES_JSON at the file, or run the Expo workflow "Wayfare fix to installed',
+          'apps (production)" (.eas/workflows/wayfare-ota.yml), which has it.',
+        ]
+      : [
+          'An update would reach no one. Either the native side changed since the store build (a new or',
+          'upgraded native library, a permission, an icon, app.config.ts) and this needs a new store build,',
+          'or there is no store build on this channel yet.',
+        ]),
   ].join('\n');
 }
 

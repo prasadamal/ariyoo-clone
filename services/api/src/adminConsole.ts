@@ -100,6 +100,24 @@ export const ADMIN_CONSOLE_JS = `'use strict';
     });
   }
 
+  // Photos need the key in a header, so they are fetched and shown as data: the page's rules allow no other source.
+  function photo(imageUrl) {
+    var box = el('div', {});
+    box.appendChild(button('Show photo', '', function () {
+      return fetch('/admin/photos/' + encodeURIComponent(String(imageUrl).split('/').pop()), { headers: { 'x-admin-key': $('key').value.trim() }, cache: 'no-store' })
+        .then(function (res) { if (!res.ok) throw new Error('That photo could not be opened.'); return res.blob(); })
+        .then(function (blob) {
+          return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () { box.textContent = ''; box.appendChild(el('img', { src: reader.result, alt: 'Photo sent by the reported member', style: 'max-width:100%;max-height:420px' })); resolve(); };
+            reader.onerror = function () { reject(new Error('That photo could not be opened.')); };
+            reader.readAsDataURL(blob);
+          });
+        });
+    }));
+    return box;
+  }
+
   function personLine(label, p) {
     if (!p) return el('div', { className: 'muted', text: label + ': account deleted' });
     return el('div', {}, [label + ': ', el('strong', { text: p.fullName || '(no name)' }), ' ', el('span', { className: 'muted', text: '<' + p.email + '> #' + p.id }),
@@ -123,6 +141,12 @@ export const ADMIN_CONSOLE_JS = `'use strict';
         return call('POST', '/admin/users/' + person.id + '/suspend', { suspended: !person.suspendedAt })
           .then(function (r) { return Promise.resolve(after()).then(function () { notice(r.suspended ? 'Suspended.' : 'Suspension lifted.', 'ok'); }); });
       }),
+      button('Reset password', '', function () {
+        if (!window.confirm('Give ' + person.email + ' a new temporary password? Only do this when they asked from that address.')) return notice('Not changed.', '');
+        return call('POST', '/admin/users/' + person.id + '/temporary-password').then(function (r) {
+          notice('Temporary password: ' + r.temporaryPassword + ' (shown once). Email it to ' + person.email + ' and ask them to change it in Profile.', 'ok');
+        });
+      }),
       button('Delete account', 'danger', function () {
         var typed = window.prompt('This permanently deletes ' + person.email + ' and their conversations. Type DELETE to confirm.');
         if (typed !== 'DELETE') return notice('Not deleted.', '');
@@ -139,7 +163,7 @@ export const ADMIN_CONSOLE_JS = `'use strict';
       notice(reports.length ? reports.length + ' ' + status + ' report' + (reports.length === 1 ? '' : 's') + '.' : 'No ' + status + ' reports.', 'ok');
       reports.forEach(function (r) {
         var messages = el('div', {}, (r.messages || []).map(function (m) {
-          return el('div', { className: 'msg' }, [el('div', { className: 'muted', text: when(m.createdAt) }), m.messageText || (m.imageUrl ? '[photo]' : '')]);
+          return el('div', { className: 'msg' }, [el('div', { className: 'muted', text: when(m.createdAt) }), m.messageText || (m.imageUrl ? photo(m.imageUrl) : '')]);
         }));
         box.appendChild(el('div', { className: 'card' }, [
           el('div', { className: 'row' }, [el('strong', { text: r.reason }), el('span', { className: 'tag', text: r.status }), el('span', { className: 'muted', text: when(r.createdAt) + ' · report #' + r.id })]),

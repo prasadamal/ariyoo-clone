@@ -1,0 +1,11 @@
+appId: app.ariyoo.wayfare
+name: Stop the route that is being recorded
+---
+# "See journey wrapped" comes in above the button once the route has stopped, and pushes it down. On a page that wasn't at
+# its very end the button is then below the edge: look for it, as a person would.
+- tapOn: "Stop recording"
+- extendedWaitUntil:
+    notVisible: "Stop recording"
+    timeout: 30000
+- runFlow: route-button.yaml
+- assertVisible: "Start recording"

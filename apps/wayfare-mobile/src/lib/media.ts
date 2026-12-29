@@ -1,6 +1,7 @@
 import { isSupabaseConfigured } from '../config';
 import { uuid } from './id';
 import { persistFile, prepareImage, signedUrl, uploadFile } from './upload';
+import { isVideoUri } from './videoRules';
 
 export const ENTRY_MEDIA_BUCKET = 'entry-media';
 
@@ -32,10 +33,7 @@ export function isPhoto(mimeType: string | null | undefined) {
   return !isAudio(mimeType) && !isVideo(mimeType);
 }
 
-/** A video clip's file on this phone (clips are always stored with their video extension). */
-export function isVideoUri(uri: string | null | undefined) {
-  return /\.(mp4|mov|m4v|webm|3gp)$/i.test(uri ?? '');
-}
+export { isVideoUri };
 
 /** What to draw for a tile: the photo itself, or a clip's still frame. */
 export function stillFor(uri: string) {

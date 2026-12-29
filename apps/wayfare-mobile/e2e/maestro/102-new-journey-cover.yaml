@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: A new journey with a cover from the gallery
+---
+- extendedWaitUntil:
+    visible: "Add a cover photo"
+    timeout: 60000
+- tapOn: "Add a cover photo"
+- runFlow:
+    when:
+      visible: "Choose from library"
+    commands:
+      - tapOn: "Choose from library"

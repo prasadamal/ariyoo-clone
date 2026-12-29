@@ -5,15 +5,18 @@ import { useAuth } from '../../../src/context/AuthContext';
 import { useSync } from '../../../src/context/SyncContext';
 import { useToast } from '../../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../../src/features/trip/TripForm';
-import { getTrip, listExpenses, setTripCover, updateTrip } from '../../../src/lib/localDb';
+import { getTrip, listExpenses, updateTrip } from '../../../src/lib/localDb';
+import { galleryPhotoName, parseCoverLayout } from '../../../src/lib/coverLayout';
 import { getRates } from '../../../src/lib/currency';
 import { convert, formatMoney } from '../../../src/lib/currencyMath';
 import { matchDestination, placeKeyFor } from '../../../src/lib/places';
 import { pushTripNow } from '../../../src/lib/sync';
+import { saveGalleryCover } from '../../../src/lib/tripCover';
 import { Screen } from '../../../src/ui/Screen';
 import { userMessage } from '../../../src/lib/userMessage';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
 import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
+import { DEVICE } from '../../../src/lib/device';
 
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,6 +51,7 @@ export default function EditTripScreen() {
           notes: t.notes ?? '',
           openToMeet: t.open_to_meet === 1,
           coverUri: t.cover_uri ?? null,
+          coverPoint: (t.cover_uri && parseCoverLayout(t.cover_layout).focus?.[galleryPhotoName(t.cover_uri)]) || null,
         })
       );
     }).catch(() => setLoadFailed(true));
@@ -78,7 +82,7 @@ export default function EditTripScreen() {
           { cancelable: true, onDismiss: () => resolve(undefined) }
         );
       } else {
-        const budgetLine = budgetUnchanged ? ` Your budget stays ${budget} but in ${v.currency}; exchange rates aren't on this phone yet to convert it.` : '';
+        const budgetLine = budgetUnchanged ? ` Your budget stays ${budget} but in ${v.currency}; exchange rates aren't on this ${DEVICE} yet to convert it.` : '';
         Alert.alert(`Change currency to ${v.currency}?`, `${budgetLine}${expenseLine}`.trim(), [cancel, { text: 'Change', onPress: () => resolve(budget) }], {
           cancelable: true,
           onDismiss: () => resolve(undefined),
@@ -108,9 +112,11 @@ export default function EditTripScreen() {
         dest_lat: d?.lat ?? null,
         dest_lng: d?.lng ?? null,
       });
-      await setTripCover(tripId, v.coverUri);
-      // Straight to the cloud only when backup is on; otherwise the change stays on this phone.
-      if (user && cloudOn) await pushTripNow(user.id, tripId).catch(() => undefined);
+      // Only when you changed or moved it: a cover made of the journey's own photos stays as it is.
+      if (v.coverUri !== initial?.coverUri || v.coverPoint !== initial?.coverPoint) await saveGalleryCover(tripId, v.coverUri, v.coverPoint);
+      // Straight to the cloud only when backup is on; otherwise the change stays on this phone. It
+      // is saved here already, so nobody waits for the connection.
+      if (user && cloudOn) void pushTripNow(user.id, tripId).catch(() => undefined);
       leave(() => router.back());
     } catch (e) {
       toast(userMessage(e, 'Could not save'));

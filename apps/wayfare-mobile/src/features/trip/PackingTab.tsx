@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { Button, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, IconButton, Text } from 'react-native-paper';
+import { Menu } from '../../ui/Menu';
+import { DataCredit } from '../../ui/DataCredit';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
 import { addPackingItem, deletePackingItem, listPacking, upsertPackingItem, type LocalPackingItem, type LocalTrip } from '../../lib/localDb';
@@ -24,6 +26,7 @@ import {
 } from '../../lib/packingLists';
 import { loadPackingLists, loadTripList, savePackingLists, saveTripList } from '../../lib/packingListsStore';
 import { useAppTheme } from '../../theme';
+import { useSafeAction } from '../../context/ToastContext';
 import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Meter } from '../../ui/Meter';
 import { Icon } from '../../ui/Icon';
@@ -43,6 +46,7 @@ const TIP_ICONS: Record<string, string> = { 'Rain jacket': 'weather-pouring', 'W
  */
 export function PackingTab({ trip, onChanged }: Props) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [items, setItems] = useState<LocalPackingItem[]>([]);
   const [lists, setLists] = useState<PackingLists | null>(null);
   const [selected, setSelected] = useState<string>(defaultListFor(trip.starts_on, trip.ends_on));
@@ -105,18 +109,21 @@ export function PackingTab({ trip, onChanged }: Props) {
     const k = labelKey(rowLabel);
     if (busy.current.has(k)) return;
     busy.current.add(k);
-    try {
-      if (item) {
-        setItems(prev => prev.map(i => (i.id === item.id ? { ...i, packed: i.packed ? 0 : 1 } : i)));
-        await upsertPackingItem({ ...item, packed: item.packed ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });
-      } else {
-        await addPackingItem(trip.id, rowLabel, 1);
+    await tryTo(async () => {
+      try {
+        if (item) {
+          setItems(prev => prev.map(i => (i.id === item.id ? { ...i, packed: i.packed ? 0 : 1 } : i)));
+          await upsertPackingItem({ ...item, packed: item.packed ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });
+        } else {
+          await addPackingItem(trip.id, rowLabel, 1);
+        }
+      } finally {
+        // Also after a failed save: the tick goes back to what is stored.
+        setItems(await listPacking(trip.id));
       }
-      setItems(await listPacking(trip.id));
       onChanged();
-    } finally {
-      busy.current.delete(k);
-    }
+    }, undefined, 'Could not save that. Try again.');
+    busy.current.delete(k);
   };
 
   if (!lists) return null;
@@ -139,7 +146,7 @@ export function PackingTab({ trip, onChanged }: Props) {
   const removeExtra = (item: LocalPackingItem) =>
     Alert.alert('Remove item?', item.label, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => { await deletePackingItem(item.id); await load(); onChanged(); } },
+      { text: 'Remove', style: 'destructive', onPress: () => tryTo(async () => { await deletePackingItem(item.id); await load(); onChanged(); }, undefined, 'Could not remove it. Try again.') },
     ]);
 
   const nameProblem = newName.trim() ? listNameProblem(lists, newName) : null;
@@ -163,7 +170,9 @@ export function PackingTab({ trip, onChanged }: Props) {
 
   const uncheckAll = async () => {
     const now = new Date().toISOString();
-    for (const i of items.filter(x => x.packed)) await upsertPackingItem({ ...i, packed: 0, sync_status: 'pending', updated_at: now });
+    await tryTo(async () => {
+      for (const i of items.filter(x => x.packed)) await upsertPackingItem({ ...i, packed: 0, sync_status: 'pending', updated_at: now });
+    }, undefined, 'Could not untick everything. Try again.');
     await load();
     onChanged();
   };
@@ -254,6 +263,7 @@ export function PackingTab({ trip, onChanged }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: colors.onPrimaryContainer }}>{packTipQuestion(tip.item)}</Text>
             <Text style={{ fontSize: 12, color: colors.onPrimaryContainer }}>{tip.why}</Text>
+            <DataCredit of="weather" style={{ color: colors.onPrimaryContainer }} />
           </View>
           <Button compact mode="contained" onPress={() => void saveLists(updateItems(lists, current.id, addToList(current.items, tip.item)))}>
             Add
@@ -306,7 +316,7 @@ export function PackingTab({ trip, onChanged }: Props) {
           right={<TextInput.Affix text={`${newName.length}/${MAX_LIST_NAME}`} />}
         />
         {nameProblem ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 6 }}>{nameProblem}</Text> : null}
-        <Button mode="contained" disabled={!newName.trim() || Boolean(nameProblem)} onPress={createList} style={{ marginTop: 14 }} contentStyle={{ height: 46 }}>
+        <Button mode="contained" disabled={!newName.trim() || Boolean(nameProblem)} onPress={createList} style={{ marginTop: 14 }} contentStyle={{ minHeight: 46 }}>
           Create checklist
         </Button>
       </Sheet>

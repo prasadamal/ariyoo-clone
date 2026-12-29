@@ -1,6 +1,6 @@
-# Wayfare 0.9 — Google Play submission (closed test first)
+# Wayfare 1.0 — Google Play submission (closed test first)
 
-Package **`app.ariyoo.wayfare`** · version **0.9.0** · developer name **Ariyoo** · contact
+Package **`app.ariyoo.wayfare`** · version **1.0.0** · developer name **Ariyoo** · contact
 **support@ariyoo.app** · website **https://ariyoo.app/wayfare/**
 
 A personal Play developer account must run a **closed test with at least 12 testers for 14 days in a
@@ -16,7 +16,7 @@ row** before it can apply for production. So: closed test now, production after 
 | Privacy policy URL | https://ariyoo.app/wayfare/privacy/ |
 | Account deletion URL | https://ariyoo.app/wayfare/delete-account/ |
 | Data safety answers | `DATA_SAFETY_AND_PRIVACY.md` |
-| Reviewer notes (sign in with any Google account; no username or password) | `APP_REVIEW_NOTES.md` |
+| Reviewer notes (the demo email login, or any Google account) | `APP_REVIEW_NOTES.md` |
 | Foreground-service (location) video | `fgs-location-video.mp4` in the `device-results` download of every APK build |
 
 ## Steps
@@ -42,8 +42,8 @@ tick the declarations.
 
 ### 4. App content (Policy → App content)
 - Privacy policy → https://ariyoo.app/wayfare/privacy/
-- App access → "All or some functionality is restricted": no username or password (sign-in is with
-  Google, any account works); paste the notes from `APP_REVIEW_NOTES.md`
+- App access → "All or some functionality is restricted": the demo email login (keep that account until
+  Google has approved the app); paste the notes from `APP_REVIEW_NOTES.md`
 - Ads → **No**
 - Content rating → questionnaire as in `DATA_SAFETY_AND_PRIVACY.md`
 - Target audience → **18 and over** only
@@ -54,6 +54,7 @@ tick the declarations.
 - Foreground service permissions → **Location**: tick "user-initiated location sharing / tracking",
   paste the description from `DATA_SAFETY_AND_PRIVACY.md`, and the unlisted YouTube link of
   `fgs-location-video.mp4`
+- Location permissions (new, by 27 January 2027) → paste the two answers from `DATA_SAFETY_AND_PRIVACY.md`
 
 ### 5. Store listing (Grow → Store presence → Main store listing)
 Paste from `play-store-listing.md`; upload the icon, feature graphic and the 8 screenshots.
@@ -64,7 +65,7 @@ Category **Travel & Local**; email support@ariyoo.app; website https://ariyoo.ap
    **India** (and any other countries your testers are in). Internal testing does not count toward the
    12 testers for 14 days, so don't use it for this.
 2. Testers → create an email list with at least 12 Gmail addresses (yours can be one of them).
-3. Create a release → upload the `.aab` → release notes "Wayfare 0.9, first test" → **Send for review**.
+3. Create a release → upload the `.aab` → release notes "Wayfare 1.0" → **Send for review**.
 4. Review usually takes a few days for a new app. When it is approved, copy the **opt-in link**
    and send it to the testers. Each tester opens it, taps **Become a tester**, then installs from Play.
 5. Keep at least 12 testers opted in for 14 days in a row; ask them to open the app on several days.
@@ -77,8 +78,9 @@ Dashboard → **Apply for production** → answer the questions about the test �
 - [ ] Package name checked (step 1)
 - [ ] Google sign-in consent screen is **In production** (Google Cloud console → Google Auth
       platform → Audience). In "Testing", only listed test users can sign in with Google.
-- [ ] Email sign-up sends its confirmation email (Supabase → Authentication → Emails → SMTP:
-      Supabase's built-in sender only reaches your own team's addresses)
+- [x] No mail service is needed: people join with Google. (If
+      sign-up by email is ever offered, set up SMTP first, in Supabase → Authentication → Emails:
+      its built-in sender only reaches your own team's addresses.)
 - [ ] Continue with Google signs in on a phone that installed Wayfare from the closed test
 - [ ] Google's own sign-in sheet (no browser): Play's app signing key is registered with Google
       (`GOOGLE_SIGN_IN.md`, step 2)
@@ -88,13 +90,14 @@ Dashboard → **Apply for production** → answer the questions about the test �
 
 ## Fixing a bug after release
 
-Most bugs are JavaScript: ship the fix in hours, with no review, from GitHub → Actions → "Wayfare
-fix without a store review" (README, "Shipping a fix without a store review"). It reaches the
-builds made from this version of the code onwards. Builds made before `expo-updates` was added
-can't receive fixes, so make the closed-test build from `main` after it landed.
+Most bugs are JavaScript: once the fix is on `main`, send it to installed phones in hours, with no
+review, with Expo's workflow "Wayfare fix to installed apps (production)" (README, "Shipping a fix
+without a store review"; or ask Claude to start it). It reaches the builds with the same native code.
+Builds made before `expo-updates` was added can't receive fixes, so make the closed-test build from
+`main` after it landed.
 
 ## Later
 
 - Push notifications from the server need Firebase (`google-services.json`, see `EAS_SECRETS.md`).
-  Wayfare 0.9 only uses reminders set on the phone, which work without it.
+  Wayfare 1.0 only uses reminders set on the phone, which work without it.
 - iPhone: `app-store-listing.md`, after Android is live.

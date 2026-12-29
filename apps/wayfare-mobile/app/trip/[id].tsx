@@ -11,8 +11,8 @@ import { useSync } from '../../src/context/SyncContext';
 import { isTrackedJourney } from '../../src/lib/journeyWrapped';
 import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { flushStoryStops, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
-import { deleteStoryCard } from '../../src/lib/storyCard';
+import { deleteTripAndLink, shareTripStory, stopTripStory } from '../../src/lib/shareTrip';
+import { flushStoryStops } from '../../src/lib/storyStops';
 import { isStopPending, listPendingStops } from '../../src/lib/storyStopQueue';
 import { sharedMessage, stopMessage } from '../../src/lib/storyLink';
 import { unsavedNotice } from '../../src/lib/unsavedChanges';
@@ -23,24 +23,27 @@ import { loadPins, setPinned } from '../../src/lib/pins';
 import { BudgetTab } from '../../src/features/trip/BudgetTab';
 import { CrewTab } from '../../src/features/trip/CrewTab';
 import { TripCrew } from '../../src/features/trip/TripCrew';
-import { cachedCrew, canEditTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
+import { cachedCrew, canEditTrip, isPartnerTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
 import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
-import { tripCoverPictures } from '../../src/lib/tripCover';
+import type { CoverPoint } from '../../src/lib/coverLayout';
+import { saveGalleryCover, tripCoverPictures } from '../../src/lib/tripCover';
 import { useStoryCardMaker } from '../../src/features/trip/useStoryCardMaker';
 import { JournalTab } from '../../src/features/trip/JournalTab';
 import { NotesTab } from '../../src/features/trip/NotesTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
-import { daysUntil, formatDateRange, formatKm, toDayString, tripPhase } from '../../src/lib/format';
+import { daysUntil, formatDateRange, unbrokenDates, formatKm, tripPhase } from '../../src/lib/format';
+import { lastDayOf } from '../../src/lib/whenRules';
 import { isCollectionJourney } from '../../src/lib/tripList';
-import { deleteTrip, getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
+import { getTrip, updateTrip, type LocalTrip } from '../../src/lib/localDb';
 import { persistCoverPhoto } from '../../src/lib/media';
 import { pickPhotos } from '../../src/features/trip/photoPicker';
 import { TripCover } from '../../src/ui/TripCover';
 import { coverArtFor } from '../../src/ui/coverArt';
 import { getActiveTrackingTripId, stopTripTracking } from '../../src/lib/locationTask';
+import { takeRecordPass } from '../../src/lib/recordPass';
 import { pushTripNow } from '../../src/lib/sync';
 import { computeTripStats, type TripStats } from '../../src/lib/tripStats';
 import { explainVerified } from '../../src/ui/Verified';
@@ -51,11 +54,16 @@ import { Pill } from '../../src/ui/Pill';
 import { Screen } from '../../src/ui/Screen';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { TabStrip, type TabItem } from '../../src/ui/TabStrip';
-import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
+import { CREW_ENABLED, PARTNERS_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
+import { TripPartnersSheet } from '../../src/features/trip/TripPartnersSheet';
+import { facesFor } from '../../src/lib/partnerFaces';
+import { partnerLineOn, takeOutMoment } from '../../src/lib/tripPartners';
 import { BudgetBar } from '../../src/ui/BudgetBar';
 import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { splitSpend } from '../../src/lib/currencyMath';
 import { userMessage } from '../../src/lib/userMessage';
+import { goBackOrHome } from '../../src/lib/goBack';
+import { DEVICE } from '../../src/lib/device';
 
 type Tab = 'journal' | 'plan' | 'pack' | 'budget' | 'route' | 'crew';
 
@@ -83,29 +91,35 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
 
 export default function TripDetailScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: string; start?: string; open?: string }>();
-  // From a shortcut or widget: open ready to write a moment, or recording a voice note.
-  const [startRequest] = useState(() => (params.start === 'compose' || params.start === 'record' ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined));
+  // From a shortcut or widget: open ready to write a moment, or recording a voice note (never from a link).
+  const [startRequest] = useState(() =>
+    params.start === 'compose' || (params.start === 'record' && takeRecordPass(String(params.id))) ? { kind: params.start as 'compose' | 'record', at: Date.now() } : undefined
+  );
   const tripId = String(params.id);
   const { colors } = useAppTheme();
   const { user, profile, offlineMode } = useAuth();
-  const { ensureBackup } = useCloudBackup();
+  const { cloudOn, ensureBackup } = useCloudBackup();
   const canConnect = useCanConnect();
   const social = useSocial();
   const [rates, setRates] = useState<RatesSnapshot | null>(null);
   useEffect(() => {
     getRates().then(setRates).catch(() => null);
   }, []);
-  const { refreshPending } = useSync();
+  const { refreshPending, syncNow } = useSync();
   const toast = useToast();
   const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);
   const [stats, setStats] = useState<TripStats | null>(null);
   const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');
   const [menu, setMenu] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  // Trip Partners: from Share, or from the people count on the cover.
+  const [partnersOpen, setPartnersOpen] = useState(false);
+  const [partnerLine, setPartnerLine] = useState(true);
   const [crew, setCrew] = useState<CrewPerson[]>([]);
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // The cover's pictures when it is a collage.
   const [coverUris, setCoverUris] = useState<string[] | null>(null);
+  const [coverPoints, setCoverPoints] = useState<CoverPoint[]>([]);
   const [titleInHeader, setTitleInHeader] = useState(false);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
@@ -115,6 +129,8 @@ export default function TripDetailScreen() {
   const loadMoreRef = useRef<(() => void) | null>(null);
   const pageRef = useRef<ScrollView | null>(null);
   const journalY = useRef(0);
+  // A trip link is being made: a second tap must not make another.
+  const linking = useRef(false);
   // The moments and photos pills on the cover open the journal as a list or as a photo grid.
   const [journalView, setJournalView] = useState<{ grid: boolean; at: number } | undefined>(undefined);
   const [pinned, setPinnedState] = useState(false);
@@ -130,6 +146,7 @@ export default function TripDetailScreen() {
       setStats(await computeTripStats(tripId, t));
       const pictures = await tripCoverPictures(t).catch(() => null);
       setCoverUri(pictures?.uris[0] ?? null);
+      setCoverPoints(pictures?.points ?? []);
       setCoverUris(pictures && pictures.uris.length >= 2 ? pictures.uris : null);
     }
     setUnsaved(await getUnsavedCopy(tripId).catch(() => null));
@@ -172,7 +189,8 @@ export default function TripDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+      if (PARTNERS_ENABLED) void partnerLineOn(tripId).then(setPartnerLine);
+    }, [load, tripId])
   );
 
   // A moment still being written (words, photos, voice notes or money not yet saved): leaving the
@@ -207,7 +225,30 @@ export default function TripDetailScreen() {
   const canEdit = canEditTrip(trip);
   const everyday = isEverydayTrip(trip);
   // Members only look, so no route recording; the everyday journal is never shared.
-  const tabs = ALL_TABS.filter(t => !(t.value === 'route' && !canEdit) && !(t.value === 'crew' && (everyday || !CREW_ENABLED)));
+  // A Trip Partner sees the journal only: the route, budget, notes and plan stay the owner's.
+  const partner = isPartnerTrip(trip);
+  const tabs = partner
+    ? ALL_TABS.filter(t => t.value === 'journal')
+    : ALL_TABS.filter(t => !(t.value === 'route' && !canEdit) && !(t.value === 'crew' && (everyday || !CREW_ENABLED)));
+  // Initials badges on moments, and whose moments the owner may take out (Trip Partners').
+  const faces = PARTNERS_ENABLED && shared ? facesFor(crew) : undefined;
+  const partnerIds = crew.filter(p => p.role === 'partner').map(p => p.user_id);
+  const takeOut = (entryId: string) =>
+    Alert.alert('Take this moment out?', 'It moves to its writer\u2019s own journal. Only they can change it.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Take out',
+        style: 'destructive',
+        onPress: () =>
+          takeOutMoment(entryId).then(
+            () => {
+              toast('Taken out of the trip. It\u2019s in their own journal now.');
+              void syncNow().then(() => load());
+            },
+            e => toast(userMessage(e, 'Could not take it out. Try again when you have signal.'))
+          ),
+      },
+    ]);
   const journalShown = tab === 'journal' || !tabs.some(t => t.value === tab);
   const crewNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, p.username ? `@${p.username}` : personName(p)]));
   // Budget: crew members by name, and every name that means the viewer.
@@ -221,18 +262,17 @@ export default function TripDetailScreen() {
     try {
       const [photo] = await pickPhotos(false);
       if (!photo) return;
-      await setTripCover(trip.id, await persistCoverPhoto(photo.uri, photo));
+      await saveGalleryCover(trip.id, await persistCoverPhoto(photo.uri, photo));
       await load();
-      toast('Cover photo set. It stays on this phone (your moments and their photos are backed up).');
+      toast(`Cover photo set. It stays on this ${DEVICE} (your moments and their photos are backed up).`);
     } catch (e) {
       toast(userMessage(e, 'Could not change the cover photo'));
     }
   };
 
   const markComplete = async (done: boolean) => {
-    // Ending an open-ended journey fixes its last day as today.
-    const today = toDayString(new Date());
-    const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: today < trip.starts_on ? trip.starts_on : today } : {};
+    // Ending an open-ended journey fixes its last day: today, or for an old one its last moment's.
+    const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: lastDayOf(trip.starts_on, stats?.lastEntryAt) } : {};
     try {
       await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
     } catch (e) {
@@ -252,7 +292,11 @@ export default function TripDetailScreen() {
   };
 
   const remove = () =>
-    Alert.alert('Delete journey?', shared ? 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.' : 'This deletes its journal, photos, plan, expenses and route on all your devices.', [
+    Alert.alert('Delete journey?', shared
+      ? 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.'
+      : user && cloudOn === false
+        ? `This deletes its journal, photos, plan, expenses and route from this ${DEVICE}. Cloud backup is off: a copy you backed up earlier stays in your account until you turn backup on again.`
+        : 'This deletes its journal, photos, plan, expenses and route on all your devices.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -260,10 +304,8 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if ((await getActiveTrackingTripId()) === trip.id) await stopTripTracking();
-            // The link card is a public picture; it can only be removed while the journey still exists.
-            if (!trip.owner_id) await deleteStoryCard(trip.share_id);
-            await deleteTrip(trip.id);
-            leaveScreen(() => router.replace('/(tabs)'));
+            await deleteTripAndLink(trip, user?.id ?? null);
+            leaveScreen(goBackOrHome);
           } catch (e) {
             toast(userMessage(e, 'Could not delete the journey'));
           }
@@ -280,7 +322,7 @@ export default function TripDetailScreen() {
         onPress: async () => {
           try {
             if (user) await leaveTrip(trip.id, user.id);
-            leaveScreen(() => router.replace('/(tabs)'));
+            leaveScreen(goBackOrHome);
           } catch (e) {
             toast(userMessage(e, 'Could not leave the journey'));
           }
@@ -293,19 +335,24 @@ export default function TripDetailScreen() {
   const linkOn = trip.visibility === 'link';
 
   const sendLink = async () => {
+    if (linking.current) return;
     // A guest gets the sign-in question from ensureBackup (it was skipped before, so the sheet just closed).
     if (!(await ensureBackup({ title: 'Back up to share a link?', body: 'A trip link reads this journey from the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and share' })) || !user) return;
-    const go = () =>
-      shareTripStory(trip, user.id, { beforeShare: makeCard })
-        .then(r => {
-          const note = sharedMessage(r.pendingUploads);
-          if (note) toast(note);
-          load();
-        })
-        .catch(e => {
-          load();
-          Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
-        });
+    const go = async () => {
+      if (linking.current) return;
+      linking.current = true;
+      // The moments go up first, so on a slow connection the share sheet takes some seconds.
+      toast('Getting the link ready…');
+      try {
+        const note = sharedMessage((await shareTripStory(trip, user.id, { beforeShare: makeCard })).pendingUploads);
+        if (note) toast(note);
+      } catch (e) {
+        Alert.alert('Link not shared', userMessage(e, 'Could not share the link'));
+      } finally {
+        linking.current = false;
+        load();
+      }
+    };
     if (linkOn) return void go();
     Alert.alert(
       'Make a trip link?',
@@ -349,6 +396,9 @@ export default function TripDetailScreen() {
             : { icon: 'link-variant', label: 'Make a trip link', hint: 'Family and friends read it in a browser. Money stays private.', onPress: () => { setShareOpen(false); void sendLink(); } },
         ]
       : []),
+    ...(PARTNERS_ENABLED && role === 'owner' && !everyday && user && !offlineMode
+      ? [{ icon: 'account-multiple-plus-outline', label: 'Trip Partners', hint: 'Partners add their moments from their own Wayfare', onPress: () => { setShareOpen(false); setTimeout(() => setPartnersOpen(true), 250); } }]
+      : []),
     { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
     ...(social
       ? [{ icon: 'account-multiple-outline', label: 'Post to your feed', hint: 'Friends on Wayfare see it', onPress: () => { setShareOpen(false); router.push({ pathname: '/post/new', params: { tripId: trip.id, kind: 'trip' } }); } }]
@@ -385,7 +435,7 @@ export default function TripDetailScreen() {
   const menuRows: SheetAction[] = [
     ...(tracked ? [{ icon: 'creation-outline', label: 'Journey wrapped', hint: 'Your journey as a story', onPress: closeMenuThen(() => router.push(`/trip/wrapped/${trip.id}` as never)) }] : []),
     // Only for a journey still to come: a past one has no use in the calendar.
-    ...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')
+    ...(!everyday && trip.starts_on && phase === 'upcoming'
       ? [{
           icon: 'calendar-plus',
           label: 'Add to calendar',
@@ -397,7 +447,7 @@ export default function TripDetailScreen() {
         }]
       : []),
     canEdit
-      ? { icon: 'image-edit-outline', label: 'Cover picture', hint: 'One photo or a collage', onPress: closeMenuThen(() => router.push(`/trip/cover/${trip.id}`)) }
+      ? { icon: 'image-edit-outline', label: 'Cover picture', hint: 'Choose it, or move it so faces show', onPress: closeMenuThen(() => router.push(`/trip/cover/${trip.id}`)) }
       : { icon: 'image-edit-outline', label: trip.cover_uri ? 'Change cover photo' : 'Add cover photo', onPress: closeMenuThen(() => void changeCover()) },
     ...(canEdit
       ? [trip.status === 'completed'
@@ -407,7 +457,9 @@ export default function TripDetailScreen() {
   ];
   const menuEnd: SheetAction = role === 'owner'
     ? { icon: 'delete-outline', label: 'Delete journey', danger: true, onPress: closeMenuThen(remove) }
-    : { icon: 'exit-run', label: 'Leave journey', danger: true, onPress: closeMenuThen(leave) };
+    : partner
+      ? { icon: 'exit-run', label: 'Leave trip', hint: 'You choose what happens to your moments', danger: true, onPress: closeMenuThen(() => setTimeout(() => setPartnersOpen(true), 250)) }
+      : { icon: 'exit-run', label: 'Leave journey', danger: true, onPress: closeMenuThen(leave) };
 
   const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };
 
@@ -419,6 +471,7 @@ export default function TripDetailScreen() {
         glass
         uri={coverUri}
         uris={coverUris}
+        points={coverPoints}
         art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
         style={{ borderRadius: 22, padding: 16, paddingRight: 6, minHeight: coverUri ? 210 : undefined }}
@@ -436,14 +489,14 @@ export default function TripDetailScreen() {
             </Text>
             {trip.owner_id && trip.owner_name ? (
               <Text style={{ color: '#ffffffcc', fontSize: 13, marginTop: 2 }}>
-                Shared by {trip.owner_name} · you're {role === 'admin' ? 'an admin' : 'a member'}
+                Shared by {trip.owner_name} · you're {role === 'admin' ? 'an admin' : role === 'partner' ? 'a Trip Partner' : 'a member'}
               </Text>
             ) : null}
             <Text
               style={{ color: '#ffffffe6', marginTop: 2 }}
               onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
             >
-              {[dest?.name ?? trip.destination, formatDateRange(trip.starts_on, trip.ends_on).replace(/ /g, '\u00a0').replace(/–/g, '\u2060–\u2060')].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+              {[dest?.name ?? trip.destination, unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
               {social && trip.place_key ? '  ›' : ''}
             </Text>
           </View>
@@ -480,6 +533,12 @@ export default function TripDetailScreen() {
                 <Pill icon="camera-outline" label={`${stats.photoCount}`} color="#fff" background="#ffffff26" />
               </Pressable>
             ) : null}
+            {/* Who's in the trip: opens Trip Partners. */}
+            {PARTNERS_ENABLED && shared && !everyday ? (
+              <Pressable onPress={() => setPartnersOpen(true)} accessibilityRole="button" accessibilityLabel={`${trip.crew_count ?? 0} people in this trip`} accessibilityHint="Opens Trip Partners" hitSlop={6}>
+                <Pill icon="account-multiple-outline" label={`${trip.crew_count ?? 0}`} color="#fff" background="#ffffff26" />
+              </Pressable>
+            ) : null}
             {stats.distanceKm >= 0.1 ? <Pill icon="map-marker-path" label={formatKm(stats.distanceKm)} color="#fff" background="#ffffff26" /> : null}
             {/* GPS saw this journey (a moment pinned there, or a recorded route). Tap: what it means. */}
             {stats.gpsVerified ? (
@@ -489,14 +548,14 @@ export default function TripDetailScreen() {
             ) : null}
             {social && trip.open_to_meet ? <Pill icon="account-group" label="Open to meet" color="#fff" background="#ffffff26" /> : null}
           </View>
-            <BudgetBar
+            {partner ? null : <BudgetBar
               compact
               spent={spend.total}
               unconverted={spend.pending}
               budget={trip.budget_total}
               currency={trip.currency || 'INR'}
               onAddBudget={canEdit ? () => router.push(`/trip/edit/${trip.id}`) : undefined}
-            />
+            />}
           </View>
         ) : null}
       </TripCover>
@@ -592,6 +651,11 @@ export default function TripDetailScreen() {
             viewRequest={journalView}
             startRequest={startRequest}
             crewNames={crewNames}
+            faces={faces}
+            myId={user?.id ?? null}
+            partnerIds={role === 'owner' ? partnerIds : undefined}
+            onTakeOut={PARTNERS_ENABLED && role === 'owner' ? takeOut : undefined}
+            partnerLine={PARTNERS_ENABLED && role === 'owner' && partnerLine}
             registerLoadMore={registerLoadMore}
             onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8), animated: true })}
           />
@@ -652,6 +716,19 @@ export default function TripDetailScreen() {
       <Sheet visible={shareOpen} onDismiss={() => setShareOpen(false)} title="Share this journey">
         <SheetActions actions={shareActions} />
       </Sheet>
+      {PARTNERS_ENABLED && !everyday ? (
+        <TripPartnersSheet
+          trip={trip}
+          myId={user?.id ?? null}
+          visible={partnersOpen}
+          onDismiss={() => setPartnersOpen(false)}
+          onChanged={people => {
+            setCrew(people);
+            void load();
+          }}
+          onLeft={() => leaveScreen(goBackOrHome)}
+        />
+      ) : null}
       {cardMaker}
     </Screen>
   );

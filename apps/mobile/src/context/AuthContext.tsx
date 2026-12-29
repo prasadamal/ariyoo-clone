@@ -16,6 +16,8 @@ type AuthContextValue = {
   signOut: (options?: { remote?: boolean }) => Promise<void>;
   /** Stores profile changes the server has confirmed. */
   applyProfile: (profile: Profile) => Promise<void>;
+  /** A new password ends every older sign-in; the server hands this phone a new token to go on with. */
+  replaceToken: (token: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -57,6 +59,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(next);
   }, []);
 
+  const replaceToken = useCallback(async (token: string) => {
+    const signedIn = current.current;
+    if (!signedIn) return;
+    const next = { ...signedIn, token };
+    await persistSession(next);
+    setUser(next);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -94,14 +104,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = useCallback(async (payload: SignUp) => start(await apiRegister(payload)), [start]);
 
   const signOut = useCallback(async (options?: { remote?: boolean }) => {
-    if (options?.remote !== false) await unregisterPush();
+    if (options?.remote !== false && current.current) await unregisterPush(current.current.token);
     else await deleteItem('push_token');
     await clear();
   }, [clear]);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, signOut, applyProfile }),
-    [user, loading, signIn, signUp, signOut, applyProfile]
+    () => ({ user, loading, signIn, signUp, signOut, applyProfile, replaceToken }),
+    [user, loading, signIn, signUp, signOut, applyProfile, replaceToken]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

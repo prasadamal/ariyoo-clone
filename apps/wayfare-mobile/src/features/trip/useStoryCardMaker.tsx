@@ -18,10 +18,10 @@ export async function storyCardContent(trip: LocalTrip): Promise<{ content: Stor
   const stats = await computeTripStats(trip.id, trip).catch(() => null);
   const place = [trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ');
   const line = stats ? [plural(stats.entryCount, 'moment'), stats.photoCount ? plural(stats.photoCount, 'photo') : ''].filter(Boolean).join(' · ') : '';
-  const content: StoryCardContent = { title: trip.title, place, line, uris: pictures.uris, art: coverArtFor(trip.trip_type, trip.id) };
+  const content: StoryCardContent = { title: trip.title, place, line, uris: pictures.uris, points: pictures.points, art: coverArtFor(trip.trip_type, trip.id) };
   // The pictures themselves are named by photo id (a gallery cover by its file), so a new signed link doesn't count as a change.
   const ids = pictures.ids.length ? pictures.ids : pictures.uris.map(u => u.split('/').pop() ?? u);
-  return { content, signature: storyCardSignature({ title: trip.title, place: `${place}|${line}`, ids, style: pictures.style, total: pictures.total }) };
+  return { content, signature: storyCardSignature({ title: trip.title, place: `${place}|${line}`, ids, points: pictures.points, style: pictures.style, total: pictures.total }) };
 }
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));

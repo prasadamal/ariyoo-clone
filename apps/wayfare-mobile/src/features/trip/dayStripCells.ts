@@ -80,8 +80,11 @@ export type DatePill = { day: string; label: string };
  * The day pills above a journey's moments: one "Pre-trip" (if anything was written before it),
  * every day of the trip, then one "After trip". startsOn falls back to the first moment's day for a
  * journey without dates. Empty when there's only one day (no need to switch).
+ *
+ * `today`: a journey with a start and no end date has every day up to today, also the ones without a
+ * moment yet, so an older memory finds its day. (Left out for a finished journey: it no longer grows.)
  */
-export function datePills(startsOn: string | null, endsOn: string | null, momentDays: readonly string[]): DatePill[] {
+export function datePills(startsOn: string | null, endsOn: string | null, momentDays: readonly string[], today: string | null = null): DatePill[] {
   const start = startsOn ?? ([...momentDays].sort()[0] ?? null);
   if (!start) return [];
   const end = startsOn && endsOn && endsOn >= startsOn ? endsOn : null;
@@ -97,7 +100,14 @@ export function datePills(startsOn: string | null, endsOn: string | null, moment
   if (end) {
     const span = Math.min(between(start, end) + 1, MAX_STRIP_DAYS);
     for (let i = 0; i < span; i++) days.add(addDays(start, i));
-  } else days.add(start); // a journey with only a start date still has its Day 1
+  } else {
+    days.add(start); // a journey with only a start date still has its Day 1
+    if (startsOn && today && today > start) {
+      const soFar = Math.min(between(start, today) + 1, MAX_STRIP_DAYS);
+      for (let i = 1; i < soFar; i++) days.add(addDays(start, i));
+      days.add(today);
+    }
+  }
   const out: DatePill[] = [
     ...(pre ? [{ day: PRE_TRIP, label: 'Pre-trip' }] : []),
     ...[...days].sort().map(day => ({ day, label: tripDayLabel(day, start, end) })),

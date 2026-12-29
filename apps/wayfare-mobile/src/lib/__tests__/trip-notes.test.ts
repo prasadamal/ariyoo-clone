@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addSharedNote, changeNote, isPlaceNote, MAX_NOTES_TEXT, noteIcon, notesFit, parseNotes as parseStored, serializeNotes, type TripNote } from '../tripNotes';
+import { addSharedNote, changeNote, isPlaceNote, MAX_NOTES_TEXT, NOTE_KINDS, noteIcon, noteKind, notesFit, parseNotes as parseStored, serializeNotes, type TripNote } from '../tripNotes';
 
 /** Notes as read, without the stored text each keeps (checked on its own below). */
 const parseNotes = (raw: string | null | undefined): TripNote[] => parseStored(raw).map(({ raw: _raw, ...n }) => n);
@@ -25,8 +25,29 @@ test('notes saved before (free text, shared links) stay, as notes without a titl
   assert.deepEqual(parseNotes('A: one\r\n\r\n\r\nB: two'), [{ title: 'A', text: 'one' }, { title: 'B', text: 'two' }]);
 });
 
+test('every kind shows as chosen once it is picked, "Other" too', () => {
+  for (const k of NOTE_KINDS.filter(kind => kind !== 'Other')) assert.equal(noteKind(k, false), k);
+  assert.equal(noteKind('', true), 'Other'); // tapped: it has no title of its own
+  assert.equal(noteKind('Parking', false), 'Other'); // a title you typed yourself
+  assert.equal(noteKind('address ', true), 'Address'); // typed by hand, or picked after "Other"
+  assert.equal(noteKind('  ', false), null); // a new note: nothing picked yet
+});
+
 test('a title line with the text on the next lines keeps it', () => {
   assert.deepEqual(parseNotes('Address:\nCasa Azul\nGoa'), [{ title: 'Address', text: 'Casa Azul\nGoa' }]);
+});
+
+test('a time in a note without a title is not cut in two', () => {
+  for (const words of ['Check-in 2:00 pm, ring the bell', 'Last bus back from the fort leaves at 5:40 pm', '14:30 ferry to the island']) {
+    assert.deepEqual(parseNotes(words), [{ title: null, text: words }]);
+    // Changed and saved, it is still what was typed (it became "2: 00 pm").
+    const [note] = parseStored(words);
+    assert.equal(serializeNotes([{ title: note.title, text: note.text }]), words);
+  }
+  // A title before a time stays a title.
+  assert.deepEqual(parseNotes('Check-in: 2:00 pm'), [{ title: 'Check-in', text: '2:00 pm' }]);
+  assert.deepEqual(parseNotes('Day 2: 09:30 bus'), [{ title: 'Day 2', text: '09:30 bus' }]);
+  assert.deepEqual(parseNotes('Wifi:goa123'), [{ title: 'Wifi', text: 'goa123' }]);
 });
 
 test("an empty line inside a note can't split it, and a colon in the title can't change it", () => {

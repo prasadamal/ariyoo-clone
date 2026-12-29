@@ -86,11 +86,20 @@ export function longestStreak(isoTimes: string[]) {
   return best;
 }
 
+/**
+ * Days from a journey's start to its end or, while it has no end date, to the last thing written in it
+ * (one still going used to count as 1 day). 0 without a start date.
+ */
+export function daysSoFar(startsOn: string | null, endsOn: string | null, lastWritten: Date | string | null | undefined) {
+  return dayCount(startsOn, endsOn ?? (lastWritten ? toDayString(new Date(lastWritten)) : null));
+}
+
 export function tripDays(trip: StatsTrip, entries: StatsEntry[]) {
-  const planned = dayCount(trip.starts_on, trip.ends_on);
-  if (planned) return planned;
-  const days = new Set(entries.filter(e => e.trip_id === trip.id).map(e => toDayString(new Date(e.recorded_at))));
-  return days.size;
+  const written = entries
+    .filter(e => e.trip_id === trip.id)
+    .map(e => new Date(e.recorded_at))
+    .sort((a, b) => a.getTime() - b.getTime());
+  return daysSoFar(trip.starts_on, trip.ends_on, written[written.length - 1]) || new Set(written.map(d => toDayString(d))).size;
 }
 
 /**
