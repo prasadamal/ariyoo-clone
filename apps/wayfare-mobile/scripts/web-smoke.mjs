@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
+import { makeNet } from './web-smoke/fake-net.mjs';
 import { attachServices, walk } from './web-smoke/fake-services.mjs';
 import { makeCloud, makePerson } from './web-smoke/fake-cloud.mjs';
 import { flows } from './web-smoke/flows.mjs';
@@ -43,23 +44,28 @@ if (engineName) {
   const opened = [];
   /** A phone (or `computer: true`) with a Wayfare of its own. `cloud`: the server it talks to. */
   const device = async ({ cloud = makeCloud(makePerson()), signedIn = true, computer = false, options = {} } = {}) => {
+    // WEB_SMOKE_NET=1 tries this in another engine.
+    const net = engineName === 'webkit' || process.env.WEB_SMOKE_NET ? await makeNet() : null;
     const { defaultBrowserType: _b, ...phone } = engineName === 'firefox' ? FIREFOX_PHONE : playwright.devices[DEVICES[engineName].phone];
-    const context = await browser.newContext({ ...(computer ? { viewport: { width: 1280, height: 860 } } : phone), timezoneId: 'Asia/Kolkata', locale: 'en-IN', acceptDownloads: true, ...options });
+    const context = await browser.newContext({ ...(computer ? { viewport: { width: 1280, height: 860 } } : phone), timezoneId: 'Asia/Kolkata', locale: 'en-IN', acceptDownloads: true, ...net?.options, ...options });
     if (engineName === 'chromium') await context.grantPermissions(['geolocation', 'microphone', 'notifications']);
-    await cloud.attach(context);
-    await attachServices(context);
+    // With a network of its own nothing is played on Playwright's side, so there is one way for every call.
+    await cloud.attach(net ?? context);
+    await attachServices(net ?? context);
     await context.addInitScript(walk);
     if (signedIn) await cloud.signIn(context);
     const page = await context.newPage();
     const watch = p => {
       p.on('pageerror', e => {
         // Safari's word for a question that was under way when the page was left.
-        if (engineName === 'webkit' && /^Fetch API cannot load .* due to access control checks/.test(e.message)) return;
+        if (engineName === 'webkit' && /due to access control checks\./.test(e.message)) return;
         problems.push(`error in the page: ${(e.stack || e.message).slice(0, 700)}`);
       });
       p.on('console', m => {
         // Expected: a made-up "not found", what a browser says when the network is switched off for the offline flow, and
-        // Safari's word on a line in the page's head that is for Chrome.
+        // Safari's word on a line in the page's head that is for Chrome. Firefox reports each picture still on its way when
+        // the page is left as a failure of the offline helper.
+        if (engineName === 'firefox' && /A ServiceWorker intercepted the request and encountered an unexpected error/.test(m.text())) return;
         if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED|WebSocket|"interactive-widget" not recognized/.test(m.text())) problems.push(`console: ${m.text().slice(0, 400)}`);
       });
     };
@@ -74,7 +80,7 @@ if (engineName) {
       if (wait) await page.waitForTimeout(wait);
     };
     const w = {
-      context, page, app, cloud, watch, visible, computer,
+      context, page, app, cloud, net, watch, visible, computer,
       go: async (path = '/') => {
         await page.goto(app + path);
         await page.waitForFunction(() => !document.getElementById('wf-splash'), null, { timeout: 30_000 });
@@ -99,6 +105,7 @@ if (engineName) {
   for (const w of opened) {
     if (failed) await w.page.screenshot({ path: `${OUT}/${engineName}-${only}-FAILED-${opened.indexOf(w)}.png` }).catch(() => undefined);
     if (failed) problems.push(`the last questions to the made-up server: ${w.cloud.calls.slice(-12).join(', ')}`);
+    if (w.net?.refused.size) problems.push(`nobody answers for: ${[...w.net.refused].slice(0, 5).join(', ')}`);
     if (w.cloud.unknown.length) problems.push(`the made-up server doesn't know: ${[...new Set(w.cloud.unknown)].join(', ')}`);
   }
   await browser.close();
