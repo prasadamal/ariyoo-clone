@@ -41,6 +41,7 @@ if (engineName) {
     firefox: { firefoxUserPrefs: { 'ui.primaryPointerCapabilities': 1, 'ui.allPointerCapabilities': 1 } },
   }[engineName] ?? {});
   const problems = [];
+  const doubts = [];
   const opened = [];
   /** A phone (or `computer: true`) with a Wayfare of its own. `cloud`: the server it talks to. */
   const device = async ({ cloud = makeCloud(makePerson()), signedIn = true, computer = false, options = {} } = {}) => {
@@ -66,6 +67,9 @@ if (engineName) {
         // Safari's word on a line in the page's head that is for Chrome. Firefox reports each picture still on its way when
         // the page is left as a failure of the offline helper.
         if (engineName === 'firefox' && /A ServiceWorker intercepted the request and encountered an unexpected error/.test(m.text())) return;
+        // Firefox also says this when a page is left while a picture is still coming in. Whether the file is whole is looked at below.
+        const doubted = engineName === 'firefox' && /Image corrupt or truncated.*file: "([^"]+\/_files\/[^"]+)"/.exec(m.text())?.[1];
+        if (doubted) return void doubts.push({ page: p, file: doubted });
         if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED|WebSocket|"interactive-widget" not recognized/.test(m.text())) problems.push(`console: ${m.text().slice(0, 400)}`);
       });
     };
@@ -96,12 +100,22 @@ if (engineName) {
     opened.push(w);
     return w;
   };
+  /** Whether a photo Wayfare keeps can be drawn to its last line. */
+  const whole = (page, file) =>
+    page.evaluate(async address => {
+      const kept = await fetch(address);
+      const photo = await kept.blob();
+      const end = new Uint8Array(await photo.slice(-2).arrayBuffer());
+      const drawn = await createImageBitmap(photo).then(b => b.width > 0, () => false);
+      return kept.ok && drawn && (photo.type !== 'image/jpeg' || (end[0] === 0xff && end[1] === 0xd9));
+    }, file);
   let failed = null;
   try {
     await flow.run({ device, engine: engineName, browser, OUT, file: name => new URL(`./web-smoke/${name}`, import.meta.url).pathname, read: path => readFileSync(path, 'utf8'), ORIGIN, BASE });
   } catch (error) {
     failed = error;
   }
+  for (const { page, file } of doubts) if (!(await whole(page, file).catch(() => false))) problems.push(`this photo is damaged: ${file}`);
   for (const w of opened) {
     if (failed) await w.page.screenshot({ path: `${OUT}/${engineName}-${only}-FAILED-${opened.indexOf(w)}.png` }).catch(() => undefined);
     if (failed) problems.push(`the last questions to the made-up server: ${w.cloud.calls.slice(-12).join(', ')}`);
