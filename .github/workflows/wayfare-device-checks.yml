@@ -101,6 +101,21 @@ jobs:
           path: apk
           run-id: ${{ inputs.apk_run }}
           github-token: ${{ github.token }}
+      # With the run and the name (wayfare-play-aab) of a Play build: the app Google Play would make from that file, for any
+      # phone, signed with a key made for this run and thrown away. So it can't try what hangs on Play's own signature
+      # (Google sign-in without a browser).
+      - name: From a Play file, make the app
+        run: |
+          file=$(ls apk/*.aab 2>/dev/null | head -1); [ -n "$file" ] || exit 0
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -alias test -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass testpass -keypass testpass -dname "CN=Throwaway test key" > /dev/null 2>&1
+          java -jar "$RUNNER_TEMP/bundletool.jar" build-apks --bundle "$file" --output "$RUNNER_TEMP/app.apks" --mode universal \
+            --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:testpass --ks-key-alias test --key-pass pass:testpass
+          unzip -qp "$RUNNER_TEMP/app.apks" universal.apk > "${file%.aab}.apk"
+          rm -f "$file" "$RUNNER_TEMP/test.jks"
+          echo "PLAY_FILE=1" >> "$GITHUB_ENV"
       - name: Which APK this is
         run: ls apk/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit the APK (permissions, 16 KB pages, signing, exported parts)

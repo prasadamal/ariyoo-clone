@@ -33,6 +33,7 @@
 # TIME_ZONE=Asia/Kolkata with the phone's clock there: between 18:30 and midnight UTC its day is already the next one.
 # UPDATE=01a2b576 (the first signs of an update's number) with an app that asks for updates, as the one from Google Play
 # does: it first gets that update over the air, and everything after that is checked with the update's code.
+# PLAY_FILE=1 with the app made from a Play file (wayfare-device-checks.yml, apk_name wayfare-play-aab).
 set -u
 # Two helpers with one name: the second takes over, and what was written for the first stops the whole check half-way.
 twice=$(grep -oE '^ *[a-z_]+\(\)' "$0" | tr -d ' ' | sort | uniq -d); [ -z "$twice" ] || { echo "Two helpers are called $twice"; exit 1; }
@@ -128,6 +129,12 @@ if [ -n "${UPDATE:-}" ]; then
   sleep 5; adb shell am force-stop $PKG; sleep 2; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1; sleep 15
   now=$(updates now)
   case "$now" in "update $UPDATE"*) say "- The update came over the air and runs: PASS ($now)";; *) say "- The update came over the air and runs: FAIL ($now)";; esac
+fi
+
+# A Play file asks for updates like the app on people's phones. It is newer than what went over the air before it, so it has to keep its own code.
+if [ -n "${PLAY_FILE:-}" ]; then
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device; now=$(updates now)
+  case "$now" in "as installed"*) say "- It runs its own code, not an older update: PASS ($now)";; *) say "- It runs its own code, not an older update: FAIL ($now)";; esac
 fi
 
 # A finger, point by point. "input swipe" (Maestro's swipes too) can't stand in for one: it waits for the app after every
