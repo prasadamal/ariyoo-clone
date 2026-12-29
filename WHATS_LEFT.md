@@ -10,7 +10,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   policies.
 - **Wayfare's phones** (builds 8 to 11) get the corrections over the air (`.eas/workflows/wayfare-ota.yml`, from `main`):
   the first ones since 27 December, the fourteen below since 28 December, six more since 29 December. A phone has all of them
-  when the last line of Settings begins with "Wayfare 1.0.0+01a2c021".
+  when the last line of Settings begins with "Wayfare 1.0.0+01a2c021". A phone with build 15 has them from the start.
 - **Found while testing it, 27 December.** Fourteen repairs, live since 28 December:
   - *A blank app.* Choose another cover picture and tap "Cancel", delete a moment you were just changing, or delete a journey
     with a half-written moment on it: the whole app went blank until it was closed and opened again. Nothing was lost. Now the
@@ -89,6 +89,15 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   covers](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451676787), [typing](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451686161)
   and [leaving a page](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451695850). Still to do on a real phone: record one
   short clip in the moment box.
+- **A new Play file with everything in it: [build 15](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451674511),** made on
+  GitHub on 29 December from `main` (6636a86), on GitHub until 12 January 2027 (at the bottom of that page: `wayfare-play-aab`). The
+  app made from this very file passed on simulated phones: [the whole check on Android
+  14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52472473193) (159 of 159), and [photos, clips, days and covers on Android
+  15](https://github.com/prasadamal/ariyoo-clone/actions/runs/52463383899). On [Android
+  16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52460954545) it passed 154 of 159; the other five, a second person on the
+  same phone, couldn't be tried there, because the server had no place left for one more test account. **Left for the owner:** upload it
+  in Play Console. Don't use the older build 14. With build 15 the last line of Settings says "Wayfare 1.0.0" without a plus,
+  until a later correction comes over the air.
 - **Small, seen once, not repaired:** while the first backup after opening runs, a line stands under the name on Journeys. When it
   goes, the tiles move up a little, and a tap on a journey at just that moment had no effect. A second tap should open it.
 
