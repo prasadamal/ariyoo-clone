@@ -82,7 +82,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **Not live yet, 28 December:** what the owner found on their own phone. The moment box shows everything that was added, with
   its icons in colour; days without an end date; a photo's time with Morning, Noon, Evening or Night; a cover that can be moved so
   faces show; video clips ("The moment box, days, clips and covers", in the same paper). On branch `claude/audit-dec26`. JavaScript only,
-  so it can go over the air. **Wayfare's Play file, build 14, was made before it.**
+  so it can go over the air. Tried on simulated phones with Android 9 to 16 (the whole check on 14: 158 of 158); still to do on a real
+  phone: record one short clip in the moment box. **Wayfare's Play file, build 14, was made before it.**
 
 **Supabase is on its Pro plan since 28 December,** for Wayfare and TwoTickets together. It makes a
 [copy of each database every day](https://supabase.com/docs/guides/platform/backups), keeps seven of them, and never pauses a

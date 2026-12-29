@@ -743,3 +743,8 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
   (`saveGalleryCover`).
 - **Checks:** `when-rules`, `day-strip`, `video-time`, `cover-layout` and `camera-old-phones` tests; on a phone `CHECKS=moment-box`
   (a clip of 75 seconds is refused there, with the reason).
+- **Tried, 28 and 29 December,** on simulated phones only: the whole check on Android 14 (158 of 158), somebody's first photo and
+  voice note there, and `moment-box` on Android 9 (in Indian time), 11 and 15, all with the final app; on Android 16, and on 14 with a
+  small screen and with large text, with the app a few small corrections earlier. **Recording a clip** worked on Android 11, 15 and 16
+  (Android 7 to 9 go straight to the gallery). On the simulated Android 14 the phone's own camera app ends when a clip is taken over, so it is not proven there; the check says
+  "NOT CHECKED" for it. Still to do: one short clip recorded in the moment box on a real phone.
