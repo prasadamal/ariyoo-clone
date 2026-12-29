@@ -36,13 +36,14 @@ import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
 import { DataCredit } from '../src/ui/DataCredit';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
-import { DEVICE } from '../src/lib/device';
+import { DEVICE, KEEP_PLACE } from '../src/lib/device';
 import { ON_WEB } from '../src/lib/onTheWeb';
 import { addDiaryReminderToCalendar, addPackingRemindersToCalendar } from '../src/lib/webReminders';
 import { InstallCard } from '../src/components/InstallCard';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
-import { canCopyToGallery, copyFilesToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { canKeepFiles, keepFiles } from '../src/lib/keepFiles';
+import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -236,11 +237,11 @@ export default function SettingsScreen() {
     setSavingPhoneOnly(true);
     try {
       const uris = await listPhoneOnlyMediaUris();
-      const saved = await copyFilesToGallery(uris);
-      toast(saved === uris.length ? `Saved ${saved} to your gallery` : `Saved ${saved} of ${uris.length} to your gallery`);
+      const saved = await keepFiles(uris);
+      toast(saved === uris.length ? `Saved ${saved} to your ${KEEP_PLACE}` : `Saved ${saved} of ${uris.length} to your ${KEEP_PLACE}`);
       return saved === uris.length;
     } catch (e) {
-      toast(userMessage(e, 'Could not save them to your gallery'));
+      toast(userMessage(e, `Could not save them to your ${KEEP_PLACE}`));
       return false;
     } finally {
       setSavingPhoneOnly(false);
@@ -295,9 +296,9 @@ export default function SettingsScreen() {
           <Button mode={backupVerified ? 'contained' : 'outlined'} loading={signOutBusy === 'keep'} disabled={!!signOutBusy} onPress={() => void signOutKeep()}>
             Sign out, keep journals here
           </Button>
-          {backupVerified && phoneOnlyText && canCopyToGallery() ? (
+          {backupVerified && phoneOnlyText && canKeepFiles() ? (
             <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || !!signOutBusy} onPress={() => void savePhoneOnly()}>
-              Save them to my gallery
+              Save them to my {KEEP_PLACE}
             </Button>
           ) : null}
           {backupVerified ? (
@@ -372,11 +373,11 @@ export default function SettingsScreen() {
   };
   const clearDeviceData = () => {
     const base = backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.';
-    const offerSave = Boolean(phoneOnlyText) && canCopyToGallery();
+    const offerSave = Boolean(phoneOnlyText) && canKeepFiles();
     Alert.alert(`Remove journals from this ${DEVICE}?`, phoneOnlyText ? `${base}\n\n${phoneOnlyText}` : base, [
       { text: 'Cancel', style: 'cancel' },
       ...(offerSave
-        ? [{ text: 'Save to gallery, then remove', onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
+        ? [{ text: `Save to ${KEEP_PLACE}, then remove`, onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
         : []),
       { text: 'Remove', style: 'destructive' as const, onPress: () => void removeFromPhone() },
     ]);

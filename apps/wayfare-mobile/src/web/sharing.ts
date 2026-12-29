@@ -26,29 +26,41 @@ export function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-/** The phone's own share sheet with the file in it. Without one (most computers) the file is downloaded. */
-export async function shareFile(file: File): Promise<void> {
-  if (!navigator.canShare?.({ files: [file] })) return download(file);
+async function downloadAll(files: File[]): Promise<true> {
+  for (const [i, file] of files.entries()) {
+    // Browsers drop downloads that start at the same moment.
+    if (i) await new Promise(resolve => setTimeout(resolve, 400));
+    download(file);
+  }
+  return true;
+}
+
+/**
+ * The phone's own share sheet with the files in it. Without one (most computers) they are downloaded. Answers whether they
+ * went anywhere: false when the sheet was put away.
+ */
+export async function shareFiles(files: File[]): Promise<boolean> {
+  if (!navigator.canShare?.({ files })) return downloadAll(files);
   try {
-    await navigator.share({ files: [file] });
+    await navigator.share({ files });
+    return true;
   } catch (error) {
     const name = (error as Error)?.name;
     // Put away, or one is already open.
-    if (name === 'AbortError' || name === 'InvalidStateError') return;
+    if (name === 'AbortError' || name === 'InvalidStateError') return false;
     // Safari opens the sheet only within a few seconds of a tap, and drawing the picture took longer: tap once more.
     if (name === 'NotAllowedError') {
-      const picture = file.type.startsWith('image/');
-      const which = await showDialog(picture ? 'Your picture is ready' : 'Your file is ready', undefined, [{ text: 'Not now', style: 'cancel' }, { text: 'Save' }, { text: 'Share' }], true);
-      if (which === 1) download(file);
-      if (which === 2) await navigator.share({ files: [file] }).catch(() => undefined);
-      return;
+      const ready = files.length > 1 ? 'Your files are ready' : files[0].type.startsWith('image/') ? 'Your picture is ready' : 'Your file is ready';
+      const which = await showDialog(ready, undefined, [{ text: 'Not now', style: 'cancel' }, { text: 'Save' }, { text: 'Share' }], true);
+      if (which === 1) return downloadAll(files);
+      return which === 2 && navigator.share({ files }).then(() => true, () => false);
     }
-    download(file);
+    return downloadAll(files);
   }
 }
 
 export async function shareAsync(uri: string, options: Options = {}): Promise<void> {
   const blob = await readFile(uri);
   const type = options.mimeType ?? blob.type;
-  await shareFile(new File([blob], fileNameFor(options.dialogTitle, uri, type), { type }));
+  await shareFiles([new File([blob], fileNameFor(options.dialogTitle, uri, type), { type })]);
 }

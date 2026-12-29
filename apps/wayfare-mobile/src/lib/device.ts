@@ -4,4 +4,8 @@ export function kindOfDevice(browser: { userAgent: string; maxTouchPoints?: numb
 }
 
 /** "Saved on this phone only": the word for it. The Android and iPhone apps are always on a phone; a browser may be on a computer. */
-export const DEVICE = typeof document !== 'undefined' && typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string' ? kindOfDevice(navigator) : 'phone';
+const inBrowser = typeof document !== 'undefined' && typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string';
+export const DEVICE = inBrowser ? kindOfDevice(navigator) : 'phone';
+
+/** Where covers and clips can be kept before journals are removed (keepFiles.ts): a browser can't write to the gallery. */
+export const KEEP_PLACE = inBrowser ? DEVICE : 'gallery';

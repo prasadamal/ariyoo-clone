@@ -395,6 +395,60 @@ export const flows = {
     },
   },
 
+  leaving: {
+    what: 'signing out with a video clip that is only here: it can be saved first',
+    run: async ({ device, file }) => {
+      const w = await device({ cloud: makeCloud(makePerson()) });
+      await newJourney(w);
+      await w.text('Photo');
+      await choose(w, () => w.text('Choose from library'), [file('clip.webm')]);
+      await w.page.getByRole('button', { name: 'Remove video clip 1' }).waitFor({ timeout: 20_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.press(w.page.getByRole('button', { name: /Sign out/ }), 800);
+      await w.sees(/kept on this phone only/);
+      await w.picture('');
+      // The share sheet is the phone's own; a browser without one downloads.
+      await w.page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }));
+      const [saved] = await Promise.all([w.page.waitForEvent('download', { timeout: 10_000 }), w.button(/Save them to my phone/)]);
+      same(saved.suggestedFilename(), 'wayfare-1.webm', 'the clip itself');
+      await w.sees(/^Saved 1 to your phone/);
+    },
+  },
+
+  pull: {
+    what: 'pulling a page down refreshes it, a short pull and a swipe do not',
+    // The finger is played through Chrome's own tools.
+    only: ['chromium'],
+    run: async ({ device }) => {
+      const w = await device();
+      let asked = 0;
+      w.page.on('request', r => (asked += /er-api|frankfurter/.test(r.url()) ? 1 : 0));
+      await w.go('/tools/currency/');
+      await pause(w, 1500);
+      const tools = await w.context.newCDPSession(w.page);
+      const pull = async (x, y) => {
+        const touch = (type, dx, dy) => tools.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200 + dx, y: 300 + dy }] });
+        asked = 0;
+        await touch('touchStart', 0, 0);
+        for (let i = 1; i <= 12; i++) await touch('touchMove', (x * i) / 12, (y * i) / 12);
+        await pause(w, 60);
+        const ring = await w.page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[aria-label=Refreshing]')].map(e => Number(getComputedStyle(e).opacity))));
+        if (y > 200) await w.picture('');
+        await touch('touchEnd', 0, 0);
+        await pause(w, 900);
+        return [ring > 0, asked > 0];
+      };
+      same(await pull(0, 60), [true, false], 'a short pull shows the ring and lets go');
+      same(await pull(-180, 20), [false, false], 'a swipe is no pull');
+      same(await pull(0, 240), [true, true], 'a real pull refreshes');
+    },
+  },
+
   dark: {
     what: 'the dark theme everywhere, also around the page',
     run: async ({ device }) => {

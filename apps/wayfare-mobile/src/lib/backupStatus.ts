@@ -1,5 +1,5 @@
 import { neverAnswered } from './syncRules';
-import { DEVICE } from './device';
+import { DEVICE, KEEP_PLACE } from './device';
 
 /**
  * One answer to "is my journal safely backed up?", shared by Settings, Home and the sign-out dialog.
@@ -75,7 +75,7 @@ export function phoneOnlyWarning(p: PhoneOnly | null | undefined): string | null
   const what = phoneOnlyWhat(p);
   if (!what) return null;
   const n = (p?.covers ?? 0) + (p?.clips ?? 0);
-  return `${what} ${n === 1 ? 'is' : 'are'} kept on this ${DEVICE} only and never backed up. Removing journals from this ${DEVICE} deletes ${n === 1 ? 'it' : 'them'} for good. Save ${n === 1 ? 'it' : 'them'} to your gallery first, or keep your journals here.`;
+  return `${what} ${n === 1 ? 'is' : 'are'} kept on this ${DEVICE} only and never backed up. Removing journals from this ${DEVICE} deletes ${n === 1 ? 'it' : 'them'} for good. Save ${n === 1 ? 'it' : 'them'} to your ${KEEP_PLACE} first, or keep your journals here.`;
 }
 
 export type BackupLineInput = BackupInput & {

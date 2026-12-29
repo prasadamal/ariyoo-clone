@@ -44,11 +44,10 @@ npm install
 npm run web        # opens http://localhost:8081
 ```
 
-Changes you save appear in the browser straight away. The preview runs without the cloud, so no
-sign-in is needed: the journal, planning, budget, packing and settings all work, and entries are kept in the browser. Not available in
-the browser: the route map (a placeholder is shown), background location, voice notes, notifications and
-cloud features, which need the phone app. To try cloud features, copy `.env.example` to `.env.local`
-and fill in the Supabase values.
+Changes you save appear in the browser straight away. The preview runs without the cloud, so no sign-in is needed. To try cloud
+features, copy `.env.example` to `.env.local` and fill in the Supabase values.
+
+**The real browser version** is ariyoo.app/wayfare/app: how it is made, tested and published is in [WEB.md](WEB.md).
 
 ## Architecture
 
