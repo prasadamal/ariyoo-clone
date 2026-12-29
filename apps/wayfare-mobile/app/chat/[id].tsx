@@ -5,7 +5,8 @@ import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, Share, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { Button, Dialog, IconButton, Menu, Portal, Text } from 'react-native-paper';
+import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
+import { Menu } from '../../src/ui/Menu';
 import { TextInput } from '../../src/ui/TextInput';
 import { uuid } from '../../src/lib/id';
 import { conversationTitle } from '../../src/components/ConversationRow';

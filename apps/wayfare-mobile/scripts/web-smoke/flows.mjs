@@ -19,6 +19,9 @@ async function newJourney(w, title = 'Manali with friends') {
 }
 const words = w => w.page.getByPlaceholder(/What happened/).filter({ visible: true }).first();
 async function saveMoment(w, text) {
+  // A tap first, like a person: it waits until nothing lies over the box. While the sign-in is brought back, a cover does,
+  // and the pages under it are made anew (RootStack); fill() alone would write through the cover into the old one.
+  await w.press(words(w), 0);
   await words(w).fill(text);
   await w.button('Save moment');
   await w.sees(text);
@@ -229,15 +232,17 @@ export const flows = {
   },
 
   early: {
-    what: 'words typed the moment a page is there stay',
+    what: 'words typed at the first moment a page can be touched stay',
     run: async ({ device }) => {
       const w = await device();
       const id = await newJourney(w);
       for (let i = 1; i <= 6; i++) {
         await w.page.goto(`${w.app}/trip/${id}/`);
-        await words(w).fill(`Try ${i}.`, { timeout: 20_000 });
+        await words(w).waitFor({ timeout: 20_000 });
+        await w.press(words(w), 0);
+        await w.page.keyboard.type(`Try ${i}, letter by letter.`, { delay: 25 });
         await pause(w, 1500);
-        same(await words(w).inputValue(), `Try ${i}.`, `what was typed at once, try ${i}`);
+        same(await words(w).inputValue(), `Try ${i}, letter by letter.`, 'what was typed at once');
         await words(w).fill('');
         await pause(w, 300);
       }

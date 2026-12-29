@@ -787,6 +787,8 @@ rules are the phone's; only what stands under them differs. The native fingerpri
 - **Updates** (`updates.ts`, `public/register-sw.js`): new version stored → "Restart" offered → used at the next opening otherwise. Never by itself.
 - **Pull to refresh** (`PullToRefresh.web.tsx`): idle → pulling (at the top, one finger, downwards) → far enough: refresh / let go before: nothing. A swipe
   sideways or something that moves by itself under the finger ends it.
+- **Menus** (`src/ui/Menu.web.tsx`): never opened: only the button is there → opened → closed: the button gets the focus. Paper's own menu also took the focus
+  a quarter of a second after its page opened, from whoever was typing already. Found by the flow `early`.
 - **Before journals are removed** (`keepFiles.web.ts`): clips and covers that are only here → share sheet, or downloads on a computer → counted. Put away →
   0 saved, and nothing is removed.
 - **Checks:** `scripts/web-smoke.mjs`, seventeen flows against a made-up server, in the engines of Safari, Chrome and Firefox

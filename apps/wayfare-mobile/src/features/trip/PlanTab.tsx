@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { Button, HelperText, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, HelperText, IconButton, Text } from 'react-native-paper';
+import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
 import { getDestination } from '../../content/destinations';
 import { dayCount, formatDay, parseDay, toDayString } from '../../lib/format';
