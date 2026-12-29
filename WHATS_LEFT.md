@@ -9,8 +9,8 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **The website, with TwoTickets' web version,** updated itself with the merge on 27 December, the date in both privacy
   policies.
 - **Wayfare's phones** (builds 8 to 11) get the corrections over the air (`.eas/workflows/wayfare-ota.yml`, from `main`):
-  the first ones since 27 December, the fourteen below since 28 December. A phone has all of them when the last line of
-  Settings begins with "Wayfare 1.0.0+01a2ba56".
+  the first ones since 27 December, the fourteen below since 28 December, six more since 29 December. A phone has all of them
+  when the last line of Settings begins with "Wayfare 1.0.0+01a2c021".
 - **Found while testing it, 27 December.** Fourteen repairs, live since 28 December:
   - *A blank app.* Choose another cover picture and tap "Cancel", delete a moment you were just changing, or delete a journey
     with a half-written moment on it: the whole app went blank until it was closed and opened again. Nothing was lost. Now the
@@ -79,14 +79,13 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
 
-- **Not live yet, 28 December:** what the owner found on their own phone. The moment box shows everything that was added, with
-  its icons in colour; days without an end date; a photo's time with Morning, Noon, Evening or Night; a cover that can be moved so
-  faces show; video clips ("The moment box, days, clips and covers", in the same paper). On branch `claude/audit-dec26`. JavaScript only,
-  so it can go over the air. Tried on simulated phones with Android 9, 10, 11, 14, 15 and 16 (the whole check on 14: 158 of 158); still to do on a real
-  phone: record one short clip in the moment box. **Wayfare's Play file, build 14, was made before it.**
-- **Not live yet, 29 December, on the same branch:** a word typed in a panel while the phone was very busy could get letters twice
-  ("BenBengaluru"), about once in 30 words on a simulated Android 10. Repaired; 335 of 335 words right since ("Typing in a panel or a
-  question", in the same paper). JavaScript only as well.
+- **Six more repairs, live since 29 December** (update 01a2c021, JavaScript only). Five the owner found on their own phone: the
+  moment box shows everything that was added, with its icons in colour; days without an end date; a photo's time with Morning, Noon,
+  Evening or Night; a cover that can be moved so faces show; video clips ("The moment box, days, clips and covers", in the same
+  paper). The sixth turned up in the tests: a word typed in a panel while the phone was very busy could get letters twice
+  ("BenBengaluru"), about once in 30 words on a simulated Android 10; 335 of 335 words right since ("Typing in a panel or a
+  question", in the same paper). Tried on simulated phones with Android 9, 10, 11, 14, 15 and 16. Still to do on a real phone:
+  record one short clip in the moment box.
 - **Small, seen once, not repaired:** while the first backup after opening runs, a line stands under the name on Journeys. When it
   goes, the tiles move up a little, and a tap on a journey at just that moment had no effect. A second tap should open it.
 
