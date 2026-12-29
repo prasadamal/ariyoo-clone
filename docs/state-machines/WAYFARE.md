@@ -597,9 +597,10 @@ fort". On a page the screen's answer comes in the same step, so boxes there were
   | | Before | Now |
   | --- | --- | --- |
   | `CHECKS=typing` | [34 of 35](https://github.com/prasadamal/ariyoo-clone/actions/runs/52427648893) | [35 of 35](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432070536) |
-  | `CHECKS=typing-busy` | [97 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432236926) | [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437142113), [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52440668345) |
+  | `CHECKS=typing-busy` | [97 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432236926) | [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437142113), [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52440668345), [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52441546704) |
 
-  On a page and on a phone that isn't busy every word was right before as well. [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437570133): all right now.
+  On a page and on a phone that isn't busy every word was right before as well. All right now on
+  [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437570133) and [Android 11](https://github.com/prasadamal/ariyoo-clone/actions/runs/52441717935) too.
 - **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`, and `CHECKS=typing-busy`
   for a fault that comes once in 30 words.
 
@@ -761,3 +762,7 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
   small screen and with large text, with the app a few small corrections earlier. **Recording a clip** worked on Android 11, 15 and 16
   (Android 7 to 9 go straight to the gallery). On the simulated Android 14 the phone's own camera app ends when a clip is taken over, so it is not proven there; the check says
   "NOT CHECKED" for it. Still to do: one short clip recorded in the moment box on a real phone.
+- **Once more with the typing repair in it,** 29 December: `moment-box` on [Android 10](https://github.com/prasadamal/ariyoo-clone/actions/runs/52447817069)
+  passed, without recording (that phone's camera app crashes too). The [whole check on Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52424665770)
+  had 157 of 158: the first tap on Journeys was lost while the tiles moved up ("Small, seen once" in `WHATS_LEFT.md`). The same step
+  passed in [a second run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52446505523).
