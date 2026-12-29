@@ -596,14 +596,16 @@ else:
 PY
 }
 types() {  # what it is, the box's label (regex), what to type, seconds between two letters, how often
-  local at i c keys="" got wrong=0 words="" pace=""
+  local at i c keys="" got wrong=0 words="" pace="" empty="input keycombination 113 29; sleep 0.3; input keyevent 67"
+  # Older ones know no two keys at once: to the end of the text, and back over all of it.
+  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then empty="input keyevent 123$(printf ' 67%.0s' $(seq 40)); sleep 1"; fi
   at=$(box at "$2")
   if [ -z "$at" ]; then say "- $1: FAIL (no such box on screen: $(texts))"; return; fi
   adb shell input tap $at; sleep 3; adb logcat -c
   for ((i = 0; i < ${#3}; i++)); do c="${3:i:1}"; [ "$c" = " " ] && c=%s; keys="$keys input text $c; sleep $4;"; done
   for i in $(seq 1 "$5"); do
     # All of it chosen and deleted, then typed anew.
-    pace="$pace $(adb shell "input keycombination 113 29; sleep 0.3; input keyevent 67; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 1; echo \$(((b - a) / ${#3}))" | tr -d '\r')"
+    pace="$pace $(adb shell "$empty; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 1; echo \$(((b - a) / ${#3}))" | tr -d '\r')"
     got=$(box text)
     [ "$got" = "$3" ] || { wrong=$((wrong + 1)); words="$words \"$got\""; }
   done
@@ -629,6 +631,12 @@ typing() {
   press '^Other$' '^Other$'
   types_all "in a panel" '^Title$'
   picture 50-typed-in-a-panel
+  # The box for a place looks for places at every letter, so the phone has more to do there.
+  flow place-panel 102-place-panel.yaml
+  types "A place typed in a panel" '^Place$' Bengaluru 0.1 20
+  adb shell "for i in 1 2 3 4 5 6; do timeout 150 sh -c 'while :; do :; done' > /dev/null 2>&1 & done"
+  types "A place typed in a panel on a busy phone" . Bengaluru 0.1 20
+  adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
   flow expense-kinds 48-expense-kinds.yaml
   types "An amount typed in a panel" '^Amount' 12.345 0.1 15
   flow delete-question 60-delete-question.yaml

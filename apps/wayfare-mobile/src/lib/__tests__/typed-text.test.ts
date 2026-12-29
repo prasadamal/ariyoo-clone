@@ -116,6 +116,49 @@ test('what the screen makes of it still counts: a colon in a time, a minus sign 
   assert.equal(box.shows, '7');
 }));
 
+test('a phone that is busy for longer: the screen answers late, and the box is not put back to the text before', onAPhone(async () => {
+  // The drawing that waits (here: what the panel is told) and, behind all of it, what may run once nothing is left to do.
+  const drawing: (() => void)[] = [];
+  const atRest = new Map<number, () => void>();
+  let number = 0;
+  Object.assign(globalThis, {
+    requestIdleCallback: (then: () => void) => (atRest.set(++number, then), number),
+    cancelIdleCallback: (id: number) => atRest.delete(id),
+  });
+  const draw = () => act(async () => drawing.splice(0).forEach(d => d()));
+  const rest = () => act(async () => [...atRest].forEach(([id, then]) => atRest.delete(id) && then()));
+  try {
+    const { createRoot } = require('react-dom/client') as { createRoot(at: unknown): { render(what: ReactNode): void; unmount(): void } };
+    function BusyPanel() {
+      const [told, setTold] = useState('');
+      return createElement(OwnBox, { value: told, onChangeText: t => drawing.push(() => setTold(cleanAmountInput(t, '.'))) });
+    }
+    Object.assign(box, { shows: '', changes: 0, putBack: [] });
+    const page = { addEventListener() {}, defaultView: { document: {}, HTMLIFrameElement: class {} } };
+    const root = createRoot({ nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: page, addEventListener() {} });
+    await act(async () => root.render(createElement(BusyPanel)));
+    close = async () => act(async () => root.unmount());
+
+    for (const key of '125') {
+      await press(key);
+      await wait(ANSWER_MS * 5); // the time is long up, and the answer still waits to be drawn
+      await draw();
+      await rest();
+    }
+    assert.deepEqual(box.putBack, []);
+    assert.equal(box.shows, '125');
+
+    // A sign the screen refuses goes, once the app has nothing left to do. What was typed on by then stays.
+    await press('-');
+    await wait(ANSWER_MS);
+    await draw();
+    await rest();
+    assert.equal(box.shows, '125');
+  } finally {
+    for (const name of ['requestIdleCallback', 'cancelIdleCallback']) delete (globalThis as Record<string, unknown>)[name];
+  }
+}));
+
 test('every text box in a panel or a question is one that keeps what is typed', () => {
   const root = path.resolve(__dirname, '../../..');
   const plain: string[] = [];

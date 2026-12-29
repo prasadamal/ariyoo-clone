@@ -5257,12 +5257,12 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 44,
+          "line": 61,
           "text": "const [box, setBox] = useState(() => fromScreen(value));"
         },
         {
-          "line": 49,
-          "text": "const wait = setTimeout(() => setBox(fromScreen(value)), ANSWER_MS);"
+          "line": 68,
+          "text": "const wait = setTimeout(() => {"
         }
       ]
     },
