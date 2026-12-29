@@ -41,14 +41,16 @@ def main(path, chosen, wanted=2):
     if files:
         return say("tap" if chosen else "hold", files[chosen]) if len(files) > chosen else ""
     if not chosen:
-        if named(r"^videos$") and named(r"^images$"):  # the file browser's list of places is open
-            return say("go", named(r"^images$")[0])
+        places = named(r"^open from$")  # the file browser's list of places is open
+        if places and named(r"^sdk_|^android sdk"):  # Android 11 lists no "Images" there: the phone's own folders
+            return say("go", named(r"^sdk_|^android sdk")[0])
         folder = named(r"^pictures$")
         if folder:
             return say("go", folder[-1])
-        if named(r"^open from$") and named(r"^sdk_|^android sdk"):  # Android 11 lists no "Images" there: the phone's own folders
-            return say("go", named(r"^sdk_|^android sdk")[0])
-        if named(r"^no items$") and named(r"^show roots$"):
+        # Where clips may be chosen too, Android 11 has buttons "Images" and "Videos" on the page itself; they only sift what is there.
+        if named(r"^videos$") and named(r"^images$") and (places or not named(r"^show roots$")):
+            return say("go", named(r"^images$")[0])
+        if named(r"^no items$|^no matches in ") and named(r"^show roots$"):
             return say("go", named(r"^show roots$")[0])
     photos = named(PHOTO)
     if len(photos) <= chosen:  # no names at all: the square tiles, three or four in a row
