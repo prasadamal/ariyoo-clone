@@ -44,6 +44,7 @@ say() { echo "$*" | tee -a "$SUM"; }
 export PATH="$PATH:$HOME/.maestro/bin"
 
 say "## Device checks ($(adb shell getprop ro.build.version.release | tr -d '\r') / API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), $(adb shell wm size | tr -d '\r'))"
+say "- Memory the phone allows one app: $(adb shell getprop dalvik.vm.heapgrowthlimit | tr -d '\r'), at most $(adb shell getprop dalvik.vm.heapsize | tr -d '\r')"
 # The emulator's own home app sometimes freezes on slow CI machines and its "isn't responding"
 # pop-up covers the screen. Hide those system pop-ups (app crashes are still caught in logcat) and
 # give the phone a moment to settle after boot.
