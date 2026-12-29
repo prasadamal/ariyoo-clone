@@ -632,7 +632,7 @@ typing() {
   types_all "in a panel" '^Title$'
   picture 50-typed-in-a-panel
   # The box for a place looks for places at every letter, so the phone has more to do there.
-  flow place-panel 102-place-panel.yaml
+  flow place-panel 105-place-panel.yaml
   types "A place typed in a panel" '^Place$' Bengaluru 0.1 20
   adb shell "for i in 1 2 3 4 5 6; do timeout 150 sh -c 'while :; do :; done' > /dev/null 2>&1 & done"
   types "A place typed in a panel on a busy phone" . Bengaluru 0.1 20
