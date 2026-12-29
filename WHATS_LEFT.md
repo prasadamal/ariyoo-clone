@@ -84,8 +84,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   Evening or Night; a cover that can be moved so faces show; video clips ("The moment box, days, clips and covers", in the same
   paper). The sixth turned up in the tests: a word typed in a panel while the phone was very busy could get letters twice
   ("BenBengaluru"), about once in 30 words on a simulated Android 10; 335 of 335 words right since ("Typing in a panel or a
-  question", in the same paper). Tried on simulated phones with Android 9, 10, 11, 14, 15 and 16. Still to do on a real phone:
-  record one short clip in the moment box.
+  question", in the same paper). Tried on simulated phones with Android 9, 10, 11, 14, 15 and 16. *Arrived:* three test
+  phones fetched the update over the air on 29 December and passed: [photos, clips, days and
+  covers](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451676787), [typing](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451686161)
+  and [leaving a page](https://github.com/prasadamal/ariyoo-clone/actions/runs/52451695850). Still to do on a real phone: record one
+  short clip in the moment box.
 - **Small, seen once, not repaired:** while the first backup after opening runs, a line stands under the name on Journeys. When it
   goes, the tiles move up a little, and a tap on a journey at just that moment had no effect. A second tap should open it.
 
