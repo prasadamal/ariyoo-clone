@@ -38,6 +38,8 @@ type Props = {
   onAddPhotos: () => void;
   money: MomentMoney | null;
   onMoney: (m: MomentMoney | null) => void;
+  /** Trip Partners add no money: the budget is the owner's. Hides the money button. */
+  noMoney?: boolean;
   /**
    * The moment's place: from the pin (where you are now; verified when the reading is trustworthy)
    * or typed after a long-press. It adds the moment to "Places visited".
@@ -385,7 +387,7 @@ export function MomentComposer(p: Props) {
           Boolean(p.place),
           p.recording || p.placeBusy ? undefined : (p.onPlaceHere ?? openPlaceSheet)
         ) : null}
-        {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, Boolean(p.money), p.recording, 'Money')}
+        {p.noMoney ? null : tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, Boolean(p.money), p.recording, 'Money')}
         {p.onWhen ? tool('calendar-clock', at ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(at), p.recording, 'When') : null}
         <View style={{ flex: 1 }} />
         <IconButton

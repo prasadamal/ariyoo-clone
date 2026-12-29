@@ -17,6 +17,9 @@ import { useSafeAction } from '../../context/ToastContext';
 import { Icon } from '../../ui/Icon';
 import { PhotoViewer } from '../../ui/PhotoGrid';
 import { Sheet, SheetActions, type SheetAction } from '../../ui/Sheet';
+import { PersonBadge } from '../../components/PersonBadge';
+import type { PersonFace } from '../../lib/partnerFaces';
+import { useToast } from '../../context/ToastContext';
 
 type Props = {
   entry: LocalEntry;
@@ -29,6 +32,13 @@ type Props = {
   canEdit?: boolean;
   /** Who wrote it, when it was someone else in a shared journey ("@anna"). */
   author?: string;
+  /** In a shared journey: the writer's initials badge, shown in place of the name. */
+  face?: PersonFace;
+  /**
+   * The owner looking at a Trip Partner's moment: the only option is to take it out of the journey (it
+   * moves to the partner's own journal). The owner never edits it.
+   */
+  onTakeOut?: () => void;
   tripId: string;
   onChanged: () => void;
   onAddPhotos: () => void;
@@ -46,8 +56,11 @@ const GAP = 2;
  * Tap a photo to see it full screen; tap long words to open or fold them; ⋯ or a long-press opens
  * Edit / Add photos / Remove photo / Delete. The date lives in the day heading above.
  */
-export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare, canEdit = true, author, tripId, onChanged, onAddPhotos, onDelete }: Props) {
+export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare, canEdit: canEditOwn = true, author, face, onTakeOut, tripId, onChanged, onAddPhotos, onDelete }: Props) {
   const { colors, dark } = useAppTheme();
+  const toast = useToast();
+  // A partner's moment, for the owner: its menu only takes it out of the journey.
+  const canEdit = canEditOwn || Boolean(onTakeOut);
   const tryTo = useSafeAction();
   const [photos, setPhotos] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
   const [hasVoice, setHasVoice] = useState(false);
@@ -103,7 +116,9 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       },
     ]);
 
-  const actions: SheetAction[] = [
+  const actions: SheetAction[] = onTakeOut ? [
+    { icon: 'tray-arrow-up', label: 'Take out of the trip', hint: `It moves to ${face?.name ?? author ?? 'their'}\u2019s own journal. Only they can change it.`, danger: true, onPress: () => { setMenu(false); onTakeOut(); } },
+  ] : [
     { icon: 'pencil-outline', label: 'Edit', onPress: () => { setMenu(false); router.push(`/entry/${e.id}`); } },
     { icon: 'image-plus', label: 'Add photos', onPress: () => { setMenu(false); onAddPhotos(); } },
     ...(menuPhoto != null && photos[menuPhoto]
@@ -206,7 +221,11 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
     >
       {/* Top: who (in a shared journey), the time, the mood; ⋯ for options. */}
       <View style={styles.head}>
-        {author ? <Text style={{ fontWeight: '800', fontSize: 13.5, color: colors.primary }} numberOfLines={1}>{author}</Text> : null}
+        {face ? (
+          <PersonBadge face={face} onPress={() => toast(face.username ? `${face.name} \u00b7 @${face.username}` : face.name)} />
+        ) : author ? (
+          <Text style={{ fontWeight: '800', fontSize: 13.5, color: colors.primary }} numberOfLines={1}>{author}</Text>
+        ) : null}
         <Text style={{ fontWeight: '800', fontSize: 13.5, color: colors.onSurface }} accessibilityLabel={a11yWhen}>
           {time}
         </Text>
@@ -244,7 +263,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
               {folds ? <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13.5, marginTop: 4 }}>{expanded ? 'Show less' : 'Read more'}</Text> : null}
             </Pressable>
           ) : null}
-          {hasVoice ? <EntryVoiceNotes entryId={e.id} refreshKey={mediaKey} inset={0} canEdit={canEdit} transcripts={spoken.said} /> : null}
+          {hasVoice ? <EntryVoiceNotes entryId={e.id} refreshKey={mediaKey} inset={0} canEdit={canEditOwn} transcripts={spoken.said} /> : null}
           {meta.length ? <View style={styles.meta}>{meta}</View> : null}
         </View>
       ) : null}
