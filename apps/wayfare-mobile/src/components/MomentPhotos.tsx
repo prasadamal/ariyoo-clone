@@ -9,6 +9,7 @@ import { useSafeAction } from '../context/ToastContext';
 import { Icon } from '../ui/Icon';
 import { PhotoViewer } from '../ui/PhotoGrid';
 import { Glass } from '../ui/Glass';
+import { DEVICE } from '../lib/device';
 
 /**
  * A moment's photos in one fixed 4:3 window. With several photos the window looks like a small stack
@@ -45,7 +46,7 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
   const remove = (m: LocalEntryMedia) =>
     Alert.alert(
       isVideo(m.mime_type) ? 'Remove clip?' : 'Remove photo?',
-      isVideo(m.mime_type) ? 'It is kept on this phone only, so it will be gone for good.' : 'It will be removed from this moment on all your devices.',
+      isVideo(m.mime_type) ? `It is kept on this ${DEVICE} only, so it will be gone for good.` : 'It will be removed from this moment on all your devices.',
       [
       { text: 'Cancel', style: 'cancel' },
       {

@@ -46,6 +46,7 @@ import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
+import { DEVICE } from '../../lib/device';
 
 /** `everyday` is the private journal for ordinary days: no "Day n" counter, a daily prompt. */
 const DAYS_PER_PAGE = 30;
@@ -396,7 +397,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setUsePhotoTime(d.usePhotoTime);
       setChosenWhen(d.chosenWhen ?? (everyday || defaultWhen ? null : writtenAt(d)));
       setUseNow(d.useNow);
-      if (missing) toast(`Your unsaved moment is back, but ${missing === 1 ? 'one photo or voice note is' : `${missing} photos or voice notes are`} no longer on this phone.`);
+      if (missing) toast(`Your unsaved moment is back, but ${missing === 1 ? 'one photo or voice note is' : `${missing} photos or voice notes are`} no longer on this ${DEVICE}.`);
       else if (!emptyDraft(d)) toast('Your unsaved moment is back.');
     },
   });

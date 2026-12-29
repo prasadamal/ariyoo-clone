@@ -127,7 +127,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
     },
-    // 'web' is for the local browser preview only (npm run web); the app itself ships to ios and android.
+    // 'web' is the browser version at ariyoo.app/wayfare/app (scripts/build-web.mjs, public/, src/web/).
     platforms: ['ios', 'android', 'web'],
     orientation: 'portrait',
     scheme: 'wayfare',
@@ -365,7 +365,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         },
       ],
     ],
-    experiments: { typedRoutes: true },
+    // The browser version is served from a path of ariyoo.app. Only its build sets this, so phone builds don't change.
+    experiments: { typedRoutes: true, ...(process.env.WAYFARE_WEB_BASE_URL ? { baseUrl: process.env.WAYFARE_WEB_BASE_URL } : {}) },
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },

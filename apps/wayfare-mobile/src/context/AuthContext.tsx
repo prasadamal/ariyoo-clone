@@ -1,5 +1,4 @@
 import type { Session, User } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured } from '../config';
 import { stopDeviceActivity, stopLocalDeviceActivity } from '../lib/deviceActivity';
@@ -8,6 +7,7 @@ import { resolveJournalOwnership } from '../lib/ownership';
 import { countTrips } from '../lib/localDb';
 import { wipeDevice, wipeLeftovers } from '../lib/wipeDevice';
 import { clearWidgets } from '../widgets/widgetStore';
+import { returnUrl } from '../lib/returnUrl';
 import { endGuestMode, isGuestMode } from '../lib/session';
 import { keptSession, signOutThisPhone, supabase } from '../lib/supabase';
 import { getLocalOwner, setLocalOwner } from '../lib/sync';
@@ -183,7 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
       options: {
         data: { display_name: displayName, ...(username ? { username } : {}) },
-        emailRedirectTo: Linking.createURL('/login'),
+        emailRedirectTo: returnUrl('login'),
       },
     });
     if (error) throw error;
@@ -212,7 +212,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const sendPasswordReset = useCallback(async (email: string) => {
     if (!supabase) throw new Error('Cloud is not configured in this build');
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: Linking.createURL('/reset-password') });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: returnUrl('reset-password') });
     if (error) throw error;
   }, []);
 

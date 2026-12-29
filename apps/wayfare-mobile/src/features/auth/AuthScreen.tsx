@@ -16,6 +16,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { AppleButton } from '../../ui/AppleButton';
 import { GoogleButton } from '../../ui/GoogleButton';
 import { Icon } from '../../ui/Icon';
+import { InstallCard } from '../../components/InstallCard';
 import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { TextInput } from '../../ui/TextInput';
@@ -23,6 +24,7 @@ import { FromAriyoo } from '../../ui/FromAriyoo';
 import { AuthHero } from './AuthHero';
 import { userMessage } from '../../lib/userMessage';
 import { openLink } from '../../lib/openLink';
+import { DEVICE } from '../../lib/device';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
@@ -176,7 +178,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <EmptyState
           icon="email-check-outline"
           title="Check your email"
-          body={`We sent a confirmation link to ${confirmEmail}. Open it on this phone, then sign in.\n\nNot there in a few minutes? Look in Spam or Promotions.`}
+          body={`We sent a confirmation link to ${confirmEmail}. Open it on this ${DEVICE}, then sign in.\n\nNot there in a few minutes? Look in Spam or Promotions.`}
         />
         <Button
           mode="contained"
@@ -351,6 +353,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
 
       {/* Bottom: the ways in, all the same width, evenly spaced. */}
       <View style={{ gap: 12, marginTop: useEmail ? 32 : 8 }}>
+        <InstallCard place="login" />
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
         {appleShown ? <AppleButton onPress={apple} busy={appleBusy} /> : null}
         <GoogleButton onPress={() => google()} busy={googleBusy} />

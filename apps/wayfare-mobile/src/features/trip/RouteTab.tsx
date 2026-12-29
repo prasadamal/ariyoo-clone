@@ -20,6 +20,8 @@ import { ElevationChart } from '../../ui/ElevationChart';
 import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Icon } from '../../ui/Icon';
 import { mapAvailable, TripMap } from '../../ui/TripMap';
+import { ON_COMPUTER, ON_WEB, ONLY_WHILE_OPEN, USE_YOUR_PHONE } from '../../lib/onTheWeb';
+import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
 import { routeRecordingState } from '../../lib/routeRules';
 
@@ -85,8 +87,8 @@ export function RouteTab({ trip, onChanged }: Props) {
   const elev = useMemo(() => elevationStats(points), [points]);
   const profile = useMemo(() => elevationProfile(points), [points]);
   const sketch = useMemo(() => (width ? sketchPath(clean, width, SKETCH_H, 22) : null), [clean, width]);
-  // A real map on phones (MapLibre, free OpenStreetMap tiles); the drawn shape in the browser
-  // preview, or if the map can't load (offline before it was ever opened).
+  // A real map (MapLibre, free OpenStreetMap tiles); the drawn shape if the map can't load
+  // (offline before it was ever opened).
   const pins = useMemo(() => [...momentPins, ...routeEnds(clean)], [momentPins, clean]);
   const showMap = mapAvailable && !mapFailed && pins.length > 0;
 
@@ -232,6 +234,10 @@ export function RouteTab({ trip, onChanged }: Props) {
           <Icon name="flag-checkered" size={20} color={colors.primary} />
           <Text style={{ flex: 1, color: colors.onSurfaceVariant }}>This journey is complete, so its route is kept as it is. To record more, reopen it from ⋯ on the cover.</Text>
         </View>
+      ) : ON_COMPUTER && !tracking ? (
+        <View style={{ marginTop: 16 }}>
+          <Notice tone="info" icon="cellphone" text={USE_YOUR_PHONE.route} />
+        </View>
       ) : (
       <>
       <FloatingTabs<TrackingMode>
@@ -249,6 +255,7 @@ export function RouteTab({ trip, onChanged }: Props) {
           ? 'Precise: a GPS point every 15 seconds or 10 m, for walks, treks and twisty roads. Uses more battery.'
           : 'Battery saver: a point about every minute or 25 m. Good for drives and long days; the line is a little less exact.'}
       </Text>
+      {ON_WEB ? <View style={{ marginTop: 10 }}><Notice tone={tracking ? 'warning' : 'info'} icon="cellphone-lock" text={ONLY_WHILE_OPEN.route} /></View> : null}
       <Button
         mode="contained"
         icon={tracking ? 'stop-circle-outline' : 'record-circle-outline'}

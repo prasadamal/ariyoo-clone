@@ -34,6 +34,8 @@ const DOUBLE_TAP_MS = 3000;
  * never hands a tap over twice.
  */
 export async function takeLaunch(mark: string | undefined): Promise<Launch> {
+  // In a browser any website can link here: the microphone waits for a tap in Wayfare itself.
+  if (Platform.OS === 'web') return 'unknown';
   if (Platform.OS !== 'android') return 'new';
   try {
     return await inTurn(async () => {

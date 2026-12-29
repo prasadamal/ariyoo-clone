@@ -1,16 +1,14 @@
 import { canonicalState } from './stateNames';
 import * as Location from 'expo-location';
-import { Platform } from 'react-native';
 import { entriesNeedingPlace, setEntryPlace } from './localDb';
 
 export type FoundPlace = { name: string | null; region: string | null; countryCode: string | null };
 
 /**
- * City, state and country for a point, from the phone's own map lookup (no extra service or key).
- * Null when it isn't available (the web preview, offline, or nothing found).
+ * City, state and country for a point, from the phone's own map lookup (no extra service or key), in a browser from
+ * the list of towns that comes with Wayfare (src/web/towns.ts). Null when it isn't available (offline, or nothing found).
  */
 export async function placeFromCoords(latitude: number, longitude: number): Promise<FoundPlace | null> {
-  if (Platform.OS === 'web') return null;
   try {
     const [hit] = await Location.reverseGeocodeAsync({ latitude, longitude });
     if (!hit) return null;
@@ -23,7 +21,6 @@ export async function placeFromCoords(latitude: number, longitude: number): Prom
 
 /** Looks up a few older moments at a time (the phone's lookup is rate-limited). Returns how many it filled. */
 export async function fillMissingPlaces(limit = 10): Promise<number> {
-  if (Platform.OS === 'web') return 0;
   let filled = 0;
   for (const e of await entriesNeedingPlace(limit)) {
     const place = await placeFromCoords(e.latitude as number, e.longitude as number);

@@ -23,6 +23,7 @@ import { Screen } from '../../../src/ui/Screen';
 import { StoryCard } from '../../../src/ui/StoryCard';
 import { TripCover } from '../../../src/ui/TripCover';
 import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
+import { DEVICE } from '../../../src/lib/device';
 
 /** The photo from the phone's gallery (kept on this phone only), shown first in the grid. */
 const GALLERY = 'gallery';
@@ -261,7 +262,7 @@ export default function TripCoverScreen() {
       ) : null}
       {style === 'photo' && picked[0] === GALLERY ? (
         <Text style={{ color: colors.muted, fontSize: 13 }}>
-          A gallery photo stays on this phone. The trip link’s page shows a collage of the journey’s own photos instead.
+          A gallery photo stays on this {DEVICE}. The trip link’s page shows a collage of the journey’s own photos instead.
         </Text>
       ) : null}
 

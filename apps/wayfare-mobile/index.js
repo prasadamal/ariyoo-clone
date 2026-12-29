@@ -8,7 +8,10 @@ if (Platform.OS === 'android') {
   registerWidgetConfigurationScreen(require('./src/widgets/ConfigScreen').WidgetConfigScreen);
 }
 
-if (Platform.OS !== 'web') require('./src/lib/positionTask');
+// In a browser: the phone's questions, one window at a time, and the photos' addresses.
+if (Platform.OS === 'web') require('./src/web/start').startInBrowser();
+
+require('./src/lib/positionTask');
 
 require('./src/lib/newestWindow').oneWindowAtATime();
 require('expo-router/entry');

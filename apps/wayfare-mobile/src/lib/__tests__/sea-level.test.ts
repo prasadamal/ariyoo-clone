@@ -53,6 +53,6 @@ test('every height the app takes from the phone is one above the sea', () => {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     return text.includes('expo-location') && /altitude/i.test(text.replace(/ALTITUDE_GUIDE/g, ''));
   });
-  assert.deepEqual(readers.sort(), ['app/safety.tsx', 'src/features/trip/JournalTab.tsx', 'src/lib/herePlace.ts', 'src/lib/locationTask.ts']);
+  assert.deepEqual(readers.sort(), ['app/safety.tsx', 'src/features/trip/JournalTab.tsx', 'src/lib/herePlace.ts', 'src/lib/locationTask.ts', 'src/web/location.ts']);
   for (const f of readers) assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /heightAboveSea\(/, f);
 });

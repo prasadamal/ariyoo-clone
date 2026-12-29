@@ -60,6 +60,7 @@ import { getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { splitSpend } from '../../src/lib/currencyMath';
 import { userMessage } from '../../src/lib/userMessage';
 import { goBackOrHome } from '../../src/lib/goBack';
+import { DEVICE } from '../../src/lib/device';
 
 type Tab = 'journal' | 'plan' | 'pack' | 'budget' | 'route' | 'crew';
 
@@ -233,7 +234,7 @@ export default function TripDetailScreen() {
       if (!photo) return;
       await saveGalleryCover(trip.id, await persistCoverPhoto(photo.uri, photo));
       await load();
-      toast('Cover photo set. It stays on this phone (your moments and their photos are backed up).');
+      toast(`Cover photo set. It stays on this ${DEVICE} (your moments and their photos are backed up).`);
     } catch (e) {
       toast(userMessage(e, 'Could not change the cover photo'));
     }
@@ -264,7 +265,7 @@ export default function TripDetailScreen() {
     Alert.alert('Delete journey?', shared
       ? 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.'
       : user && cloudOn === false
-        ? 'This deletes its journal, photos, plan, expenses and route from this phone. Cloud backup is off: a copy you backed up earlier stays in your account until you turn backup on again.'
+        ? `This deletes its journal, photos, plan, expenses and route from this ${DEVICE}. Cloud backup is off: a copy you backed up earlier stays in your account until you turn backup on again.`
         : 'This deletes its journal, photos, plan, expenses and route on all your devices.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -401,7 +402,7 @@ export default function TripDetailScreen() {
   const menuRows: SheetAction[] = [
     ...(tracked ? [{ icon: 'creation-outline', label: 'Journey wrapped', hint: 'Your journey as a story', onPress: closeMenuThen(() => router.push(`/trip/wrapped/${trip.id}` as never)) }] : []),
     // Only for a journey still to come: a past one has no use in the calendar.
-    ...(!everyday && trip.starts_on && phase === 'upcoming' && (Platform.OS === 'android' || Platform.OS === 'ios')
+    ...(!everyday && trip.starts_on && phase === 'upcoming'
       ? [{
           icon: 'calendar-plus',
           label: 'Add to calendar',

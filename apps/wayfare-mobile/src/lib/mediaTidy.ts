@@ -4,6 +4,7 @@
  * sweep at launch removes any left behind (a cover picked for a journey that was never created, a
  * replaced cover, files from before this tidy-up existed). Pure so it can be tested without a phone.
  */
+import { isKeptFile } from '../web/fileRules';
 import { MEDIA_FOLDERS } from './mediaWipe';
 
 /** Files this new are never swept: a photo being saved right now isn't in the database yet. */
@@ -97,7 +98,7 @@ export function filesToDelete(removedUris: (string | null | undefined)[], stillU
   const out: string[] = [];
   for (const uri of removedUris) {
     const key = mediaKey(uri);
-    if (!uri || !key || inUse.has(key) || !uri.startsWith('file:')) continue;
+    if (!uri || !key || inUse.has(key) || !isKeptFile(uri)) continue;
     out.push(uri);
     if (key.startsWith('video/')) out.push(uri.replace(/\.[a-z0-9]+$/i, '') + '.thumb.jpg');
   }

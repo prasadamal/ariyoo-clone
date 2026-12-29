@@ -7,6 +7,7 @@ import { useAppTheme } from '../src/theme';
 import { Notice } from '../src/ui/Notice';
 import { Screen } from '../src/ui/Screen';
 import { userMessage } from '../src/lib/userMessage';
+import { DEVICE } from '../src/lib/device';
 
 export default function ForgotPasswordScreen() {
   const { sendPasswordReset } = useAuth();
@@ -29,10 +30,10 @@ export default function ForgotPasswordScreen() {
   return (
     <Screen>
       <Text style={{ color: colors.muted, marginBottom: 16, lineHeight: 21 }}>
-        Enter the email you signed up with. We'll send a link to set a new password. Open it on this phone.
+        Enter the email you signed up with. We'll send a link to set a new password. Open it on this {DEVICE}.
       </Text>
       <TextInput mode="outlined" label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-      {state === 'sent' ? <Notice tone="success" text="If an account uses that email, a reset link is on its way. Open it on this phone (check Spam too). It works once and expires in an hour." /> : null}
+      {state === 'sent' ? <Notice tone="success" text={`If an account uses that email, a reset link is on its way. Open it on this ${DEVICE} (check Spam too). It works once and expires in an hour.`} /> : null}
       {state === 'error' ? <Notice tone="error" text={error} /> : null}
       <Button mode="contained" style={{ marginTop: 16 }} onPress={submit} loading={state === 'sending'} disabled={!/.+@.+\..+/.test(email) || state === 'sending'}>
         Send reset link

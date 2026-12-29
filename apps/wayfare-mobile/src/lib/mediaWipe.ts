@@ -1,3 +1,5 @@
+import { DEVICE } from './device';
+
 /**
  * Removing journals from a phone must remove the files too, not just the database rows.
  * Photos, covers and voice notes live in app folders (see upload.persistFile); picker/recorder
@@ -50,7 +52,7 @@ export async function runEach(steps: (() => Promise<unknown>)[]): Promise<number
 }
 
 export const PARTIAL_WIPE_MESSAGE =
-  'Your journals were removed, but something kept with them (a photo, a voice note or a saved contact) could not be deleted from this phone. Try again.';
+  `Your journals were removed, but something kept with them (a photo, a voice note or a saved contact) could not be deleted from this ${DEVICE}. Try again.`;
 
 export type LeftoverFs = {
   readDirectoryAsync: (uri: string) => Promise<string[]>;

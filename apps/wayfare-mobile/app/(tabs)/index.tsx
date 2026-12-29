@@ -31,6 +31,7 @@ import { Pill } from '../../src/ui/Pill';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
 import { featuredYear } from '../../src/lib/yearInTravel';
+import { DEVICE } from '../../src/lib/device';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -336,11 +337,11 @@ export default function JourneysTab() {
             <Pressable
               onPress={() => router.push('/login')}
               accessibilityRole="button"
-              accessibilityLabel="Your journal is only on this phone. Sign in to keep it safe"
+              accessibilityLabel={`Your journal is only on this ${DEVICE}. Sign in to keep it safe`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.primaryContainer }}
             >
               <Icon name="cloud-upload-outline" size={20} color={colors.onPrimaryContainer} />
-              <Text style={{ flex: 1, color: colors.onPrimaryContainer, fontSize: 13, lineHeight: 18 }}>Your journal is only on this phone. Sign in and it all comes with you.</Text>
+              <Text style={{ flex: 1, color: colors.onPrimaryContainer, fontSize: 13, lineHeight: 18 }}>Your journal is only on this {DEVICE}. Sign in and it all comes with you.</Text>
               <Text style={{ color: colors.primary, fontWeight: '800' }}>Sign in</Text>
             </Pressable>
           ) : showStatus || syncing || lastErrors.length || cloudOn === false ? (

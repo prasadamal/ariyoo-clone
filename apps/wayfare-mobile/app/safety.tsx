@@ -37,7 +37,9 @@ import { Notice } from '../src/ui/Notice';
 import { Pill } from '../src/ui/Pill';
 import { Screen } from '../src/ui/Screen';
 import { SectionHeader } from '../src/ui/SectionHeader';
+import { ON_COMPUTER, ON_WEB, ONLY_WHILE_OPEN, USE_YOUR_PHONE } from '../src/lib/onTheWeb';
 import { userMessage } from '../src/lib/userMessage';
+import { DEVICE } from '../src/lib/device';
 
 const LIVE_HOURS = [1, 4, 12, 24, 72];
 const CHECKIN_OPTIONS = [
@@ -167,7 +169,7 @@ export default function SafetyScreen() {
         setLive(null);
         toast(
           result === 'pending'
-            ? 'Live location stopped on this phone. The link will show "sharing ended" once you are back online.'
+            ? `Live location stopped on this ${DEVICE}. The link will show "sharing ended" once you are back online.`
             : 'Live location stopped'
         );
       } else {
@@ -298,13 +300,15 @@ export default function SafetyScreen() {
       </View>
 
       <SectionHeader title="Live location" subtitle="A private link for family and friends — no app needed" />
-      {canConnect ? (
+      {ON_COMPUTER && !live ? (
+        <Notice tone="info" icon="cellphone" text={USE_YOUR_PHONE.live} />
+      ) : canConnect ? (
         <>
           {live ? (
             <Notice
               tone="success"
               icon="broadcast"
-              text={`Sharing until ${new Date(live.expiresAt).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}. Updates about once a minute while moving.`}
+              text={`${ON_WEB ? `${ONLY_WHILE_OPEN.live} ` : ''}Sharing until ${new Date(live.expiresAt).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}. Updates about once a minute while moving.`}
             />
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -313,6 +317,7 @@ export default function SafetyScreen() {
               ))}
             </View>
           )}
+          {ON_WEB && !live ? <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 }}>{ONLY_WHILE_OPEN.live}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button mode={live ? 'outlined' : 'contained'} icon={live ? 'stop-circle-outline' : 'broadcast'} onPress={toggleLive} loading={busy === 'live'} disabled={busy === 'live'} style={{ flex: 1 }}>
               {live ? 'Stop sharing' : `Share live for ${liveHours === 72 ? '3 days' : `${liveHours} h`}`}
@@ -328,7 +333,7 @@ export default function SafetyScreen() {
         <Notice tone="info" text="Live location links need a free Wayfare account. SOS texts and check-ins work without one." />
       )}
 
-      <SectionHeader title="Check-in timer" subtitle="A reminder to tell your people you are OK, and a nudge to send SOS if you don't. Android may show it a few minutes late." />
+      <SectionHeader title="Check-in timer" subtitle={`A reminder to tell your people you are OK, and a nudge to send SOS if you don't. ${ON_WEB ? ONLY_WHILE_OPEN.checkIn : 'Android may show it a few minutes late.'}`} />
       {checkIn ? (
         <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.secondaryContainer }}>
           <Text style={{ color: colors.onSecondaryContainer, fontWeight: '700' }}>
@@ -362,7 +367,7 @@ export default function SafetyScreen() {
         </View>
       )}
 
-      <SectionHeader title="Emergency contacts" subtitle="Stored only on this phone" />
+      <SectionHeader title="Emergency contacts" subtitle={`Stored only on this ${DEVICE}`} />
       {/* Saved as it is typed: leaving the screen straight after typing (no blur) used to lose it. */}
       <TextInput
         mode="outlined"

@@ -21,7 +21,6 @@ export type HerePlace = FoundPlace & {
  * no point and isn't verified, so verified places can't be faked.
  */
 export async function placeHere(): Promise<HerePlace> {
-  if (Platform.OS === 'web') throw new Error('Location works in the app on your phone. Long-press the pin to type the place.');
   const perm = await Location.requestForegroundPermissionsAsync();
   if (!perm.granted) throw new Error('Allow location to add where you are, or long-press the pin to type the place.');
   if (!(await Location.hasServicesEnabledAsync().catch(() => true))) throw new Error('Turn on location, or long-press the pin to type the place.');
