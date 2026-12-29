@@ -44,7 +44,8 @@ const answer = (state: NotificationPermission) => ({ status: state === 'default'
 export const getPermissionsAsync = async () => answer(has() ? Notification.permission : 'granted');
 /** Asks the browser too, but no isn't the end of it: the reminder shows in Wayfare. */
 export async function requestPermissionsAsync() {
-  if (has() && Notification.permission === 'default') await Notification.requestPermission();
+  // Not waited for: Wayfare rings by itself while it is open, so an unanswered question must not keep the timer from starting.
+  if (has() && Notification.permission === 'default') void Promise.resolve(Notification.requestPermission()).catch(() => undefined);
   return answer('granted');
 }
 

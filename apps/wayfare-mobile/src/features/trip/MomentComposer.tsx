@@ -166,12 +166,12 @@ export function MomentComposer(p: Props) {
   const openMoney = () => setMoneyOpen(true);
 
   // Each tool has a one-word name under its icon, so ₹ (money spent) and the clock are easy to find.
-  // The icon and name of what the moment already has are in the brand colour.
-  const named = (name: string, button: ReactNode, active = false) => (
+  // The icon and name of what the moment already has are in the brand colour. A tap on the word does what the icon does.
+  const named = (name: string, button: ReactNode, active: boolean, onPress: (() => void) | undefined) => (
     <View style={styles.toolCol}>
       {button}
       {/* Six names side by side: larger than this they became "Ph…", "Voi…" on a small phone. */}
-      <Text style={[styles.toolName, { color: active ? colors.primary : colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+      <Text style={[styles.toolName, { color: active ? colors.primary : colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden onPress={onPress} suppressHighlighting>
         {name}
       </Text>
     </View>
@@ -189,7 +189,8 @@ export function MomentComposer(p: Props) {
         style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
         accessibilityState={{ selected: active, disabled }}
       />,
-      active
+      active,
+      disabled ? undefined : onPress
     );
 
   return (
@@ -339,7 +340,8 @@ export function MomentComposer(p: Props) {
                 style={{ margin: 0 }}
               />
             ),
-            Boolean(moodEmoji)
+            Boolean(moodEmoji),
+            p.recording ? undefined : () => setMoodOpen(true)
           )}
         >
           {p.mood ? <Menu.Item key="none" title="No mood" leadingIcon="close" onPress={() => { p.onMood(''); setMoodOpen(false); }} /> : null}
@@ -379,7 +381,8 @@ export function MomentComposer(p: Props) {
             style={{ margin: 0, backgroundColor: p.place ? colors.primaryContainer : 'transparent' }}
             accessibilityState={{ selected: Boolean(p.place), disabled: p.recording || Boolean(p.placeBusy) }}
           />,
-          Boolean(p.place)
+          Boolean(p.place),
+          p.recording || p.placeBusy ? undefined : (p.onPlaceHere ?? openPlaceSheet)
         ) : null}
         {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, Boolean(p.money), p.recording, 'Money')}
         {p.onWhen ? tool('calendar-clock', at ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(at), p.recording, 'When') : null}

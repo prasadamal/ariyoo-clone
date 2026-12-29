@@ -34,7 +34,11 @@ const FIREFOX_PHONE = { userAgent: 'Mozilla/5.0 (Android 16; Mobile; rv:145.0) G
 const [only, engineName] = process.argv.slice(2);
 if (engineName) {
   const flow = flows[only];
-  const browser = await playwright[engineName].launch(engineName === 'chromium' ? { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(flow.args ?? [])] } : {});
+  const browser = await playwright[engineName].launch({
+    chromium: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(flow.args ?? [])] },
+    // A finger, not a mouse.
+    firefox: { firefoxUserPrefs: { 'ui.primaryPointerCapabilities': 1, 'ui.allPointerCapabilities': 1 } },
+  }[engineName] ?? {});
   const problems = [];
   const opened = [];
   /** A phone (or `computer: true`) with a Wayfare of its own. `cloud`: the server it talks to. */
@@ -48,10 +52,15 @@ if (engineName) {
     if (signedIn) await cloud.signIn(context);
     const page = await context.newPage();
     const watch = p => {
-      p.on('pageerror', e => problems.push(`error in the page: ${(e.stack || e.message).slice(0, 700)}`));
+      p.on('pageerror', e => {
+        // Safari's word for a question that was under way when the page was left.
+        if (engineName === 'webkit' && /^Fetch API cannot load .* due to access control checks/.test(e.message)) return;
+        problems.push(`error in the page: ${(e.stack || e.message).slice(0, 700)}`);
+      });
       p.on('console', m => {
-        // Expected: a made-up "not found", and what a browser says when the network is switched off for the offline flow.
-        if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text())) problems.push(`console: ${m.text().slice(0, 400)}`);
+        // Expected: a made-up "not found", what a browser says when the network is switched off for the offline flow, and
+        // Safari's word on a line in the page's head that is for Chrome.
+        if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED|WebSocket|"interactive-widget" not recognized/.test(m.text())) problems.push(`console: ${m.text().slice(0, 400)}`);
       });
     };
     watch(page);
@@ -89,6 +98,7 @@ if (engineName) {
   }
   for (const w of opened) {
     if (failed) await w.page.screenshot({ path: `${OUT}/${engineName}-${only}-FAILED-${opened.indexOf(w)}.png` }).catch(() => undefined);
+    if (failed) problems.push(`the last questions to the made-up server: ${w.cloud.calls.slice(-12).join(', ')}`);
     if (w.cloud.unknown.length) problems.push(`the made-up server doesn't know: ${[...new Set(w.cloud.unknown)].join(', ')}`);
   }
   await browser.close();

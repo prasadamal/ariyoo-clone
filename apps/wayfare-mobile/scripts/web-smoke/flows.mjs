@@ -106,6 +106,7 @@ export const flows = {
       await w.text('Precise');
       await w.text('Start recording');
       await w.sees('Stop recording');
+      await pause(w, 400); // the first position, before the walk
       for (let i = 1; i <= 8; i++) {
         const watching = await w.page.evaluate(n => window.walkTo(32.2432 + n * 0.002, 77.1892 + n * 0.0015, 2050 + n * 20, 60), i);
         expect(watching === 1, `one reader of the position: ${watching}`);
@@ -114,7 +115,8 @@ export const flows = {
       await w.text('Stop recording');
       await w.sees('Route recording stopped');
       await w.sees(/^(2(\.\d)?|1\.9) km$/);
-      await w.page.locator('canvas.maplibregl-canvas').waitFor({ timeout: 15_000 });
+      // Without 3D drawing (a browser on a computer without a graphics card) the route is drawn without a map under it.
+      if (await w.page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))) await w.page.locator('canvas.maplibregl-canvas').waitFor({ timeout: 15_000 });
       await pause(w, 800);
       await w.picture('map');
       expect((await w.page.evaluate(() => window.walkTo(33, 78, 100, 60))) === 0, 'nobody reads the position after "Stop"');

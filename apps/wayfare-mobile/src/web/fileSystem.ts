@@ -121,6 +121,8 @@ export async function writeAsStringAsync(uri: string, contents: string, options:
 }
 
 export async function uploadAsync(url: string, uri: string, options: { httpMethod?: string; headers?: Record<string, string>; uploadType?: FileSystemUploadType } = {}) {
-  const answer = await fetch(url, { method: options.httpMethod ?? 'POST', headers: options.headers, body: await readFile(uri) });
+  // The bytes themselves: Safari can lose a stored file halfway when it is handed over as one.
+  const body = await (await readFile(uri)).arrayBuffer();
+  const answer = await fetch(url, { method: options.httpMethod ?? 'POST', headers: options.headers, body });
   return { status: answer.status, body: await answer.text(), headers: Object.fromEntries(answer.headers.entries()), mimeType: answer.headers.get('content-type') };
 }
