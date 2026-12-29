@@ -10,7 +10,9 @@ import { supabase } from './supabase';
  *   member sees everything, changes nothing (keeps their own packing list).
  */
 export {
+  canAddMoments,
   canEditTrip,
+  isPartnerTrip,
   cleanHandle,
   isSharedTrip,
   personName,

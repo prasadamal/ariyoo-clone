@@ -92,8 +92,10 @@ select tests.remember('tp_pia_entry', gen_random_uuid());
 insert into public.entries (id, trip_id, user_id, body) values (tests.id('tp_pia_entry'), tests.id('tp_trip'), auth.uid(), 'bebinca in Panjim');
 insert into public.entry_media (trip_id, entry_id, user_id, storage_path, mime_type)
   values (tests.id('tp_trip'), tests.id('tp_pia_entry'), auth.uid(), auth.uid() || '/a.jpg', 'image/jpeg');
-select tests.expect_error(format($$insert into public.entry_media (trip_id, entry_id, user_id, storage_path, mime_type) values (%L, %L, %L, %L, 'audio/m4a')$$,
-  tests.id('tp_trip'), tests.id('tp_pia_entry'), auth.uid(), auth.uid() || '/v.m4a'), 'photos only');
+insert into public.entry_media (trip_id, entry_id, user_id, storage_path, mime_type)
+  values (tests.id('tp_trip'), tests.id('tp_pia_entry'), auth.uid(), auth.uid() || '/v.m4a', 'audio/m4a');
+select tests.expect_error(format($$insert into public.entry_media (trip_id, entry_id, user_id, storage_path, mime_type) values (%L, %L, %L, %L, 'video/mp4')$$,
+  tests.id('tp_trip'), tests.id('tp_pia_entry'), auth.uid(), auth.uid() || '/c.mp4'), 'photos and voice notes only');
 update public.entries set body = 'best bebinca in Panjim' where id = tests.id('tp_pia_entry');
 select tests.check((select body from public.entries where id = tests.id('tp_pia_entry')) = 'best bebinca in Panjim', 'partner edits own moment');
 update public.entries set body = 'hacked' where id = tests.id('tp_owner_entry');
@@ -146,8 +148,8 @@ select public.take_out_partner_moment(tests.id('tp_pia_entry'));
 reset role;
 select tests.check((select t.user_id = tests.uid('pia@partners.test') and t.trip_type = 'everyday'
                     from public.entries e join public.trips t on t.id = e.trip_id where e.id = tests.id('tp_pia_entry')), 'moment is in Pia''s journal');
-select tests.check((select m.trip_id from public.entry_media m where m.entry_id = tests.id('tp_pia_entry'))
-                   = (select trip_id from public.entries where id = tests.id('tp_pia_entry')), 'its photo moved with it');
+select tests.check((select count(*) from public.entry_media m where m.entry_id = tests.id('tp_pia_entry')
+                    and m.trip_id = (select trip_id from public.entries where id = tests.id('tp_pia_entry'))) = 2, 'its photo and voice note moved with it');
 select tests.act_as('odile@partners.test');
 select tests.check((select count(*) from public.entries where id = tests.id('tp_pia_entry')) = 0, 'the owner no longer sees it');
 

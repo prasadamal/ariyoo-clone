@@ -5,7 +5,7 @@ set client_min_messages = warning;
 --   * Only the journey's owner invites, by exact username. Nobody is added without saying yes: the invite
 --     waits in the invitee's app with Accept and Decline, and ends by itself after 14 days.
 --   * A partner reads the journey's moments and photos and who else is in it, and adds moments with
---     words, photos, mood and place. They change or delete only their own. They never read the budget,
+--     words, photos, voice notes, mood and place. They change or delete only their own. They never read the budget,
 --     notes, plan, route or packing list, and never change the journey's details.
 --   * Nothing a partner wrote is lost because of something the owner did: when the owner takes one of their
 --     moments out, removes them and takes their moments out, or deletes the journey, the partner's moments
@@ -200,8 +200,8 @@ begin
     if (select count(*) from public.entry_media m where m.entry_id = new.entry_id) >= 10 then
       raise exception 'A moment can have up to 10 photos.' using errcode = 'P0001';
     end if;
-    if coalesce(new.mime_type, '') not like 'image/%' then
-      raise exception 'Trip Partners add photos only.' using errcode = '22023';
+    if coalesce(new.mime_type, '') not like 'image/%' and coalesce(new.mime_type, '') not like 'audio/%' then
+      raise exception 'Trip Partners add photos and voice notes only.' using errcode = '22023';
     end if;
   end if;
   return new;

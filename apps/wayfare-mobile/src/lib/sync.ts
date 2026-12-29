@@ -9,6 +9,8 @@ import { createSyncFlight } from './syncState';
 import { isStopPending, listPendingStops } from './storyStopQueue';
 import { flushStoryStops } from './storyStops';
 import { saveUnsavedCopy } from './unsavedChangesStore';
+import { rememberCanAdd, type PartnerTripCard } from './tripPartners';
+import { partnerTripRow } from './tripPartnersRules';
 import {
   clearTombstone,
   discardPendingInTrip,
@@ -21,6 +23,7 @@ import {
   listPendingTrackPoints,
   listTombstones,
   markSynced,
+  moveMyPendingMoments,
   markTrackPointsSynced,
   removeSyncedRowsNotIn,
   removeSyncedTripsNotIn,
@@ -409,7 +412,7 @@ async function removeGone(table: SyncedTable, keep: Set<string>, userId: string,
 
 type Share = {
   trip_id: string;
-  role: 'owner' | 'admin' | 'member';
+  role: 'owner' | 'admin' | 'member' | 'partner';
   owner_id: string;
   owner_username: string | null;
   owner_name: string | null;
@@ -854,8 +857,18 @@ async function replicate(userId: string, result: SyncResult) {
   // Trips first: their children depend on them locally.
   try {
     const ownTrips = await fetchAll('trips', '*', userId);
-    const joinedIds = (shares ?? []).filter(s => s.role !== 'owner').map(s => s.trip_id);
-    const joinedTrips = joinedIds.length ? await fetchIn('trips', 'id', joinedIds) : [];
+    const joinedIds = (shares ?? []).filter(s => s.role !== 'owner' && s.role !== 'partner').map(s => s.trip_id);
+    const joinedTrips: Record<string, any>[] = joinedIds.length ? await fetchIn('trips', 'id', joinedIds) : [];
+    // Trip Partners can't read the journey row (it holds the owner's notes and budget): its title, dates
+    // and place come from partner_trip_cards instead, with whether adding is open.
+    if ((shares ?? []).some(s => s.role === 'partner')) {
+      const { data, error } = await supabase.rpc('partner_trip_cards');
+      stopIfNoAnswer(error);
+      if (error) throw new Error(`partners: ${error.message}`);
+      const cards = (data ?? []) as PartnerTripCard[];
+      await rememberCanAdd(cards);
+      joinedTrips.push(...cards.map(partnerTripRow));
+    }
     const deleted = await tombstonedIds('trips');
     for (const r of [...ownTrips, ...joinedTrips]) {
       if (deleted.has(r.id)) continue;
@@ -870,7 +883,12 @@ async function replicate(userId: string, result: SyncResult) {
     const keep = new Set([...ownTrips, ...joinedTrips].map(r => r.id as string));
     // Crew unknown this time: keep shared journeys rather than drop them.
     if (!shares) for (const t of await listTrips()) if (t.owner_id) keep.add(t.id);
-    if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified)) await removeGone('trips', keep, userId, result);
+    if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified)) {
+      // A journey I was a Trip Partner in is gone (I left, was removed, or it was deleted): my moments
+      // that never uploaded move to my own journal first, so nothing I wrote is lost with it.
+      if (shares) for (const t of await listTrips()) if (t.my_role === 'partner' && !keep.has(t.id)) await moveMyPendingMoments(t.id);
+      await removeGone('trips', keep, userId, result);
+    }
   } catch (e) {
     if (e instanceof NoAnswer) throw e;
     result.errors.push((e as Error).message);

@@ -8,6 +8,7 @@ import { IconButton, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnnouncementBanner } from '../../src/components/AnnouncementBanner';
 import { NewVersionLine } from '../../src/components/NewVersionLine';
+import { PartnerInvites } from '../../src/components/PartnerInvites';
 import { TripCard } from '../../src/components/TripCard';
 import { NEW_JOURNEY_SIGNUP, useAuth, useCanStartJourney } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
@@ -357,6 +358,8 @@ export default function JourneysTab() {
       {/* A short message from the Wayfare team (admin console), if there is one. */}
       <AnnouncementBanner />
       <NewVersionLine />
+      {/* Trip Partners invites waiting for an answer. */}
+      <PartnerInvites />
 
       {recordingTrip ? (
         <Pressable onPress={() => router.push(`/trip/${recordingTrip.id}?tab=route`)} accessibilityRole="button" accessibilityLabel={`Recording route, ${recordingTrip.title}. Open its route`}>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canEditTrip, cleanHandle, isSharedTrip, personName, tripRole, validHandle } from '../crewRules';
+import { canAddMoments, canEditTrip, cleanHandle, isPartnerTrip, isSharedTrip, personName, tripRole, validHandle } from '../crewRules';
 import { typingMention } from '../mentions';
 
 test('a journey with no role recorded is yours', () => {
@@ -13,6 +13,16 @@ test('owner and admins change things, members only look', () => {
   assert.equal(canEditTrip({ my_role: null }), true);
   assert.equal(canEditTrip({ my_role: 'admin' }), true);
   assert.equal(canEditTrip({ my_role: 'member' }), false);
+});
+
+test('a Trip Partner adds moments but changes nothing else', () => {
+  assert.equal(tripRole({ my_role: 'partner' }), 'partner');
+  assert.equal(canEditTrip({ my_role: 'partner' }), false);
+  assert.equal(canAddMoments({ my_role: 'partner' }), true);
+  assert.equal(canAddMoments({ my_role: 'member' }), false);
+  assert.equal(canAddMoments({ my_role: null }), true);
+  assert.equal(isPartnerTrip({ my_role: 'partner' }), true);
+  assert.equal(isPartnerTrip({ my_role: 'admin' }), false);
 });
 
 test('shared means someone else started it, or it has crew besides you', () => {
