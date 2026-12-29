@@ -46,11 +46,24 @@
     .moment p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .place { font-size: .85rem; color: var(--muted); }
     .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .4rem; }
-    .photos button { display: block; padding: 0; border: 0; background: none; border-radius: 12px; cursor: zoom-in; }
-    .photos button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-    .photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--soft); }
-    .photos .wide { grid-column: 1 / -1; }
-    .photos .wide img { aspect-ratio: 16 / 10; }
+    /* A photo's place: a turning ring until the photo is there, or "try again" when it didn't come. */
+    .photo { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--soft); color: var(--muted); font-family: inherit; font-size: .8rem; font-weight: 600; line-height: 1.3; }
+    button.photo { cursor: zoom-in; }
+    .photo:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .photo.wide { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+    .photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+    .photo[data-state="ready"] img { opacity: 1; }
+    .photo[data-state="loading"]::after, .arriving::before { content: ""; box-sizing: border-box; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 1s linear infinite; }
+    .photo[data-state="loading"]::after { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+    .photo .again { display: none; }
+    .photo[data-state="failed"] { cursor: pointer; }
+    .photo[data-state="failed"] .again { position: absolute; inset: 0; display: grid; place-content: center; padding: .5rem; text-align: center; }
+    @keyframes turn { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) { .photo[data-state="loading"]::after, .arriving::before { animation-duration: 6s; } .photo img { transition: none; } }
+    /* Said while the traveller's phone is still sending photos, wherever the page is scrolled to. */
+    .arriving { position: fixed; z-index: 5; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; width: max-content; max-width: calc(100vw - 2rem); padding: .6rem 1.1rem; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: .9rem; font-weight: 600; }
+    .arriving[hidden] { display: none; }
+    .arriving::before { flex: none; width: 18px; height: 18px; }
     /* Full-size photo viewer. */
     .viewer { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.94); touch-action: pinch-zoom; }
     .viewer[hidden] { display: none; }
@@ -98,6 +111,7 @@
       <strong style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
     </p>
   </main>
+  <div class="arriving" id="arriving" role="status" hidden></div>
   <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Photo" hidden>
     <img id="viewer-img" alt="" />
     <button type="button" class="close" id="viewer-close" aria-label="Close photo">&times;</button>
@@ -134,33 +148,32 @@
       }
       if (!data) return fail('The traveller may have stopped sharing it.');
 
-      const t = data.trip;
-      document.title = t.title + ' · Wayfare';
-      $('title').textContent = t.title;
-      $('eyebrow').textContent = (data.author || 'A traveller') + '’s journey';
       const day = d => new Date(d + 'T12:00:00');
       const fmt = (d, o) => d.toLocaleDateString('en-IN', o);
-      const dates = t.starts_on
-        ? fmt(day(t.starts_on), { day: 'numeric', month: 'short' }) + (t.ends_on && t.ends_on !== t.starts_on ? ' – ' + fmt(day(t.ends_on), { day: 'numeric', month: 'short', year: 'numeric' }) : ', ' + day(t.starts_on).getFullYear())
-        : '';
+      const localDay = iso => { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
       // What the app stores for a moment without words of its own, and lines that are a voice note written
       // out: voice notes and money never show here, and neither does a moment that has nothing else.
-      const STAND_INS = ['\u{1F4F7}', '\u{1F3AC}', '\u{1F4B0}', '\u{1F399} Voice note'];
+      const PHOTO_ONLY = '\u{1F4F7}';
+      const STAND_INS = [PHOTO_ONLY, '\u{1F3AC}', '\u{1F4B0}', '\u{1F399} Voice note'];
       const wordsOf = m => {
         const body = (m.body || '').trim();
         if (STAND_INS.includes(body) || (m.place_name && body === '\u{1F4CD} ' + m.place_name)) return '';
         return body.split('\n').filter(line => !line.startsWith('\u{1F399} ')).join('\n').trim();
       };
-      const moments = (data.moments || []).filter(m => wordsOf(m) || m.mood || m.place_name || (m.photos || []).length);
-      const photoCount = moments.reduce((n, m) => n + (m.photos || []).length, 0);
-      $('sub').textContent = [t.destination, dates, moments.length + (moments.length === 1 ? ' moment' : ' moments'), photoCount ? photoCount + (photoCount === 1 ? ' photo' : ' photos') : '']
-        .filter(Boolean).join(' · ');
+      const photosOf = m => m.photos || [];
+      const says = m => wordsOf(m) || m.mood || m.place_name;
+      /** A moment that is only a photo, before its photo has come from the phone. */
+      const isEmptyPhoto = m => !says(m) && !photosOf(m).length && (m.body || '').trim() === PHOTO_ONLY;
+      const allPaths = () => (data.moments || []).flatMap(photosOf);
 
-      // Photo links come from the story-photos function, which signs only this story's photos
-      // (and only while its link is on). Storage itself never lets visitors list or read photos.
-      // The links last 10 minutes, so a photo that fails later (read slowly, opened late) is signed again.
-      const paths = moments.flatMap(m => m.photos || []);
-      const sign = async () => {
+      // ---- The photos' addresses.
+      // They come from the story-photos function, which signs only this story's photos (and only while
+      // its link is on). Storage itself never lets visitors list or read photos.
+      // An address lasts 10 minutes: photos that are not here by then get a new one.
+      const RENEW_MS = 8 * 60000;
+      const urls = {};
+      let signedAt = 0, signOk = true, signing = null;
+      const sign = () => (signing = signing || (async () => {
         const limit = new AbortController();
         const timer = setTimeout(() => limit.abort(), 20000);
         try {
@@ -171,32 +184,64 @@
             body: JSON.stringify({ share }),
             signal: limit.signal,
           });
-          return res.ok ? (await res.json()).urls || {} : null;
-        } catch (e) { return null; } finally { clearTimeout(timer); }
+          signOk = res.ok;
+          if (res.ok) { Object.assign(urls, (await res.json()).urls || {}); signedAt = Date.now(); }
+        } catch (e) { signOk = false; } finally { clearTimeout(timer); signing = null; }
+        return signOk;
+      })());
+
+      // ---- One photo on the page. It is made once and kept: a photo that is here is never fetched again.
+      const RETRIES = [1500, 4000, 10000, 20000];
+      const tiles = new Map(); // path -> its button
+      const setState = (tile, state) => { tile.dataset.state = state; name(tile); };
+      const name = tile => tile.setAttribute('aria-label', (tile.dataset.state === 'failed' ? 'Try again: photo ' : 'Open photo ') + (Number(tile.dataset.index) + 1) + ' of ' + all.length);
+      const load = tile => {
+        if (tile.dataset.state !== 'loading') setState(tile, 'loading');
+        tile.linkAt = signedAt;
+        tile.img.src = urls[tile.path];
       };
-      // The words show without the photos, but never as if there were none: one more try, then it says so.
-      let signed = paths.length ? await sign() : {};
-      if (!signed) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        signed = await sign();
-      }
-      const urls = signed || {};
-      const lost = paths.filter(p => !urls[p]).length;
-      const photoNote = [];
-      if (lost) {
-        const note = el('p', { class: 'note', role: 'status', text: signed ? lost + ' of ' + paths.length + ' photos can’t be shown on this page.' : 'The photos could not be loaded.' });
-        if (!signed) {
-          const again = el('button', { type: 'button', text: 'Try again' });
-          again.addEventListener('click', () => location.reload());
-          note.append(again);
-        }
-        photoNote.push(note);
-      }
-      let signedAt = Date.now();
-      // The cover chosen in the app (one photo or a collage), else the first photo.
-      const coverPaths = ((data.cover && data.cover.photos) || []).filter(p => urls[p]).slice(0, 5);
-      const bg = u => 'url("' + u.replace(/"/g, '%22') + '")';
-      if (coverPaths.length >= 2) {
+      const retry = async tile => {
+        clearTimeout(tile.timer);
+        // The second time the address itself may be the trouble (too old).
+        if (tile.tries > 1 || Date.now() - signedAt > RENEW_MS) await sign();
+        load(tile);
+      };
+      const tileOf = path => {
+        let tile = tiles.get(path);
+        if (tile) return tile;
+        const img = el('img', { alt: '', loading: 'lazy', decoding: 'async' });
+        tile = el('button', { type: 'button', class: 'photo', 'data-state': 'loading' }, img, el('span', { class: 'again', text: 'Didn’t load. Tap to try again.' }));
+        Object.assign(tile, { img, path, tries: 0 });
+        img.addEventListener('load', () => { tile.tries = 0; setState(tile, 'ready'); });
+        img.addEventListener('error', () => {
+          clearTimeout(tile.timer);
+          if (tile.tries < RETRIES.length) tile.timer = setTimeout(() => retry(tile), RETRIES[tile.tries++]);
+          else setState(tile, 'failed');
+        });
+        tiles.set(path, tile);
+        return tile;
+      };
+      const again = tile => { tile.tries = 0; return retry(tile); };
+
+      // ---- The top: the cover chosen in the app (one photo or a collage), else the first photo.
+      const paint = (node, path, tries) => {
+        const photo = new Image();
+        photo.onload = () => { node.style.backgroundImage = 'url("' + photo.src.replace(/"/g, '%22') + '")'; };
+        photo.onerror = () => { if ((tries || 0) < 3) setTimeout(async () => { await sign(); paint(node, path, (tries || 0) + 1); }, 3000); };
+        photo.src = urls[path];
+      };
+      let coverKey = '';
+      const drawCover = () => {
+        const chosen = ((data.cover && data.cover.photos) || []).filter(p => urls[p]).slice(0, 5);
+        // The stand-in stays once it is there: it doesn't change with every photo that arrives.
+        if (!chosen.length && coverKey) return;
+        const paths = chosen.length ? chosen : allPaths().filter(p => urls[p]).slice(0, 1);
+        const key = paths.join(' ');
+        if (!key || key === coverKey) return;
+        coverKey = key;
+        const old = $('hero').querySelector('.cover');
+        if (old) old.remove();
+        if (paths.length === 1) return paint($('hero'), paths[0]);
         // Grid cells per count: [column, row, columns spanned, rows spanned], on a cols x rows grid.
         const GRIDS = {
           2: [2, 1, [[1, 1, 1, 1], [2, 1, 1, 1]]],
@@ -204,101 +249,162 @@
           4: [2, 2, [[1, 1, 1, 1], [2, 1, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]]],
           5: [4, 2, [[1, 1, 2, 2], [3, 1, 1, 1], [4, 1, 1, 1], [3, 2, 1, 1], [4, 2, 1, 1]]],
         };
-        const [cols, rows, cells] = GRIDS[coverPaths.length];
+        const [cols, rows, cells] = GRIDS[paths.length];
         const box = el('div', { class: 'cover', 'aria-hidden': 'true' });
         box.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
         box.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
-        coverPaths.forEach((p, i) => {
+        paths.forEach((p, i) => {
           const [c, r, cs, rs] = cells[i];
-          const tile = el('div', { 'data-path': p });
+          const tile = el('div');
           tile.style.gridArea = r + ' / ' + c + ' / span ' + rs + ' / span ' + cs;
-          tile.style.backgroundImage = bg(urls[p]);
+          paint(tile, p);
           box.append(tile);
         });
         $('hero').prepend(box);
-      } else {
-        const cover = coverPaths.length ? urls[coverPaths[0]] : paths.map(p => urls[p]).find(Boolean);
-        if (cover) $('hero').style.backgroundImage = bg(cover);
-      }
-
-      if (!moments.length) return story.replaceChildren(el('p', { class: 'note', text: 'No moments yet. Check back soon.' }));
-
-      // Day 1, Day 2… from the start date (or the first moment); days outside the trip by date.
-      const localDay = iso => { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-      const start = t.starts_on || localDay(moments[0].recorded_at);
-      const label = d => {
-        const n = Math.round((day(d) - day(start)) / 86400000) + 1;
-        if (n >= 1 && (!t.ends_on || d <= t.ends_on)) return 'Day ' + n;
-        return fmt(day(d), { day: 'numeric', month: 'short' });
       };
-      const byDay = new Map();
-      for (const m of moments) { const d = localDay(m.recorded_at); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(m); }
-      const out = [];
+
+      // ---- The page. Drawn again when something new came; what is there already stays where it is.
       const all = []; // every photo's path, in page order, for the viewer
-      for (const [d, list] of byDay) {
-        const section = el('section', { class: 'day' }, el('h2', { text: label(d) + ' · ' + fmt(day(d), { weekday: 'short', day: 'numeric', month: 'short' }) }));
-        for (const m of list) {
-          const when = new Date(m.recorded_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-          const text = wordsOf(m);
-          const photos = (m.photos || []).filter(p => urls[p]);
-          section.append(el('article', { class: 'moment' },
-            el('time', { text: when + (m.mood ? ' · ' + m.mood : '') }),
-            photos.length ? el('div', { class: 'photos' }, ...photos.map((p, i) => {
-              all.push(p);
-              return el('button', { type: 'button', 'data-index': String(all.length - 1), class: photos.length === 1 || (photos.length % 2 === 1 && i === 0) ? 'wide' : '' },
-                el('img', { src: urls[p], 'data-path': p, alt: 'Photo from ' + label(d), loading: 'lazy' }));
-            })) : null,
-            text ? el('p', { text }) : null,
-            m.place_name ? el('span', { class: 'place', text: '\u{1F4CD} ' + m.place_name }) : null,
-          ));
-        }
-        out.push(section);
-      }
-      story.replaceChildren(...photoNote, ...out);
-      if (!all.length) return;
-      story.querySelectorAll('.photos button').forEach(b => b.setAttribute('aria-label', 'Open photo ' + (Number(b.dataset.index) + 1) + ' of ' + all.length));
-
-      // Expired links: sign again (at most every 30 seconds) and swap every photo's address.
-      const viewer = $('viewer'), big = $('viewer-img'), count = $('viewer-count');
-      let at = 0, opener = null, lastTry = 0;
-      const refresh = async () => {
-        if (Date.now() - lastTry < 30000) return;
-        lastTry = Date.now();
-        const fresh = await sign();
-        if (!fresh) return;
-        Object.assign(urls, fresh);
-        signedAt = Date.now();
-        story.querySelectorAll('img[data-path]').forEach(img => { const u = urls[img.dataset.path]; if (u && img.src !== u) img.src = u; });
-        document.querySelectorAll('.cover div[data-path]').forEach(d => { const u = urls[d.dataset.path]; if (u) d.style.backgroundImage = bg(u); });
-        if (!viewer.hidden && urls[all[at]]) big.src = urls[all[at]];
+      const days = new Map(), kept = new Map(); // date -> its section, moment -> its parts
+      let searching = true; // the first seconds: a photo may be on its way that the page can't know of yet
+      const fill = (box, nodes) => {
+        nodes.forEach((n, i) => { if (box.childNodes[i] !== n) box.insertBefore(n, box.childNodes[i] || null); });
+        while (box.childNodes.length > nodes.length) box.lastChild.remove();
       };
-      story.addEventListener('error', e => { if (e.target.tagName === 'IMG') refresh(); }, true);
-      big.addEventListener('error', refresh);
+      const draw = () => {
+        const t = data.trip;
+        document.title = t.title + ' · Wayfare';
+        $('title').textContent = t.title;
+        $('eyebrow').textContent = (data.author || 'A traveller') + '’s journey';
+        const dates = t.starts_on
+          ? fmt(day(t.starts_on), { day: 'numeric', month: 'short' }) + (t.ends_on && t.ends_on !== t.starts_on ? ' – ' + fmt(day(t.ends_on), { day: 'numeric', month: 'short', year: 'numeric' }) : ', ' + day(t.starts_on).getFullYear())
+          : '';
+        const moments = (data.moments || []).filter(m => says(m) || photosOf(m).length);
+        const shown = (data.moments || []).filter(m => says(m) || photosOf(m).length || (searching && isEmptyPhoto(m)));
+        const paths = allPaths();
+        $('sub').textContent = [t.destination, dates, moments.length + (moments.length === 1 ? ' moment' : ' moments'), paths.length ? paths.length + (paths.length === 1 ? ' photo' : ' photos') : '']
+          .filter(Boolean).join(' · ');
+        drawCover();
 
-      // The viewer: tap a photo; swipe, the arrows or the keyboard move between them.
-      const several = all.length > 1;
-      $('viewer-prev').hidden = $('viewer-next').hidden = !several;
+        // The words show without the photos, but never as if there were none.
+        const out = [];
+        const lost = paths.filter(p => !urls[p]).length;
+        if (lost) {
+          const note = el('p', { class: 'note', role: 'status', text: signOk ? lost + ' of ' + paths.length + ' photos can’t be shown on this page.' : 'The photos could not be loaded.' });
+          if (!signOk) {
+            const button = el('button', { type: 'button', text: 'Try again' });
+            button.addEventListener('click', () => { button.disabled = true; button.textContent = 'Loading…'; look(); });
+            note.append(button);
+          }
+          out.push(note);
+        }
+        if (!shown.length) out.push(el('p', { class: 'note', text: 'No moments yet. Check back soon.' }));
+
+        // Day 1, Day 2… from the start date (or the first moment); days outside the trip by date.
+        const start = t.starts_on || (shown.length ? localDay(shown[0].recorded_at) : '');
+        const label = d => {
+          const n = Math.round((day(d) - day(start)) / 86400000) + 1;
+          if (n >= 1 && (!t.ends_on || d <= t.ends_on)) return 'Day ' + n;
+          return fmt(day(d), { day: 'numeric', month: 'short' });
+        };
+        const byDay = new Map();
+        for (const m of shown) { const d = localDay(m.recorded_at); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(m); }
+        all.length = 0;
+        for (const [d, list] of byDay) {
+          const heading = label(d) + ' · ' + fmt(day(d), { weekday: 'short', day: 'numeric', month: 'short' });
+          if (!days.has(d)) days.set(d, el('section', { class: 'day' }, el('h2')));
+          const section = days.get(d);
+          if (section.firstChild.textContent !== heading) section.firstChild.textContent = heading;
+          fill(section, [section.firstChild, ...list.map((m, i) => {
+            const id = m.id || d + ' ' + i;
+            const part = kept.get(id) || { node: el('article', { class: 'moment' }), photos: el('div', { class: 'photos' }), said: '' };
+            kept.set(id, part);
+            const photos = photosOf(m).filter(p => urls[p]).map(tileOf);
+            photos.forEach((tile, n) => {
+              tile.dataset.index = String(all.push(tile.path) - 1);
+              tile.classList.toggle('wide', photos.length === 1 || (photos.length % 2 === 1 && n === 0));
+            });
+            if (!photos.length && isEmptyPhoto(m)) photos.push(part.photos.querySelector('div') || el('div', { class: 'photo wide', 'data-state': 'loading', role: 'img', 'aria-label': 'A photo is on its way' }));
+            fill(part.photos, photos);
+            const when = new Date(m.recorded_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+            const said = JSON.stringify([when, m.mood, wordsOf(m), m.place_name, photos.length > 0]);
+            if (said !== part.said) {
+              part.said = said;
+              const text = wordsOf(m);
+              fill(part.node, [
+                el('time', { text: when + (m.mood ? ' · ' + m.mood : '') }),
+                photos.length ? part.photos : null,
+                text ? el('p', { text }) : null,
+                m.place_name ? el('span', { class: 'place', text: '\u{1F4CD} ' + m.place_name }) : null,
+              ].filter(Boolean));
+            }
+            return part.node;
+          })]);
+          out.push(section);
+        }
+
+        // Photos that come in above keep the line being read where it is. (Safari doesn't do that by itself.)
+        const reading = !CSS.supports('overflow-anchor', 'auto') && [...story.querySelectorAll('.moment')].find(n => n.getBoundingClientRect().bottom > 0);
+        const top = reading && reading.getBoundingClientRect().top;
+        fill(story, out);
+        if (reading && reading.isConnected && window.scrollY > 0) window.scrollBy(0, reading.getBoundingClientRect().top - top);
+        for (const path of all) {
+          const tile = tiles.get(path);
+          name(tile);
+          // New ones, and those whose address ran out before they came into view.
+          if (!tile.img.src || (tile.dataset.state === 'loading' && !tile.tries && Date.now() - tile.linkAt > RENEW_MS)) load(tile);
+        }
+        follow();
+      };
+
+      // ---- The viewer: tap a photo; swipe, the arrows or the keyboard move between them.
+      const viewer = $('viewer'), big = $('viewer-img'), count = $('viewer-count');
+      let at = 0, open = '', opener = null, bigTries = 0;
+      /** After new photos came in, the open one may have another number. */
+      const follow = () => {
+        if (viewer.hidden) return;
+        const now = all.indexOf(open);
+        if (now < 0) return close();
+        at = now;
+        caption();
+      };
+      const caption = () => {
+        big.alt = 'Photo ' + (at + 1) + ' of ' + all.length;
+        count.textContent = all.length > 1 ? at + 1 + ' / ' + all.length : '';
+        $('viewer-prev').hidden = $('viewer-next').hidden = all.length < 2;
+      };
       const show = i => {
         at = (i + all.length) % all.length;
-        big.src = urls[all[at]] || '';
-        big.alt = 'Photo ' + (at + 1) + ' of ' + all.length;
-        count.textContent = several ? at + 1 + ' / ' + all.length : '';
+        open = all[at];
+        bigTries = 0;
+        // The one on the page is the same file: it shows at once, also when its address has run out since.
+        const tile = tiles.get(open);
+        big.src = tile.dataset.state === 'ready' ? tile.img.src : urls[open];
+        caption();
       };
-      const open = async (i, from) => {
-        opener = from;
-        if (Date.now() - signedAt > 9 * 60000) await refresh();
-        show(i);
-        viewer.hidden = false;
-        document.body.style.overflow = 'hidden';
-        $('viewer-close').focus();
-      };
+      big.addEventListener('error', async () => {
+        const path = open;
+        if (viewer.hidden || bigTries++ >= 3) return;
+        await new Promise(resolve => setTimeout(resolve, 1000 * (bigTries - 1)));
+        await sign();
+        if (!viewer.hidden && open === path) big.src = urls[path];
+      });
       const close = () => {
         viewer.hidden = true;
         document.body.style.overflow = '';
         big.removeAttribute('src');
         if (opener) opener.focus();
       };
-      story.addEventListener('click', e => { const b = e.target.closest('.photos button'); if (b) open(Number(b.dataset.index), b); });
+      story.addEventListener('click', e => {
+        const tile = e.target.closest('button.photo');
+        if (!tile) return;
+        if (tile.dataset.state === 'failed') return void again(tile);
+        opener = tile;
+        show(Number(tile.dataset.index));
+        viewer.hidden = false;
+        document.body.style.overflow = 'hidden';
+        $('viewer-close').focus();
+      });
       $('viewer-close').addEventListener('click', close);
       $('viewer-prev').addEventListener('click', () => show(at - 1));
       $('viewer-next').addEventListener('click', () => show(at + 1));
@@ -306,8 +412,8 @@
       document.addEventListener('keydown', e => {
         if (viewer.hidden) return;
         if (e.key === 'Escape') close();
-        else if (e.key === 'ArrowLeft' && several) show(at - 1);
-        else if (e.key === 'ArrowRight' && several) show(at + 1);
+        else if (e.key === 'ArrowLeft') show(at - 1);
+        else if (e.key === 'ArrowRight') show(at + 1);
         else if (e.key === 'Tab') {
           // Keep focus inside the viewer while it is open.
           const keys = [...viewer.querySelectorAll('button')].filter(b => !b.hidden);
@@ -319,11 +425,71 @@
       let startX = null, startY = 0;
       viewer.addEventListener('touchstart', e => { if (e.touches.length === 1) { startX = e.touches[0].clientX; startY = e.touches[0].clientY; } else startX = null; }, { passive: true });
       viewer.addEventListener('touchend', e => {
-        if (startX == null || !several) return;
+        if (startX == null) return;
         const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
         startX = null;
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
       });
+
+      // ---- Staying up to date. The link can be opened while the phone is still sending photos: the page asks
+      // again by itself, often while they come in and less and less when nothing changes.
+      const PACE = [4000, 6000, 10000, 15000, 30000, 60000];
+      const ARRIVING_MS = 40000, REST_AFTER = 30;
+      let quiet = 0, lastNew = 0, timer = 0, looking = false, over = false;
+      const plan = () => {
+        clearTimeout(timer);
+        const arriving = !over && Date.now() - lastNew < ARRIVING_MS;
+        $('arriving').hidden = !arriving;
+        if (arriving) $('arriving').textContent = 'Photos are still arriving · ' + allPaths().length + ' so far';
+        if (over || document.hidden || quiet > REST_AFTER) return; // coming back to the page starts it again
+        timer = setTimeout(look, arriving ? 5000 : PACE[Math.min(quiet, PACE.length - 1)]);
+      };
+      const look = async () => {
+        if (looking || over) return;
+        looking = true;
+        clearTimeout(timer);
+        try {
+          const next = await window.wayfareRpc('get_trip_story', { p_share_id: share }, 30000);
+          if (!next) { // turned off meanwhile
+            over = true;
+            if (!viewer.hidden) close();
+            const cover = $('hero').querySelector('.cover');
+            if (cover) cover.remove();
+            $('hero').style.backgroundImage = '';
+            $('sub').textContent = '';
+            document.title = 'Wayfare journey';
+            return fail('The traveller may have stopped sharing it.');
+          }
+          const before = new Set(allPaths()), changed = JSON.stringify(next) !== JSON.stringify(data);
+          data = next;
+          if (allPaths().some(p => !before.has(p))) lastNew = Date.now();
+          quiet = changed ? 0 : quiet + 1;
+          const wasSearching = searching;
+          searching = Date.now() - lastNew < ARRIVING_MS || (searching && quiet < 2);
+          const waiting = [...tiles.values()].some(tile => tile.isConnected && tile.dataset.state === 'loading');
+          const unsigned = allPaths().some(p => !urls[p]);
+          if ((unsigned && (changed || !signOk)) || (waiting && Date.now() - signedAt > RENEW_MS)) await sign();
+          if (changed || unsigned || waiting || wasSearching !== searching) draw();
+        } catch (e) { // no signal: what is here stays, and it asks again
+          quiet++;
+          if (!signOk) draw();
+        } finally { looking = false; plan(); }
+      };
+      const wake = () => {
+        quiet = 0;
+        tiles.forEach(tile => { if (tile.isConnected && tile.dataset.state === 'failed') again(tile); });
+        look();
+      };
+      document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else wake(); });
+      window.addEventListener('online', wake);
+
+      if (allPaths().length && !(await sign())) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        await sign();
+      }
+      draw();
+      story.removeAttribute('aria-live'); // read out once, not again with every photo
+      plan();
     })();
   </script>
 <!--/email_off-->

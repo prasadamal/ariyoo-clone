@@ -6,7 +6,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
 import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
-import { Button, IconButton, Text } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
@@ -774,10 +774,19 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         </Button>
       ) : null}
       {groups.length || dayFilter ? (
-        // One row above the moments: the day pills (tap, or swipe the moments sideways), then the
-        // grid / list switch and the order.
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-          <View style={{ flex: 1, height: Math.max(44, pillRowHeight(fontScale)) }}>
+        // One row above the moments, all of it from the left: the grid / list switch and the order, then
+        // the day pills (tap, or swipe the moments sideways), which run on to the edge of the page.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <Pill iconOnly icon={grid ? 'view-agenda-outline' : 'view-grid-outline'} label={grid ? 'Show moments as a list' : 'Show photos as a grid'} onPress={() => setGrid(g => !g)} />
+          <Menu
+            visible={sortOpen}
+            onDismiss={() => setSortOpen(false)}
+            anchor={<Pill iconOnly icon="sort-variant" label={newestFirst ? 'Order: newest first' : 'Order: oldest first'} onPress={() => setSortOpen(true)} />}
+          >
+            <Menu.Item title="Newest first" leadingIcon={newestFirst ? 'check' : undefined} onPress={() => { setNewestFirst(true); setLimit(MOMENTS_PER_PAGE); setSortOpen(false); }} />
+            <Menu.Item title="Oldest first" leadingIcon={newestFirst ? undefined : 'check'} onPress={() => { setNewestFirst(false); setLimit(MOMENTS_PER_PAGE); setSortOpen(false); }} />
+          </Menu>
+          <View style={{ flex: 1, height: Math.max(44, pillRowHeight(fontScale)), justifyContent: 'center' }}>
             {pills.length && allDays.length ? (
               // A fixed height keeps the sideways list from stretching inside the page on Android.
               <ScrollView ref={pillsRef} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingRight: 8 }} accessibilityRole="tablist" accessibilityLabel="Days of this journey. Swipe the moments sideways to change day">
@@ -790,21 +799,6 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
               </ScrollView>
             ) : null}
           </View>
-          <IconButton
-            icon={grid ? 'view-agenda-outline' : 'view-grid-outline'}
-            size={20}
-            onPress={() => setGrid(g => !g)}
-            accessibilityLabel={grid ? 'Show moments as a list' : 'Show photos as a grid'}
-            style={{ margin: 0 }}
-          />
-          <Menu
-            visible={sortOpen}
-            onDismiss={() => setSortOpen(false)}
-            anchor={<IconButton icon="sort-variant" size={20} onPress={() => setSortOpen(true)} accessibilityLabel={newestFirst ? 'Order: newest first' : 'Order: oldest first'} style={{ margin: 0 }} />}
-          >
-            <Menu.Item title="Newest first" leadingIcon={newestFirst ? 'check' : undefined} onPress={() => { setNewestFirst(true); setLimit(MOMENTS_PER_PAGE); setSortOpen(false); }} />
-            <Menu.Item title="Oldest first" leadingIcon={newestFirst ? undefined : 'check'} onPress={() => { setNewestFirst(false); setLimit(MOMENTS_PER_PAGE); setSortOpen(false); }} />
-          </Menu>
         </View>
       ) : null}
 

@@ -472,6 +472,47 @@ export const flows = {
     },
   },
 
+  days: {
+    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left',
+    run: async ({ device }) => {
+      const person = makePerson();
+      const cloud = makeCloud(person);
+      const day = n => new Date(Date.now() - (5 - n) * 86_400_000);
+      const date = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+      const id = '6d0a7c1e-0000-4000-8000-000000000001';
+      const row = { user_id: person.id, created_at: day(0).toISOString(), updated_at: day(0).toISOString() };
+      cloud.rows('trips').push({ ...row, id, title: 'Six days in Spiti', trip_type: 'trek', destination: 'Spiti', starts_on: date(day(0)), ends_on: null, status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      for (let n = 0; n < 6; n++) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000001${n}`, trip_id: id, recorded_at: day(n).toISOString(), body: `Words of day ${n + 1}`, mood: null, place_name: null });
+      const w = await device({ cloud });
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.go(`/trip/${id}`);
+      await w.sees('Words of day 6');
+      const button = name => w.page.getByRole('button', { name }).filter({ visible: true }).first();
+      const row1 = [button('Show photos as a grid'), button(/^Order: /), button('All days'), button('Day 1')];
+      await row1[2].scrollIntoViewIfNeeded();
+      await w.picture('row');
+      const boxes = await Promise.all(row1.map(b => b.boundingBox()));
+      expect(boxes.every((b, i) => !i || b.x >= boxes[i - 1].x + boxes[i - 1].width), `one after the other, from the left: ${JSON.stringify(boxes)}`);
+      const middles = boxes.map(b => b.y + b.height / 2);
+      expect(Math.max(...middles) - Math.min(...middles) <= 1.5, `their middles are in one line: ${middles}`);
+      expect(boxes.every(b => Math.abs(b.height - boxes[2].height) <= 2), `they are equally high: ${boxes.map(b => b.height)}`);
+      await w.press(row1[1]);
+      await w.press(w.page.getByRole('menuitem', { name: /Oldest first/ }));
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      const [first, last] = await Promise.all(['Words of day 1', 'Words of day 2'].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
+      expect(first.y < last.y, 'oldest first: day 1 stands above day 2');
+      await w.press(button('Day 2'));
+      await w.sees('Words of day 2');
+      expect(!(await w.page.getByText('Words of day 1').filter({ visible: true }).count()), 'one day alone');
+      await w.press(button('All days'));
+      await w.press(button('Show photos as a grid'));
+      await button('Show moments as a list').waitFor({ timeout: 5000 });
+    },
+  },
+
   dark: {
     what: 'the dark theme everywhere, also around the page',
     run: async ({ device }) => {
