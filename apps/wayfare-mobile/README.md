@@ -103,6 +103,11 @@ npm run build:all
 `.aab`, signed with the upload key Expo keeps and numbered from Expo's shared build counter. It needs the `EXPO_TOKEN`
 repository secret and runs only from Run workflow.
 
+**Try that very file before it goes to Play:** run "Wayfare device checks" with the number of the Play build's run as
+`apk_run` and `wayfare-play-aab` as `apk_name`. The app is made from the `.aab` as Google Play would, with a throwaway key,
+so only what hangs on Play's own signature can't be tried (Google sign-in without a browser). `checks = all` signs in two
+made-up accounts and the server lets five exist at a time: run one of those at a time.
+
 See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `store/APP_REVIEW_NOTES.md`.
 "Continue with Google" without a browser (Google's own sheet on Android): `store/GOOGLE_SIGN_IN.md`.
 
