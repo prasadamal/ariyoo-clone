@@ -2,20 +2,16 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
-## Wayfare and TwoTickets in the browser (29 December 2026): finished, waits for the owner's yes
-
-On branch `claude/sweet-thompson-9h9enz` in both repositories. Nothing of it is live yet.
+## Wayfare and TwoTickets in the browser: live since 29 December 2026
 
 - **Wayfare at ariyoo.app/wayfare/app,** new, for iPhones and computers: journal, photos, clips, voice notes, plans, costs, packing, map
   and route, backup, trip links, SOS, app lock, also without signal and from the Home Screen. The same accounts and the same backup as
   on Android. How it is made and what a website can't do: `apps/wayfare-mobile/WEB.md`.
 - **TwoTickets at ariyoo.app/twotickets,** a new copy: notifications also on an iPhone's Home Screen, pull to refresh, questions in the
   app's own look, and everything Android has got since 26 December (`CHANGELOG.md` there).
-- **To go live, in this order:** merge TwoTickets' branch (its server updates itself), then this one (the website updates itself). On that day put
-  the date into both privacy policies (`wayfare/privacy`, `legal/twotickets/privacy` and TwoTickets' `docs/legal/PRIVACY_POLICY.md`).
-- **Once, in Supabase, project wayfare, Authentication, URL Configuration:** three addresses for the links in Wayfare's emails (`WEB.md`, "Settings
+- **Still to do by the owner, once, in Supabase, project wayfare, Authentication, URL Configuration:** three addresses for the links in Wayfare's emails (`WEB.md`, "Settings
   outside the code"). Google sign-in works without them.
-- **Then on a real iPhone:** both on the Home Screen; the camera, a voice note, Face ID, a short route and a backup that comes back in Wayfare;
+- **Still to do on a real iPhone:** both on the Home Screen; the camera, a voice note, Face ID, a short route and a backup that comes back in Wayfare;
   a notification in TwoTickets.
 - **Also for Android, over the air:** in the moment box the words under the icons (Photo, Place, ...) can be tapped too, not only the icons.
 

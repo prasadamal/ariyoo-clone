@@ -4,7 +4,7 @@ State on 28 December 2026.
 
 **Repositories.** `prasadamal/ariyoo-clone` holds Wayfare, the Ariyoo website and the TwoTickets website. `prasadamal/letterboxd-dating-app` holds the TwoTickets phone app and backend; this track doesn't need it. This track works in **ariyoo-clone**, `apps/wayfare-mobile`, the same folder as the Wayfare Android session.
 
-**Until it is out, iPhones have Wayfare in the browser:** `ariyoo.app/wayfare/app` (`apps/wayfare-mobile/WEB.md`), finished on 29 December, live after the owner's yes.
+**Until it is out, iPhones have Wayfare in the browser:** `ariyoo.app/wayfare/app` (`apps/wayfare-mobile/WEB.md`), live since 29 December.
 
 **State: written, never run.** The iPhone code is in `main`. There has been no iPhone build, and nothing has run on an iPhone or in a simulator.
 
