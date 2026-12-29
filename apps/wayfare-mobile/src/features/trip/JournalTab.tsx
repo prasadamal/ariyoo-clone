@@ -44,7 +44,10 @@ import { PhotoGrid } from './PhotoGrid';
 import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
 import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
-import { canEditTrip, isSharedTrip } from '../../lib/crew';
+import { canAddMoments, canEditTrip, isPartnerTrip, isSharedTrip } from '../../lib/crew';
+import type { PersonFace } from '../../lib/partnerFaces';
+import { PersonBadge } from '../../components/PersonBadge';
+import { partnerCanAdd } from '../../lib/tripPartners';
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
 import { DEVICE } from '../../lib/device';
@@ -70,6 +73,14 @@ type Props = {
   active?: boolean;
   /** Tells the page whether a moment is being written and not yet saved. */
   onDraftChange?: (hasDraft: boolean) => void;
+  /** In a shared journey: each person's initials badge, by user id (yours too, under myId). */
+  faces?: Record<string, PersonFace>;
+  myId?: string | null;
+  /** The owner of a journey with Trip Partners: these people's moments can be taken out (not edited). */
+  partnerIds?: string[];
+  onTakeOut?: (entryId: string) => void;
+  /** The owner's "Riya added 3 moments today" line, unless they switched it off. */
+  partnerLine?: boolean;
 };
 
 /** A journey's moments load this many at a time as you scroll. */
@@ -86,7 +97,7 @@ async function currentFix() {
   return { ...pos.coords, altitude: heightAboveSea(pos.coords, Platform.OS) };
 }
 
-export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange }: Props) {
+export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange, faces, myId, partnerIds, onTakeOut, partnerLine = false }: Props) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const toast = useToast();
@@ -700,6 +711,35 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const moneyByMoment = useMemo(() => totalsByMoment(expenses), [expenses]);
   const canEdit = canEditTrip(trip);
+  // A Trip Partner writes moments too, while the owner hasn't paused adding (or closed the finished trip).
+  const partner = isPartnerTrip(trip);
+  const [partnerOpen, setPartnerOpen] = useState(true);
+  useEffect(() => {
+    if (!partner) return;
+    let alive = true;
+    partnerCanAdd(trip.id).then(open => alive && setPartnerOpen(open));
+    return () => {
+      alive = false;
+    };
+  }, [partner, trip.id, trip.updated_at]);
+  const canWrite = canAddMoments(trip) && (!partner || partnerOpen);
+  // For the owner: who among the Trip Partners added moments in the last day.
+  const partnerNews = useMemo(() => {
+    if (!partnerLine || !partnerIds?.length) return null;
+    const since = Date.now() - 86_400_000;
+    const counts = new Map<string, number>();
+    for (const e of entries) {
+      if (e.author_id && partnerIds.includes(e.author_id) && new Date(e.updated_at).getTime() > since) {
+        counts.set(e.author_id, (counts.get(e.author_id) ?? 0) + 1);
+      }
+    }
+    if (!counts.size) return null;
+    const ids = [...counts.keys()];
+    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    const names = ids.map(id => (faces?.[id]?.name ?? 'A partner').split(' ')[0]);
+    const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} others`;
+    return { id: ids[0], text: `${who} added ${total} moment${total === 1 ? '' : 's'} today` };
+  }, [partnerLine, partnerIds, entries, faces]);
   const mentionable = useMemo(
     () => Object.values(crewNames).filter(n => n.startsWith('@')).map(n => n.slice(1)),
     [crewNames]
@@ -708,8 +748,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   return (
     <View>
-      {canEdit ? (
+      {partnerNews ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, marginBottom: 12, borderRadius: 16, backgroundColor: colors.primaryContainer }}>
+          {faces?.[partnerNews.id] ? <PersonBadge face={faces[partnerNews.id]} size={28} /> : null}
+          <Text style={{ flex: 1, fontWeight: '700', fontSize: 13.5, color: colors.onPrimaryContainer }}>{partnerNews.text}</Text>
+        </View>
+      ) : null}
+      {canWrite ? (
       <MomentComposer
+        noMoney={partner}
         mentionable={mentionable}
         placeholder={everyday ? 'How was today? Little things count…' : 'What happened? Sights, people, feelings…'}
         text={text}
@@ -745,6 +792,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         canSave={!recording && !addingPhotos && Boolean(text.trim() || photos.length || money || voices.length || typedPlace)}
         onSave={save}
       />
+      ) : partner ? (
+        <Notice text={`Adding is closed for now. ${trip.owner_name || 'The owner'} paused it, or the trip finished more than 7 days ago. You can still read every moment.`} />
       ) : (
         <Notice text="You're a member of this journey: you see every moment. An admin can make you an admin so you can add your own." />
       )}
@@ -839,8 +888,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
                         currencySymbol={symbol}
                         mediaKey={mediaKey}
                         canShare={social && !e.author_id}
-                        canEdit={canEdit}
+                        canEdit={partner ? !e.author_id : canEdit && !(onTakeOut && e.author_id && partnerIds?.includes(e.author_id))}
                         author={e.author_id ? crewNames[e.author_id] ?? 'Crew' : isSharedTrip(trip) ? 'You' : undefined}
+                        face={faces && isSharedTrip(trip) ? (e.author_id ? faces[e.author_id] : myId ? faces[myId] : undefined) : undefined}
+                        onTakeOut={onTakeOut && e.author_id && partnerIds?.includes(e.author_id) ? () => onTakeOut(e.id) : undefined}
                         tripId={trip.id}
                         onChanged={onChanged}
                         onAddPhotos={() => addPhotosToEntry(e.id)}

@@ -45,6 +45,9 @@ export function makeCloud(person) {
 
   const rpc = {
     my_trip_shares: () => [],
+    // Trip Partners: no invites waiting, and no trips as a partner.
+    my_partner_invites: () => [],
+    partner_trip_cards: () => [],
     my_member_number: () => 7,
     current_announcement: () => null,
     refresh_my_stats: () => null,

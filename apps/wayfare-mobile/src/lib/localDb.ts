@@ -1057,6 +1057,60 @@ export async function forgetTrip(tripId: string) {
   });
 }
 
+/**
+ * Trip Partners: your own moments in someone else's journey that never reached the cloud, when the journey
+ * goes away from this phone (you left, were removed, or it was deleted). They move into your everyday
+ * journal with their photos and voice notes, so nothing you wrote is lost. Returns how many moved.
+ *
+ * Runs inside a backup (which already holds the journal lock), so it doesn't use ensureEverydayTrip; it
+ * picks the journal the same way (lowest id) and makes one like it when there is none.
+ */
+export async function moveMyPendingMoments(fromTripId: string) {
+  const database = await getDb();
+  const ids = await database.getAllAsync<{ id: string }>(
+    "SELECT id FROM entries WHERE trip_id = ? AND author_id IS NULL AND sync_status = 'pending'",
+    [fromTripId]
+  );
+  if (!ids.length) return 0;
+  const now = new Date().toISOString();
+  let journal = await database.getFirstAsync<{ id: string }>("SELECT id FROM trips WHERE trip_type = 'everyday' ORDER BY id ASC LIMIT 1");
+  if (!journal) {
+    journal = { id: uuid() };
+    await upsertTrip({
+      id: journal.id,
+      title: 'Everyday journal',
+      trip_type: 'everyday',
+      destination: null,
+      starts_on: null,
+      ends_on: null,
+      visibility: 'private',
+      companions: null,
+      status: 'active',
+      notes: null,
+      share_id: null,
+      place_key: null,
+      open_to_meet: 0,
+      currency: 'INR',
+      budget_total: null,
+      dest_lat: null,
+      dest_lng: null,
+      sync_status: 'pending',
+      updated_at: now,
+    });
+  }
+  const to = journal.id;
+  await database.withTransactionAsync(async () => {
+    for (const { id } of ids) {
+      await database.runAsync(
+        "UPDATE entry_media SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE entry_id = ? AND author_id IS NULL",
+        [to, now, id]
+      );
+      await database.runAsync("UPDATE entries SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE id = ?", [to, now, id]);
+    }
+  });
+  return ids.length;
+}
+
 /** Trips deleted elsewhere (or a shared journey you left or were removed from): remove them locally. */
 export async function removeSyncedTripsNotIn(keepIds: Set<string>) {
   const gone = await syncedIdsNotIn('trips', keepIds);
