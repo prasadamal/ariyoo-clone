@@ -10,10 +10,11 @@ import { Button, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
+import { useSync } from '../../context/SyncContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDay, toDayString } from '../../lib/format';
 import { defaultMomentTime } from '../../lib/momentTime';
-import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay, listEntriesPage, listEntryTimes, listExpenses, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
+import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay, listEntriesPage, listEntryMedia, listEntryTimes, listExpenses, moveMyPendingMoments, upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { persistJournalPhoto } from '../../lib/media';
@@ -50,6 +51,7 @@ import { PersonBadge } from '../../components/PersonBadge';
 import { partnerCanAdd } from '../../lib/tripPartners';
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
+import { withJournalLock } from '../../lib/journalGate';
 import { DEVICE } from '../../lib/device';
 
 /** `everyday` is the private journal for ordinary days: no "Day n" counter, a daily prompt. */
@@ -76,8 +78,10 @@ type Props = {
   /** In a shared journey: each person's initials badge, by user id (yours too, under myId). */
   faces?: Record<string, PersonFace>;
   myId?: string | null;
-  /** The owner of a journey with Trip Partners: these people's moments can be taken out (not edited). */
+  /** The owner of a journey with Trip Partners: who they are now. */
   partnerIds?: string[];
+  /** For the owner: this person's moments can be taken out (not edited), also after they left the trip. */
+  canTakeOut?: (authorId: string) => boolean;
   onTakeOut?: (entryId: string) => void;
   /** The owner's "Riya added 3 moments today" line, unless they switched it off. */
   partnerLine?: boolean;
@@ -97,7 +101,7 @@ async function currentFix() {
   return { ...pos.coords, altitude: heightAboveSea(pos.coords, Platform.OS) };
 }
 
-export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange, faces, myId, partnerIds, onTakeOut, partnerLine = false }: Props) {
+export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange, faces, myId, partnerIds, canTakeOut, onTakeOut, partnerLine = false }: Props) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const toast = useToast();
@@ -239,6 +243,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
     wasActive.current = active;
   }, [active]);
+
+  // A backup has ended: show what it brought (a Trip Partner's moment, a photo from your other phone).
+  const { lastSyncAt } = useSync();
+  const shownSync = useRef(lastSyncAt);
+  useEffect(() => {
+    if (lastSyncAt === shownSync.current) return;
+    shownSync.current = lastSyncAt;
+    void loadRef.current();
+    setMediaKey(k => k + 1);
+  }, [lastSyncAt]);
 
   const hasMore = !everyday && !dayFilter && entries.length < total;
   const loadMore = useCallback(() => {
@@ -527,7 +541,14 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const addPhotosToEntry = async (entryId: string) => {
     try {
-      const picked = keepGoodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), 0);
+      let picked = keepGoodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), 0);
+      if (isPartnerTrip(trip)) {
+        // The cloud takes 10 photos in a partner's moment (clips stay on this phone and don't count).
+        let room = MAX_PHOTOS_PER_MOMENT - (await listEntryMedia(entryId)).filter(m => (m.mime_type ?? 'image/').startsWith('image/')).length;
+        const all = picked.length;
+        picked = picked.filter(p => p.video || room-- > 0);
+        if (picked.length < all) toast(`A moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos. Put the others in a new one.`);
+      }
       if (!picked.length) return;
       await attachPhotos(entryId, picked);
       void saveCameraPhotos(picked);
@@ -721,8 +742,20 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     return () => {
       alive = false;
     };
-  }, [partner, trip.id, trip.updated_at]);
+    // The whole trip: the page reads it again after every backup, and a pause changes nothing in it.
+  }, [partner, trip]);
   const canWrite = canAddMoments(trip) && (!partner || partnerOpen);
+  // Written while adding was still open, but too late to go up: they wait here until the owner opens it again.
+  const unsent = partner && !partnerOpen ? entries.filter(e => !e.author_id && e.sync_status === 'pending').length : 0;
+  const moveUnsent = async () => {
+    try {
+      const moved = await withJournalLock(() => moveMyPendingMoments(trip.id, true));
+      toast(moved === 1 ? 'Moved to your own journal.' : `${moved} moments moved to your own journal.`);
+      onChanged();
+    } catch (e) {
+      toast(userMessage(e, 'Could not move them. Try again.'));
+    }
+  };
   // For the owner: who among the Trip Partners added moments in the last day.
   const partnerNews = useMemo(() => {
     if (!partnerLine || !partnerIds?.length) return null;
@@ -793,7 +826,14 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onSave={save}
       />
       ) : partner ? (
-        <Notice text={`Adding is closed for now. ${trip.owner_name || 'The owner'} paused it, or the trip finished more than 7 days ago. You can still read every moment.`} />
+        <View>
+          <Notice text={`Adding is closed for now. ${trip.owner_name || 'The owner'} paused it, or the trip finished more than 7 days ago. You can still read every moment.`} />
+          {unsent ? (
+            <Button mode="outlined" icon="book-arrow-right-outline" onPress={moveUnsent} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
+              {unsent === 1 ? 'Move the moment that waits to my journal' : `Move the ${unsent} moments that wait to my journal`}
+            </Button>
+          ) : null}
+        </View>
       ) : (
         <Notice text="You're a member of this journey: you see every moment. An admin can make you an admin so you can add your own." />
       )}
@@ -888,10 +928,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
                         currencySymbol={symbol}
                         mediaKey={mediaKey}
                         canShare={social && !e.author_id}
-                        canEdit={partner ? !e.author_id : canEdit && !(onTakeOut && e.author_id && partnerIds?.includes(e.author_id))}
-                        author={e.author_id ? crewNames[e.author_id] ?? 'Crew' : isSharedTrip(trip) ? 'You' : undefined}
+                        canEdit={partner ? !e.author_id : canEdit && !(e.author_id && canTakeOut?.(e.author_id))}
+                        author={e.author_id ? crewNames[e.author_id] ?? (canTakeOut || partner ? 'Trip Partner' : 'Crew') : isSharedTrip(trip) ? 'You' : undefined}
                         face={faces && isSharedTrip(trip) ? (e.author_id ? faces[e.author_id] : myId ? faces[myId] : undefined) : undefined}
-                        onTakeOut={onTakeOut && e.author_id && partnerIds?.includes(e.author_id) ? () => onTakeOut(e.id) : undefined}
+                        onTakeOut={onTakeOut && e.author_id && canTakeOut?.(e.author_id) ? () => onTakeOut(e.id) : undefined}
                         tripId={trip.id}
                         onChanged={onChanged}
                         onAddPhotos={() => addPhotosToEntry(e.id)}

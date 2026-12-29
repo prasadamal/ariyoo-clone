@@ -29,6 +29,12 @@ export function partnerStatusLine(status: PartnerStatus, handle: string, name?: 
   }
 }
 
+/** Why the cloud didn't take a partner's moment or photo. Its own limits already come in plain words. */
+export function partnerRefusalLine(title: string, message: string): string | null {
+  if (/row-level security/i.test(message)) return `Adding to ${title} is closed. What you wrote is safe here.`;
+  return /^(You added|You have added|A moment can have|Trip Partners add)/.test(message) ? `${title}: ${message}` : null;
+}
+
 /** A partner's journey as the trips table row the app's sync expects: never notes, budget or a link. */
 export function partnerTripRow(card: {
   trip_id: string;

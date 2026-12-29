@@ -3,11 +3,13 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useAuth, useCanConnect } from '../context/AuthContext';
-import { useSync } from '../context/SyncContext';
 import { useToast } from '../context/ToastContext';
+import { useCloudBackup } from '../features/sync/useCloudBackup';
 import { PARTNERS_ENABLED } from '../lib/features';
 import { formatDateRange } from '../lib/format';
+import { getTrip } from '../lib/localDb';
 import { facesFor } from '../lib/partnerFaces';
+import { syncWordsNow } from '../lib/sync';
 import { answerInvite, myPartnerInvites, type MyPartnerInvite } from '../lib/tripPartners';
 import { userMessage } from '../lib/userMessage';
 import { useAppTheme } from '../theme';
@@ -20,7 +22,7 @@ import { PersonBadge } from './PersonBadge';
 export function PartnerInvites() {
   const { user } = useAuth();
   const canConnect = useCanConnect();
-  const { syncNow } = useSync();
+  const { cloudOn, ensureBackup } = useCloudBackup();
   const toast = useToast();
   const { colors } = useAppTheme();
   const [invites, setInvites] = useState<MyPartnerInvite[]>([]);
@@ -33,19 +35,23 @@ export function PartnerInvites() {
   }, [user, canConnect]);
   useFocusEffect(load);
 
-  if (!PARTNERS_ENABLED || !invites.length) return null;
+  // Until it is known whether backup is on, Accept could do nothing (a tap right after opening was lost).
+  if (!PARTNERS_ENABLED || !invites.length || cloudOn === null) return null;
 
   const answer = async (inv: MyPartnerInvite, accept: boolean, block = false) => {
     if (answering.current) return;
     answering.current = true;
     setBusy(inv.trip_id);
     try {
+      // The trip comes through the cloud: with backup off (as it is at first) it would never arrive.
+      if (accept && !(await ensureBackup({ title: 'Back up to join this trip?', body: 'A shared trip lives in the cloud, so cloud backup needs to be on. Your own journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and join' }))) return;
       const outcome = await answerInvite(inv.trip_id, accept, block);
       setInvites(list => list.filter(i => i.trip_id !== inv.trip_id));
       if (outcome === 'accepted') {
-        toast(`You're a Trip Partner on ${inv.title}.`);
-        await syncNow();
-        router.push(`/trip/${inv.trip_id}`);
+        await syncWordsNow(user!.id).catch(() => false);
+        const here = await getTrip(inv.trip_id);
+        toast(here ? `You're a Trip Partner on ${inv.title}.` : `You're a Trip Partner on ${inv.title}. It shows up here when you have signal.`);
+        if (here) router.push(`/trip/${inv.trip_id}`);
       } else if (outcome === 'gone') toast('That invite has ended.');
       else if (outcome === 'full') toast('That trip already has 10 Trip Partners.');
     } catch (e) {
@@ -77,7 +83,7 @@ export function PartnerInvites() {
               <PersonBadge face={face} size={40} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: '800', fontSize: 15, color: colors.onPrimaryContainer }}>{owner} invited you to be a Trip Partner</Text>
-                <Text style={{ fontSize: 13, color: colors.onPrimaryContainer }} numberOfLines={1}>
+                <Text style={{ fontSize: 13, color: colors.onPrimaryContainer }} numberOfLines={2}>
                   {[inv.title, when].filter(Boolean).join(' · ')}
                 </Text>
               </View>

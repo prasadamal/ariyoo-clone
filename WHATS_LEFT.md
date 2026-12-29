@@ -2,6 +2,19 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Trip Partners in Wayfare: finished and tested, not live yet
+
+Friends add their own moments to a trip, from their own Wayfare. Three steps, in this order, each with the owner's yes:
+
+1. **Wayfare's live database:** `20261229120000_trip_partners.sql`, `20261229130000_trip_partners_on.sql`,
+   `20261229140000_trip_partners_corrections.sql`, in that order. They change nothing for trips without partners, and nothing for the
+   apps people have now. First, because the merge puts the button into Wayfare in the browser at once.
+2. **The merge into `main`** (it also updates the website and Wayfare in the browser).
+3. **Over the air to the Android phones** (`.eas/workflows/wayfare-ota.yml`, from `main`); the fingerprint is unchanged.
+
+A full test found and repaired what is listed in "Trip Partners: what a full test found" in `docs/state-machines/WAYFARE.md`. Still to do: two real
+phones with two real accounts.
+
 ## Wayfare and TwoTickets in the browser: live since 29 December 2026
 
 - **Wayfare at ariyoo.app/wayfare/app,** new, for iPhones and computers: journal, photos, clips, voice notes, plans, costs, packing, map

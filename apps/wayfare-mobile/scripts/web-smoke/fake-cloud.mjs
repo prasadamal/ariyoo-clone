@@ -6,7 +6,7 @@ const HOST = 'https://ujtylwimukufmbungnju.supabase.co';
 const base64url = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 
-export function makePerson(name = 'Test Traveller') {
+export function makePerson(name = 'Test Traveller', username = 'test.traveller') {
   const id = randomUUID();
   const now = Math.floor(Date.now() / 1000);
   const user = { id, aud: 'authenticated', role: 'authenticated', email: 'traveller@example.com', email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'google', providers: ['google'] }, user_metadata: { full_name: name }, identities: [], created_at: new Date().toISOString() };
@@ -14,15 +14,17 @@ export function makePerson(name = 'Test Traveller') {
     access_token: `${base64url({ alg: 'HS256', typ: 'JWT' })}.${base64url({ sub: id, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 86400 })}.test`,
     token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: 'made-up', user,
   });
-  return { id, user, session, profile: { id, username: 'test.traveller', display_name: name, bio: null, avatar_url: null, home_base: null, created_at: new Date().toISOString(), member_number: 7 } };
+  return { id, user, session, profile: { id, username, display_name: name, bio: null, avatar_url: null, home_base: null, created_at: new Date().toISOString(), member_number: 7 } };
 }
 
 /** What the real database fills in by itself (supabase/migrations) and the app reads back. */
 const DEFAULTS = { trips: { visibility: 'private', share_id: null } };
 
-export function makeCloud(person) {
-  const tables = { profiles: [person.profile] };
-  const files = new Map();
+/** `with`: another person's Wayfare on the same server (Trip Partners), otherwise a server of one's own. */
+export function makeCloud(person, { with: other } = {}) {
+  const tables = other?.tables ?? {};
+  (tables.profiles ??= []).push(person.profile);
+  const files = other?.files ?? new Map();
   const calls = [];
   const unknown = [];
   let offline = false;
@@ -43,15 +45,49 @@ export function makeCloud(person) {
       return true;
     });
 
+  // Trip Partners, as far as the screens need it. What the real server allows is tested in supabase/tests.
+  const me = person.id;
+  const face = id => { const { username, display_name } = rows('profiles').find(p => p.id === id); return { user_id: id, username, display_name, avatar_path: null }; };
+  const trip = id => rows('trips').find(t => t.id === id);
+  const inTrip = id => rows('trip_members').filter(m => m.trip_id === id);
+  const myTrips = () => rows('trip_members').filter(m => m.user_id === me).map(m => trip(m.trip_id));
+  const ownerOf = t => { const { username, display_name } = face(t.user_id); return { owner_id: t.user_id, owner_username: username, owner_name: display_name }; };
+  const invitee = args => {
+    const found = rows('profiles').find(p => p.username === args.p_username);
+    return found ? { status: found.id === me ? 'self' : inTrip(args.p_trip).some(m => m.user_id === found.id) ? 'already' : 'ok', ...face(found.id) } : { status: 'none', user_id: null, username: null, display_name: null, avatar_path: null };
+  };
+  /** Someone else's rows are seen only in a trip both are in; a partner never gets the trip's own row. */
+  const mayRead = (table, row) => {
+    if (table === 'profiles' || !row.user_id || row.user_id === me) return true;
+    return ['entries', 'entry_media'].includes(table) && (trip(row.trip_id)?.user_id === me || inTrip(row.trip_id).some(m => m.user_id === me));
+  };
+
   const rpc = {
-    my_trip_shares: () => [],
-    // Trip Partners: no invites waiting, and no trips as a partner.
-    my_partner_invites: () => [],
-    partner_trip_cards: () => [],
+    my_trip_shares: () => [
+      ...myTrips().map(t => ({ trip_id: t.id, role: 'partner', ...ownerOf(t), people: inTrip(t.id).length + 1 })),
+      ...rows('trips').filter(t => t.user_id === me && inTrip(t.id).length).map(t => ({ trip_id: t.id, role: 'owner', owner_id: me, owner_username: null, owner_name: null, people: inTrip(t.id).length + 1 })),
+    ],
+    my_trips_with_left_moments: () => rows('trips').filter(t => t.user_id === me && !inTrip(t.id).length && rows('entries').some(e => e.trip_id === t.id && e.user_id !== me)).map(t => t.id),
+    my_partner_invites: () => rows('trip_partner_invites').filter(i => i.user_id === me).map(({ trip_id, invited_at }) => ({ trip_id, title: trip(trip_id).title, destination: trip(trip_id).destination, starts_on: trip(trip_id).starts_on, ends_on: trip(trip_id).ends_on, ...ownerOf(trip(trip_id)), owner_avatar_path: null, invited_at, ends_at: invited_at })),
+    partner_trip_cards: () => myTrips().map(t => ({ trip_id: t.id, title: t.title, trip_type: t.trip_type, destination: t.destination, starts_on: t.starts_on, ends_on: t.ends_on, status: t.status, created_at: t.created_at, updated_at: t.updated_at, ...ownerOf(t), can_add: !t.partners_paused })),
+    preview_trip_partner: args => [invitee(args)],
+    invite_trip_partner: args => {
+      const found = invitee(args);
+      if (found.status === 'ok') rows('trip_partner_invites').push({ trip_id: args.p_trip, user_id: found.user_id, invited_at: new Date().toISOString() });
+      return [found];
+    },
+    trip_partner_invites_for: args => rows('trip_partner_invites').filter(i => i.trip_id === args.p_trip).map(i => ({ ...face(i.user_id), invited_at: i.invited_at })),
+    answer_trip_partner_invite: args => {
+      tables.trip_partner_invites = rows('trip_partner_invites').filter(i => !(i.trip_id === args.p_trip && i.user_id === me));
+      if (args.p_accept) rows('trip_members').push({ trip_id: args.p_trip, user_id: me, role: 'partner' });
+      return args.p_accept ? 'accepted' : 'declined';
+    },
+    set_trip_partners_paused: args => void (trip(args.p_trip).partners_paused = args.p_paused),
+    remove_trip_partner: args => void (tables.trip_members = rows('trip_members').filter(m => !(m.trip_id === args.p_trip && m.user_id === args.p_user))),
     my_member_number: () => 7,
     current_announcement: () => null,
     refresh_my_stats: () => null,
-    trip_people: () => [],
+    trip_people: args => (trip(args.p_trip) ? [{ ...face(trip(args.p_trip).user_id), role: 'owner' }, ...inTrip(args.p_trip).map(m => ({ ...face(m.user_id), role: m.role }))] : []),
     delete_my_account: () => null,
     get_live_share: args => {
       const live = rows('live_shares').find(l => l.id === args.p_id);
@@ -84,7 +120,7 @@ export function makeCloud(person) {
       const back = /return=representation/.test(request.headers().prefer ?? '');
       const answer = list => (wantsOne ? (list.length === 1 ? json(list[0]) : json({ code: 'PGRST116', message: 'no row', details: `The result contains ${list.length} rows` }, 406)) : json(list, 200, { 'content-range': `0-${Math.max(0, list.length - 1)}/${list.length}` }));
       if (method === 'GET' || method === 'HEAD') {
-        let list = rows(table).filter(r => matches(r, url.searchParams));
+        let list = rows(table).filter(r => mayRead(table, r) && matches(r, url.searchParams));
         for (const part of (url.searchParams.get('order') ?? '').split(',').filter(Boolean).reverse()) {
           const [column, way] = part.split('.');
           list = [...list].sort((a, b) => (a[column] < b[column] ? -1 : a[column] > b[column] ? 1 : 0) * (way === 'desc' ? -1 : 1));
