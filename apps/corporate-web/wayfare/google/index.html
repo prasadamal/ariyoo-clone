@@ -32,6 +32,8 @@
     // Where Google sends people after they sign in to Wayfare in the browser. Google's answer comes
     // after the # in the address, which browsers never send to a website. This page hands it to the
     // Wayfare app on this phone and sends it nowhere else. The app checks that it asked for it.
+    // Wayfare in this browser (ariyoo.app/wayfare/app) goes the same way: the trip it began is kept here, under the same
+    // number, so the answer goes there. Any other number belongs to the app.
     var got = new URLSearchParams(location.hash.slice(1));
     if (!got.get('state')) got = new URLSearchParams(location.search);
     history.replaceState(null, '', location.pathname); // out of the address bar and the history
@@ -40,7 +42,14 @@
       var value = got.get(rule[0]);
       if (value && rule[1].test(value)) pass.push(rule[0] + '=' + encodeURIComponent(value));
     });
-    if (/(^|&)state=/.test(pass.join('&')) && pass.length > 1) {
+    var kept = null;
+    try { kept = JSON.parse(localStorage.getItem('wayfare-google-trip') || 'null'); } catch (e) {}
+    if (pass.length > 1 && kept && kept.state && kept.state === got.get('state')) {
+      // After the # again: it stays in this browser.
+      var back = '/wayfare/app/auth-callback/#' + pass.join('&');
+      document.getElementById('open').setAttribute('href', back);
+      location.replace(back);
+    } else if (/(^|&)state=/.test(pass.join('&')) && pass.length > 1) {
       var link = 'auth-callback?' + pass.join('&');
       var app = 'wayfare://' + link;
       // On Android, name the app: no other app can pick up the answer.

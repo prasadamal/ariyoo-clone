@@ -17,6 +17,7 @@ import { categoryLabel, EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
 import type { PickedPhoto } from './photoPicker';
 import { WhenPicker } from '../../ui/WhenPicker';
 import { toDayString } from '../../lib/format';
+import { useStills } from '../../lib/clipStill';
 import { clockOf, momentAt, whenLabel, whenProblem } from '../../lib/whenRules';
 
 import { MoneySheet, type MomentMoney } from './MoneySheet';
@@ -120,6 +121,7 @@ export function MomentComposer(p: Props) {
   const [focused, setFocused] = useState(false);
   // Thumbnails that have finished drawing (big photos take a moment): the others show a ring.
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const still = useStills(p.photos);
   const [moodOpen, setMoodOpen] = useState(false);
   const [moneyOpen, setMoneyOpen] = useState(false);
   const [placeOpen, setPlaceOpen] = useState(false);
@@ -201,7 +203,7 @@ export function MomentComposer(p: Props) {
             return (
               <View key={photo.uri + i}>
                 <Image
-                  source={{ uri: photo.uri }}
+                  source={{ uri: still(photo) }}
                   style={[thumb, { backgroundColor: colors.surfaceVariant }]}
                   contentFit="cover"
                   accessibilityLabel={`${photo.video ? 'Video clip' : 'Photo'} ${i + 1}${busy ? ', loading' : ''}`}

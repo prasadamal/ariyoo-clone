@@ -1,0 +1,27 @@
+{
+  "id": "/wayfare/app/",
+  "name": "Wayfare: travel journal",
+  "short_name": "Wayfare",
+  "description": "Plan a journey, write it down with photos and voice notes, and keep it. Works offline.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/wayfare/app/",
+  "scope": "/wayfare/app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["travel", "lifestyle", "photo"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/wayfare/app/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/wayfare/app/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/wayfare/app/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New moment", "url": "/wayfare/app/quick/moment", "icons": [{ "src": "/wayfare/app/icons/shortcut-moment.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Start a journey", "url": "/wayfare/app/quick/journey", "icons": [{ "src": "/wayfare/app/icons/shortcut-journey.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Voice note", "url": "/wayfare/app/quick/record", "icons": [{ "src": "/wayfare/app/icons/shortcut-record.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Trip notes", "url": "/wayfare/app/quick/notes", "icons": [{ "src": "/wayfare/app/icons/shortcut-notes.png", "sizes": "96x96", "type": "image/png" }] }
+  ]
+}

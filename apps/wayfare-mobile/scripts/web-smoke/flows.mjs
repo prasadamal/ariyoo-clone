@@ -1,0 +1,440 @@
+// What the browser test does (scripts/web-smoke.mjs). Each flow has a Wayfare of its own.
+import { makeCloud, makePerson } from './fake-cloud.mjs';
+
+const expect = (yes, what) => {
+  if (!yes) throw new Error(what);
+};
+const same = (got, wanted, what) => expect(JSON.stringify(got) === JSON.stringify(wanted), `${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
+const pause = (w, ms) => w.page.waitForTimeout(ms);
+
+/** An open-ended journey from today. Leaves its page open. */
+async function newJourney(w, title = 'Manali with friends') {
+  await w.go('/trip/new/');
+  await w.page.getByPlaceholder('Name your journey').fill(title);
+  await w.page.getByLabel('Going to').first().fill('Manali');
+  await w.press(w.page.getByRole('switch', { name: 'No end date yet' }));
+  await w.text('Create journey');
+  await w.sees('Your first moment');
+  return w.page.url().split('/trip/')[1].replace(/\/$/, '');
+}
+const words = w => w.page.getByPlaceholder(/What happened/).filter({ visible: true }).first();
+async function saveMoment(w, text) {
+  await words(w).fill(text);
+  await w.button('Save moment');
+  await w.sees(text);
+}
+async function choose(w, open, files) {
+  const [chooser] = await Promise.all([w.page.waitForEvent('filechooser', { timeout: 8000 }), open()]);
+  await chooser.setFiles(files);
+}
+/** Every one of the person's own pictures on the page is really there (from the phone, or from the account). */
+const pictures = w => w.page.evaluate(() => [...document.images].filter(i => /\/_files\/|^blob:|entry-media/.test(i.src)).map(i => i.complete && i.naturalWidth > 0));
+
+export const flows = {
+  welcome: {
+    what: 'the first visit: welcome pages, then the one Google button',
+    run: async ({ device }) => {
+      const w = await device({ signedIn: false });
+      await w.go('/');
+      await w.sees('Every trip, kept as it happened');
+      await w.picture('first');
+      await w.text('Skip');
+      await w.sees('Continue with Google');
+      await w.sees('Put Wayfare on your Home Screen').catch(() => undefined); // only where the browser can
+      await w.picture('sign-in');
+      expect(!(await w.page.getByLabel('To Journeys').count()), 'nobody is signed in: no way to Journeys');
+    },
+  },
+
+  journey: {
+    what: 'a journey with photos, a mood, a voice note and a place, all there after opening again',
+    run: async ({ device, engine, file }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await words(w).fill('Chai at the dhaba before the climb.');
+      await w.text('Photo');
+      await w.sees('Choose from library');
+      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await w.text('Mood');
+      await w.press(w.page.getByRole('menuitem', { name: /Cold/ }));
+      // Only Chromium has a made-up microphone.
+      if (engine === 'chromium') {
+        await w.text('Voice', 1500);
+        await w.text(/tap to stop/);
+        await w.sees('Voice note');
+      }
+      await w.text('Place');
+      await w.sees('Added Manali');
+      await w.picture('writing');
+      await w.button('Save moment');
+      await w.sees('Chai at the dhaba before the climb.');
+      await w.sees('1 moment');
+      await pause(w, 500);
+      // Opened again, as after a restart of the phone.
+      await w.go(`/trip/${id}`);
+      await w.sees('Chai at the dhaba before the climb.');
+      await w.sees(/Cold/);
+      await pause(w, 800);
+      const shown = await pictures(w);
+      expect(shown.length >= 1 && shown.every(Boolean), `the photo is there after opening again: ${shown}`);
+      await w.picture('again');
+      if (engine === 'chromium') {
+        await w.press(w.page.getByRole('button', { name: /Play/ }));
+        await w.page.getByRole('button', { name: /Pause/ }).waitFor({ timeout: 5000 });
+      }
+      // Big, and away again.
+      await w.press(w.page.locator('img[src*="_files"]').last());
+      await w.press(w.page.getByRole('button', { name: /Close/ }));
+      // Deleted after a question.
+      await w.press(w.page.getByRole('button', { name: /Moment options|More|options/i }).last());
+      await w.press(w.page.getByText(/^Delete/));
+      await w.dialog.waitFor({ timeout: 5000 });
+      await w.picture('question');
+      await w.press(w.dialog.getByRole('button', { name: /Delete/ }));
+      await w.gone('Chai at the dhaba before the climb.');
+    },
+  },
+
+  route: {
+    what: 'a route recorded while walking, drawn on the map and sent on as a file',
+    run: async ({ device, read }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await w.text('Route');
+      await w.sees(/Keep Wayfare open while you record/);
+      await w.text('Precise');
+      await w.text('Start recording');
+      await w.sees('Stop recording');
+      for (let i = 1; i <= 8; i++) {
+        const watching = await w.page.evaluate(n => window.walkTo(32.2432 + n * 0.002, 77.1892 + n * 0.0015, 2050 + n * 20, 60), i);
+        expect(watching === 1, `one reader of the position: ${watching}`);
+        await pause(w, 150);
+      }
+      await w.text('Stop recording');
+      await w.sees('Route recording stopped');
+      await w.sees(/^(2(\.\d)?|1\.9) km$/);
+      await w.page.locator('canvas.maplibregl-canvas').waitFor({ timeout: 15_000 });
+      await pause(w, 800);
+      await w.picture('map');
+      expect((await w.page.evaluate(() => window.walkTo(33, 78, 100, 60))) === 0, 'nobody reads the position after "Stop"');
+      const [sent] = await Promise.all([w.page.waitForEvent('download', { timeout: 8000 }), w.button('Export route (GPX)')]);
+      same(sent.suggestedFilename(), 'manali-with-friends.gpx', 'the name of the file');
+      const points = read(await sent.path()).match(/<trkpt /g)?.length;
+      expect(points >= 8, `the file has the points: ${points}`);
+      await w.go(`/trip/${id}?tab=route`);
+      await w.sees(/^(2(\.\d)?|1\.9) km$/);
+    },
+  },
+
+  backup: {
+    what: 'cloud backup, and everything back on another phone',
+    run: async ({ device, file }) => {
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud });
+      await newJourney(w, 'Spiti by road');
+      await words(w).fill('First snow of the year.');
+      await w.text('Photo');
+      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      await w.go('/journal/');
+      await w.page.locator('textarea').first().fill('A quiet page of my own.');
+      await pause(w, 1500);
+      expect(!cloud.calls.some(c => /POST .*(trips|storage)/.test(c)), 'nothing leaves the phone before backup is switched on');
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.picture('done');
+      const kept = [...cloud.files.entries()].filter(([name]) => name.includes('entry-media') || /\.jpe?g/.test(name));
+      expect(kept.length === 1 && kept[0][1].body?.length > 10_000, `the photo is in the account: ${[...cloud.files.keys()]}`);
+      expect(cloud.rows('trips').some(t => t.title === 'Spiti by road'), 'the journey is in the account');
+
+      const other = await device({ cloud });
+      await other.go('/settings/');
+      await other.press(other.page.getByRole('switch', { name: 'Cloud backup' }));
+      await other.press(other.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await other.sees(/Backed up/, 30_000);
+      await other.go('/');
+      await other.sees('Spiti by road');
+      await other.text('Spiti by road');
+      await other.sees('First snow of the year.');
+      await pause(other, 1500);
+      const shown = await pictures(other);
+      expect(shown.length >= 1 && shown.every(Boolean), `the photo came along: ${shown}`);
+      await other.picture('other-phone');
+      await other.go('/journal/');
+      await pause(other, 800);
+      same(await other.page.locator('textarea').first().inputValue(), 'A quiet page of my own.', 'the diary came along');
+    },
+  },
+
+  offline: {
+    what: 'no signal: Wayfare opens, shows the journal and takes a new moment',
+    // The offline helper is not in Playwright's Firefox and Safari engines' reach (its network switch stops the helper too).
+    only: ['chromium'],
+    run: async ({ device, file }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await words(w).fill('Before the pass.');
+      await w.text('Photo');
+      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      await w.page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated', null, { timeout: 30_000 });
+      w.cloud.offline = true;
+      await w.context.setOffline(true);
+      await w.go('/');
+      await w.sees('Manali with friends');
+      await w.go(`/trip/${id}`); // an address without a file of its own
+      await w.sees('Before the pass.');
+      await pause(w, 800);
+      const shown = await pictures(w);
+      expect(shown.length >= 1 && shown.every(Boolean), `the photo shows without signal: ${shown}`);
+      await saveMoment(w, 'No signal at the top.');
+      await w.go(`/trip/${id}`);
+      await w.sees('No signal at the top.');
+      await w.picture('');
+      await w.go('/safety/');
+      await w.sees('Emergency contacts');
+    },
+  },
+
+  windows: {
+    what: 'a second window takes over, the first says so, and nothing is lost',
+    run: async ({ device, engine }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await saveMoment(w, 'Written in the first window.');
+      await pause(w, 500);
+      const second = await w.context.newPage();
+      w.watch(second);
+      await second.goto(`${w.app}/`);
+      await second.getByText('Manali with friends').first().waitFor({ timeout: 15_000 });
+      await w.sees('Wayfare is open in another window');
+      await w.picture('first');
+      await second.close();
+      await w.button('Use Wayfare here');
+      await w.sees('Written in the first window.');
+      if (engine) await w.go(`/trip/${id}`);
+      await saveMoment(w, 'And one more.');
+    },
+  },
+
+  links: {
+    what: 'an address with an id opens its screen, through the site’s not-found page',
+    run: async ({ device }) => {
+      const w = await device();
+      const id = await newJourney(w, 'Hampi');
+      await pause(w, 300);
+      // Without the offline helper, as on the first visit from a link.
+      await w.page.evaluate(async () => Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.unregister())));
+      await w.go(`/trip/${id}?tab=plan`);
+      await w.sees('Plan each day');
+      expect(w.page.url().includes(`/trip/${id}`), `the address is the screen's: ${w.page.url()}`);
+      await w.go('/settings/');
+      await w.sees('Cloud backup');
+      await w.button('To Journeys');
+      await w.sees('Hampi');
+      await w.go('/nowhere-at-all');
+      await w.sees('This page doesn\'t exist');
+    },
+  },
+
+  google: {
+    what: 'Continue with Google at ariyoo.app: there and back, signed in, nothing left in the address',
+    run: async ({ device, ORIGIN }) => {
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud, signedIn: false, options: { serviceWorkers: 'block' } });
+      // This flow is about ariyoo.app's own pages, so they come from there, as far as the browser knows.
+      await w.context.route('https://ariyoo.app/**', async route => {
+        const url = new URL(route.request().url());
+        const answer = await fetch(`${ORIGIN}${url.pathname}${url.search}`);
+        await route.fulfill({ status: answer.status, contentType: answer.headers.get('content-type'), body: Buffer.from(await answer.arrayBuffer()) });
+      });
+      let asked = null;
+      await w.context.route('https://accounts.google.com/**', route => {
+        asked = new URL(route.request().url()).searchParams;
+        const token = `e30.${Buffer.from(JSON.stringify({ nonce: asked.get('nonce') })).toString('base64url')}.sig`;
+        return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(`${asked.get('redirect_uri')}#state=${asked.get('state')}&id_token=${token}&authuser=0`)})</script>` });
+      });
+      await w.page.goto('https://ariyoo.app/wayfare/app/login/');
+      await w.button(/Continue with Google/);
+      await w.sees('Where to next?', 20_000);
+      same(asked.get('redirect_uri'), 'https://ariyoo.app/wayfare/google/', 'the page Google sends people back to');
+      expect(cloud.calls.includes('POST /auth/v1/token'), 'the server checked Google’s answer');
+      expect(!/id_token|state=/.test(w.page.url()), `nothing is left in the address: ${w.page.url()}`);
+      expect((await w.page.evaluate(() => localStorage.getItem('wayfare-google-trip'))) === null, 'the trip is used up');
+      await w.picture('');
+    },
+  },
+
+  reminders: {
+    what: 'reminders go to the calendar, the SOS text to the messages, and the check-in timer rings',
+    run: async ({ device, read }) => {
+      const w = await device();
+      await w.go('/settings/');
+      await w.text('Daily reminder');
+      await w.press(w.dialog.getByRole('button', { name: '9 pm' }));
+      const [sent] = await Promise.all([w.page.waitForEvent('download', { timeout: 8000 }), w.press(w.dialog.getByRole('button', { name: /Apple/ }))]);
+      const event = read(await sent.path());
+      expect(/DTSTART:\d{8}T210000\r\n/.test(event) && event.includes('RRULE:FREQ=DAILY;COUNT=365') && event.includes('BEGIN:VALARM'), `every evening at nine: ${event}`);
+      await w.text('Packing reminders');
+      await w.sees('No journey with a start date is coming up.');
+      await w.go('/safety/');
+      await w.page.getByLabel('Name', { exact: true }).fill('Amma');
+      await w.page.getByLabel('Phone', { exact: true }).fill('+91 99999 00000');
+      await w.button(/Add contact/);
+      await w.sees('Amma');
+      await w.sees(/a website can’t ring once it is closed/);
+      await w.picture('safety');
+      {
+        await w.press(w.page.getByRole('button', { name: /^\W*1 h$/ }).last()); // the first one is the live link's
+        await w.sees(/Check in by/);
+        const rings = await w.page.evaluate(() => JSON.parse(localStorage.getItem('wayfare_web_reminders_v1')).length);
+        same(rings, 2, 'one at the time, one 30 minutes later');
+        // An hour later.
+        await w.go('/');
+        await w.page.evaluate(() => {
+          const list = JSON.parse(localStorage.getItem('wayfare_web_reminders_v1'));
+          localStorage.setItem('wayfare_web_reminders_v1', JSON.stringify(list.map(k => ({ ...k, at: k.at - 3600_000 }))));
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await w.dialog.getByText('Time to check in').waitFor({ timeout: 8000 });
+        await w.picture('rings');
+        await w.press(w.dialog.getByRole('button', { name: 'Open' }));
+        await w.button(/I'm safe/);
+        await w.press(w.dialog.getByRole('button', { name: 'No thanks' }));
+        await w.gone('Check in by');
+        same(await w.page.evaluate(() => localStorage.getItem('wayfare_web_reminders_v1')), '[]', 'nothing rings after "I’m safe"');
+      }
+    },
+  },
+
+  lock: {
+    what: 'App lock with the phone’s own fingerprint or face',
+    only: ['chromium'], // the only engine with a made-up fingerprint reader
+    run: async ({ device }) => {
+      const w = await device();
+      const tools = await w.context.newCDPSession(w.page);
+      await tools.send('WebAuthn.enable');
+      const { authenticatorId } = await tools.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'App lock' }));
+      await w.page.waitForFunction(() => localStorage.getItem('wayfare_lock_passkey_v1'), null, { timeout: 8000 });
+      // Somebody else's finger: it stays shut.
+      await tools.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
+      await w.go('/');
+      await w.sees(/Unlock/);
+      await w.picture('shut');
+      expect(!(await w.page.getByText('Where to next?').isVisible().catch(() => false)) || (await w.page.getByText(/Unlock/).first().isVisible()), 'the journal is covered');
+      await tools.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+      await w.press(w.page.getByRole('button', { name: /Unlock/ }));
+      await w.gone('Unlock');
+      await w.sees('Where to next?');
+    },
+  },
+
+  sharing: {
+    what: 'the recap picture, and a trip added to the calendar',
+    run: async ({ device, file, read }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await words(w).fill('For the picture.');
+      await w.text('Photo');
+      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      // No share sheet in a test browser: the picture is saved instead.
+      await w.page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true }));
+      await w.go(`/trip/recap/${id}`);
+      await w.sees('Journaled on Wayfare');
+      await pause(w, 1000);
+      const [sent] = await Promise.all([w.page.waitForEvent('download', { timeout: 20_000 }), w.button(/^.?\s*Share$/)]);
+      const picture = await sent.path();
+      expect(/\.(png|jpe?g)$/.test(sent.suggestedFilename()), `a picture: ${sent.suggestedFilename()}`);
+      expect(read(picture).length > 20_000, 'with something in it');
+      await sent.saveAs(new URL(`../../web-smoke/recap-${sent.suggestedFilename()}`, import.meta.url).pathname);
+      await w.go(`/trip/wrapped/${id}`);
+      await w.sees('Share my journey');
+      await w.go('/wrapped');
+      await w.sees('Share my year');
+    },
+  },
+
+  clip: {
+    what: 'a video clip, played and still there after opening again',
+    run: async ({ device, file, engine }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await w.text('Photo');
+      await choose(w, () => w.text('Choose from library'), [file('clip.webm')]);
+      await w.page.getByRole('button', { name: 'Remove video clip 1' }).waitFor({ timeout: 20_000 });
+      const stills = () => w.page.evaluate(() => [...document.images].filter(i => /Manipulator|thumb/.test(i.src) && i.naturalWidth > 0).length);
+      await pause(w, 800);
+      if (engine !== 'webkit') same(await stills(), 1, 'the clip shows a picture while writing');
+      await words(w).fill('The river below the bridge.');
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      await w.go(`/trip/${id}`);
+      await w.sees('The river below the bridge.');
+      await pause(w, 800);
+      if (engine !== 'webkit') expect((await stills()) >= 1, 'and in the journal');
+      await w.picture('');
+      await w.press(w.page.getByLabel(/^Video clip 1 of 1.*play/));
+      await w.page.waitForFunction(() => [...document.querySelectorAll('video')].some(v => v.readyState >= 2 && v.videoWidth > 0), null, { timeout: 10_000 }).catch(() => {
+        // Safari's test engine may lack the format of this little clip; an iPhone's own clips it knows.
+        if (engine !== 'webkit') throw new Error('the clip doesn’t play');
+      });
+    },
+  },
+
+  dark: {
+    what: 'the dark theme everywhere, also around the page',
+    run: async ({ device }) => {
+      const w = await device();
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('radio', { name: /Dark/ }));
+      const id = await newJourney(w);
+      await saveMoment(w, 'Stars, all of them.');
+      for (const [path, name] of [['/', 'home'], [`/trip/${id}`, 'journey'], ['/settings/', 'settings'], ['/journal/', 'diary']]) {
+        await w.go(path);
+        await pause(w, 600);
+        const [behind, bar] = await w.page.evaluate(() => [getComputedStyle(document.body).backgroundColor, [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content)]);
+        const light = behind.match(/\d+/g).slice(0, 3).map(Number).reduce((a, b) => a + b) / 3;
+        expect(light < 60, `${path}: behind the page it is ${behind}`);
+        expect(bar.length > 0, 'the browser’s own bar has a colour');
+        await w.picture(name);
+      }
+    },
+  },
+
+  screens: {
+    what: 'every screen opens by its address without an error, on a phone and on a computer',
+    run: async ({ device }) => {
+      for (const computer of [false, true]) {
+        const w = await device({ computer });
+        const id = await newJourney(w);
+        await saveMoment(w, 'A line.');
+        for (const [path, says] of [
+          ['/', 'Manali with friends'], ['/journal/', 'My diary'], ['/profile/', 'Places visited'], ['/settings/', 'Appearance'], ['/safety/', 'Live location'], ['/find/', /Search/], ['/passport/', /India|Passport/], ['/badges/', /First Steps/],
+          ['/feedback/', /feedback/i], ['/tools/currency/', 'Currency converter'], ['/profile/edit/', 'Edit profile'], ['/trips/ongoing', 'Manali with friends'], [`/trip/edit/${id}`, 'Edit journey'], [`/trip/cover/${id}`, 'Cover picture'], [`/trip/${id}?tab=budget`, 'Add expense'], [`/trip/${id}?tab=pack`, 'Packing list'], [`/trip/${id}?tab=plan`, 'Add a day'],
+        ]) {
+          await w.go(path);
+          await w.sees(says).catch(e => { throw new Error(`${path} on a ${computer ? 'computer' : 'phone'}: ${e.message}`); });
+        }
+        if (computer) {
+          await w.go(`/trip/${id}?tab=route`);
+          await w.sees(/Record your route on your phone/);
+          await w.go('/');
+          await w.sees(/saved on this computer only/);
+          await w.picture('computer');
+        }
+      }
+    },
+  },
+};

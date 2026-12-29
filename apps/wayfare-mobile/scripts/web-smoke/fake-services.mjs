@@ -16,3 +16,33 @@ export async function attachServices(context) {
     route.request().url().includes('/styles/') ? json({ version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#dfe8d8' } }] })(route) : route.fulfill({ status: 404, headers: cors, body: '{}' })
   );
 }
+
+/**
+ * In the page, in place of the browser's own location: a phone that stands in Manali until `walkTo` moves it. The time of
+ * each position is the test's to say, so a walk of an hour takes a moment.
+ */
+export function walk() {
+  let at = { latitude: 32.2432, longitude: 77.1892, altitude: 2050, accuracy: 8, altitudeAccuracy: 5, heading: null, speed: null };
+  let time = Date.now();
+  let number = 0;
+  const watchers = new Map();
+  const position = () => ({ coords: at, timestamp: time });
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      getCurrentPosition: ok => setTimeout(() => ok({ ...position(), timestamp: Date.now() }), 20),
+      watchPosition: ok => {
+        watchers.set(++number, ok);
+        setTimeout(() => ok(position()), 20);
+        return number;
+      },
+      clearWatch: id => watchers.delete(id),
+    },
+  });
+  window.walkTo = (latitude, longitude, altitude, seconds) => {
+    at = { ...at, latitude, longitude, altitude };
+    time += seconds * 1000;
+    for (const ok of watchers.values()) ok(position());
+    return watchers.size;
+  };
+}

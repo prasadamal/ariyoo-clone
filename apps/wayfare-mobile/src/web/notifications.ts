@@ -4,9 +4,11 @@
  * A website can only remind while it is open: no browser wakes a closed page at a set time. So the check-in timer works
  * while Wayfare is open, and one that ran out while it was closed shows at the next start. The daily and the packing
  * reminder go to the phone's own calendar instead, which rings by itself (src/lib/webReminders.ts).
- * On an iPhone, notifications exist only for Wayfare on the Home Screen.
+ * On an iPhone, notifications exist only for Wayfare on the Home Screen, and anywhere they can be refused. So a reminder
+ * also shows in Wayfare itself, with a sound: nobody is told "allow notifications" where a browser has none to allow.
  */
 import type * as Native from 'expo-notifications';
+import { showDialog } from './dialog';
 
 const KEY = 'wayfare_web_reminders_v1';
 const BASE = process.env.EXPO_PUBLIC_WEB_BASE_URL ?? '';
@@ -39,18 +41,64 @@ const write = (list: Kept[]) => localStorage.setItem(KEY, JSON.stringify(list));
 
 const has = () => typeof Notification !== 'undefined';
 const answer = (state: NotificationPermission) => ({ status: state === 'default' ? 'undetermined' : state, granted: state === 'granted', canAskAgain: state === 'default', expires: 'never' as const });
-export const getPermissionsAsync = async () => answer(has() ? Notification.permission : 'denied');
+export const getPermissionsAsync = async () => answer(has() ? Notification.permission : 'granted');
+/** Asks the browser too, but no isn't the end of it: the reminder shows in Wayfare. */
 export async function requestPermissionsAsync() {
-  if (!has()) return answer('denied');
-  return answer(Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission);
+  if (has() && Notification.permission === 'default') await Notification.requestPermission();
+  return answer('granted');
 }
 
 export const setNotificationHandler = (_handler: unknown) => undefined;
 export const setNotificationChannelAsync = async (_id: string, _channel: object) => null;
 export const deleteNotificationChannelAsync = async (_id: string) => undefined;
 
-async function show({ identifier, content }: Kept) {
-  if (!has() || Notification.permission !== 'granted') return;
+// ---- In Wayfare itself
+let sound: AudioContext | undefined;
+/** A browser plays a sound only in a page that made one at a tap, such as the tap that sets the timer. */
+function allowSound() {
+  try {
+    sound ??= new AudioContext();
+    void sound.resume().then(() => sound?.suspend(), () => undefined);
+  } catch {
+    // Without a sound, then.
+  }
+}
+function ring() {
+  navigator.vibrate?.([400, 200, 400, 200, 400]);
+  const at = sound;
+  if (!at) return;
+  void at.resume().then(() => {
+    for (const [i, pitch] of [880, 1175, 880, 1175].entries()) {
+      const tone = at.createOscillator();
+      const volume = at.createGain();
+      const from = at.currentTime + i * 0.35;
+      tone.frequency.value = pitch;
+      volume.gain.setValueAtTime(0.0001, from);
+      volume.gain.exponentialRampToValueAtTime(0.4, from + 0.03);
+      volume.gain.exponentialRampToValueAtTime(0.0001, from + 0.3);
+      tone.connect(volume).connect(at.destination);
+      tone.start(from);
+      tone.stop(from + 0.32);
+    }
+    setTimeout(() => void at.suspend().catch(() => undefined), 2000);
+  }, () => undefined);
+}
+const listeners = new Set<(response: Response) => void>();
+const tapped = (identifier: string, url: unknown) => {
+  const request = { identifier, content: { data: { url } } };
+  for (const listener of listeners) listener({ notification: { date: Date.now(), request }, actionIdentifier: 'default' } as unknown as Response);
+};
+
+async function show(reminder: Kept) {
+  const { identifier, content } = reminder;
+  const url = content.data?.url;
+  const open = typeof url === 'string' && !location.pathname.startsWith(`${BASE}${url}`);
+  ring();
+  void showDialog(content.title ?? 'Wayfare', content.body ?? undefined, open ? [{ text: 'Not now', style: 'cancel' }, { text: 'Open' }] : [{ text: 'OK' }], true).then(which => {
+    if (open && which === 1) tapped(identifier, url);
+  });
+  // Looking at something else: the phone's own notification as well, where it is allowed.
+  if (document.visibilityState === 'visible' || !has() || Notification.permission !== 'granted') return;
   const options = { body: content.body ?? undefined, tag: identifier, data: content.data, icon: `${BASE}/icons/icon-192.png`, badge: `${BASE}/icons/favicon-48.png` };
   const helper = await navigator.serviceWorker?.getRegistration(`${BASE}/`);
   if (helper) return helper.showNotification(content.title ?? 'Wayfare', options);
@@ -76,6 +124,7 @@ function arrange() {
 export async function scheduleNotificationAsync(request: { identifier?: string; content: Content; trigger: Trigger | null }): Promise<string> {
   const identifier = request.identifier ?? crypto.randomUUID();
   if (request.trigger?.type === SchedulableTriggerInputTypes.DAILY) throw new Error('A website can’t remind you every day. Add it to your calendar instead.');
+  allowSound();
   const at = request.trigger?.date == null ? Date.now() : new Date(request.trigger.date).getTime();
   write([...read().filter(k => k.identifier !== identifier), { identifier, content: { title: request.content.title, body: request.content.body, data: request.content.data }, at }]);
   arrange();
@@ -100,19 +149,18 @@ export const getExpoPushTokenAsync = async (_options?: object): Promise<{ data: 
 
 type Response = Native.NotificationResponse;
 export const getLastNotificationResponse = (): Response | null => null;
-/** A reminder tapped while Wayfare is open somewhere: the offline helper brings it to the front and says which. */
 export function addNotificationResponseReceivedListener(listener: (response: Response) => void) {
-  const heard = (event: MessageEvent) => {
-    if (event.data?.wayfare !== 'notification') return;
-    const request = { identifier: String(event.data.id), content: { data: { url: event.data.url } } };
-    listener({ notification: { date: Date.now(), request }, actionIdentifier: 'default' } as unknown as Response);
-  };
-  navigator.serviceWorker?.addEventListener('message', heard);
-  return { remove: () => navigator.serviceWorker?.removeEventListener('message', heard) };
+  listeners.add(listener);
+  return { remove: () => void listeners.delete(listener) };
 }
 
 if (typeof document !== 'undefined') {
   setTimeout(arrange, 3000);
+  // The phone's own notification was tapped while Wayfare is open somewhere: the offline helper brings it to the front and
+  // says which one.
+  navigator.serviceWorker?.addEventListener('message', event => {
+    if (event.data?.wayfare === 'notification') tapped(String(event.data.id), event.data.url);
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') arrange();
   });

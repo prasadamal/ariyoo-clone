@@ -193,6 +193,9 @@ export function installGlobalErrorReporting() {
   if (!utils) return;
   const previous = utils.getGlobalHandler();
   utils.setGlobalHandler((e, fatal) => {
+    // In a browser a part of Wayfare that is loaded later (what draws the share pictures) is asked for first and fetched after
+    // this answer: nothing went wrong yet.
+    if (Platform.OS === 'web' && e instanceof Error && e.message.startsWith('Requiring unknown module')) throw e;
     if (!fatal) {
       void reportError(e, 'uncaught');
       previous(e, fatal);

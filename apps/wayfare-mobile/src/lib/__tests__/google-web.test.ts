@@ -42,7 +42,7 @@ test('a damaged note of the trip counts as none', () => {
 });
 
 /** Runs the website page's own script the way a browser would, and says where it went. */
-function handOff(address: string, userAgent: string) {
+function handOff(address: string, userAgent: string, kept: string | null = null) {
   const html = readFileSync(path.resolve(__dirname, '../../../../corporate-web/wayfare/google/index.html'), 'utf8');
   const script = html.match(/<script>([\s\S]*)<\/script>/)![1];
   const at = new URL(address);
@@ -55,6 +55,7 @@ function handOff(address: string, userAgent: string) {
     location: { hash: at.hash, search: at.search, pathname: at.pathname, replace: (u: string) => { went = u; } },
     history: { replaceState: (_s: unknown, _t: string, u: string) => { shown = u; } },
     navigator: { userAgent },
+    localStorage: { getItem: (key: string) => (key === 'wayfare-google-trip' ? kept : null) },
     document: { getElementById: node },
   });
   return { went: went as string | null, shown, button: nodes.open?.href ?? null };
@@ -71,6 +72,20 @@ test("the website page hands Google's answer to the Wayfare app only, and clears
   assert.deepEqual(readGoogleReturn(iphone.went!, trip, now), { kind: 'token', idToken: TOKEN, rawNonce: trip.rawNonce });
   const refused = handOff(`${PAGE}#error=access_denied&state=${trip.state}`, 'Mozilla/5.0 (iPhone)');
   assert.deepEqual(readGoogleReturn(refused.went!, trip, now), { kind: 'cancelled' });
+});
+
+test('a trip that Wayfare in this browser began goes back to it, and nobody else’s does', () => {
+  const answer = `${PAGE}#state=${trip.state}&id_token=${TOKEN}`;
+  const own = handOff(answer, ANDROID, JSON.stringify(trip));
+  assert.equal(own.went, `/wayfare/app/auth-callback/#id_token=${TOKEN}&state=${trip.state}`);
+  assert.equal(own.button, own.went);
+  assert.equal(own.shown, '/wayfare/google/');
+  assert.deepEqual(readGoogleReturn(`https://ariyoo.app${own.went}`, trip, now), { kind: 'token', idToken: TOKEN, rawNonce: trip.rawNonce });
+  // Another number, or something unreadable: the answer is the app's, as before.
+  for (const kept of [JSON.stringify({ ...trip, state: 'f'.repeat(32) }), '{', '{}', 'null', '"x"']) {
+    assert.match(handOff(answer, ANDROID, kept).went!, /^intent:/, kept);
+  }
+  assert.equal(handOff(`${PAGE}#state=${trip.state}`, ANDROID, JSON.stringify(trip)).went, null);
 });
 
 test('the website page opens nothing for an address that is not an answer from Google', () => {

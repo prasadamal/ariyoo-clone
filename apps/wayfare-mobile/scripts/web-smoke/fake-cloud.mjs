@@ -17,6 +17,9 @@ export function makePerson(name = 'Test Traveller') {
   return { id, user, session, profile: { id, username: 'test.traveller', display_name: name, bio: null, avatar_url: null, home_base: null, created_at: new Date().toISOString(), member_number: 7 } };
 }
 
+/** What the real database fills in by itself (supabase/migrations) and the app reads back. */
+const DEFAULTS = { trips: { visibility: 'private', share_id: null } };
+
 export function makeCloud(person) {
   const tables = { profiles: [person.profile] };
   const files = new Map();
@@ -92,7 +95,7 @@ export function makeCloud(person) {
           const key = (url.searchParams.get('on_conflict') ?? 'id').split(',');
           const known = rows(table).find(r => key.every(k => r[k] === row[k]) && row[key[0]] !== undefined);
           if (known) return Object.assign(known, row);
-          const fresh = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...row };
+          const fresh = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...DEFAULTS[table], ...row };
           rows(table).push(fresh);
           return fresh;
         });

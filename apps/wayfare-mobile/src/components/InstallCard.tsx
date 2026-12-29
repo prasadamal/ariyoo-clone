@@ -29,7 +29,7 @@ const STEPS = {
  * that. Nothing in the phone app, and nothing once it is on the Home Screen.
  */
 export function InstallCard({ place }: { place: 'login' | 'settings' }) {
-  const { colors } = useAppTheme();
+  const { colors, dark } = useAppTheme();
   const help = useInstallHelp();
   const [putAway, setPutAway] = useState(place === 'login');
   const [asking, setAsking] = useState(false);
@@ -41,7 +41,7 @@ export function InstallCard({ place }: { place: 'login' | 'settings' }) {
   return (
     <View style={{ marginTop: 20, padding: 16, gap: 12, borderRadius: 22, backgroundColor: colors.surfaceVariant }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-        <Image source={require('../../assets/logo-mark.png')} style={{ width: 46, height: 26, marginTop: 4 }} resizeMode="contain" accessible={false} />
+        <Image source={require('../../assets/logo-mark.png')} style={{ width: 46, height: 26, marginTop: 4, ...(dark ? { tintColor: colors.primary } : null) }} resizeMode="contain" accessible={false} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '700', fontSize: 15 }}>Put Wayfare on your Home Screen</Text>
           <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>
