@@ -6,7 +6,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
 import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
-import { Button, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, IconButton, Text } from 'react-native-paper';
+import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -46,6 +47,7 @@ import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { canEditTrip, isSharedTrip } from '../../lib/crew';
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
+import { DEVICE } from '../../lib/device';
 
 /** `everyday` is the private journal for ordinary days: no "Day n" counter, a daily prompt. */
 const DAYS_PER_PAGE = 30;
@@ -396,7 +398,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setUsePhotoTime(d.usePhotoTime);
       setChosenWhen(d.chosenWhen ?? (everyday || defaultWhen ? null : writtenAt(d)));
       setUseNow(d.useNow);
-      if (missing) toast(`Your unsaved moment is back, but ${missing === 1 ? 'one photo or voice note is' : `${missing} photos or voice notes are`} no longer on this phone.`);
+      if (missing) toast(`Your unsaved moment is back, but ${missing === 1 ? 'one photo or voice note is' : `${missing} photos or voice notes are`} no longer on this ${DEVICE}.`);
       else if (!emptyDraft(d)) toast('Your unsaved moment is back.');
     },
   });

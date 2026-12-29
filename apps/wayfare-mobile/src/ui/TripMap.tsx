@@ -11,7 +11,7 @@ import { useAppTheme } from '../theme';
  */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
-/** Phones draw real maps; the browser preview keeps the drawn route instead (TripMap.web.tsx). */
+/** The browser draws the same map with MapLibre's web library (TripMap.web.tsx). */
 export const mapAvailable = true;
 
 type Props = {

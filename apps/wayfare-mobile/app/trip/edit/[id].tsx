@@ -16,6 +16,7 @@ import { Screen } from '../../../src/ui/Screen';
 import { userMessage } from '../../../src/lib/userMessage';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
 import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
+import { DEVICE } from '../../../src/lib/device';
 
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -81,7 +82,7 @@ export default function EditTripScreen() {
           { cancelable: true, onDismiss: () => resolve(undefined) }
         );
       } else {
-        const budgetLine = budgetUnchanged ? ` Your budget stays ${budget} but in ${v.currency}; exchange rates aren't on this phone yet to convert it.` : '';
+        const budgetLine = budgetUnchanged ? ` Your budget stays ${budget} but in ${v.currency}; exchange rates aren't on this ${DEVICE} yet to convert it.` : '';
         Alert.alert(`Change currency to ${v.currency}?`, `${budgetLine}${expenseLine}`.trim(), [cancel, { text: 'Change', onPress: () => resolve(budget) }], {
           cancelable: true,
           onDismiss: () => resolve(undefined),

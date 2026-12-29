@@ -21,6 +21,7 @@ const standIns: Record<string, unknown> = {
   'react-native-android-widget': { registerWidgetTaskHandler() {}, registerWidgetConfigurationScreen() {} },
   './src/widgets/taskHandler': {},
   './src/widgets/ConfigScreen': {},
+  './src/web/start': { startInBrowser() {} },
   'expo-router/entry': {},
   'expo-task-manager': { defineTask: (name: string, run: (body: unknown) => Promise<unknown>) => void phone.tasks.set(name, run) },
   'expo-location': { hasStartedLocationUpdatesAsync: async () => true },
@@ -79,4 +80,7 @@ test('a start for a home-screen widget loads neither the diary nor the server fo
   assert.ok(!loaded('../locationTask') && !loaded('../localDb'));
 }));
 
-test('in a browser there is no such start', startedOn('web', {}, () => assert.equal(phone.tasks.size, 0)));
+test('in a browser new positions go the same way while Wayfare is open, and nothing else is loaded for it', startedOn('web', {}, () => {
+  assert.deepEqual([...phone.tasks.keys()], ['wayfare-trip-tracking']);
+  assert.ok(!loaded('../locationTask') && !loaded('../localDb'));
+}));

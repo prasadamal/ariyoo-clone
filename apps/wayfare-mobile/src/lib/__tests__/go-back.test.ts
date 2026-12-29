@@ -41,6 +41,7 @@ test('only pages that have nothing under them, or can’t tell, are replaced wit
     'app/trip/new.tsx', // only when it can't go back, like the next two
     'src/features/trip/TripCrew.tsx',
     'src/lib/goBack.ts',
+    'src/ui/HomeArrow.tsx', // only in a browser, on a page with nothing under it
     'src/ui/JourneyGone.tsx',
   ].sort());
 });

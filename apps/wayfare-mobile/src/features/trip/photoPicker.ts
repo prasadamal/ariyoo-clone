@@ -7,6 +7,7 @@ import { exifTakenAt } from '../../lib/photoTime';
 import { videoFileTakenAt } from '../../lib/sharedPhotoTime';
 import { VIDEO_ENABLED } from '../../lib/features';
 import { isVideoUri, MAX_VIDEO_SECONDS } from '../../lib/videoRules';
+import { DEVICE } from '../../lib/device';
 
 /**
  * takenAt: when the photo or clip was taken (from the file itself), when it says. video: set for a
@@ -87,7 +88,7 @@ export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) =>
     const camera = opts.videos
       ? () => Alert.alert('Camera', undefined, [{ text: 'Take photo', onPress: go(fromCamera) }, { text: 'Record a clip', onPress: go(recordVideo) }, cancel], { cancelable: true, onDismiss: () => resolve([]) })
       : go(fromCamera);
-    Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? 'Video clips stay on this phone (they are not backed up).' : undefined, [
+    Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? `Video clips stay on this ${DEVICE} (they are not backed up).` : undefined, [
       { text: opts.videos ? 'Camera' : 'Take photo', onPress: camera },
       { text: 'Choose from library', onPress: library },
       cancel,

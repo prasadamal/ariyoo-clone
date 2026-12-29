@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
-import { IconButton, Menu, Text } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
+import { Menu } from '../ui/Menu';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { displayName, formatKm, timeAgo } from '../lib/format';

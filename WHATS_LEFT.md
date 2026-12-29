@@ -2,6 +2,19 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Wayfare and TwoTickets in the browser: live since 29 December 2026
+
+- **Wayfare at ariyoo.app/wayfare/app,** new, for iPhones and computers: journal, photos, clips, voice notes, plans, costs, packing, map
+  and route, backup, trip links, SOS, app lock, also without signal and from the Home Screen. The same accounts and the same backup as
+  on Android. How it is made and what a website can't do: `apps/wayfare-mobile/WEB.md`.
+- **TwoTickets at ariyoo.app/twotickets,** a new copy: notifications also on an iPhone's Home Screen, pull to refresh, questions in the
+  app's own look, and everything Android has got since 26 December (`CHANGELOG.md` there).
+- **Still to do by the owner, once, in Supabase, project wayfare, Authentication, URL Configuration:** three addresses for the links in Wayfare's emails (`WEB.md`, "Settings
+  outside the code"). Google sign-in works without them.
+- **Still to do on a real iPhone:** both on the Home Screen; the camera, a voice note, Face ID, a short route and a backup that comes back in Wayfare;
+  a notification in TwoTickets.
+- **Also for Android, over the air:** in the moment box the words under the icons (Photo, Place, ...) can be tapped too, not only the icons.
+
 ## The final audit of 26 December 2026: live since 27 and 28 December
 
 - **Wayfare's database:** `supabase/migrations/20261226150000_feedback_forgets_deleted_accounts.sql` and
@@ -79,14 +92,13 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   (`delete-account`, an Edge Function the app never used in a store build). It is an empty shell now; to remove its name
   too: Supabase, project wayfare, Edge Functions, `delete-account`, Delete.
 
-- **Not live yet, 28 December:** what the owner found on their own phone. The moment box shows everything that was added, with
+- **Live since 29 December, over the air:** what the owner found on their own phone. The moment box shows everything that was added, with
   its icons in colour; days without an end date; a photo's time with Morning, Noon, Evening or Night; a cover that can be moved so
-  faces show; video clips ("The moment box, days, clips and covers", in the same paper). On branch `claude/audit-dec26`. JavaScript only,
-  so it can go over the air. Tried on simulated phones with Android 9, 10, 11, 14, 15 and 16 (the whole check on 14: 158 of 158); still to do on a real
+  faces show; video clips ("The moment box, days, clips and covers", in the same paper). Tried on simulated phones with Android 9, 10, 11, 14, 15 and 16 (the whole check on 14: 158 of 158); still to do on a real
   phone: record one short clip in the moment box. **Wayfare's Play file, build 14, was made before it.**
-- **Not live yet, 29 December, on the same branch:** a word typed in a panel while the phone was very busy could get letters twice
+- **Live with it:** a word typed in a panel while the phone was very busy could get letters twice
   ("BenBengaluru"), about once in 30 words on a simulated Android 10. Repaired; 335 of 335 words right since ("Typing in a panel or a
-  question", in the same paper). JavaScript only as well.
+  question", in the same paper).
 - **Small, seen once, not repaired:** while the first backup after opening runs, a line stands under the name on Journeys. When it
   goes, the tiles move up a little, and a tap on a journey at just that moment had no effect. A second tap should open it.
 

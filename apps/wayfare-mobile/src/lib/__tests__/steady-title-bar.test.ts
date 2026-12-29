@@ -87,6 +87,6 @@ test('the app’s page stack uses the setting, and no page changes it', () => {
   const source = (dir: string): [string, string][] => fs.readdirSync(path.join(APP, dir), { withFileTypes: true }).flatMap(f =>
     f.isDirectory() ? (f.name === '__tests__' ? [] : source(`${dir}/${f.name}`)) : f.name.endsWith('.tsx') ? [[`${dir}/${f.name}`, fs.readFileSync(path.join(APP, dir, f.name), 'utf8')]] : []);
   const pages = [...source('app'), ...source('src')];
-  assert.deepEqual(pages.filter(([, s]) => /<Stack\b(?!\.)/.test(s)).map(([f, s]) => [f, /<Stack\b[^>]*?screenOptions=\{\{\s*\.\.\.steadyTitleBar,/.test(s)]), [['app/_layout.tsx', true]]);
+  assert.deepEqual(pages.filter(([, s]) => /<Stack\b(?!\.)/.test(s)).map(([f, s]) => [f, /<Stack\b[^>]*?screenOptions=\{\(\{ navigation, route \}\) => \(\{\s*\.\.\.steadyTitleBar,/.test(s)]), [['app/_layout.tsx', true]]);
   assert.deepEqual(pages.filter(([, s]) => s.includes('headerBackButtonMenuEnabled')).map(([f]) => f), []);
 });

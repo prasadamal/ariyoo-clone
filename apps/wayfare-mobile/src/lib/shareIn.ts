@@ -4,6 +4,7 @@ import { persistJournalPhoto } from './media';
 import { MAX_PHOTOS_PER_MOMENT, sharedMedia, type SharedIn } from './shareInRules';
 import { addSharedNote } from './tripNotes';
 import { persistVideo, videoProblem } from './video';
+import { DEVICE } from './device';
 
 /**
  * Saves what another app shared as a moment in the journey: the words, plus its photos (backed up)
@@ -59,6 +60,6 @@ export async function saveSharedMoment(tripId: string, body: string, shared: Sha
 /** Adds the shared words to the journey's notes. */
 export async function saveSharedNote(tripId: string, note: string) {
   const trip = await getTrip(tripId);
-  if (!trip) throw new Error('That journey is no longer on this phone.');
+  if (!trip) throw new Error(`That journey is no longer on this ${DEVICE}.`);
   await updateTrip(tripId, { notes: addSharedNote(trip.notes, note) });
 }

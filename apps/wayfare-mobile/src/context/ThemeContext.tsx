@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { dressPage } from '../lib/page';
 import { wayfareDarkTheme, wayfareLightTheme } from '../theme';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -34,6 +35,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const isDark = mode === 'dark' || (mode === 'system' && system === 'dark');
   const paperTheme = isDark ? wayfareDarkTheme : wayfareLightTheme;
+
+  useEffect(() => dressPage(isDark, paperTheme.colors.background), [isDark, paperTheme]);
 
   const value = useMemo(() => ({ mode, setMode, paperTheme, isDark }), [mode, setMode, paperTheme, isDark]);
 

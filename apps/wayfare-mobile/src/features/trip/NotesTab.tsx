@@ -13,6 +13,7 @@ import { useAppTheme } from '../../theme';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { PackingTab } from './PackingTab';
+import { DEVICE } from '../../lib/device';
 
 type Props = {
   trip: LocalTrip;
@@ -80,7 +81,7 @@ export function NotesTab({ trip, onChanged, packed, packTotal, openPacking = fal
     setSaving(true);
     try {
       const fresh = await getTrip(trip.id);
-      if (!fresh) throw new Error('That journey is no longer on this phone.');
+      if (!fresh) throw new Error(`That journey is no longer on this ${DEVICE}.`);
       const next = change(parseNotes(fresh.notes));
       if (!next) {
         // Keeps the sheet open with what was typed, so nothing is lost.

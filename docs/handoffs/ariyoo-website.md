@@ -11,7 +11,7 @@ State on 28 December 2026.
 - Plain HTML and one stylesheet (`css/site.css`). No framework, no build step, no cookies, nothing loaded from other sites. Read `apps/corporate-web/README.md` first: it lists every page.
 - Render static site `ariyoo-website`, deployed from `main` by itself. Domain at Cloudflare. **A merge is a release.**
 - `wayfare/story`, `wayfare/live`, `wayfare/invite`: pages that Wayfare shares. They read Wayfare's Supabase project.
-- `twotickets/`, `twotickets-admin/`, `adukku/`, `anyrate/`: copied builds. Don't edit them here.
+- `twotickets/`, `twotickets-admin/`, `wayfare/app/`, `adukku/`, `anyrate/`: copied builds. Don't edit them here.
 - `wayfare/google/index.html`: its address is registered at Google. Don't move it.
 
 ## Decisions

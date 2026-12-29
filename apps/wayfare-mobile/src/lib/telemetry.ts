@@ -24,10 +24,10 @@ let crashCache: boolean | undefined;
 let flushing = false;
 
 /**
- * Counts come only from real phones: the browser preview and emulators (the automatic release
- * checks, development) would mix test taps with real people's numbers.
+ * Counts come only from real phones and from the web version at its own address: a browser preview and emulators
+ * (the automatic release checks, development) would mix test taps with real people's numbers.
  */
-const testDevice = Platform.OS === 'web' || Device.isDevice === false;
+const testDevice = Platform.OS === 'web' ? globalThis.location?.hostname !== 'ariyoo.app' : Device.isDevice === false;
 
 /** The person's answer: 'on', 'off', or null when they haven't been asked yet (nothing is sent). */
 export async function telemetryChoice(): Promise<UsageConsent> {
@@ -193,6 +193,9 @@ export function installGlobalErrorReporting() {
   if (!utils) return;
   const previous = utils.getGlobalHandler();
   utils.setGlobalHandler((e, fatal) => {
+    // In a browser a part of Wayfare that is loaded later (what draws the share pictures) is asked for first and fetched after
+    // this answer: nothing went wrong yet.
+    if (Platform.OS === 'web' && e instanceof Error && e.message.startsWith('Requiring unknown module')) throw e;
     if (!fatal) {
       void reportError(e, 'uncaught');
       previous(e, fatal);

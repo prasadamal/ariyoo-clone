@@ -9,6 +9,7 @@ import { keptSession, supabase } from '../src/lib/supabase';
 import { useAppTheme } from '../src/theme';
 import { Notice } from '../src/ui/Notice';
 import { Screen } from '../src/ui/Screen';
+import { DEVICE } from '../src/lib/device';
 
 type Phase = 'checking' | 'ready' | 'invalid' | 'saving' | 'done';
 
@@ -63,7 +64,7 @@ export default function ResetPasswordScreen() {
           setPhase('ready');
           return;
         }
-        setMessage('Open the reset link from your email on this phone to choose a new password.');
+        setMessage(`Open the reset link from your email on this ${DEVICE} to choose a new password.`);
         setPhase('invalid');
       } catch {
         setMessage('This reset link has expired or was already used. Ask for a new one below.');

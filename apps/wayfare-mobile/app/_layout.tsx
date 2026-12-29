@@ -22,6 +22,7 @@ import { SyncProvider } from '../src/context/SyncContext';
 import { ThemeProvider, useWayfareTheme } from '../src/context/ThemeContext';
 import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
+import { endLaunchScreen } from '../src/lib/page';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { isHiddenSocialRoute } from '../src/lib/features';
 import { putOutShortcuts } from '../src/lib/appShortcuts';
@@ -34,7 +35,10 @@ import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
 import { needsAccount } from '../src/lib/accountRoutes';
+import { ON_WEB } from '../src/lib/onTheWeb';
+import { HomeArrow } from '../src/ui/HomeArrow';
 import { steadyTitleBar } from '../src/ui/steadyTitleBar';
+import { DEVICE } from '../src/lib/device';
 
 // Before anything is on screen: the first share can be the one that opened the app.
 noteSharedOriginals();
@@ -90,7 +94,7 @@ function MediaTidy() {
   const { loading, journalReady, ownerConflict } = useAuth();
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || loading || !journalReady || ownerConflict || Platform.OS === 'web') return;
+    if (started.current || loading || !journalReady || ownerConflict) return;
     started.current = true;
     tidyMediaFilesSoon();
     void clearShareLeftovers(FileSystem, FileSystem.cacheDirectory);
@@ -231,12 +235,20 @@ function PushRegistrar() {
   return null;
 }
 
+/** Pages before sign-in. */
+const NO_WAY_HOME = new Set(['login', 'register', 'forgot-password', 'reset-password']);
+
 function RootStack() {
   const { user, loading, journalReady, ownerConflict, journalError, retryJournal, signOut } = useAuth();
   const [exitError, setExitError] = useState<string | null>(null);
   const { paperTheme } = useWayfareTheme();
   const c = paperTheme.colors;
   const blocked = loading || !journalReady;
+  // In a browser the launch screen covers the page until there is something to see.
+  const something = !blocked || Boolean(journalError) || ownerConflict;
+  useEffect(() => {
+    if (something) endLaunchScreen();
+  }, [something]);
   return (
     <View style={{ flex: 1 }}>
     <View style={{ flex: 1 }} pointerEvents={blocked ? 'none' : 'auto'} accessibilityElementsHidden={blocked} importantForAccessibility={blocked ? 'no-hide-descendants' : 'auto'}>
@@ -251,7 +263,7 @@ function RootStack() {
         during sign-in crashed the native screens on Android. The cover below hides the screens
         until this phone's journal is confirmed for the account. */}
     <Stack key={user?.id ?? 'guest'}
-      screenOptions={{
+      screenOptions={({ navigation, route }) => ({
         ...steadyTitleBar,
         headerStyle: { backgroundColor: c.background },
         headerTintColor: c.onSurface,
@@ -259,7 +271,8 @@ function RootStack() {
         headerShadowVisible: false,
         contentStyle: { backgroundColor: c.background },
         headerBackTitle: 'Back',
-      }}
+        ...(ON_WEB && user && !navigation.canGoBack() && !NO_WAY_HOME.has(route.name) ? { headerLeft: () => <HomeArrow /> } : null),
+      })}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
@@ -368,13 +381,14 @@ function ThemedRoot() {
  */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   useEffect(() => {
+    endLaunchScreen();
     void reportError(error, 'screen');
   }, [error]);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#ffffff' }}>
       <Text style={{ fontSize: 18, fontWeight: '800', color: '#1c1917', textAlign: 'center' }}>Something went wrong</Text>
       <Text style={{ color: '#6b6b72', textAlign: 'center', marginTop: 6, lineHeight: 20 }}>
-        Your journals are safe on this phone. Try again, and if it keeps happening, restart the app.
+        Your journals are safe on this {DEVICE}. Try again, and if it keeps happening, restart the app.
       </Text>
       <Text style={{ color: '#a1a1aa', fontSize: 11, marginTop: 10, textAlign: 'center' }} numberOfLines={3}>
         {error?.message}

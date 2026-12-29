@@ -22,7 +22,7 @@ In ariyoo-clone: `apps/corporate-web/twotickets` (web version), `apps/corporate-
 
 - The server is the Supabase function `api` (project `moviematch`). **It deploys itself from `main`** when server files change (`supabase-function.yml`, `docs/supabase-function.md`).
 - A copy runs on Render (`reelmates-api-kshi`) for app versions before build 16. Keep it until nearly everyone has a newer build.
-- Web version: `cd mobile && npm run build:web`, or the `twotickets-web` file of the workflow run. It is copied by hand into ariyoo-clone. Its last copy there is of 26 December.
+- Web version: `cd mobile && npm run build:web`, or the `twotickets-web` file of the workflow run. It is copied by hand into ariyoo-clone. Its last copy there is of 29 December.
 - Quick updates over the air start with build 17 (`docs/production/QUICK_UPDATES.md`). Older builds can't get them.
 
 ## Decisions

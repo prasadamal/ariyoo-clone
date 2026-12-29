@@ -22,6 +22,7 @@ import { Icon } from '../src/ui/Icon';
 import { MediaThumb } from '../src/ui/MediaThumb';
 import { Screen } from '../src/ui/Screen';
 import { userMessage } from '../src/lib/userMessage';
+import { DEVICE } from '../src/lib/device';
 
 const STATUS_WORD = { ongoing: 'On the road', upcoming: 'Coming up', completed: 'Done' } as const;
 
@@ -232,7 +233,7 @@ export default function SharedIntoWayfare() {
         style={{ marginTop: 14, minHeight: 110 }}
       />
       {media.some(f => f.mimeType?.startsWith('video')) && mode === 'moment' ? (
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Video clips stay on this phone (they are not backed up).</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Video clips stay on this {DEVICE} (they are not backed up).</Text>
       ) : null}
 
       <Button mode="contained" onPress={save} loading={saving} disabled={saving || !trip || nothing} style={{ marginTop: 18 }}>

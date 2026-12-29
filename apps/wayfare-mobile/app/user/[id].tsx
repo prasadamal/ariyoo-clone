@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { ActivityIndicator, Button, IconButton, Menu } from 'react-native-paper';
+import { ActivityIndicator, Button, IconButton } from 'react-native-paper';
+import { Menu } from '../../src/ui/Menu';
 import { FollowButton } from '../../src/components/FollowButton';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { PostCard } from '../../src/components/PostCard';

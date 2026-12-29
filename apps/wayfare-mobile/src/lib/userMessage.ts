@@ -1,3 +1,5 @@
+import { DEVICE } from './device';
+
 /**
  * What to show a person when something fails. Errors from native modules, the network or the
  * database carry developer wording ("Call to function 'ExpoWebBrowser.openBrowserAsync' has been
@@ -10,9 +12,9 @@ const KNOWN: { test: RegExp; text: string }[] = [
   {
     // Android with no browser turned on: Google sign-in and links open in a browser.
     test: /no matching browser activity|no browser/i,
-    text: "This needs a web browser, and none is turned on on this phone. Turn on Chrome (Settings → Apps → Chrome → Turn on) or install a browser, then try again.",
+    text: `This needs a web browser, and none is turned on on this ${DEVICE}. Turn on Chrome (Settings → Apps → Chrome → Turn on) or install a browser, then try again.`,
   },
-  { test: /ActivityNotFoundException|no activity found to handle|could not open url/i, text: 'No app on this phone can open this.' },
+  { test: /ActivityNotFoundException|no activity found to handle|could not open url/i, text: `No app on this ${DEVICE} can open this.` },
   {
     test: /network request failed|failed to fetch|fetch failed|networkerror|network error|internet connection appears to be offline|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|aborterror|aborted a request|fetcherror|request timeout/i,
     text: "Couldn't reach Wayfare. Check your internet connection and try again.",

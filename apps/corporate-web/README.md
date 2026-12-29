@@ -13,6 +13,7 @@ from `main`), with the domain on Cloudflare.
 | `/wayfare/` | `wayfare/index.html` | Wayfare: features, real screenshots, testing, policy links |
 | `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
+| `/wayfare/app/` | `wayfare/app/` | Wayfare in the browser (iPhone, Add to Home Screen, computers): a build copied from `apps/wayfare-mobile` (`npm run build:web` → `dist-web`; `apps/wayfare-mobile/WEB.md`). Replace the folder whole, never edit it here |
 | `/wayfare/google/` | `wayfare/google/index.html` | Where Google sends people after signing in to Wayfare in the browser; hands the answer to the app. Its address is registered in Google Cloud: don't move it (`apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6) |
 | `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
 | `/anyrate/` | `anyrate/` | anyrate web version: an Expo web build copied from the anyrate repo (`app/dist-web`). Talks to the anyrate API on Neon |

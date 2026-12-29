@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { typedAmount } from '../../lib/amountInput';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
-import { Button, Chip, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, Chip, IconButton, Text } from 'react-native-paper';
+import { Menu } from '../../ui/Menu';
 import { TextInput } from '../../ui/TextInput';
 import { MOODS } from '../../components/MoodChips';
 import { amountProblem, parseAmount, formatMoney } from '../../lib/momentMoney';
@@ -17,6 +18,7 @@ import { categoryLabel, EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
 import type { PickedPhoto } from './photoPicker';
 import { WhenPicker } from '../../ui/WhenPicker';
 import { toDayString } from '../../lib/format';
+import { useStills } from '../../lib/clipStill';
 import { clockOf, momentAt, whenLabel, whenProblem } from '../../lib/whenRules';
 
 import { MoneySheet, type MomentMoney } from './MoneySheet';
@@ -120,6 +122,7 @@ export function MomentComposer(p: Props) {
   const [focused, setFocused] = useState(false);
   // Thumbnails that have finished drawing (big photos take a moment): the others show a ring.
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const still = useStills(p.photos);
   const [moodOpen, setMoodOpen] = useState(false);
   const [moneyOpen, setMoneyOpen] = useState(false);
   const [placeOpen, setPlaceOpen] = useState(false);
@@ -164,12 +167,12 @@ export function MomentComposer(p: Props) {
   const openMoney = () => setMoneyOpen(true);
 
   // Each tool has a one-word name under its icon, so ₹ (money spent) and the clock are easy to find.
-  // The icon and name of what the moment already has are in the brand colour.
-  const named = (name: string, button: ReactNode, active = false) => (
+  // The icon and name of what the moment already has are in the brand colour. A tap on the word does what the icon does.
+  const named = (name: string, button: ReactNode, active: boolean, onPress: (() => void) | undefined) => (
     <View style={styles.toolCol}>
       {button}
       {/* Six names side by side: larger than this they became "Ph…", "Voi…" on a small phone. */}
-      <Text style={[styles.toolName, { color: active ? colors.primary : colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+      <Text style={[styles.toolName, { color: active ? colors.primary : colors.onSurfaceVariant }]} maxFontSizeMultiplier={1.3} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden onPress={onPress} suppressHighlighting>
         {name}
       </Text>
     </View>
@@ -187,7 +190,8 @@ export function MomentComposer(p: Props) {
         style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
         accessibilityState={{ selected: active, disabled }}
       />,
-      active
+      active,
+      disabled ? undefined : onPress
     );
 
   return (
@@ -201,7 +205,7 @@ export function MomentComposer(p: Props) {
             return (
               <View key={photo.uri + i}>
                 <Image
-                  source={{ uri: photo.uri }}
+                  source={{ uri: still(photo) }}
                   style={[thumb, { backgroundColor: colors.surfaceVariant }]}
                   contentFit="cover"
                   accessibilityLabel={`${photo.video ? 'Video clip' : 'Photo'} ${i + 1}${busy ? ', loading' : ''}`}
@@ -337,7 +341,8 @@ export function MomentComposer(p: Props) {
                 style={{ margin: 0 }}
               />
             ),
-            Boolean(moodEmoji)
+            Boolean(moodEmoji),
+            p.recording ? undefined : () => setMoodOpen(true)
           )}
         >
           {p.mood ? <Menu.Item key="none" title="No mood" leadingIcon="close" onPress={() => { p.onMood(''); setMoodOpen(false); }} /> : null}
@@ -377,7 +382,8 @@ export function MomentComposer(p: Props) {
             style={{ margin: 0, backgroundColor: p.place ? colors.primaryContainer : 'transparent' }}
             accessibilityState={{ selected: Boolean(p.place), disabled: p.recording || Boolean(p.placeBusy) }}
           />,
-          Boolean(p.place)
+          Boolean(p.place),
+          p.recording || p.placeBusy ? undefined : (p.onPlaceHere ?? openPlaceSheet)
         ) : null}
         {tool(moneyIcon(p.currencySymbol), p.money ? 'Change money spent' : 'Add money spent', openMoney, Boolean(p.money), p.recording, 'Money')}
         {p.onWhen ? tool('calendar-clock', at ? 'Change when it happened' : 'Set when it happened', openWhen, Boolean(at), p.recording, 'When') : null}

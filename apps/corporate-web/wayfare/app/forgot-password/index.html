@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- interactive-widget: on Android the keyboard shrinks the page, so what is being written stays above it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Wayfare: your travel journal</title>
+    <meta name="description" content="Plan a journey, write it down with photos and voice notes, and keep it. Works offline." />
+    <meta name="application-name" content="Wayfare" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Wayfare" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="robots" content="noindex" />
+    <meta property="og:title" content="Wayfare: your travel journal" />
+    <meta property="og:description" content="Plan a journey, write it down with photos and voice notes, and keep it. Works offline." />
+    <meta property="og:image" content="https://ariyoo.app/assets/og-image.png" />
+    <link rel="manifest" href="/wayfare/app/manifest.json" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/wayfare/app/icons/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/wayfare/app/icons/apple-touch-icon.png" />
+    <!-- iPhone launch screens, one per screen size (filled in by scripts/build-web.mjs from public/splash/). -->
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-320x568@2.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-375x667@2.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-375x812@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-390x844@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-393x852@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-402x874@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-414x736@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-414x896@2.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-414x896@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-420x912@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-428x926@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-430x932@3.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/wayfare/app/splash/apple-splash-440x956@3.png" />
+    <!-- The icon font starts loading with the page, not after the code (filled in by scripts/build-web.mjs). -->
+    <link rel="preload" href="/wayfare/app/assets/pkg/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.9320a02fea80700417ee099e17e9ccdb.woff2" as="font" type="font/woff2" crossorigin />
+    <style id="expo-reset">
+      html, body { height: 100%; background: #fff; }
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+      /* Like the phone app: no text selection, long-press menus or tap flashes on buttons and cards.
+         Text fields, and text the app marks selectable, still select. */
+      body { overflow: hidden; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+      /* A text box grows with what is written in it, as on the phone (Safari 26, Chrome; elsewhere it scrolls). */
+      textarea { field-sizing: content; }
+      img { -webkit-user-drag: none; }
+      #root { display: flex; height: 100%; flex: 1; }
+      input:focus, textarea:focus { outline: none; }
+      :focus-visible { outline: 2px solid #6a01a3; outline-offset: 2px; }
+      /* Safari zooms into text fields under 16px; keep the page still while typing. */
+      @supports (-webkit-touch-callout: none) { input, textarea, select { font-size: 16px !important; } }
+      /* On a computer or tablet, Wayfare is a phone-width column. The transform keeps sheets and dialogs inside it. */
+      @media (min-width: 600px) {
+        html { background: #efe9f3; overflow: hidden; }
+        html[data-theme="dark"] { background: #050404; }
+        body { box-sizing: border-box; max-width: 480px; margin: 0 auto; transform: translateZ(0); box-shadow: 0 0 60px rgba(40, 0, 60, 0.18); }
+      }
+      /* The launch screen, drawn before Wayfare's code arrives and taken away by it (src/web/page.ts) once the first
+         screen is on. Same picture and place as the iPhone launch screens (public/splash/). */
+      #wf-splash { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: #fff; transition: opacity 0.22s ease-out; }
+      #wf-splash.wf-gone { opacity: 0; pointer-events: none; }
+      #wf-splash img { width: 52vw; max-width: 220px; height: auto; }
+      #wf-splash .wf-wait { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 56px); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      /* Only if the first visit takes a while: a gentle bar after a second, a word about the connection later. */
+      #wf-splash .wf-bar { width: 64px; height: 4px; border-radius: 2px; background: rgba(106, 1, 163, 0.18); overflow: hidden; opacity: 0; animation: wf-in 0.3s 1.2s forwards; }
+      #wf-splash .wf-bar::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: #6a01a3; animation: wf-slide 1s ease-in-out infinite; }
+      #wf-splash .wf-slow { margin: 0; padding: 0 32px; color: #57534e; font: 14px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; text-align: center; opacity: 0; animation: wf-in 0.4s 15s forwards; }
+      @keyframes wf-in { to { opacity: 1; } }
+      @keyframes wf-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #wf-splash .wf-bar::after { animation: none; width: 100%; } }
+    </style>
+    <!-- Links to a screen that came through the site's not-found page (runs before Wayfare's code). -->
+    <script src="/wayfare/app/open-link.js" defer></script>
+    <!-- Offline copy, updates and the install prompt (runs before Wayfare's code). -->
+    <script src="/wayfare/app/register-sw.js" defer></script>
+  </head>
+  <body>
+    <noscript>Wayfare needs JavaScript. Turn it on to open your journal.</noscript>
+    <div id="wf-splash" aria-hidden="true">
+      <img src="/wayfare/app/icons/splash.png" width="220" height="123" alt="" />
+      <div class="wf-wait">
+        <div class="wf-bar"></div>
+        <p class="wf-slow">Still opening… on a slow connection, the first time can take a minute.</p>
+      </div>
+    </div>
+    <div id="root"></div>
+  <script src="/wayfare/app/_expo/static/js/web/index-46f0b342dc28155b48ba6fe931ff9085.js" defer></script>
+</body>
+</html>

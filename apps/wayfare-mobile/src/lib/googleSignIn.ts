@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytes } from 'expo-crypto';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { WayfareGoogleCredential } from '../../modules/wayfare-google-credential';
 import { GOOGLE_RETURN_PAGE, googleWebClientId, supabaseAnonKey, supabaseUrl } from '../config';
 import { linkParams, parseAuthRedirect } from './authRedirect';
+import { returnUrl } from './returnUrl';
 import { afterSheet, afterSupabase, googleRoute, isWebClientId } from './googleNativeRules';
 import { googleAuthUrl, parseTrip, readGoogleReturn, type GoogleTrip } from './googleWebRules';
 import { authStorage, OAUTH_STORAGE_KEY, oauthClient, supabase } from './supabase';
@@ -16,7 +16,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 /** Where the browser hands you back to the app (must be in Supabase → Auth → URL Configuration → Redirect URLs). */
 export function googleRedirectUrl() {
-  return Platform.OS === 'web' ? `${globalThis.location?.origin ?? ''}/auth-callback` : Linking.createURL('auth-callback');
+  return returnUrl('auth-callback');
 }
 
 /**
@@ -205,6 +205,12 @@ export async function signInWithGoogleInBrowser(): Promise<'signed-in' | 'cancel
   if (!supabase || !oauthClient) throw new Error('Cloud sign-in is not configured in this build');
   const redirectTo = googleRedirectUrl();
   if (Platform.OS === 'web') {
+    // The same way through ariyoo.app/wayfare/google/, which sends this browser on to /auth-callback here.
+    const way = globalThis.location?.origin === new URL(GOOGLE_RETURN_PAGE).origin ? await websiteTripUrl() : null;
+    if (way) {
+      window.location.assign(way);
+      return 'cancelled';
+    }
     const { error } = await oauthClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     if (error) throw error;
     return 'cancelled'; // the page leaves for Google and comes back to /auth-callback

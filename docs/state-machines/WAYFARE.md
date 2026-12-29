@@ -766,3 +766,30 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
   passed, without recording (that phone's camera app crashes too). The [whole check on Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52424665770)
   had 157 of 158: the first tap on Journeys was lost while the tiles moved up ("Small, seen once" in `WHATS_LEFT.md`). The same step
   passed in [a second run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52446505523).
+
+## Wayfare in the browser (29 December 2026)
+
+`ariyoo.app/wayfare/app`: the same app, exported for the web (`apps/wayfare-mobile/WEB.md`). Flows, storage keys, tables and server
+rules are the phone's; only what stands under them differs. The native fingerprint is unchanged.
+
+- **The diary's database** (`src/web/keptVfs.js`, `journalWorker.js`): call → changed in memory → the changed pages written to IndexedDB in one
+  piece → answered. Nothing is "saved" before it is kept. A save that fails (storage full) → error to the caller, and the
+  change waits for the next save.
+- **Two windows** (`openWindows.ts`): only / newer window opened → this one stops and says so → "Use Wayfare here" → the other one stops. The
+  worker refuses writes from an older window, so neither can overwrite the other.
+- **Files** (`fileSystem.ts`, `public/sw.js`): picked → copied into the browser's store at once → used by address → removed with its moment. The
+  website itself doesn't have these addresses; without the offline helper (private windows) they are read directly.
+- **Route and live link** (`location.ts`, `taskManager.ts`): stopped → recording while visible (the screen is kept on) → hidden: a pause, nothing recorded →
+  visible again: goes on by itself. Said before the start (`ONLY_WHILE_OPEN`).
+- **Check-in timer** (`notifications.ts`): set → rings in the page, with a system notification where the browser has them and the person said yes.
+  The timer never waits for that question. Closed page: nothing rings, and the screen says so.
+- **App lock** (`localAuthentication.ts`): off → passkey made on this device → on; opening → asked → open / stays locked. No passkey possible → it says to set a screen lock first.
+- **Updates** (`updates.ts`, `public/register-sw.js`): new version stored → "Restart" offered → used at the next opening otherwise. Never by itself.
+- **Pull to refresh** (`PullToRefresh.web.tsx`): idle → pulling (at the top, one finger, downwards) → far enough: refresh / let go before: nothing. A swipe
+  sideways or something that moves by itself under the finger ends it.
+- **Menus** (`src/ui/Menu.web.tsx`): never opened: only the button is there → opened → closed: the button gets the focus. Paper's own menu also took the focus
+  a quarter of a second after its page opened, from whoever was typing already. Found by the flow `early`.
+- **Before journals are removed** (`keepFiles.web.ts`): clips and covers that are only here → share sheet, or downloads on a computer → counted. Put away →
+  0 saved, and nothing is removed.
+- **Checks:** `scripts/web-smoke.mjs`, seventeen flows against a made-up server, in the engines of Safari, Chrome and Firefox
+  (`.github/workflows/wayfare-web.yml`), and the unit tests in `src/web/__tests__`. **Not tried on a real iPhone.**

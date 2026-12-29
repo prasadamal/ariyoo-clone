@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { Button, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, IconButton, Text } from 'react-native-paper';
+import { Menu } from '../../ui/Menu';
 import { DataCredit } from '../../ui/DataCredit';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
