@@ -26,6 +26,17 @@ async function saveMoment(w, text) {
   await w.button('Save moment');
   await w.sees(text);
 }
+/** Picks from a menu once it stands there. While it opens it can't be seen yet, and it still moves to its place. */
+async function pick(w, name, wait) {
+  const item = w.page.getByRole('menuitem', { name }).filter({ visible: true }).first();
+  await item.waitFor({ timeout: 10_000 });
+  const shown = () => item.evaluate(n => { let seen = 1; for (let e = n; e; e = e.parentElement) seen *= Number(getComputedStyle(e).opacity); return seen > 0.99; });
+  for (let i = 0; !(await shown()); i++) {
+    expect(i < 100, `the menu with ${name} never opened`);
+    await pause(w, 50);
+  }
+  await w.press(item, wait);
+}
 async function choose(w, open, files) {
   const [chooser] = await Promise.all([w.page.waitForEvent('filechooser', { timeout: 8000 }), open()]);
   await chooser.setFiles(files);
@@ -60,7 +71,7 @@ export const flows = {
       await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
       await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await w.text('Mood');
-      await w.press(w.page.getByRole('menuitem', { name: /Cold/ }));
+      await pick(w, /Cold/);
       // Only Chromium has a made-up microphone.
       if (engine === 'chromium') {
         await w.text('Voice', 1500);
@@ -500,13 +511,13 @@ export const flows = {
       expect(Math.max(...middles) - Math.min(...middles) <= 1.5, `their middles are in one line: ${middles}`);
       expect(boxes.every(b => Math.abs(b.height - boxes[2].height) <= 2), `they are equally high: ${boxes.map(b => b.height)}`);
       await w.press(row1[1]);
-      await w.press(w.page.getByRole('menuitem', { name: /Oldest first/ }));
+      await pick(w, /Oldest first/);
       await button('Order: oldest first').waitFor({ timeout: 5000 });
       const [first, last] = await Promise.all(['Words of day 1', 'Words of day 2'].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
       expect(first.y < last.y, 'oldest first: day 1 stands above day 2');
       await w.press(button('Day 2'));
+      await w.gone('Words of day 1').catch(() => expect(false, 'one day alone'));
       await w.sees('Words of day 2');
-      expect(!(await w.page.getByText('Words of day 1').filter({ visible: true }).count()), 'one day alone');
       await w.press(button('All days'));
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
