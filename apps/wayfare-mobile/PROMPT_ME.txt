@@ -131,7 +131,8 @@ Flags live in src/lib/features.ts; each comes back with an EXPO_PUBLIC_WAYFARE_*
   EXPO_PUBLIC_WAYFARE_SOCIAL=1. Their server functions are switched off (security round 1).
 - Crew (shared journeys, Travelling with, Paid by / Split / Settle up / UPI, invite links):
   EXPO_PUBLIC_WAYFARE_CREW=1 (PR #44). Saved companions and old expenses stay in the database.
-- Video clips in moments (old clips still play): EXPO_PUBLIC_WAYFARE_VIDEO=1.
+- Video clips in moments are ON since 28 December 2026 (kept on the phone only). Off again: EXPO_PUBLIC_WAYFARE_VIDEO=0.
+  Wayfare in Android's share menu for videos: a native build with EXPO_PUBLIC_WAYFARE_VIDEO=1 (changes the fingerprint).
 - "Add photos from these dates" (gallery by date): GALLERY_BY_DATE_ENABLED = false in
   src/lib/galleryPhotos.ts; the media-library permission is removed for Play policy.
 - Contacts picker removed (companions typed by name); contacts permissions blocked.

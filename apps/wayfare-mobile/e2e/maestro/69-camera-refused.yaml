@@ -9,6 +9,7 @@ name: Somebody's first photo from inside the app, with a no to Android's questio
     visible: "Add photos"
     timeout: 30000
 - tapOn: "Add photos"
+- tapOn: "Camera"
 - tapOn: "Take photo"
 - extendedWaitUntil:
     visible: "While using the app"

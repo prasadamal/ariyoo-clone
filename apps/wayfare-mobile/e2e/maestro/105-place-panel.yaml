@@ -1,0 +1,18 @@
+appId: app.ariyoo.wayfare
+name: Moments - the panel for a place is open, with its box to type in
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Long test trip"
+    timeout: 60000
+- tapOn: "Long test trip"
+- extendedWaitUntil:
+    visible: "Add where you are now"
+    timeout: 30000
+- waitForAnimationToEnd
+- longPressOn: "Add where you are now"
+- extendedWaitUntil:
+    visible: "Where was this\\?"
+    timeout: 10000
+- waitForAnimationToEnd

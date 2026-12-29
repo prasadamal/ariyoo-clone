@@ -1,18 +1,18 @@
 """What to do next in Android's own photo picker, read from its list of what is on screen (uiautomator dump). Used by
-device-checks.sh: prints "tap x y : what", "hold x y : what" or "go x y : what", or nothing. Two photos are chosen, then
-the button that hands them over. Newer phones show a photo picker (a tap chooses), older ones their file browser (the first
+device-checks.sh: prints "tap x y : what", "hold x y : what" or "go x y : what", or nothing. Two photos (or as many
+as the third argument says) are chosen, then the button that hands them over. Newer phones show a photo picker (a tap chooses), older ones their file browser (the first
 photo is held). On Android 7 to 9 that one opens on an empty page, "Recent": "go" is a step on the way to the photos there.
 """
 import re
 import sys
 import xml.etree.ElementTree as ET
 
-OURS = r"^wf-gallery-\d"  # the names the check gave its photos: the file browser shows names, the photo picker doesn't
-PHOTO = r"^(photo|gif|motion photo)\b.*\btaken\b|^media item"
+OURS = r"^wf-(gallery|clip)-\d"  # the names the check gave its photos: the file browser shows names, the photo picker doesn't
+PHOTO = r"^(photo|video|gif|motion photo)\b.*\btaken\b|^media item"
 HAND_OVER = r"^(add|done|open|select)( \(?\d+\)?)?$"
 
 
-def main(path, chosen):
+def main(path, chosen, wanted=2):
     try:
         nodes = list(ET.parse(path).getroot().iter("node"))
     except (ET.ParseError, OSError):
@@ -34,21 +34,23 @@ def main(path, chosen):
         (left, top, right, bottom), name = found
         return f"{how} {(left + right) // 2} {(top + bottom) // 2} : {name}"
 
-    if chosen >= 2:
+    if chosen >= wanted:
         done = named(HAND_OVER)
         return say("tap", done[-1]) if done else ""
     files = named(OURS)
     if files:
         return say("tap" if chosen else "hold", files[chosen]) if len(files) > chosen else ""
     if not chosen:
-        if named(r"^videos$") and named(r"^images$"):  # the file browser's list of places is open
-            return say("go", named(r"^images$")[0])
+        places = named(r"^open from$")  # the file browser's list of places is open
+        if places and named(r"^sdk_|^android sdk"):  # Android 11 lists no "Images" there: the phone's own folders
+            return say("go", named(r"^sdk_|^android sdk")[0])
         folder = named(r"^pictures$")
         if folder:
             return say("go", folder[-1])
-        if named(r"^open from$") and named(r"^sdk_|^android sdk"):  # Android 11 lists no "Images" there: the phone's own folders
-            return say("go", named(r"^sdk_|^android sdk")[0])
-        if named(r"^no items$") and named(r"^show roots$"):
+        # Where clips may be chosen too, Android 11 has buttons "Images" and "Videos" on the page itself; they only sift what is there.
+        if named(r"^videos$") and named(r"^images$") and (places or not named(r"^show roots$")):
+            return say("go", named(r"^images$")[0])
+        if named(r"^no items$|^no matches in ") and named(r"^show roots$"):
             return say("go", named(r"^show roots$")[0])
     photos = named(PHOTO)
     if len(photos) <= chosen:  # no names at all: the square tiles, three or four in a row
@@ -60,4 +62,4 @@ def main(path, chosen):
 
 
 if __name__ == "__main__":
-    print(main(sys.argv[1], int(sys.argv[2])))
+    print(main(*sys.argv[1:2], *map(int, sys.argv[2:])))

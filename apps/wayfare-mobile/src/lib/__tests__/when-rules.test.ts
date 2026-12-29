@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toDayString } from '../format';
 import { routeRecordingState } from '../routeRules';
-import { clockOf, dayChoices, dayLabel, defaultExpenseDay, MAX_DAY_CHOICES, momentAt, parseClock, resolveMomentTime, whenProblem } from '../whenRules';
+import { clockOf, DAY_PARTS, dayChoices, dayLabel, dayPartOf, defaultExpenseDay, lastDayOf, MAX_DAY_CHOICES, momentAt, parseClock, pickedRange, resolveMomentTime, whenProblem } from '../whenRules';
 
 const NOW = new Date(2026, 11, 4, 9, 30); // Fri 4 Dec 2026, 9:30 am on the phone's clock
 
@@ -102,4 +102,29 @@ test('route recording: complete keeps the route, dates over asks first, recordin
   assert.equal(routeRecordingState('active', '2026-08-12', '2026-08-14', false, NOW), 'over');
   assert.equal(routeRecordingState('completed', '2026-12-01', '2026-12-10', false, NOW), 'completed');
   assert.equal(routeRecordingState('completed', '2026-08-12', '2026-08-14', true, NOW), 'recording');
+});
+
+test('only a first day tapped on the calendar: no end date, not a journey of one day', () => {
+  const day = (d: number, h = 0) => new Date(2026, 11, d, h);
+  // Until 28 December 2026 this was saved as 24 to 24 December: every moment could only go on "Day 1".
+  assert.deepEqual(pickedRange(day(24), undefined), { startsOn: '2026-12-24', endsOn: null });
+  assert.deepEqual(pickedRange(day(24), day(24, 23)), { startsOn: '2026-12-24', endsOn: '2026-12-24' }, 'the same day twice is one day');
+  assert.deepEqual(pickedRange(day(24), day(27, 23)), { startsOn: '2026-12-24', endsOn: '2026-12-27' });
+  assert.deepEqual(pickedRange(undefined, undefined), { startsOn: null, endsOn: null });
+  assert.equal(dayChoices(pickedRange(new Date(2026, 11, 1), undefined).startsOn, null, NOW, { soFar: true }).length, 4);
+});
+
+test('ending a journey without an end date: today, or the last moment of one from long ago', () => {
+  assert.equal(lastDayOf('2026-11-28', new Date(2026, 11, 3, 12), NOW), '2026-12-04', 'back home, nothing written today');
+  assert.equal(lastDayOf('2026-11-28', null, NOW), '2026-12-04');
+  assert.equal(lastDayOf('2023-05-10', new Date(2023, 4, 14, 12), NOW), '2023-05-14', 'an old journey written up now');
+  assert.equal(lastDayOf('2023-05-10', new Date(2023, 4, 1, 12), NOW), '2026-12-04', 'a moment from before it says nothing about its end');
+  assert.equal(lastDayOf('2026-12-20', null, NOW), '2026-12-20', 'ended before it began');
+});
+
+test('the time of day comes with the time: morning, noon, evening or night', () => {
+  const parts = { '05:00': 'Morning', '08:00': 'Morning', '11:59': 'Morning', '12:00': 'Noon', '13:00': 'Noon', '16:59': 'Noon', '17:00': 'Evening', '19:00': 'Evening', '20:59': 'Evening', '21:00': 'Night', '22:52': 'Night', '00:01': 'Night', '04:59': 'Night' };
+  for (const [clock, part] of Object.entries(parts)) assert.equal(dayPartOf(clock), part, clock);
+  for (const p of DAY_PARTS) assert.equal(dayPartOf(p.t), p.label, 'what a tap sets stays chosen');
+  for (const half of ['', '2', '22:', '22:5', '24:00']) assert.equal(dayPartOf(half), null, half);
 });

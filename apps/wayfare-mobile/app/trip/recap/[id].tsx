@@ -24,7 +24,9 @@ import { recapCaption, recapFacts } from '../../../src/lib/recapRules';
 import { track } from '../../../src/lib/telemetry';
 import { tripCoverPictures } from '../../../src/lib/tripCover';
 import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
+import type { CoverPoint } from '../../../src/lib/coverLayout';
 import { CoverCollage } from '../../../src/ui/CoverCollage';
+import { CoverPhoto } from '../../../src/ui/CoverPhoto';
 import { daysSoFar } from '../../../src/lib/travelStats';
 import { computeTripStats, type TripStats } from '../../../src/lib/tripStats';
 import { useAppTheme } from '../../../src/theme';
@@ -51,6 +53,7 @@ export default function TripRecapScreen() {
   const [stats, setStats] = useState<TripStats | null>(null);
   // The cover: one photo, or a collage (2 to 5 pictures).
   const [cover, setCover] = useState<string[]>([]);
+  const [coverPoints, setCoverPoints] = useState<CoverPoint[]>([]);
   const [sharing, setSharing] = useState(false);
   const [linking, setLinking] = useState(false);
   // Whether the trip link goes with the picture. On by default once the journey has a link.
@@ -73,7 +76,9 @@ export default function TripRecapScreen() {
       setWithLink(t.visibility === 'link' && Boolean(t.share_id));
       setStats(await computeTripStats(t.id, t));
       if (celebrate === '1') setBurst(1);
-      setCover((await tripCoverPictures(t, 'share').catch(() => null))?.uris ?? []);
+      const pictures = await tripCoverPictures(t, 'share').catch(() => null);
+      setCover(pictures?.uris ?? []);
+      setCoverPoints(pictures?.points ?? []);
     })().catch(() => setGone('failed'));
   }, [id, celebrate]);
 
@@ -180,7 +185,6 @@ export default function TripRecapScreen() {
   // The preview is drawn at screen size; everything inside scales with its width.
   const W = Math.min(screenWidth - 96, 320);
   const s = W / 360;
-  const picture = cover[0] ? { uri: cover[0] } : coverArtFor(trip.trip_type, trip.id);
   const place = [trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ');
 
   return (
@@ -191,7 +195,13 @@ export default function TripRecapScreen() {
             (the outer view); the captured picture itself is square-cornered. */}
         <View style={{ width: W, height: (W * 16) / 9, borderRadius: 22 * s, overflow: 'hidden' }}>
           <View ref={frame} collapsable={false} style={{ width: W, height: (W * 16) / 9, backgroundColor: '#1b1218' }}>
-            {cover.length >= 2 ? <CoverCollage uris={cover} gap={3 * s} vertical /> : <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />}
+            {cover.length >= 2 ? (
+              <CoverCollage uris={cover} points={coverPoints} gap={3 * s} vertical />
+            ) : cover[0] ? (
+              <CoverPhoto uri={cover[0]} point={coverPoints[0]} />
+            ) : (
+              <Image source={coverArtFor(trip.trip_type, trip.id)} style={StyleSheet.absoluteFill} contentFit="cover" />
+            )}
             {/* Dark fades top and bottom keep the white words readable on any photo. */}
             <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130 * s }} />
             <LinearGradient

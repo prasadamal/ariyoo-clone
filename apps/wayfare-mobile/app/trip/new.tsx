@@ -6,9 +6,10 @@ import { getDestination } from '../../src/content/destinations';
 import { NEW_JOURNEY_SIGNUP, useAuth, useCanStartJourney } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../src/features/trip/TripForm';
-import { setTripCover, upsertTrip } from '../../src/lib/localDb';
+import { upsertTrip } from '../../src/lib/localDb';
 import { placeKeyFor } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
+import { saveGalleryCover } from '../../src/lib/tripCover';
 import { Screen } from '../../src/ui/Screen';
 import { userMessage } from '../../src/lib/userMessage';
 import { useDiscardGuard } from '../../src/ui/useDiscardGuard';
@@ -69,7 +70,7 @@ export default function NewTripScreen() {
         sync_status: 'pending',
         updated_at: new Date().toISOString(),
       });
-      if (v.coverUri) await setTripCover(id, v.coverUri);
+      if (v.coverUri) await saveGalleryCover(id, v.coverUri, v.coverPoint);
       // Packing comes from your personal lists (short / long / custom) in the Pack tab.
       if (v.openToMeet && user) {
         // Upload now so matching (and match notifications) work immediately.

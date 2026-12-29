@@ -1,0 +1,15 @@
+appId: app.ariyoo.wayfare
+name: The recorded clip is in the box; save it
+---
+- extendedWaitUntil:
+    visible: "Remove video clip 1"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 98-recorded-clip-in-the-box
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: ".* 1 of 1.*"
+    direction: DOWN
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: 98-recorded-clip-saved

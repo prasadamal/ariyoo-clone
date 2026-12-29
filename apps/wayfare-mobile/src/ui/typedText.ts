@@ -20,8 +20,25 @@ export type Typed = {
   onTheWay: string[];
 };
 
-/** So long the screen has to answer, once nothing more is typed. After that its word counts, also when it stays the same. */
+/**
+ * So long the screen has to answer, once nothing more is typed, and all the work of the app has to be done too. After that
+ * its word counts, also when it stays the same.
+ */
 export const ANSWER_MS = 100;
+
+/**
+ * Once the app has nothing left to do. A timer goes before the drawing that still waits: on a busy phone the time was up
+ * while the screen's answer was among it, the box was put back to the text before, and the keyboard wrote its word a second
+ * time behind it ("BenBengaluru").
+ */
+function whenAllIsDone(then: () => void): () => void {
+  if (typeof requestIdleCallback !== 'function') {
+    then();
+    return () => {};
+  }
+  const waiting = requestIdleCallback(then);
+  return () => cancelIdleCallback(waiting);
+}
 
 export function fromScreen(value: string | undefined): Typed {
   return { text: value, screen: value, onTheWay: [] };
@@ -46,8 +63,15 @@ export function useTypedText(value: string | undefined, onChangeText: ((text: st
   if (now !== box) setBox(now);
   useEffect(() => {
     if (now.text === value) return;
-    const wait = setTimeout(() => setBox(fromScreen(value)), ANSWER_MS);
-    return () => clearTimeout(wait);
+    let stop = () => {};
+    // Typed on in the meantime: that comes first, and gets its own time.
+    const wait = setTimeout(() => {
+      stop = whenAllIsDone(() => setBox(b => (b.text === now.text ? fromScreen(value) : b)));
+    }, ANSWER_MS);
+    return () => {
+      clearTimeout(wait);
+      stop();
+    };
   }, [now.text, value]);
   return {
     value: now.text,

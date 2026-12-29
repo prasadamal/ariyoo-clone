@@ -4,19 +4,20 @@ import { Alert, Platform } from 'react-native';
 import { holdLock } from '../../lib/lockHold';
 import { cameraPhotoLeft, type LeftFile } from '../../lib/momentDraft';
 import { exifTakenAt } from '../../lib/photoTime';
+import { videoFileTakenAt } from '../../lib/sharedPhotoTime';
 import { VIDEO_ENABLED } from '../../lib/features';
-import { MAX_VIDEO_SECONDS } from '../../lib/videoRules';
+import { isVideoUri, MAX_VIDEO_SECONDS } from '../../lib/videoRules';
 
 /**
- * takenAt: when the photo was taken (from the photo itself), when it says. video: set for a video
- * clip (kept on this phone only).
+ * takenAt: when the photo or clip was taken (from the file itself), when it says. video: set for a
+ * video clip (kept on this phone only).
  */
 export type PickedPhoto = {
   uri: string;
   width?: number;
   height?: number;
   takenAt?: string | null;
-  /** Taken with Wayfare's camera just now (so not in the gallery yet). */
+  /** Taken or recorded with Wayfare's camera just now (so not in the gallery yet). */
   fromCamera?: boolean;
   video?: { durationMs: number | null; fileSize: number | null; mimeType: string | null };
 };
@@ -29,11 +30,11 @@ export type PhotoSource = 'camera' | 'library';
  */
 export const canOpenCamera = () => Platform.OS !== 'android' || Number(Platform.Version) >= 29;
 
-const toPicked = (a: ImagePicker.ImagePickerAsset): PickedPhoto => ({
+const toPicked = async (a: ImagePicker.ImagePickerAsset): Promise<PickedPhoto> => ({
   uri: a.uri,
   width: a.width,
   height: a.height,
-  takenAt: a.type === 'video' ? null : exifTakenAt(a.exif as Record<string, unknown> | null | undefined),
+  takenAt: a.type === 'video' ? await videoFileTakenAt(a.uri) : exifTakenAt(a.exif as Record<string, unknown> | null | undefined),
   video: a.type === 'video' ? { durationMs: a.duration ?? null, fileSize: a.fileSize ?? null, mimeType: a.mimeType ?? null } : undefined,
 });
 
@@ -44,7 +45,7 @@ async function recordVideo(): Promise<PickedPhoto[]> {
     ImagePicker.launchCameraAsync({ mediaTypes: ['videos'], videoMaxDuration: MAX_VIDEO_SECONDS, videoQuality: ImagePicker.UIImagePickerControllerQualityType.High })
   );
   if (res.canceled) return [];
-  return res.assets.map(toPicked);
+  return Promise.all(res.assets.map(async a => ({ ...(await toPicked(a)), fromCamera: true })));
 }
 
 async function fromCamera(): Promise<PickedPhoto[]> {
@@ -52,7 +53,7 @@ async function fromCamera(): Promise<PickedPhoto[]> {
   if (!perm.granted) throw new Error('Camera permission is needed to take photos.');
   const res = await holdLock(() => ImagePicker.launchCameraAsync({ quality: 0.9, exif: true }));
   if (res.canceled) return [];
-  return res.assets.map(a => ({ ...toPicked(a), fromCamera: true }));
+  return Promise.all(res.assets.map(async a => ({ ...(await toPicked(a)), fromCamera: true })));
 }
 
 // The system photo picker needs no library permission (Android Photo Picker / iOS PHPicker).
@@ -67,7 +68,7 @@ async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPho
     })
   );
   if (res.canceled) return [];
-  return res.assets.map(toPicked);
+  return Promise.all(res.assets.map(toPicked));
 }
 
 /**
@@ -75,7 +76,6 @@ async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPho
  * soon as a source is chosen, so the screen can show it's busy while the phone hands the photos over.
  */
 export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean } = {}): Promise<PickedPhoto[]> {
-  // Video clips are on hold for this version: the picker offers photos only.
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
@@ -103,7 +103,7 @@ export async function latePhotos(source: PhotoSource, openedAt: number, known: s
   const fromCamera = source === 'camera' || undefined;
   try {
     const res = await ImagePicker.getPendingResultAsync();
-    if (res && 'assets' in res && res.assets?.length) return res.assets.map(a => ({ ...toPicked(a), fromCamera }));
+    if (res && 'assets' in res && res.assets?.length) return await Promise.all(res.assets.map(async a => ({ ...(await toPicked(a)), fromCamera })));
   } catch {
     // Not handed over: the file the camera wrote, below.
   }
@@ -117,5 +117,7 @@ export async function latePhotos(source: PhotoSource, openedAt: number, known: s
     if (info?.exists && !info.isDirectory) files.push({ uri: folder + name, size: info.size, modifiedMs: info.modificationTime * 1000 });
   }
   const photo = cameraPhotoLeft(files, openedAt, known);
-  return photo ? [{ uri: photo.uri, takenAt: new Date(photo.modifiedMs).toISOString(), fromCamera }] : [];
+  if (!photo) return [];
+  const video = isVideoUri(photo.uri) ? { durationMs: null, fileSize: photo.size, mimeType: null } : undefined;
+  return [{ uri: photo.uri, takenAt: new Date(photo.modifiedMs).toISOString(), fromCamera, video }];
 }

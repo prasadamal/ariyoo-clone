@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: Save the cover, look at the journey and its card
+---
+- scrollUntilVisible:
+    element: "Save cover"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Save cover"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 101-cover-on-the-journey
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Open end trip"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 101-cover-on-journeys

@@ -197,7 +197,7 @@ Checked here: typecheck, 169 unit tests, the three browser suites (79/79), the 3
 - **Continue with Google** (`googleSignIn.ts`, `auth-callback.tsx`): Supabase OAuth in a browser sheet (`expo-web-browser`), back to `wayfare://auth-callback` (web: `/auth-callback`), then `setSession` / `exchangeCodeForSession`; AuthRouteGuard moves on to Journeys. If the server's Google provider is off (`/auth/v1/settings` → `external.google`), the button says Google isn't switched on yet. First-time Google accounts get a username from the email (`handle_new_user`).
 - **Quiet back-up while the app is open** (`SyncContext`, `shouldAutoSync`): a check every 30 s starts a sync when the app is in front, nothing is syncing, something is waiting (`countPendingSync`) and the last automatic sync was at least 60 s ago, so a new journey or moment is backed up within about a minute (before, only on sign-in, coming back to the app, pull-to-refresh or Sync now). After an automatic sync that fails or leaves errors the wait doubles (2, 4, 8, then 10 minutes at most, `nextAutoSyncGap`), so a row the server keeps refusing can't trigger a full download every minute; a clean sync resets it to a minute.
 - **Voice-note shortcut with no journey on the road** goes to Journeys with a toast (the diary has no voice notes). **Google sign-ups** take their name from Google (`20261128110000_google_signup_profile.sql`: display_name, then full_name, then name, then the email's first part).
-- **Video clips on hold** (founder, 29 Nov): `VIDEO_ENABLED` off in `src/lib/features.ts` (EXPO_PUBLIC_WAYFARE_VIDEO=1 restores it). `pickPhotos` offers photos only (no "Record a clip", library is images only); share-in keeps photos and words, counts held clips (`heldClips`) and says they can't be saved yet; the Android share menu no longer lists Wayfare for videos. Clips added earlier still play.
+- **Video clips on hold** (founder, 29 Nov): ended on 28 December 2026; see "The moment box, days, clips and covers".
 - **Trip notes on hold** (founder, 30 Nov): ended in December 2026; `NOTES_ENABLED` and `EXPO_PUBLIC_WAYFARE_NOTES` are removed (see the Notes tab below).
 - **Home tiles** (founder, 30 Nov): `homeTiles` gives each journey its own tile while they fit (3 slots, more on tall screens); only when they do not fit do whole groups fold, finished first, then coming up, then on the road.
 - **One welcome screen** (founder, 30 Nov): `/login` and `/register` both show `AuthScreen`; "Continue with Google" serves new and returning people; the email form switches between "Sign in" and "New account". UPI ID in Settings is part of crew (hidden). The sign-out box is a live dialog that follows the backup.
@@ -397,7 +397,7 @@ Android closed the app arrive.
   Android, so no row inside one could be swiped: the days in "When did it happen?" and "Add expense", the kinds of
   expense, "Paid by".
 - **A row opens with what is chosen in sight** (`src/ui/ChipSelect.tsx`, `scroll`): opened → at its start, or, when
-  nothing of the chosen label would show there, with that label in front → from then on it stays where your finger left it.
+  nothing of the chosen label would show there (the days: when it wouldn't show as a whole, `whole`), with that label in front → from then on it stays where your finger left it.
 - **Days for a moment** (`dayChoices` with `soFar`, `whenRules.ts`): today, then back to day 1. Days still to come aren't
   offered (a moment there was refused anyway) and no longer stand in front of the ones you want. Money keeps every day of
   the journey: a hotel can be paid ahead.
@@ -583,12 +583,26 @@ fort". On a page the screen's answer comes in the same step, so boxes there were
 
 - **Now** the box keeps what is typed into it (`src/ui/typedText.ts`): typed → shown at once, told to the screen → the
   screen says the same: nothing to do | the screen says something of its own (a time that got its colon, a refused sign, a
-  title emptied by another label): that is shown | no answer within 100 ms: the screen's text is shown.
+  title emptied by another label): that is shown | no answer within 100 ms, and the app has nothing left to do: the screen's
+  text is shown.
 - **Which box where**: `TextInput` on a page, `SheetTextInput` in a `Sheet`, `DialogTextInput` in a `Dialog`. A test fails
   when a plain one is put into a panel or a question.
 - **Why it stayed unseen**: the phone test typed a word again when a letter was missing and put that down to the emulator.
   On pages it never had to (0 of 42), in panels in 9 of 30 cases. Every word is typed once now and has to be right.
-- **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`.
+- **On a busy phone those 100 ms alone were too short (29 December).** A timer goes before drawing that still waits, so the time
+  could be up while the screen's answer was among it. The box went back to the text before, and the keyboard wrote on behind it:
+  "BenBengaluru", "Taxi to the fortx". Now the app's other work comes first (`requestIdleCallback` in `whenAllIsDone`), and a
+  text typed on in the meantime stays. Words that came out right in a panel on a busy Android 10:
+
+  | | Before | Now |
+  | --- | --- | --- |
+  | `CHECKS=typing` | [34 of 35](https://github.com/prasadamal/ariyoo-clone/actions/runs/52427648893) | [35 of 35](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432070536) |
+  | `CHECKS=typing-busy` | [97 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432236926) | [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437142113), [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52440668345), [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52441546704) |
+
+  On a page and on a phone that isn't busy every word was right before as well. All right now on
+  [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437570133) and [Android 11](https://github.com/prasadamal/ariyoo-clone/actions/runs/52441717935) too.
+- **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`, and `CHECKS=typing-busy`
+  for a fault that comes once in 30 words.
 
 ## Pages left on purpose (27 December 2026)
 
@@ -707,3 +721,48 @@ goes on. Wayfare then starts at its first page (`app/index.tsx`), which sends pe
   both on Android 14: once grey, in the app without the repair; once the page was there but the screen reader could not see it.
 - **Before Expo SDK 58:** there the `router` imported from expo-router can end a store build after such a change
   ([expo 51859](https://github.com/expo/expo/issues/51859)). Take a version with that repair, and run `text-size` first.
+
+## The moment box, days, clips and covers (28 December 2026)
+
+From the owner's own phone, five faults of one evening. All of it is JavaScript; the native fingerprint is unchanged.
+
+- **Everything added is in sight** (`MomentComposer.tsx`): photos and clips on top, then the time, the place, the money and the
+  voice notes, on as many lines as it takes. It was one row to swipe sideways, and what lay to its right (often the voice note)
+  looked as if it had not been added. From the fifth photo on they are a little smaller, so ten are two lines on a small phone.
+- **The icon of what is in the moment is in the brand colour,** with its name: photo, voice, place, money, when, mood. The screen
+  reader says "selected".
+- **The time of a photo** shows in the box, with × for "now". Until then the moment took it without a word, and "Use now" in the
+  panel was ignored while a photo had a time of its own. Several photos: the earliest one counts.
+- **Morning, Noon, Evening, Night** (`DAY_PARTS`, `dayPartOf` in `whenRules.ts`): the one that fits the time is chosen by itself
+  (from 05:00, 12:00, 17:00 and 21:00). Before, it was only for exactly 08:00, 13:00 and 19:00, so a photo's 22:52 showed none.
+  A tap on another one sets its time; a tap on the chosen one keeps the exact time.
+  All four have a line of their own under the box for the time, on a phone 360 wide too.
+- **Only "Day 1" could be chosen,** for two reasons. In the calendar a tap on the first day and "Done" saved a journey of one day
+  (`pickedRange`: now it has no end date). And the days above the moments of a journey without an end date were only those with a
+  moment (`datePills`: now every day up to today, at most 120). "Other date" in the panel opens a calendar, for days outside the
+  journey's dates; it also helps a journey that was saved with one day too few. Ending such a journey (`lastDayOf`) takes today,
+  but the last moment's day when that is more than 30 days ago.
+- **Video clips are back** (`VIDEO_ENABLED`; `EXPO_PUBLIC_WAYFARE_VIDEO=0` switches them off): "Add photos" asks for the camera (then
+  "Take photo" or "Record a clip") or the library, which offers photos and clips. The rules are the old ones: 60 seconds, 150 MB,
+  three clips a moment, **on this phone only**, never uploaded and not on the trip link. New: a clip's own time counts as a photo's does
+  (`videoTime.ts` reads it from the file's index, a few lines, never the whole clip), and a clip recorded in Wayfare is copied to the
+  gallery like its photos, because nothing else keeps a second one. Android's share menu still offers Wayfare for photos and
+  text only: that list is native, and a change to it would cut the builds on phones off from updates over the air.
+- **A cover can be moved** (`CoverPhoto.tsx`, `movedPoint` in `coverLayout.ts`): drag the photo on the cover page (in a collage each one),
+  on "New journey" and on "Edit". Kept in per cent of what lies outside the frame, in `cover_layout.focus` (`{"photo id": [x, y]}`; a gallery
+  photo by the name of its file), so it holds for every shape: journey page, tiles, link card, recap. A photo never moved sits near its
+  top (`PHOTO_POINT`), not in its middle, where faces were cut off. Older apps ignore `focus`, and drop it when they save the cover again;
+  the trip link's page (website, `story_cover`) doesn't use it yet.
+- **Choosing a cover in "Edit"** had no effect while a photo or a collage of the journey's own was the cover; now it takes its place
+  (`saveGalleryCover`).
+- **Checks:** `when-rules`, `day-strip`, `video-time`, `cover-layout` and `camera-old-phones` tests; on a phone `CHECKS=moment-box`
+  (a clip of 75 seconds is refused there, with the reason).
+- **Tried, 28 and 29 December,** on simulated phones only: the whole check on Android 14 (158 of 158), somebody's first photo and
+  voice note there, and `moment-box` on Android 9 (in Indian time), 11 and 15, all with the final app; on Android 16, and on 14 with a
+  small screen and with large text, with the app a few small corrections earlier. **Recording a clip** worked on Android 11, 15 and 16
+  (Android 7 to 9 go straight to the gallery). On the simulated Android 14 the phone's own camera app ends when a clip is taken over, so it is not proven there; the check says
+  "NOT CHECKED" for it. Still to do: one short clip recorded in the moment box on a real phone.
+- **Once more with the typing repair in it,** 29 December: `moment-box` on [Android 10](https://github.com/prasadamal/ariyoo-clone/actions/runs/52447817069)
+  passed, without recording (that phone's camera app crashes too). The [whole check on Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52424665770)
+  had 157 of 158: the first tap on Journeys was lost while the tiles moved up ("Small, seen once" in `WHATS_LEFT.md`). The same step
+  passed in [a second run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52446505523).

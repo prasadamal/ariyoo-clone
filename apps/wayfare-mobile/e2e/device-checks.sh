@@ -15,9 +15,12 @@
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
 # CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
+#   CHECKS=typing-busy only in a panel on a phone that has other work to do, a hundred times (about 40 minutes);
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
+# CHECKS=moment-box only a journey without an end date, a moment with a photo, a clip, money, a place and a voice note, and a cover that is moved
+#   (DEAD_WAIT: size of the text and the screen, as for large-text);
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=new-version only the line "A new version is ready. Restart" (about 20 minutes): needs a build made with test_updates, and
@@ -42,6 +45,7 @@ say() { echo "$*" | tee -a "$SUM"; }
 export PATH="$PATH:$HOME/.maestro/bin"
 
 say "## Device checks ($(adb shell getprop ro.build.version.release | tr -d '\r') / API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), $(adb shell wm size | tr -d '\r'))"
+say "- Memory the phone allows one app: $(adb shell getprop dalvik.vm.heapgrowthlimit | tr -d '\r'), at most $(adb shell getprop dalvik.vm.heapsize | tr -d '\r')"
 # The emulator's own home app sometimes freezes on slow CI machines and its "isn't responding"
 # pop-up covers the screen. Hide those system pop-ups (app crashes are still caught in logcat) and
 # give the phone a moment to settle after boot.
@@ -535,7 +539,7 @@ whole_page() {  # name: pictures of the page that is open, from top to bottom
   done
 }
 open_page() { adb shell am start -W -a android.intent.action.VIEW -d "wayfare://$1" $PKG > /dev/null 2>&1; sleep 5; whole_page "${2:-$1}"; }
-if [ "$CHECKS" = large-text ]; then
+if [ "$CHECKS" = large-text ] || { [ "$CHECKS" = moment-box ] && [ -n "${DEAD_WAIT:-}" ]; }; then
   LETTERS=${DEAD_WAIT:-2.0}; SCREEN=720x1600; case "$LETTERS" in *@*) SCREEN=${LETTERS#*@}; LETTERS=${LETTERS%@*} ;; esac; TALL=${SCREEN#*x}
   say "    a screen of $SCREEN with $LETTERS times the usual size of text"
   adb shell wm size "$SCREEN"; adb shell wm density 320; adb shell settings put system font_scale "$LETTERS"; sleep 3
@@ -593,14 +597,16 @@ else:
 PY
 }
 types() {  # what it is, the box's label (regex), what to type, seconds between two letters, how often
-  local at i c keys="" got wrong=0 words="" pace=""
+  local at i c keys="" got wrong=0 words="" pace="" empty="input keycombination 113 29; sleep 0.3; input keyevent 67"
+  # Older ones know no two keys at once: to the end of the text, and back over all of it.
+  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then empty="input keyevent 123$(printf ' 67%.0s' $(seq 40)); sleep 1"; fi
   at=$(box at "$2")
   if [ -z "$at" ]; then say "- $1: FAIL (no such box on screen: $(texts))"; return; fi
   adb shell input tap $at; sleep 3; adb logcat -c
   for ((i = 0; i < ${#3}; i++)); do c="${3:i:1}"; [ "$c" = " " ] && c=%s; keys="$keys input text $c; sleep $4;"; done
   for i in $(seq 1 "$5"); do
     # All of it chosen and deleted, then typed anew.
-    pace="$pace $(adb shell "input keycombination 113 29; sleep 0.3; input keyevent 67; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 1; echo \$(((b - a) / ${#3}))" | tr -d '\r')"
+    pace="$pace $(adb shell "$empty; sleep 0.7; a=\$(date +%s%3N); $keys b=\$(date +%s%3N); sleep 1; echo \$(((b - a) / ${#3}))" | tr -d '\r')"
     got=$(box text)
     [ "$got" = "$3" ] || { wrong=$((wrong + 1)); words="$words \"$got\""; }
   done
@@ -615,23 +621,42 @@ types_all() {  # where, the box's label (regex): at an easy pace, quickly, and o
   types "Typed $1 on a busy phone" . "Taxi to the fort" 0.1 15
   adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
 }
-typing() {
+a_trip() {  # "Long test trip", under way since nine days ago
   local today; today=$(adb shell date +%F | tr -d '\r')
   adb shell am force-stop $PKG
   adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$(date -d "$today -9 days" +%F)&endsOn=$(date -d "$today +5 days" +%F)' $PKG" > /dev/null 2>&1
   flow older-moment 46-older-moment.yaml
+}
+typing_busy() {  # a letter that goes wrong once in 15 words needs many words to be seen, and more to be seen gone
+  a_trip
+  flow note-labels 50-note-labels.yaml
+  press '^Other$' '^Other$'
+  adb shell "for i in 1 2 3 4 5 6; do timeout 3000 sh -c 'while :; do :; done' > /dev/null 2>&1 & done"
+  types "Typed in a panel on a busy phone, many times" '^Title$' "Taxi to the fort" 0.1 100
+  picture 50-typed-in-a-panel
+  adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
+}
+typing() {
+  a_trip
   flow packing-list 59-packing-list.yaml
   types_all "on a page" '^Add to '
   flow note-labels 50-note-labels.yaml
   press '^Other$' '^Other$'
   types_all "in a panel" '^Title$'
   picture 50-typed-in-a-panel
+  # The box for a place looks for places at every letter, so the phone has more to do there.
+  flow place-panel 105-place-panel.yaml
+  types "A place typed in a panel" '^Place$' Bengaluru 0.1 20
+  adb shell "for i in 1 2 3 4 5 6; do timeout 150 sh -c 'while :; do :; done' > /dev/null 2>&1 & done"
+  types "A place typed in a panel on a busy phone" . Bengaluru 0.1 20
+  adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
   flow expense-kinds 48-expense-kinds.yaml
   types "An amount typed in a panel" '^Amount' 12.345 0.1 15
   flow delete-question 60-delete-question.yaml
   types "Typed in a question" '^Type ' KOZHIKODE 0.1 15
 }
 if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
+if [ "$CHECKS" = typing-busy ]; then typing_busy; short_run_ends; fi
 flow plan 01-plan.yaml
 # ---- Android's own questions. Maestro's launchApp allows an app everything, so no flow that uses it ever sees one: for these
 # checks the script opens Wayfare. Everybody's first voice note, first photo and first route comes with such a question.
@@ -708,9 +733,17 @@ long_voice() {  # a voice note longer than the phone lets its screen on without 
 }
 camera_takes() {  # the phone's own camera app: its first questions, the shutter, then the tick
   local i at
+  CAMERA_BROKE=no; adb logcat -c
   for i in $(seq 1 25); do
     adb shell uiautomator dump /sdcard/cam.xml > /dev/null 2>&1; adb shell cat /sdcard/cam.xml > "$OUT/cam.xml" 2>/dev/null
-    if grep -q "package=\"$PKG\"" "$OUT/cam.xml"; then say "    back in Wayfare after $i looks at the camera"; return; fi
+    if grep -q "package=\"$PKG\"" "$OUT/cam.xml"; then
+      say "    back in Wayfare after $i looks at the camera"; picture 71-after-the-camera; adb logcat -d > "$OUT/logcat-camera.txt" 2>/dev/null
+      # A camera app that broke hands nothing over: that isn't Wayfare's doing (Android 14's does so every time after a clip,
+      # a NullPointerException in its own VideoModule.saveVideo; Android 16's doesn't).
+      grep -q "AndroidRuntime: Process: com.android.camera2" "$OUT/logcat-camera.txt" && CAMERA_BROKE=yes
+      grep -E "FATAL EXCEPTION|Fatal signal|ANR in|MediaRecorder.*(rror|ailed)|CAM_.*(rror|ailed)" "$OUT/logcat-camera.txt" | tail -8 | cut -c1-220 | sed 's/^/    camera log: /' | tee -a "$SUM"
+      return
+    fi
     at=$(python3 "$E2E/camera_check.py" "$OUT/cam.xml")
     say "    camera: ${at:-nothing to tap}"
     [ $i = 1 ] && picture 70-camera
@@ -718,13 +751,20 @@ camera_takes() {  # the phone's own camera app: its first questions, the shutter
     sleep 3
   done
 }
-gallery_id() {  # the phone's number for the photo with this name in its gallery
-  adb shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
+gallery_id() {  # the phone's number for the photo or clip with this name in its gallery
+  local kind=images; case "$1" in *.mp4) kind=video ;; esac
+  adb shell content query --uri content://media/external/$kind/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep "_display_name=$1" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2
+}
+places_afresh() {  # Android 7 to 11: the file browser remembers which places of the phone hold pictures. On a phone that never had one it
+  # remembers "none", and may miss the very first that comes in: "Images" and "Videos" then never show. It asks again after this.
+  [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ] || return
+  adb shell am broadcast -a android.intent.action.LOCALE_CHANGED > /dev/null 2>&1; adb shell am force-stop com.android.documentsui; sleep 2
+  adb shell content query --uri content://com.android.providers.media.documents/root --projection title:flags 2>&1 | tr -d '\r' | cut -c1-120 | sed 's/^/    places with pictures: /' | tee -a "$SUM"
 }
 kept_photos() { adb shell "su 0 sh -c 'md5sum /data/data/$PKG/files/journal/*'" 2>/dev/null | tr -d '\r' | sort; }
-into_gallery() {  # file in e2e/fixtures/photos, its name in the phone's gallery: says its number once the gallery knows it
-  local id
-  adb push "$E2E/fixtures/photos/$1" "/sdcard/Pictures/$2" > /dev/null 2>&1
+into_gallery() {  # a file, or one in e2e/fixtures/photos, its name in the phone's gallery: says its number once the gallery knows it
+  local id file="$1"; [ -f "$file" ] || file="$E2E/fixtures/photos/$1"
+  adb push "$file" "/sdcard/Pictures/$2" > /dev/null 2>&1
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d "file:///sdcard/Pictures/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$2")" > /dev/null 2>&1
   for _ in $(seq 1 15); do
@@ -741,13 +781,13 @@ finger_at() {  # x, y, how many thousandths of a second. Android 11's file brows
   elif [ "$3" -gt 500 ]; then adb shell input swipe "$1" "$2" "$1" "$2" "$3"
   else adb shell input tap "$1" "$2"; fi
 }
-two_chosen() {  # two photos in Android's own picker, then the button that hands them over
-  local i step chosen=0
+two_chosen() {  # two photos (or $1) in Android's own picker, then the button that hands them over
+  local i step chosen=0 wanted=${1:-2}
   for i in $(seq 1 15); do in_the_picker && break; sleep 1; done
   picture 82-gallery
   for i in $(seq 1 15); do
     if ! in_the_picker; then say "    back in Wayfare after $i looks at the gallery"; return; fi
-    step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen); say "    gallery: ${step:-nothing to tap}"
+    step=$(python3 "$E2E/gallery_check.py" "$OUT/pick.xml" $chosen $wanted); say "    gallery: ${step:-nothing to tap}"
     set -- $step
     case "${1:-}" in
       go) finger_at "$2" "$3" 100 ;;
@@ -768,6 +808,58 @@ from_the_gallery() {  # "Choose from library", the way most photos come in: two 
   kept_photos > "$OUT/kept-after.txt"; new=$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt")
   expect "Two photos from the gallery are in the journal, each its own picture" \
     "$(echo "$new" | grep -c .) files, $(echo "$new" | awk 'NF {print $1}' | sort -u | grep -c .) different" "2 files, 2 different"
+}
+cover_kept() {  # journey: how its cover is kept in the diary on the phone
+  local at f; at=$(mktemp -d)
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  python3 -c "import sqlite3, sys; print(*[r[0] for r in sqlite3.connect(sys.argv[1]).execute('SELECT cover_layout FROM trips WHERE title = ?', [sys.argv[2]])])" "$at/wayfare.db" "$1" 2>&1 | tail -1
+}
+too_long_said() {  # the message goes away by itself after some seconds: Android's list of what is on screen is read at once
+  local i
+  for i in 1 2 3 4; do
+    if grep -q "Clips can be up to 60 seconds" "$OUT/pick.xml"; then picture 104-clip-too-long; echo "it says so"; return; fi
+    in_the_picker
+  done
+  picture 104-clip-too-long; echo "not a word"
+}
+differ() { if cmp -s "$OUT/screens/$1.png" "$OUT/screens/$2.png"; then echo "the same picture"; else echo "another picture"; fi; }
+moment_box() {  # an open-ended journey, a moment with everything in it, clips, and a cover that is moved
+  local today day zone
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  adb shell pm grant $PKG android.permission.RECORD_AUDIO; adb shell pm grant $PKG android.permission.CAMERA
+  today=$(adb shell date +%F | tr -d '\r'); zone=$(adb shell date +%z | tr -d '\r'); day=$(date -d "$today -2 days" +%F)
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Open%20end%20trip&startsOn=$(date -d "$today -4 days" +%F)' $PKG" > /dev/null 2>&1
+  flow open-end-journey 93-open-end-journey.yaml
+  # The photo is two minutes older than the clip: the moment gets the earlier time of the two.
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-1.jpg" "${day}T22:38" "$zone"
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/clip.mp4" "$OUT/wf-clip-2.mp4" "${day}T22:40" "$zone"
+  say "    in the phone's gallery: $(into_gallery "$OUT/wf-gallery-1.jpg" wf-gallery-1.jpg), $(into_gallery "$OUT/wf-clip-2.mp4" wf-clip-2.mp4)"
+  places_afresh
+  flow photo-and-clip 94-photo-and-clip.yaml; two_chosen
+  flow everything-in-sight 95-everything-in-sight.yaml
+  flow clip-kept 96-clip-kept.yaml
+  python3 "$E2E/dated.py" "$E2E/fixtures/photos/long-clip.mp4" "$OUT/wf-clip-0.mp4" "${today}T$(adb shell date +%H:%M | tr -d '\r')" "$zone"
+  say "    in the phone's gallery: $(into_gallery "$OUT/wf-clip-0.mp4" wf-clip-0.mp4)"
+  flow a-long-clip 94-photo-and-clip.yaml; two_chosen 1
+  expect "A clip of 75 seconds isn't taken, and the app says why" "$(too_long_said)" "it says so"
+  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]; then
+    flow record-a-clip 97-record-a-clip.yaml; camera_takes
+    if [ $CAMERA_BROKE = yes ]; then say "- A recorded clip in the moment box: NOT CHECKED (this virtual phone's own camera app crashed while it saved the clip)"
+    else flow recorded-clip-kept 98-recorded-clip-kept.yaml; fi
+  fi
+  flow cover-page 100-cover-page.yaml; picture 100-cover-page
+  adb shell input swipe 540 420 540 1000 800; sleep 1; picture 100-cover-pulled-down
+  expect "A finger moves the cover's photo" "$(differ 100-cover-page 100-cover-pulled-down)" "another picture"
+  flow cover-moved 101-cover-moved.yaml
+  expect "Where it was moved to is kept" "$(cover_kept 'Open end trip')" '.*"focus":\{"[^"]+":\[50,0\]\}.*'
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Cover%20trip&startsOn=$today' $PKG" > /dev/null 2>&1
+  flow new-journey-cover 102-new-journey-cover.yaml; two_chosen 1; sleep 4; picture 102-new-journey-cover
+  adb shell input swipe 540 330 540 40 800; sleep 1; picture 102-new-journey-cover-pushed-up
+  expect "A finger moves a new journey's cover" "$(differ 102-new-journey-cover 102-new-journey-cover-pushed-up)" "another picture"
+  flow new-journey-cover-moved 103-new-journey-cover-moved.yaml
+  expect "... and that is kept too" "$(cover_kept 'Cover trip')" '.*"focus":\{"[^"]+":\[50,[0-9]+\]\}.*'
 }
 camera_old_android() {  # Android 7 to 9: whatever adding a photo offers there has to lead somewhere
   local top
@@ -816,6 +908,7 @@ if [ "$CHECKS" = large-text ]; then
   short_run_ends
 fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
+if [ "$CHECKS" = moment-box ]; then moment_box; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -1561,6 +1654,9 @@ sleep 3
 expect "Recording stopped from the app" "$(locsvc stopped)" stopped
 adb shell pkill -INT screenrecord > /dev/null 2>&1; sleep 4
 if adb pull /sdcard/fgs.mp4 "$OUT/fgs-location-video.mp4" > /dev/null 2>&1; then say "- Play Console location video saved: fgs-location-video.mp4"; else say "- Play Console location video: not recorded (screen recording unavailable)"; fi
+# Out of the phone's gallery again: the photo checks further down choose the newest pictures there.
+adb shell rm -f /sdcard/fgs.mp4 > /dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/fgs.mp4" > /dev/null 2>&1
 # Start the next checks from the home screen (Android would otherwise reopen the Safety page).
 adb shell am force-stop $PKG
 

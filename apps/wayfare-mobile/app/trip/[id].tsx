@@ -26,16 +26,18 @@ import { TripCrew } from '../../src/features/trip/TripCrew';
 import { cachedCrew, canEditTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
 import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
-import { tripCoverPictures } from '../../src/lib/tripCover';
+import type { CoverPoint } from '../../src/lib/coverLayout';
+import { saveGalleryCover, tripCoverPictures } from '../../src/lib/tripCover';
 import { useStoryCardMaker } from '../../src/features/trip/useStoryCardMaker';
 import { JournalTab } from '../../src/features/trip/JournalTab';
 import { NotesTab } from '../../src/features/trip/NotesTab';
 import { PlanTab } from '../../src/features/trip/PlanTab';
 import { RouteTab } from '../../src/features/trip/RouteTab';
 import { addTripToCalendar } from '../../src/lib/phoneLinks';
-import { daysUntil, formatDateRange, formatKm, toDayString, tripPhase } from '../../src/lib/format';
+import { daysUntil, formatDateRange, unbrokenDates, formatKm, tripPhase } from '../../src/lib/format';
+import { lastDayOf } from '../../src/lib/whenRules';
 import { isCollectionJourney } from '../../src/lib/tripList';
-import { getTrip, setTripCover, updateTrip, type LocalTrip } from '../../src/lib/localDb';
+import { getTrip, updateTrip, type LocalTrip } from '../../src/lib/localDb';
 import { persistCoverPhoto } from '../../src/lib/media';
 import { pickPhotos } from '../../src/features/trip/photoPicker';
 import { TripCover } from '../../src/ui/TripCover';
@@ -110,6 +112,7 @@ export default function TripDetailScreen() {
   const [coverUri, setCoverUri] = useState<string | null>(null);
   // The cover's pictures when it is a collage.
   const [coverUris, setCoverUris] = useState<string[] | null>(null);
+  const [coverPoints, setCoverPoints] = useState<CoverPoint[]>([]);
   const [titleInHeader, setTitleInHeader] = useState(false);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
@@ -136,6 +139,7 @@ export default function TripDetailScreen() {
       setStats(await computeTripStats(tripId, t));
       const pictures = await tripCoverPictures(t).catch(() => null);
       setCoverUri(pictures?.uris[0] ?? null);
+      setCoverPoints(pictures?.points ?? []);
       setCoverUris(pictures && pictures.uris.length >= 2 ? pictures.uris : null);
     }
     setUnsaved(await getUnsavedCopy(tripId).catch(() => null));
@@ -227,7 +231,7 @@ export default function TripDetailScreen() {
     try {
       const [photo] = await pickPhotos(false);
       if (!photo) return;
-      await setTripCover(trip.id, await persistCoverPhoto(photo.uri, photo));
+      await saveGalleryCover(trip.id, await persistCoverPhoto(photo.uri, photo));
       await load();
       toast('Cover photo set. It stays on this phone (your moments and their photos are backed up).');
     } catch (e) {
@@ -236,9 +240,8 @@ export default function TripDetailScreen() {
   };
 
   const markComplete = async (done: boolean) => {
-    // Ending an open-ended journey fixes its last day as today.
-    const today = toDayString(new Date());
-    const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: today < trip.starts_on ? trip.starts_on : today } : {};
+    // Ending an open-ended journey fixes its last day: today, or for an old one its last moment's.
+    const closeEnd = done && trip.starts_on && !trip.ends_on ? { ends_on: lastDayOf(trip.starts_on, stats?.lastEntryAt) } : {};
     try {
       await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });
     } catch (e) {
@@ -410,7 +413,7 @@ export default function TripDetailScreen() {
         }]
       : []),
     canEdit
-      ? { icon: 'image-edit-outline', label: 'Cover picture', hint: 'One photo or a collage', onPress: closeMenuThen(() => router.push(`/trip/cover/${trip.id}`)) }
+      ? { icon: 'image-edit-outline', label: 'Cover picture', hint: 'Choose it, or move it so faces show', onPress: closeMenuThen(() => router.push(`/trip/cover/${trip.id}`)) }
       : { icon: 'image-edit-outline', label: trip.cover_uri ? 'Change cover photo' : 'Add cover photo', onPress: closeMenuThen(() => void changeCover()) },
     ...(canEdit
       ? [trip.status === 'completed'
@@ -432,6 +435,7 @@ export default function TripDetailScreen() {
         glass
         uri={coverUri}
         uris={coverUris}
+        points={coverPoints}
         art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
         style={{ borderRadius: 22, padding: 16, paddingRight: 6, minHeight: coverUri ? 210 : undefined }}
@@ -456,7 +460,7 @@ export default function TripDetailScreen() {
               style={{ color: '#ffffffe6', marginTop: 2 }}
               onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
             >
-              {[dest?.name ?? trip.destination, formatDateRange(trip.starts_on, trip.ends_on).replace(/ /g, '\u00a0').replace(/–/g, '\u2060–\u2060')].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+              {[dest?.name ?? trip.destination, unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
               {social && trip.place_key ? '  ›' : ''}
             </Text>
           </View>
