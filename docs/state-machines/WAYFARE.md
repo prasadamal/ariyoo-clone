@@ -789,5 +789,5 @@ rules are the phone's; only what stands under them differs. The native fingerpri
   sideways or something that moves by itself under the finger ends it.
 - **Before journals are removed** (`keepFiles.web.ts`): clips and covers that are only here → share sheet, or downloads on a computer → counted. Put away →
   0 saved, and nothing is removed.
-- **Checks:** `scripts/web-smoke.mjs`, sixteen flows against a made-up server, in the engines of Safari, Chrome and Firefox
+- **Checks:** `scripts/web-smoke.mjs`, seventeen flows against a made-up server, in the engines of Safari, Chrome and Firefox
   (`.github/workflows/wayfare-web.yml`), and the unit tests in `src/web/__tests__`. **Not tried on a real iPhone.**

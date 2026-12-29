@@ -207,7 +207,7 @@ export const flows = {
 
   windows: {
     what: 'a second window takes over, the first says so, and nothing is lost',
-    run: async ({ device, engine }) => {
+    run: async ({ device }) => {
       const w = await device();
       const id = await newJourney(w);
       await saveMoment(w, 'Written in the first window.');
@@ -219,10 +219,28 @@ export const flows = {
       await w.sees('Wayfare is open in another window');
       await w.picture('first');
       await second.close();
-      await w.button('Use Wayfare here');
+      // It opens anew; until then the old page still stands behind the message, with the same words on it.
+      await Promise.all([w.page.waitForEvent('load', { timeout: 15_000 }), w.button('Use Wayfare here')]);
       await w.sees('Written in the first window.');
-      if (engine) await w.go(`/trip/${id}`);
+      same(await w.page.getByText('Wayfare is open in another window').count(), 0, 'the message is gone');
+      await w.go(`/trip/${id}`);
       await saveMoment(w, 'And one more.');
+    },
+  },
+
+  early: {
+    what: 'words typed the moment a page is there stay',
+    run: async ({ device }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      for (let i = 1; i <= 6; i++) {
+        await w.page.goto(`${w.app}/trip/${id}/`);
+        await words(w).fill(`Try ${i}.`, { timeout: 20_000 });
+        await pause(w, 1500);
+        same(await words(w).inputValue(), `Try ${i}.`, `what was typed at once, try ${i}`);
+        await words(w).fill('');
+        await pause(w, 300);
+      }
     },
   },
 
