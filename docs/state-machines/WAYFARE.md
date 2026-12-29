@@ -583,12 +583,25 @@ fort". On a page the screen's answer comes in the same step, so boxes there were
 
 - **Now** the box keeps what is typed into it (`src/ui/typedText.ts`): typed → shown at once, told to the screen → the
   screen says the same: nothing to do | the screen says something of its own (a time that got its colon, a refused sign, a
-  title emptied by another label): that is shown | no answer within 100 ms: the screen's text is shown.
+  title emptied by another label): that is shown | no answer within 100 ms, and the app has nothing left to do: the screen's
+  text is shown.
 - **Which box where**: `TextInput` on a page, `SheetTextInput` in a `Sheet`, `DialogTextInput` in a `Dialog`. A test fails
   when a plain one is put into a panel or a question.
 - **Why it stayed unseen**: the phone test typed a word again when a letter was missing and put that down to the emulator.
   On pages it never had to (0 of 42), in panels in 9 of 30 cases. Every word is typed once now and has to be right.
-- **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`.
+- **On a busy phone those 100 ms alone were too short (29 December).** A timer goes before drawing that still waits, so the time
+  could be up while the screen's answer was among it. The box went back to the text before, and the keyboard wrote on behind it:
+  "BenBengaluru", "Taxi to the fortx". Now the app's other work comes first (`requestIdleCallback` in `whenAllIsDone`), and a
+  text typed on in the meantime stays. Words that came out right in a panel on a busy Android 10:
+
+  | | Before | Now |
+  | --- | --- | --- |
+  | `CHECKS=typing` | [34 of 35](https://github.com/prasadamal/ariyoo-clone/actions/runs/52427648893) | [35 of 35](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432070536) |
+  | `CHECKS=typing-busy` | [97 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52432236926) | [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437142113), [100 of 100](https://github.com/prasadamal/ariyoo-clone/actions/runs/52440668345) |
+
+  On a page and on a phone that isn't busy every word was right before as well. [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52437570133): all right now.
+- **Checks**: `typed-text.test.ts`, with the real React and the real portal; on the emulator `CHECKS=typing`, and `CHECKS=typing-busy`
+  for a fault that comes once in 30 words.
 
 ## Pages left on purpose (27 December 2026)
 

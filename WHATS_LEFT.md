@@ -84,6 +84,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   faces show; video clips ("The moment box, days, clips and covers", in the same paper). On branch `claude/audit-dec26`. JavaScript only,
   so it can go over the air. Tried on simulated phones with Android 9, 11, 14, 15 and 16 (the whole check on 14: 158 of 158); still to do on a real
   phone: record one short clip in the moment box. **Wayfare's Play file, build 14, was made before it.**
+- **Not live yet, 29 December, on the same branch:** a word typed in a panel while the phone was very busy could get letters twice
+  ("BenBengaluru"), about once in 30 words on a simulated Android 10. Repaired; 235 of 235 words right since ("Typing in a panel or a
+  question", in the same paper). JavaScript only as well.
+- **Small, seen once, not repaired:** while the first backup after opening runs, a line stands under the name on Journeys. When it
+  goes, the tiles move up a little, and a tap on a journey at just that moment had no effect. A second tap should open it.
 
 **Supabase is on its Pro plan since 28 December,** for Wayfare and TwoTickets together. It makes a
 [copy of each database every day](https://supabase.com/docs/guides/platform/backups), keeps seven of them, and never pauses a
