@@ -15,6 +15,7 @@
 # CHECKS=ended only a route and a live link that go on after Android has ended the app off the screen, twice;
 # CHECKS=widgets only the home-screen widgets, added and updated while the app isn't running (no account, about 10 minutes);
 # CHECKS=typing only words typed quickly, again and again: into boxes on a page, in panels and in a question;
+#   CHECKS=typing-busy only in a panel on a phone that has other work to do, a hundred times (about 40 minutes);
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
@@ -620,11 +621,23 @@ types_all() {  # where, the box's label (regex): at an easy pace, quickly, and o
   types "Typed $1 on a busy phone" . "Taxi to the fort" 0.1 15
   adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
 }
-typing() {
+a_trip() {  # "Long test trip", under way since nine days ago
   local today; today=$(adb shell date +%F | tr -d '\r')
   adb shell am force-stop $PKG
   adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Long%20test%20trip&startsOn=$(date -d "$today -9 days" +%F)&endsOn=$(date -d "$today +5 days" +%F)' $PKG" > /dev/null 2>&1
   flow older-moment 46-older-moment.yaml
+}
+typing_busy() {  # a letter that goes wrong once in 15 words needs many words to be seen, and more to be seen gone
+  a_trip
+  flow note-labels 50-note-labels.yaml
+  press '^Other$' '^Other$'
+  adb shell "for i in 1 2 3 4 5 6; do timeout 3000 sh -c 'while :; do :; done' > /dev/null 2>&1 & done"
+  types "Typed in a panel on a busy phone, many times" '^Title$' "Taxi to the fort" 0.1 100
+  picture 50-typed-in-a-panel
+  adb shell "pkill -f 'while :; do :; done'" > /dev/null 2>&1; sleep 5
+}
+typing() {
+  a_trip
   flow packing-list 59-packing-list.yaml
   types_all "on a page" '^Add to '
   flow note-labels 50-note-labels.yaml
@@ -643,6 +656,7 @@ typing() {
   types "Typed in a question" '^Type ' KOZHIKODE 0.1 15
 }
 if [ "$CHECKS" = typing ]; then typing; short_run_ends; fi
+if [ "$CHECKS" = typing-busy ]; then typing_busy; short_run_ends; fi
 flow plan 01-plan.yaml
 # ---- Android's own questions. Maestro's launchApp allows an app everything, so no flow that uses it ever sees one: for these
 # checks the script opens Wayfare. Everybody's first voice note, first photo and first route comes with such a question.
