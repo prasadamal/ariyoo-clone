@@ -1,0 +1,138 @@
+// A made-up Wayfare server for the browser tests: sign-in, tables, functions and files, all in memory. No test ever talks
+// to the real one: whatever isn't answered here is refused and listed in `unknown`.
+import { randomUUID } from 'node:crypto';
+
+const HOST = 'https://ujtylwimukufmbungnju.supabase.co';
+const base64url = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+
+export function makePerson(name = 'Test Traveller') {
+  const id = randomUUID();
+  const now = Math.floor(Date.now() / 1000);
+  const user = { id, aud: 'authenticated', role: 'authenticated', email: 'traveller@example.com', email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'google', providers: ['google'] }, user_metadata: { full_name: name }, identities: [], created_at: new Date().toISOString() };
+  const session = () => ({
+    access_token: `${base64url({ alg: 'HS256', typ: 'JWT' })}.${base64url({ sub: id, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 86400 })}.test`,
+    token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: 'made-up', user,
+  });
+  return { id, user, session, profile: { id, username: 'test.traveller', display_name: name, bio: null, avatar_url: null, home_base: null, created_at: new Date().toISOString(), member_number: 7 } };
+}
+
+/** What the real database fills in by itself (supabase/migrations) and the app reads back. */
+const DEFAULTS = { trips: { visibility: 'private', share_id: null } };
+
+export function makeCloud(person) {
+  const tables = { profiles: [person.profile] };
+  const files = new Map();
+  const calls = [];
+  const unknown = [];
+  let offline = false;
+
+  const rows = table => (tables[table] ??= []);
+  const matches = (row, params) =>
+    [...params].every(([column, rule]) => {
+      if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns', 'or', 'and'].includes(column)) return true;
+      const [, op, value] = /^([a-z]+)\.(.*)$/.exec(rule) ?? [];
+      const own = row[column];
+      if (op === 'eq') return String(own) === value;
+      if (op === 'neq') return String(own) !== value;
+      if (op === 'in') return value.slice(1, -1).split(',').map(v => v.replace(/^"|"$/g, '')).includes(String(own));
+      if (op === 'is') return value === 'null' ? own == null : String(own) === value;
+      if (op === 'gt') return own > value;
+      if (op === 'gte') return own >= value;
+      if (op === 'lt') return own < value;
+      return true;
+    });
+
+  const rpc = {
+    my_trip_shares: () => [],
+    my_member_number: () => 7,
+    current_announcement: () => null,
+    refresh_my_stats: () => null,
+    trip_people: () => [],
+    delete_my_account: () => null,
+    get_live_share: args => {
+      const live = rows('live_shares').find(l => l.id === args.p_id);
+      return live ? [{ ...live, active: !live.ended_at, display_name: person.profile.display_name }] : [];
+    },
+  };
+
+  async function handle(route) {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    if (offline) return route.abort('internetdisconnected');
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    calls.push(`${method} ${url.pathname}`);
+    const json = (body, status = 200, headers = {}) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json', ...headers }, body: body === undefined ? '' : JSON.stringify(body) });
+    const path = url.pathname;
+    if (path === '/auth/v1/settings') return json({ external: { google: true, email: true, apple: false } });
+    if (path === '/auth/v1/token') return json(person.session());
+    if (path === '/auth/v1/user') return json(person.user);
+    if (path === '/auth/v1/logout') return json(undefined, 204);
+    if (path.startsWith('/rest/v1/rpc/')) {
+      const name = path.slice('/rest/v1/rpc/'.length);
+      if (rpc[name]) return json(rpc[name](request.postDataJSON() ?? {}));
+      unknown.push(`rpc ${name}`);
+      return json({ message: `no function ${name}`, code: 'PGRST202' }, 404);
+    }
+    if (path.startsWith('/rest/v1/')) {
+      const table = path.slice('/rest/v1/'.length);
+      const wantsOne = (request.headers().accept ?? '').includes('vnd.pgrst.object');
+      const back = /return=representation/.test(request.headers().prefer ?? '');
+      const answer = list => (wantsOne ? (list.length === 1 ? json(list[0]) : json({ code: 'PGRST116', message: 'no row', details: `The result contains ${list.length} rows` }, 406)) : json(list, 200, { 'content-range': `0-${Math.max(0, list.length - 1)}/${list.length}` }));
+      if (method === 'GET' || method === 'HEAD') {
+        let list = rows(table).filter(r => matches(r, url.searchParams));
+        for (const part of (url.searchParams.get('order') ?? '').split(',').filter(Boolean).reverse()) {
+          const [column, way] = part.split('.');
+          list = [...list].sort((a, b) => (a[column] < b[column] ? -1 : a[column] > b[column] ? 1 : 0) * (way === 'desc' ? -1 : 1));
+        }
+        const from = Number(url.searchParams.get('offset') ?? 0);
+        return answer(list.slice(from, from + Number(url.searchParams.get('limit') ?? 1000)));
+      }
+      const body = method === 'DELETE' ? null : request.postDataJSON();
+      if (method === 'POST') {
+        const made = [body].flat().map(row => {
+          const key = (url.searchParams.get('on_conflict') ?? 'id').split(',');
+          const known = rows(table).find(r => key.every(k => r[k] === row[k]) && row[key[0]] !== undefined);
+          if (known) return Object.assign(known, row);
+          const fresh = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...DEFAULTS[table], ...row };
+          rows(table).push(fresh);
+          return fresh;
+        });
+        return back ? answer(made) : json(undefined, 201);
+      }
+      const hit = rows(table).filter(r => matches(r, url.searchParams));
+      if (method === 'PATCH') for (const r of hit) Object.assign(r, body);
+      if (method === 'DELETE') tables[table] = rows(table).filter(r => !hit.includes(r));
+      return back ? answer(hit) : json(undefined, 204);
+    }
+    if (path.startsWith('/storage/v1/')) {
+      const file = path.replace('/storage/v1/object/', '').replace(/^sign\//, '');
+      if (path.startsWith('/storage/v1/object/sign/') && method === 'POST') {
+        const body = request.postDataJSON();
+        if (body.paths) return json(body.paths.map(p => ({ path: p, signedURL: files.has(`${file}/${p}`) ? `/object/sign/${file}/${p}?token=t` : null, error: files.has(`${file}/${p}`) ? null : 'not found' })));
+        return files.has(file) ? json({ signedURL: `/object/sign/${file}?token=t` }) : json({ message: 'Object not found' }, 404);
+      }
+      if (method === 'GET') {
+        const kept = files.get(file) ?? files.get(file.replace(/^(public|authenticated)\//, ''));
+        return kept ? route.fulfill({ status: 200, headers: { ...cors, 'content-type': kept.type }, body: kept.body }) : json({ message: 'Object not found' }, 404);
+      }
+      if (method === 'DELETE') {
+        for (const p of request.postDataJSON()?.prefixes ?? []) files.delete(`${file}/${p}`);
+        return json([]);
+      }
+      files.set(file, { type: request.headers()['content-type'] ?? '', body: request.postDataBuffer() });
+      return json({ Key: file, Id: randomUUID() });
+    }
+    unknown.push(`${method} ${path}`);
+    return json({ message: 'not in the made-up server' }, 404);
+  }
+
+  return {
+    tables, files, calls, unknown, rows, rpc,
+    set offline(value) { offline = value; },
+    attach: context => context.route(`${HOST}/**`, handle),
+    /** Signed in before the first page opens. */
+    signIn: context => context.addInitScript(([key, value]) => { if (!localStorage.getItem(key) && !sessionStorage.getItem('wf-test-out')) localStorage.setItem(key, value); }, ['sb-ujtylwimukufmbungnju-auth-token', JSON.stringify(person.session())]),
+  };
+}

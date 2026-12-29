@@ -5,6 +5,7 @@ import {
   dayCount,
   daysUntil,
   formatDateRange,
+  unbrokenDates,
   formatKm,
   initials,
   timeAgo,
@@ -67,4 +68,9 @@ test('time-ago phrases never say "just now ago"', () => {
   assert.equal(timeAgoPhrase('2026-11-23T11:59:50Z', now), 'just now');
   assert.equal(timeAgoPhrase('2026-11-23T11:55:00Z', now), '5m ago');
   assert.equal(timeAgoPhrase(null, now), '');
+});
+
+test('dates stay together at the end of a line, "no end date" may go to the next one', () => {
+  assert.equal(unbrokenDates(formatDateRange('2026-12-20', '2026-12-25')), '20\u2060–\u206025\u00a0Dec\u00a02026');
+  assert.equal(unbrokenDates(formatDateRange('2026-12-24', null)), 'From\u00a024\u00a0Dec\u00a02026\u00a0· no\u00a0end\u00a0date');
 });

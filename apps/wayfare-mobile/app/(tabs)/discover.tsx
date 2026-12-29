@@ -119,7 +119,7 @@ function Places() {
       ListHeaderComponent={
         <View style={{ marginBottom: 8 }}>
           <Searchbar placeholder="Search treks, cities, beaches…" value={query} onChangeText={setQuery} style={{ marginBottom: 10 }} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+          <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
             <Pill
               icon="white-balance-sunny"
               label={`Great in ${MONTH_NAMES[month - 1]}`}

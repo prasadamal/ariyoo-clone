@@ -4,6 +4,7 @@ import { Button, Text } from 'react-native-paper';
 import { flushTelemetry, keepCrashReportsUnlessDecided, needsUsageConsent, setTelemetryEnabled } from '../lib/telemetry';
 import { useAppTheme } from '../theme';
 import { Sheet } from '../ui/Sheet';
+import { DEVICE } from '../lib/device';
 
 /**
  * "Help improve Wayfare?": asked once, after the welcome screens, on a real phone. Usage counts wait
@@ -45,13 +46,13 @@ export function UsageConsentSheet() {
       </Text>
       <View style={{ marginTop: 12, gap: 4 }}>
         <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>Never your words, photos, places or money.</Text>
-        <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>Tied to a random ID for this phone, not to you or your account.</Text>
+        <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>Tied to a random ID for this {DEVICE}, not to you or your account.</Text>
         <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>Crash reports, with personal details removed, are sent either way so we can fix what breaks.</Text>
       </View>
-      <Button mode="contained" onPress={() => void answer(true)} style={{ marginTop: 18, borderRadius: 26 }} contentStyle={{ height: 50 }}>
+      <Button mode="contained" onPress={() => void answer(true)} style={{ marginTop: 18, borderRadius: 26 }} contentStyle={{ minHeight: 50 }}>
         Yes, share
       </Button>
-      <Button mode="text" textColor={colors.onSurface} onPress={() => void answer(false)} style={{ marginTop: 6 }} contentStyle={{ height: 46 }}>
+      <Button mode="text" textColor={colors.onSurface} onPress={() => void answer(false)} style={{ marginTop: 6 }} contentStyle={{ minHeight: 46 }}>
         No thanks
       </Button>
       <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 6 }}>You can change both any time in Settings.</Text>

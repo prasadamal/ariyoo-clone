@@ -1,0 +1,35 @@
+appId: app.ariyoo.wayfare
+name: (Older app) journal without an account and start a journey
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Skip|Continue without an account"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Continue without an account"
+    timeout: 30000
+- takeScreenshot: 41-before-sign-in-screen
+- tapOn: "Continue without an account"
+- tapOn: "Journeys"
+- extendedWaitUntil:
+    visible: "Start a journey"
+    timeout: 20000
+- tapOn: "Start a journey"
+- tapOn:
+    id: "journey-title"
+- inputText: "Guest test trip"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "Guest test trip"
+    timeout: 30000

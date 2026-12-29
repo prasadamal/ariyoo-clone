@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
@@ -15,9 +15,12 @@ export default function FindScreen() {
   const [query, setQuery] = useState('');
   const [data, setData] = useState<{ entries: LocalEntry[]; trips: LocalTrip[] } | null>(null);
 
-  useEffect(() => {
-    Promise.all([listAllEntries(), listTrips()]).then(([entries, trips]) => setData({ entries, trips })).catch(() => setData({ entries: [], trips: [] }));
-  }, []);
+  // Read again whenever the page comes back: what was found may have been changed or deleted meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      Promise.all([listAllEntries(), listTrips()]).then(([entries, trips]) => setData({ entries, trips })).catch(() => setData(d => d ?? { entries: [], trips: [] }));
+    }, [])
+  );
 
   const hits = useMemo(() => (data ? searchJournal(data.entries, data.trips, query) : []), [data, query]);
   const everydayIds = useMemo(() => new Set((data?.trips ?? []).filter(t => t.trip_type === 'everyday').map(t => t.id)), [data]);
@@ -59,7 +62,7 @@ export default function FindScreen() {
             </Pressable>
           ) : (
             <Pressable
-              onPress={() => (everydayIds.has(item.tripId) ? router.push('/(tabs)/journal') : router.push(`/trip/${item.tripId}`))}
+              onPress={() => (everydayIds.has(item.tripId) ? router.push({ pathname: '/(tabs)/journal', params: { day: toDayString(new Date(item.at)) } }) : router.push(`/trip/${item.tripId}`))}
               accessibilityRole="button"
               style={{ padding: 14, borderRadius: 16, backgroundColor: colors.surfaceVariant }}
             >

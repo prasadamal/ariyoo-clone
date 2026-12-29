@@ -5,9 +5,11 @@ import { Text } from 'react-native-paper';
 import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
 import { isAudio, isVideo, resolveMediaUri } from '../lib/media';
 import { useAppTheme } from '../theme';
+import { useSafeAction } from '../context/ToastContext';
 import { Icon } from '../ui/Icon';
 import { PhotoViewer } from '../ui/PhotoGrid';
 import { Glass } from '../ui/Glass';
+import { DEVICE } from '../lib/device';
 
 /**
  * A moment's photos in one fixed 4:3 window. With several photos the window looks like a small stack
@@ -16,6 +18,7 @@ import { Glass } from '../ui/Glass';
  */
 export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = true, inset = 12, exclude = [] }: { entryId: string; refreshKey?: number; onChanged?: () => void; canEdit?: boolean; /** Space at the sides (0: as wide as the moment). */ inset?: number; /** Photos shown elsewhere (a diary page shows its photos inside the writing). */ exclude?: string[] }) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [items, setItems] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -43,17 +46,18 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
   const remove = (m: LocalEntryMedia) =>
     Alert.alert(
       isVideo(m.mime_type) ? 'Remove clip?' : 'Remove photo?',
-      isVideo(m.mime_type) ? 'It is kept on this phone only, so it will be gone for good.' : 'It will be removed from this moment on all your devices.',
+      isVideo(m.mime_type) ? `It is kept on this ${DEVICE} only, so it will be gone for good.` : 'It will be removed from this moment on all your devices.',
       [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: async () => {
-          await deleteEntryMedia(m.id);
-          await load();
-          onChanged?.();
-        },
+        onPress: () =>
+          tryTo(async () => {
+            await deleteEntryMedia(m.id);
+            await load();
+            onChanged?.();
+          }, undefined, 'Could not remove it. Try again.'),
       },
     ]);
 
@@ -80,7 +84,7 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
                 key={item.media.id}
                 onPress={() => setOpen(i)}
                 onLongPress={canEdit ? () => remove(item.media) : undefined}
-                accessibilityLabel={`Photo ${i + 1} of ${items.length}. Tap to enlarge${canEdit ? ', long press to remove' : ''}.`}
+                accessibilityLabel={`${isVideo(item.media.mime_type) ? 'Video clip' : 'Photo'} ${i + 1} of ${items.length}. Tap to ${isVideo(item.media.mime_type) ? 'play' : 'enlarge'}${canEdit ? ', long press to remove' : ''}.`}
               >
                 <MediaThumb uri={item.uri} style={{ width, aspectRatio: 4 / 3 }} transition={150} />
               </Pressable>

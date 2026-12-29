@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: Settings shows the version that runs
+---
+- openLink: "wayfare://settings"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Wayfare .* · app.ariyoo.wayfare"
+    direction: DOWN
+    timeout: 40000
+- waitForAnimationToEnd

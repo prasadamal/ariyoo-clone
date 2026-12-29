@@ -66,6 +66,8 @@ grant select, insert, update on all tables in schema tests to anon, authenticate
 grant execute on all functions in schema tests to anon, authenticated;
 
 
+-- Crew is off on the server until it launches: switch it on for this test.
+\ir crew_on.sql
 insert into auth.users (email, raw_user_meta_data) values
   ('ana@inv.test', '{"display_name":"Ana","username":"ana_i"}'),
   ('ben@inv.test', '{"display_name":"Ben","username":"ben_i"}'),

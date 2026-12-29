@@ -8,10 +8,12 @@ import { useAuth } from '../src/context/AuthContext';
 import { useToast } from '../src/context/ToastContext';
 import { canEditTrip } from '../src/lib/crewRules';
 import { ensureEverydayTrip } from '../src/lib/everyday';
+import { goBackOrHome } from '../src/lib/goBack';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
-import { heldClips, journeyForDay, sharedMedia, sharedText, shareTargets } from '../src/lib/shareInRules';
+import { separateSharedFiles } from '../src/lib/sharedFiles';
+import { heldClips, journeyForDay, MAX_PHOTOS_PER_MOMENT, sharedMedia, sharedText, shareTargets, type SharedIn } from '../src/lib/shareInRules';
 import { sharedPhotosTakenAt } from '../src/lib/sharedPhotoTime';
 import { toDayString } from '../src/lib/format';
 import { tripStatus } from '../src/lib/tripList';
@@ -20,6 +22,7 @@ import { Icon } from '../src/ui/Icon';
 import { MediaThumb } from '../src/ui/MediaThumb';
 import { Screen } from '../src/ui/Screen';
 import { userMessage } from '../src/lib/userMessage';
+import { DEVICE } from '../src/lib/device';
 
 const STATUS_WORD = { ongoing: 'On the road', upcoming: 'Coming up', completed: 'Done' } as const;
 
@@ -55,7 +58,19 @@ export default function SharedIntoWayfare() {
   useEffect(() => () => resetRef.current(), []);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  const media = sharedMedia(shareIntent);
+  // Two photos with the same file name come as one: each gets a file of its own before it is shown and saved.
+  const [separate, setSeparate] = useState<SharedIn>(shareIntent);
+  const separating = useRef<Promise<SharedIn>>(Promise.resolve(shareIntent));
+  useEffect(() => {
+    let live = true;
+    setSeparate(shareIntent);
+    separating.current = separateSharedFiles(shareIntent);
+    void separating.current.then(s => live && setSeparate(s));
+    return () => {
+      live = false;
+    };
+  }, [shareIntent]);
+  const media = sharedMedia(separate);
   const clipsLeftOut = heldClips(shareIntent);
   // When the photos were taken (the camera writes it into them): the moment goes on that day, and
   // the journey whose dates hold that day is picked for you (until you pick one yourself).
@@ -103,7 +118,7 @@ export default function SharedIntoWayfare() {
     resetShareIntent();
     if (backToApp) {
       // Back to the app you shared from (Wayfare steps aside, it doesn't close your journal).
-      router.replace('/');
+      goBackOrHome();
       BackHandler.exitApp();
     }
   };
@@ -112,6 +127,7 @@ export default function SharedIntoWayfare() {
     if (busy.current || !trip || nothing) return;
     busy.current = true;
     setSaving(true);
+    const separated = separating.current;
     try {
       if (mode === 'note') {
         if (!text.trim()) throw new Error('Notes keep words and links. Save photos as a moment instead.');
@@ -120,7 +136,7 @@ export default function SharedIntoWayfare() {
         done(false);
         router.replace({ pathname: '/trip/[id]', params: { id: trip.id, tab: 'pack' } });
       } else {
-        const { skipped } = await saveSharedMoment(trip.id, text, shareIntent, takenAt);
+        const { skipped } = await saveSharedMoment(trip.id, text, await separated, takenAt);
         toast(skipped ? `Saved to ${trip.title}. ${skipped} clip${skipped === 1 ? ' was' : 's were'} too long or too big.` : `Saved to ${trip.title}`);
         done(true);
       }
@@ -137,7 +153,7 @@ export default function SharedIntoWayfare() {
       <Text style={{ color: colors.muted, marginBottom: 14 }}>Pick the journey, then keep it as a moment or a note.</Text>
 
       <Text style={{ fontWeight: '700', marginBottom: 8 }}>Journey</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
         {trips.map(t => {
           const on = t.id === tripId;
           const everyday = t.trip_type === 'everyday';
@@ -179,10 +195,18 @@ export default function SharedIntoWayfare() {
 
       {media.length && mode === 'moment' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 14 }}>
-          {media.slice(0, 10).map((f, i) => (
+          {media.slice(0, MAX_PHOTOS_PER_MOMENT).map((f, i) => (
             <MediaThumb key={f.path + i} uri={f.path} style={{ width: 84, height: 84, borderRadius: 12, backgroundColor: colors.surfaceVariant }} small />
           ))}
         </ScrollView>
+      ) : null}
+      {media.length > MAX_PHOTOS_PER_MOMENT && mode === 'moment' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+          <Icon name="information-outline" size={16} color={colors.muted} />
+          <Text style={{ color: colors.muted, flex: 1 }}>
+            {`A moment holds up to ${MAX_PHOTOS_PER_MOMENT}. The first ${MAX_PHOTOS_PER_MOMENT} of ${media.length} are saved; share the others again for a second moment.`}
+          </Text>
+        </View>
       ) : null}
       {media.length && mode === 'note' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
@@ -209,7 +233,7 @@ export default function SharedIntoWayfare() {
         style={{ marginTop: 14, minHeight: 110 }}
       />
       {media.some(f => f.mimeType?.startsWith('video')) && mode === 'moment' ? (
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Video clips stay on this phone (they are not backed up).</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Video clips stay on this {DEVICE} (they are not backed up).</Text>
       ) : null}
 
       <Button mode="contained" onPress={save} loading={saving} disabled={saving || !trip || nothing} style={{ marginTop: 18 }}>
@@ -218,7 +242,7 @@ export default function SharedIntoWayfare() {
       <Button
         onPress={() => {
           resetShareIntent();
-          router.replace('/');
+          goBackOrHome();
         }}
         style={{ marginTop: 6 }}
       >

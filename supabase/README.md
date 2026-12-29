@@ -52,8 +52,9 @@ The app registers Expo push tokens once the build has an EAS project id; Android
 
 ## 4. App / EAS configuration
 
-See `apps/wayfare-mobile/store/EAS_SECRETS.md`. The web viewers (`docs/wayfare-share`,
-`docs/wayfare-live`) read `docs/wayfare-config.js` — put the same URL and anon key there.
+See `apps/wayfare-mobile/store/EAS_SECRETS.md`. The web viewers are part of the
+Ariyoo website (`apps/corporate-web/wayfare/{story,share,live,invite}`); put the same URL and anon key in
+`apps/corporate-web/wayfare/web/wayfare-config.js`. The copies under `docs/` only forward to them.
 
 ## 5. Reviewer demo data
 

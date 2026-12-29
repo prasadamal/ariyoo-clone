@@ -9,15 +9,14 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
 - extendedWaitUntil:
     visible: "When did it happen?"
     timeout: 10000
+# On a phone 360 wide the times take two lines. Until 27 December 2026 the second one lay under the panel's buttons.
+- tapOn: "Evening"
+- assertVisible: "19:00"
 # A minute past midnight today: always in the past.
-# The emulator's fast typing sometimes drops a digit ("00:1"): type it again until it reads right.
-- retry:
-    maxRetries: 2
-    commands:
-      - tapOn: "Time, 24-hour"
-      - eraseText: 6
-      - inputText: "0001"
-      - assertVisible: "00:01"
+- tapOn: "Time, 24-hour"
+- eraseText: 6
+- inputText: "0001"
+- assertVisible: "00:01"
 - hideKeyboard
 - tapOn: "Set time"
 - extendedWaitUntil:
@@ -34,6 +33,10 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     direction: DOWN
     timeout: 20000
 # Change it afterwards from the moment's menu.
+- scrollUntilVisible:
+    element: "Moment options"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: "Moment options"
     index: 0
@@ -42,14 +45,10 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     visible: "Edit moment"
     timeout: 10000
 - tapOn: "When: .*"
-# The emulator's fast typing sometimes drops a digit ("00:1"): type it again until it reads right.
-- retry:
-    maxRetries: 2
-    commands:
-      - tapOn: "Time, 24-hour"
-      - eraseText: 6
-      - inputText: "0002"
-      - assertVisible: "00:02"
+- tapOn: "Time, 24-hour"
+- eraseText: 6
+- inputText: "0002"
+- assertVisible: "00:02"
 - hideKeyboard
 - tapOn: "Set time"
 - extendedWaitUntil:
@@ -89,6 +88,10 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     direction: DOWN
     timeout: 20000
 # Open it again: the money was saved with the moment.
+- scrollUntilVisible:
+    element: "Moment options"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: "Moment options"
     index: 0

@@ -56,7 +56,7 @@ export function MoneySheet({ visible, onDismiss, currencySymbol, initial, onDone
         mode="contained"
         disabled={amount === null}
         style={{ marginTop: 16 }}
-        contentStyle={{ height: 48 }}
+        contentStyle={{ minHeight: 48 }}
         onPress={() => {
           if (amount !== null) onDone({ amount, category });
           onDismiss();

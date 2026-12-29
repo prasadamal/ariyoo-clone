@@ -18,19 +18,59 @@ name: Delete the run's account (Settings)
     direction: DOWN
     timeout: 20000
 - tapOn: "Delete account"
+# Off until the word is typed. (Only the button itself says it is off; the words inside it never do.)
+- assertVisible:
+    text: "Delete forever"
+    enabled: false
 - tapOn: "Type \"DELETE\" to confirm"
 - inputText: "DELETE"
-# The emulator's keyboard sometimes changes the word (one run got "DELETES", so the button stayed
-# off and every later check ran on the wrong account): type it again until the box holds DELETE.
+- extendedWaitUntil:
+    notVisible:
+      text: "Delete forever"
+      enabled: false
+    timeout: 5000
+    optional: true
+# Apps from before 27 December 2026 can lose a letter here ("DLETE"), so the button stayed off and every later check ran on
+# the wrong account. This flow also clears up after them, so while the button is off it types the word again, one letter
+# at a time. (CHECKS=typing is the check that counts lost letters.)
 - repeat:
-    times: 3
+    times: 4
     while:
-      notVisible: "DELETE\\s*"
+      visible:
+        text: "Delete forever"
+        enabled: false
     commands:
       - eraseText: 20
-      - inputText: "DELETE"
+      - inputText: "D"
+      - inputText: "E"
+      - inputText: "L"
+      - inputText: "E"
+      - inputText: "T"
+      - inputText: "E"
+      - extendedWaitUntil:
+          notVisible:
+            text: "Delete forever"
+            enabled: false
+          timeout: 5000
+          optional: true
+- assertNotVisible:
+    text: "Delete forever"
+    enabled: false
 # Close the keyboard first: a tap on a button behind it would type a letter instead (the "DELETES" failure).
 - hideKeyboard
+# With no keyboard on the screen (the random taps can leave the phone like that) this was Back, and Back closes the
+# question. Then it is opened again, and nothing lies over its button.
+- runFlow:
+    when:
+      notVisible: "Delete forever"
+    commands:
+      - scrollUntilVisible:
+          element: "Delete account"
+          direction: DOWN
+          timeout: 20000
+      - tapOn: "Delete account"
+      - tapOn: "Type \"DELETE\" to confirm"
+      - inputText: "DELETE"
 - tapOn: "Delete forever"
 - extendedWaitUntil:
     visible: "Account deleted|Account not deleted yet"

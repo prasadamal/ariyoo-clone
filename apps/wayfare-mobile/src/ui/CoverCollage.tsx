@@ -1,10 +1,14 @@
-import { Image } from 'expo-image';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { collageGrid, MAX_COLLAGE } from '../lib/coverLayout';
+import { collageGrid, MAX_COLLAGE, type CoverPoint } from '../lib/coverLayout';
+import { CoverPhoto } from './CoverPhoto';
 
 type Props = {
   /** Pictures in order; 1 to 5 are drawn (one fills the space). */
   uris: string[];
+  /** Where each picture sits in its tile. */
+  points?: CoverPoint[] | null;
+  /** Given: a finger moves each picture in its tile. */
+  onMove?: (index: number, point: CoverPoint) => void;
   /** Space between the tiles, in points. */
   gap?: number;
   style?: StyleProp<ViewStyle>;
@@ -23,7 +27,7 @@ type Props = {
  * 2 side by side, 3 one big and two stacked, 4 a 2 x 2 grid, 5 one big and four small.
  * Fills its parent (absolute), so it can sit behind a cover's words.
  */
-export function CoverCollage({ uris, gap = 2, style, imageKey, instant, onSettled, vertical }: Props) {
+export function CoverCollage({ uris, points, onMove, gap = 2, style, imageKey, instant, onSettled, vertical }: Props) {
   const shown = uris.slice(0, MAX_COLLAGE);
   const flat = collageGrid(shown.length);
   const grid = vertical
@@ -31,7 +35,7 @@ export function CoverCollage({ uris, gap = 2, style, imageKey, instant, onSettle
     : flat;
   const half = gap / 2;
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1b1218' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1b1218' }, style]} accessibilityElementsHidden={!onMove} importantForAccessibility={onMove ? 'auto' : 'no-hide-descendants'}>
       {shown.map((uri, i) => {
         const c = grid.cells[i];
         const left = (c.col / grid.cols) * 100;
@@ -53,7 +57,9 @@ export function CoverCollage({ uris, gap = 2, style, imageKey, instant, onSettle
               paddingBottom: c.row + c.rowSpan < grid.rows ? half : 0,
             }}
           >
-            <Image key={imageKey} source={{ uri }} recyclingKey={uri} style={{ flex: 1 }} contentFit="cover" transition={instant ? 0 : 150} onLoad={onSettled} onError={onSettled} />
+            <View style={{ flex: 1, overflow: 'hidden' }}>
+              <CoverPhoto uri={uri} point={points?.[i]} onMove={onMove ? p => onMove(i, p) : undefined} imageKey={imageKey} transition={instant ? 0 : 150} onSettled={onSettled} />
+            </View>
           </View>
         );
       })}

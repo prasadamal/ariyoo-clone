@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useAppTheme } from '../theme';
+import { useSafeAction } from '../context/ToastContext';
+import { useScreenOn } from '../ui/useScreenOn';
 import { Icon } from '../ui/Icon';
 import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
 import { isAudio, resolveMediaUri } from '../lib/media';
@@ -24,6 +26,7 @@ type Props = {
  */
 export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit = true, transcripts = [] }: Props) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [clips, setClips] = useState<LocalEntryMedia[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -32,6 +35,9 @@ export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit =
   const [rate, setRate] = useState(1);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const player = useRef<AudioPlayer | null>(null);
+  // Only while it can be heard: one that never loads must not keep the screen on for hours.
+  const [heard, setHeard] = useState(false);
+  useScreenOn(playing != null && heard, `playing-${entryId}`);
 
   const load = useCallback(async () => {
     setClips((await listEntryMedia(entryId)).filter(m => isAudio(m.mime_type)));
@@ -108,6 +114,7 @@ export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit =
         if (player.current !== p) return;
         if (st.duration > 0) setLengths(l => (l[clip.id] === st.duration ? l : { ...l, [clip.id]: st.duration }));
         setPos(st.currentTime);
+        setHeard(st.playing && !st.isBuffering);
         if (st.didJustFinish) stop();
       });
       if (rate !== 1) p.setPlaybackRate(rate, 'high');
@@ -135,11 +142,12 @@ export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit =
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: async () => {
-          if (playing === clip.id) stop();
-          await deleteEntryMedia(clip.id);
-          load();
-        },
+        onPress: () =>
+          tryTo(async () => {
+            if (playing === clip.id) stop();
+            await deleteEntryMedia(clip.id);
+            await load();
+          }, undefined, 'Could not delete the voice note. Try again.'),
       },
     ]);
 
@@ -190,7 +198,7 @@ export function EntryVoiceNotes({ entryId, refreshKey = 0, inset = 14, canEdit =
                 accessibilityRole="button"
                 accessibilityLabel={`Playback speed ${rate} times`}
                 hitSlop={6}
-                style={{ paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: `${colors.primary}1f` }}
+                style={{ paddingHorizontal: 7, minHeight: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: `${colors.primary}1f` }}
               >
                 <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>{`${rate}×`}</Text>
               </Pressable>

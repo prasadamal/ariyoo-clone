@@ -3,11 +3,12 @@ import { typedAmount } from '../../src/lib/amountInput';
 import { View } from 'react-native';
 import { IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
-import { getRates, type RatesSnapshot } from '../../src/lib/currency';
+import { EXCHANGE_RATE_API, getRates, type RatesSnapshot } from '../../src/lib/currency';
 import { POPULAR_CURRENCIES, convert, formatMoney } from '../../src/lib/currencyMath';
 import { timeAgoPhrase } from '../../src/lib/format';
 import { useAppTheme } from '../../src/theme';
 import { ChipSelect } from '../../src/ui/ChipSelect';
+import { DataCredit } from '../../src/ui/DataCredit';
 import { Notice } from '../../src/ui/Notice';
 import { Screen } from '../../src/ui/Screen';
 import { SectionHeader } from '../../src/ui/SectionHeader';
@@ -90,6 +91,7 @@ export default function CurrencyScreen() {
           Mid-market rates from {rates.source}, updated {timeAgoPhrase(rates.fetchedAt)}. Card and exchange-counter rates will differ. Pull to refresh.
         </Text>
       ) : null}
+      {rates?.source === EXCHANGE_RATE_API ? <DataCredit of="rates" style={{ marginTop: 4 }} /> : null}
     </Screen>
   );
 }

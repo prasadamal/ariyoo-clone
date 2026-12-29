@@ -1,8 +1,8 @@
 import * as Localization from 'expo-localization';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Platform, Pressable, Share, View } from 'react-native';
 import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { getDestination } from '../src/content/destinations';
@@ -14,6 +14,7 @@ import { listTrips } from '../src/lib/localDb';
 import { buildLiveShareUrls } from '../src/lib/liveShare';
 import { getActiveTrackingTripId, getLiveShareState, startLiveSharing, stopLiveSharing } from '../src/lib/locationTask';
 import type { LiveShareState } from '../src/lib/locationState';
+import { heightAboveSea } from '../src/lib/seaLevel';
 import {
   addContact,
   callNumber,
@@ -29,14 +30,16 @@ import {
   type EmergencyContact,
 } from '../src/lib/safety';
 import { buildCheckInMessage, buildSosMessage, STALE_FIX_MS, fixAge } from '../src/lib/sosMessage';
-import { tripPhase } from '../src/lib/format';
+import { plural, tripPhase } from '../src/lib/format';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Notice } from '../src/ui/Notice';
 import { Pill } from '../src/ui/Pill';
 import { Screen } from '../src/ui/Screen';
 import { SectionHeader } from '../src/ui/SectionHeader';
+import { ON_COMPUTER, ON_WEB, ONLY_WHILE_OPEN, USE_YOUR_PHONE } from '../src/lib/onTheWeb';
 import { userMessage } from '../src/lib/userMessage';
+import { DEVICE } from '../src/lib/device';
 
 const LIVE_HOURS = [1, 4, 12, 24, 72];
 const CHECKIN_OPTIONS = [
@@ -91,6 +94,14 @@ export default function SafetyScreen() {
     }, [load])
   );
 
+  // The link runs out while this screen is open: say so, instead of still offering "Stop sharing".
+  const liveUntil = live?.expiresAt;
+  useEffect(() => {
+    if (!liveUntil) return;
+    const timer = setTimeout(load, Math.max(0, new Date(liveUntil).getTime() - Date.now()) + 1000);
+    return () => clearTimeout(timer);
+  }, [liveUntil, load]);
+
   const numbers = useMemo(() => emergencyNumbersFor(countryCode), [countryCode]);
 
   /**
@@ -122,7 +133,7 @@ export default function SafetyScreen() {
         latitude: c?.latitude ?? null,
         longitude: c?.longitude ?? null,
         accuracyM: c?.accuracy ?? null,
-        altitudeM: c?.altitude ?? null,
+        altitudeM: c ? heightAboveSea(c, Platform.OS) : null,
         at: new Date(),
         fixAt: found?.at ?? null,
         tripTitle,
@@ -147,7 +158,10 @@ export default function SafetyScreen() {
       { text: 'Send SOS text', style: 'destructive', onPress: sos },
     ]);
 
+  const toggling = useRef(false);
   const toggleLive = async () => {
+    if (toggling.current) return; // a double tap, before the button shows it is busy
+    toggling.current = true;
     setBusy('live');
     try {
       if (live) {
@@ -155,18 +169,19 @@ export default function SafetyScreen() {
         setLive(null);
         toast(
           result === 'pending'
-            ? 'Live location stopped on this phone. The link will show "sharing ended" once you are back online.'
+            ? `Live location stopped on this ${DEVICE}. The link will show "sharing ended" once you are back online.`
             : 'Live location stopped'
         );
       } else {
         const state = await startLiveSharing(liveHours, tripTitle);
         setLive(state);
         const { web } = buildLiveShareUrls(state.id);
-        await Share.share({ message: `Follow my live location on Wayfare for the next ${liveHours} hours:\n${web}` });
+        await Share.share({ message: `Follow my live location on Wayfare for the next ${liveHours === 72 ? '3 days' : plural(liveHours, 'hour')}:\n${web}` });
       }
     } catch (e) {
       toast(userMessage(e, 'Could not update live location'));
     } finally {
+      toggling.current = false;
       setBusy(null);
     }
   };
@@ -285,13 +300,15 @@ export default function SafetyScreen() {
       </View>
 
       <SectionHeader title="Live location" subtitle="A private link for family and friends — no app needed" />
-      {canConnect ? (
+      {ON_COMPUTER && !live ? (
+        <Notice tone="info" icon="cellphone" text={USE_YOUR_PHONE.live} />
+      ) : canConnect ? (
         <>
           {live ? (
             <Notice
               tone="success"
               icon="broadcast"
-              text={`Sharing until ${new Date(live.expiresAt).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}. Updates about once a minute while moving.`}
+              text={`${ON_WEB ? `${ONLY_WHILE_OPEN.live} ` : ''}Sharing until ${new Date(live.expiresAt).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}. Updates about once a minute while moving.`}
             />
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -300,6 +317,7 @@ export default function SafetyScreen() {
               ))}
             </View>
           )}
+          {ON_WEB && !live ? <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 }}>{ONLY_WHILE_OPEN.live}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button mode={live ? 'outlined' : 'contained'} icon={live ? 'stop-circle-outline' : 'broadcast'} onPress={toggleLive} loading={busy === 'live'} disabled={busy === 'live'} style={{ flex: 1 }}>
               {live ? 'Stop sharing' : `Share live for ${liveHours === 72 ? '3 days' : `${liveHours} h`}`}
@@ -315,7 +333,7 @@ export default function SafetyScreen() {
         <Notice tone="info" text="Live location links need a free Wayfare account. SOS texts and check-ins work without one." />
       )}
 
-      <SectionHeader title="Check-in timer" subtitle="A reminder to tell your people you are OK, and a nudge to send SOS if you don't. Android may show it a few minutes late." />
+      <SectionHeader title="Check-in timer" subtitle={`A reminder to tell your people you are OK, and a nudge to send SOS if you don't. ${ON_WEB ? ONLY_WHILE_OPEN.checkIn : 'Android may show it a few minutes late.'}`} />
       {checkIn ? (
         <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.secondaryContainer }}>
           <Text style={{ color: colors.onSecondaryContainer, fontWeight: '700' }}>
@@ -349,7 +367,7 @@ export default function SafetyScreen() {
         </View>
       )}
 
-      <SectionHeader title="Emergency contacts" subtitle="Stored only on this phone" />
+      <SectionHeader title="Emergency contacts" subtitle={`Stored only on this ${DEVICE}`} />
       {/* Saved as it is typed: leaving the screen straight after typing (no blur) used to lose it. */}
       <TextInput
         mode="outlined"

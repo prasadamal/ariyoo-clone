@@ -33,9 +33,10 @@ export function tripWidgetView(snap: WidgetSnapshot, pickedTripId: string | null
   };
 }
 
-/** The deep link a widget button opens. */
-export function widgetLink(action: 'moment' | 'record' | 'moments' | 'notes' | 'journey' | 'trip', tripId?: string | null) {
-  return action === 'trip' && tripId ? `wayfare://quick/trip?trip=${encodeURIComponent(tripId)}` : `wayfare://quick/${action}`;
+/** The deep link a widget button opens. `mark` (Android): lets the tap count once, see lib/launchMark.ts. */
+export function widgetLink(action: 'moment' | 'record' | 'moments' | 'notes' | 'journey' | 'trip', opts: { tripId?: string | null; mark?: string | null } = {}) {
+  const query = [action === 'trip' && opts.tripId ? `trip=${encodeURIComponent(opts.tripId)}` : '', opts.mark ? `k=${opts.mark}` : ''].filter(Boolean).join('&');
+  return `wayfare://quick/${action}${query ? `?${query}` : ''}`;
 }
 
 /** Reads a saved snapshot, tolerating anything broken. */

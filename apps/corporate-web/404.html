@@ -10,7 +10,6 @@
   <meta property="og:site_name" content="Ariyoo">
   <meta property="og:title" content="Page not found · Ariyoo">
   <meta property="og:description" content="This page does not exist.">
-  <meta property="og:url" content="https://ariyoo.app/404.html">
   <meta property="og:image" content="https://ariyoo.app/assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#6a01a3">
@@ -19,8 +18,11 @@
   <link rel="stylesheet" href="/css/site.css">
   <!-- TwoTickets links to a screen (/twotickets/chat/<id>) have no file here: this hands them to the app. -->
   <script src="/twotickets/open-link.js" data-not-found></script>
+  <!-- The same for Wayfare in the browser (/wayfare/app/trip/<id>). -->
+  <script src="/wayfare/app/open-link.js" data-not-found></script>
 </head>
 <body>
+<!--email_off-->
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar">
@@ -58,6 +60,7 @@
       <a href="/legal/twotickets/privacy/">Privacy policy</a>
       <a href="/legal/twotickets/terms/">Terms of service</a>
       <a href="/legal/twotickets/delete-account/">Delete your account</a>
+      <a href="/legal/twotickets/child-safety/">Child safety</a>
     </nav>
     <nav class="foot-links" aria-label="Ariyoo">
       <h2>Ariyoo</h2>
@@ -67,5 +70,6 @@
   </div>
   <div class="wrap fine">© 2026 Ariyoo, run by Amal Prasad. Ariyoo is a brand, not yet a registered company.</div>
 </footer>
+<!--/email_off-->
 </body>
 </html>

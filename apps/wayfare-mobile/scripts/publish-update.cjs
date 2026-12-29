@@ -5,7 +5,8 @@
 //   npm run update:publish -- --channel production --undo --message "Back to the store build"
 //   add --dry-run to build and check everything without publishing
 //
-// Or press "Run workflow" on GitHub → Actions → "Wayfare fix without a store review".
+// Expo's workflow .eas/workflows/wayfare-ota.yml runs this for production; GitHub → Actions → "Wayfare fix
+// without a store review" does too, once it has its secret (README, "Shipping a fix without a store review").
 // Steps: bundle with the store build's own settings (eas.json) → check the bundle reaches Wayfare's
 // server → work out the native fingerprint → refuse unless a finished store build on that channel has
 // the same one (otherwise the fix reaches no one) → publish. Rules: src/lib/otaRules.ts.
@@ -45,6 +46,12 @@ function main() {
   const env = updateEnv(process.env, profile.env);
   console.log(`Channel "${args.channel}" (store build profile "${profile.name}"), ${args.platforms.join(' + ')}.`);
   console.log(`Settings from eas.json: ${Object.keys(profile.env).join(', ') || 'none'}.`);
+  // Found the way app.config.ts finds it: the variable when it is set, else the file next to it.
+  const firebaseFile = env.GOOGLE_SERVICES_JSON ?? 'google-services.json';
+  const firebaseFileFound = Boolean(firebaseFile) && fs.existsSync(path.resolve(app, firebaseFile));
+  if (args.platforms.includes('android')) {
+    console.log(`Google's Firebase file (store builds carry it): ${firebaseFileFound ? 'found' : 'not on this machine, so probably nothing will match'}.`);
+  }
 
   const platformArgs = args.platforms.flatMap(p => ['--platform', p]);
   if (!args.undo) {
@@ -69,7 +76,7 @@ function main() {
         { capture: true }
       ) || '[]'
     );
-    if (!builds.length) throw new Error(noMatchingBuildMessage(args.channel, platform, runtime));
+    if (!builds.length) throw new Error(noMatchingBuildMessage(args.channel, platform, runtime, firebaseFileFound));
     const b = builds[0];
     console.log(`✔ ${platform}: store build ${b.appVersion ?? ''} (${b.appBuildVersion ?? '?'}) from ${String(b.createdAt ?? '').slice(0, 10)} has the same native code.`);
     if (args.undo) {

@@ -1,4 +1,4 @@
-// Registers the background location task as early as possible (background relaunches need it).
+// First what takes new positions in: some may have waited for this start. Without a screen, index.js sees to it.
 import '../src/lib/locationTask';
 import { flushTelemetry, installGlobalErrorReporting, reportError, track } from '../src/lib/telemetry';
 
@@ -14,22 +14,34 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as QuickActions from 'expo-quick-actions';
-import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
-import { AppLockProvider } from '../src/context/AppLockContext';
+import { useQuickActionRouting } from 'expo-quick-actions/router';
+import { AppLockProvider, useAppLock } from '../src/context/AppLockContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { InboxProvider } from '../src/context/InboxContext';
 import { SyncProvider } from '../src/context/SyncContext';
 import { ThemeProvider, useWayfareTheme } from '../src/context/ThemeContext';
 import { ToastProvider, useToast } from '../src/context/ToastContext';
 import { resumeLocationUpdates } from '../src/lib/locationTask';
+import { endLaunchScreen } from '../src/lib/page';
 import { refreshPushRegistration, useNotificationRouting } from '../src/lib/notifications';
 import { isHiddenSocialRoute } from '../src/lib/features';
-import { appShortcuts } from '../src/lib/quickActions';
-import { countNotBackedUp, tidyMediaFilesSoon } from '../src/lib/localDb';
+import { putOutShortcuts } from '../src/lib/appShortcuts';
+import { canEditTrip } from '../src/lib/crew';
+import { countNotBackedUp, getTrip, tidyMediaFilesSoon } from '../src/lib/localDb';
+import { cameBackFromPicking } from '../src/lib/momentDraft';
+import { listMomentDrafts } from '../src/lib/momentDraftStore';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
+import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
 import { ask } from '../src/features/sync/useCloudBackup';
+import { needsAccount } from '../src/lib/accountRoutes';
+import { ON_WEB } from '../src/lib/onTheWeb';
+import { HomeArrow } from '../src/ui/HomeArrow';
+import { steadyTitleBar } from '../src/ui/steadyTitleBar';
+import { DEVICE } from '../src/lib/device';
+
+// Before anything is on screen: the first share can be the one that opened the app.
+noteSharedOriginals();
 
 // Social screens are switched off (src/lib/features.ts): an old link, notification or deep link to one
 // lands on Journeys instead of a screen that shouldn't be reachable.
@@ -55,7 +67,7 @@ function AuthRouteGuard() {
     if (loading || !journalReady) return;
     const t = setTimeout(() => {
       if (user && (first === 'login' || first === 'register' || first === 'auth-callback')) router.replace('/(tabs)');
-      else if (!user && !guest && !offlineMode && (first === '(tabs)' || first === 'settings')) router.replace('/login');
+      else if (!user && !guest && !offlineMode && needsAccount(first)) router.replace('/login');
     }, 0); // after this render's screen changes have committed
     return () => clearTimeout(t);
   }, [user?.id, loading, journalReady, guest, offlineMode, first]);
@@ -70,7 +82,7 @@ function ShareIntentRouter() {
   const first = (segments[0] as string | undefined) ?? '';
   useEffect(() => {
     if (!hasShareIntent || loading || !journalReady || first === 'shared') return;
-    if (!user && !guest && !offlineMode) return; // after sign-in (or "just journal") it opens
+    if (!user && !guest && !offlineMode) return; // after sign-in it opens
     const t = setTimeout(() => router.push('/shared' as never), 0);
     return () => clearTimeout(t);
   }, [hasShareIntent, user?.id, loading, journalReady, guest, offlineMode, first]);
@@ -82,7 +94,7 @@ function MediaTidy() {
   const { loading, journalReady, ownerConflict } = useAuth();
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || loading || !journalReady || ownerConflict || Platform.OS === 'web') return;
+    if (started.current || loading || !journalReady || ownerConflict) return;
     started.current = true;
     tidyMediaFilesSoon();
     void clearShareLeftovers(FileSystem, FileSystem.cacheDirectory);
@@ -90,13 +102,43 @@ function MediaTidy() {
   return null;
 }
 
+/**
+ * Android closed Wayfare while a moment was being written: once per launch, on Journeys, a way back
+ * to it. Straight there when Wayfare's own camera or photo picker was open (the person is on their
+ * way back to that moment). A link, a share or a shortcut that opened something else goes first.
+ */
+function UnsavedMoment() {
+  const { user, guest, offlineMode, loading, journalReady, ownerConflict } = useAuth();
+  const { hasShareIntent } = useShareIntentContext();
+  const { locked } = useAppLock();
+  const toast = useToast();
+  const segments = useSegments() as string[];
+  const onJourneys = segments[0] === '(tabs)' && segments.length === 1;
+  const looked = useRef(false);
+  const signedIn = Boolean(user || guest || offlineMode);
+  useEffect(() => {
+    if (looked.current || !onJourneys || !signedIn || loading || !journalReady || ownerConflict || locked || hasShareIntent) return;
+    const t = setTimeout(async () => {
+      looked.current = true;
+      for (const { tripId, draft } of await listMomentDrafts().catch(() => [])) {
+        const trip = await getTrip(tripId).catch(() => null);
+        if (!trip || !canEditTrip(trip)) continue;
+        const open = () => router.push({ pathname: '/trip/[id]', params: { id: tripId } });
+        if (cameBackFromPicking(draft)) open();
+        else toast(`You have an unsaved moment in ${trip.title}.`, { label: 'Open', onPress: open });
+        return;
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [onJourneys, signedIn, loading, journalReady, ownerConflict, locked, hasShareIntent, toast]);
+  return null;
+}
+
 /** Long-press the app icon: New moment, Start a journey, Voice note, Notes. */
 function AppShortcuts() {
   useQuickActionRouting();
   useEffect(() => {
-    const items = appShortcuts(Platform.OS);
-    if (!items.length) return;
-    void QuickActions.setItems<RouterAction>(items).catch(() => undefined);
+    void putOutShortcuts().catch(() => undefined);
   }, []);
   return null;
 }
@@ -171,10 +213,17 @@ function LocationResume() {
     done.current = true;
     void resumeLocationUpdates()
       .then(result => {
-        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your location. Start it again from the journey.');
+        if (result === 'route-stopped') toast('Route recording stopped: Wayfare couldn’t use your exact location. Start it again from the journey.');
+        if (result === 'live-paused') toast('Your live link isn’t updated any more: Wayfare couldn’t use your location. Stop sharing in Safety, then start again.');
       })
       .catch(error => { void reportError(error, 'location-resume'); });
   }, [journalReady, ownerConflict, toast]);
+  return null;
+}
+
+/** A tapped reminder opens its page, once the start page has sent the person on. */
+function NotificationRouter() {
+  useNotificationRouting((useSegments() as string[]).length > 0);
   return null;
 }
 
@@ -186,33 +235,44 @@ function PushRegistrar() {
   return null;
 }
 
+/** Pages before sign-in. */
+const NO_WAY_HOME = new Set(['login', 'register', 'forgot-password', 'reset-password']);
+
 function RootStack() {
   const { user, loading, journalReady, ownerConflict, journalError, retryJournal, signOut } = useAuth();
   const [exitError, setExitError] = useState<string | null>(null);
   const { paperTheme } = useWayfareTheme();
   const c = paperTheme.colors;
-  useNotificationRouting();
   const blocked = loading || !journalReady;
+  // In a browser the launch screen covers the page until there is something to see.
+  const something = !blocked || Boolean(journalError) || ownerConflict;
+  useEffect(() => {
+    if (something) endLaunchScreen();
+  }, [something]);
   return (
     <View style={{ flex: 1 }}>
     <View style={{ flex: 1 }} pointerEvents={blocked ? 'none' : 'auto'} accessibilityElementsHidden={blocked} importantForAccessibility={blocked ? 'no-hide-descendants' : 'auto'}>
     <SocialRouteGuard />
     <AuthRouteGuard />
     <ShareIntentRouter />
+    <NotificationRouter />
     <MediaTidy />
+    <UnsavedMoment />
     <AppShortcuts />
     {/* Rebuilt once per account (not again when the journal check finishes): two rebuilds in a row
         during sign-in crashed the native screens on Android. The cover below hides the screens
         until this phone's journal is confirmed for the account. */}
     <Stack key={user?.id ?? 'guest'}
-      screenOptions={{
+      screenOptions={({ navigation, route }) => ({
+        ...steadyTitleBar,
         headerStyle: { backgroundColor: c.background },
         headerTintColor: c.onSurface,
         headerTitleStyle: { fontWeight: '700' },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: c.background },
         headerBackTitle: 'Back',
-      }}
+        ...(ON_WEB && user && !navigation.canGoBack() && !NO_WAY_HOME.has(route.name) ? { headerLeft: () => <HomeArrow /> } : null),
+      })}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
@@ -321,13 +381,14 @@ function ThemedRoot() {
  */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   useEffect(() => {
+    endLaunchScreen();
     void reportError(error, 'screen');
   }, [error]);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#ffffff' }}>
       <Text style={{ fontSize: 18, fontWeight: '800', color: '#1c1917', textAlign: 'center' }}>Something went wrong</Text>
       <Text style={{ color: '#6b6b72', textAlign: 'center', marginTop: 6, lineHeight: 20 }}>
-        Your journals are safe on this phone. Try again, and if it keeps happening, restart the app.
+        Your journals are safe on this {DEVICE}. Try again, and if it keeps happening, restart the app.
       </Text>
       <Text style={{ color: '#a1a1aa', fontSize: 11, marginTop: 10, textAlign: 'center' }} numberOfLines={3}>
         {error?.message}

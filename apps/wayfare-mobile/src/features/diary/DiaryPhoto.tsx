@@ -8,6 +8,7 @@ import { Icon } from '../../ui/Icon';
 import { MediaThumb } from '../../ui/MediaThumb';
 import { PhotoViewer } from '../../ui/PhotoGrid';
 import { DIARY_LINE_HEIGHT, type DiaryTheme } from './diaryThemes';
+import { DEVICE } from '../../lib/device';
 
 /** A diary entry's photos: media id → something to show (a file on this phone or a signed link). */
 export function useEntryPhotos(entryId: string | null, refreshKey = 0) {
@@ -64,7 +65,7 @@ export function DiaryPhoto({ uri, width, padLeft, theme, first, onUp, onDown, on
     return (
       <View style={{ ...frame, height: DIARY_LINE_HEIGHT * 2, marginTop: first ? 10 : 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="image-off-outline" size={18} color={theme.faint} />
-        <Text style={{ flex: 1, color: theme.faint, fontSize: 13 }}>Photo not on this phone yet</Text>
+        <Text style={{ flex: 1, color: theme.faint, fontSize: 13 }}>Photo not on this {DEVICE} yet</Text>
         <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove this photo from the page" hitSlop={8}>
           <Icon name="close" size={18} color={theme.faint} />
         </Pressable>

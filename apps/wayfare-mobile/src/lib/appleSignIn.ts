@@ -26,7 +26,7 @@ function randomNonce(): string {
 export async function signInWithApple(): Promise<'signed-in' | 'cancelled'> {
   if (!supabase) throw new Error('Cloud sign-in is not configured in this build');
   if (!(await signInProviderAvailable('apple'))) {
-    throw new Error("Apple sign-in isn't available right now. Please try again later, or tap Continue without an account.");
+    throw new Error("Apple sign-in isn't available right now. Please try again later.");
   }
   const rawNonce = randomNonce();
   const hashedNonce = await digestStringAsync(CryptoDigestAlgorithm.SHA256, rawNonce);

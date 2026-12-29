@@ -207,12 +207,15 @@ test('remaining app query shapes (counts, upserts, column-scoped updates)', asyn
   );
   const view = ok(await asAnon().rpc('get_live_share', { p_id: live.id }));
   assert.equal(view.active, true);
-  // The app requires an acknowledged row before clearing its local live-link state.
-  const forbiddenStop = await b.from('live_shares').update({ expires_at: new Date().toISOString() })
+  // The app requires an acknowledged row before clearing its local live-link state. It ends the link by the
+  // server's clock ('now'): with its own, a phone ten minutes fast left the link open ten minutes longer.
+  ok(await a.from('live_shares').update({ expires_at: new Date(Date.now() + 10 * 60_000).toISOString() }).eq('id', live.id));
+  assert.equal(ok(await asAnon().rpc('get_live_share', { p_id: live.id })).active, true);
+  const forbiddenStop = await b.from('live_shares').update({ expires_at: 'now' })
     .eq('id', live.id).select('id').maybeSingle();
   assert.equal(ok(forbiddenStop), null, 'outsider cannot acknowledge a revocation');
   assert.equal(ok(await asAnon().rpc('get_live_share', { p_id: live.id })).active, true);
-  const revoked = ok(await a.from('live_shares').update({ expires_at: new Date().toISOString() })
+  const revoked = ok(await a.from('live_shares').update({ expires_at: 'now' })
     .eq('id', live.id).select('id').maybeSingle());
   assert.equal(revoked.id, live.id, 'owner receives acknowledgement');
   const ended = ok(await asAnon().rpc('get_live_share', { p_id: live.id }));
@@ -220,6 +223,7 @@ test('remaining app query shapes (counts, upserts, column-scoped updates)', asyn
   assert.equal(ended.latitude, null, 'revoked link hides precise coordinates');
   assert.equal(ended.longitude, null);
   assert.equal(ended.accuracy_m, null);
+  assert.equal(sql(`select latitude is null and expires_at between now() - interval '1 minute' and now() from public.live_shares where id = '${live.id}'`), 't');
 
   // Block list stays visible to the blocker only.
   ok(await a.from('blocks').insert({ blocker_id: alice, blocked_id: bob }));

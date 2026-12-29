@@ -1,0 +1,21 @@
+appId: app.ariyoo.wayfare
+name: Create it, look at its cover and at the page that changes it
+---
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 103-new-journey
+- tapOn: "Journey options"
+- tapOn: "Edit"
+- scrollUntilVisible:
+    element: "Drag the photo to move it"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 103-edit-page

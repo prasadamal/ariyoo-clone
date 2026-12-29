@@ -6,11 +6,11 @@ const BRAND = '#6a01a3' as const;
 const BRAND_DEEP = '#3b0764' as const;
 
 /** 2×2: the journey you're on (Day 3 of 6) or the countdown to the next one. Tap opens it. */
-export function TripWidget({ view }: { view: TripWidgetView }) {
+export function TripWidget({ view, mark }: { view: TripWidgetView; mark: string | null }) {
   return (
     <FlexWidget
       clickAction="OPEN_URI"
-      clickActionData={{ uri: view.tripId ? widgetLink('trip', view.tripId) : widgetLink('journey') }}
+      clickActionData={{ uri: view.tripId ? widgetLink('trip', { tripId: view.tripId, mark }) : widgetLink('journey', { mark }) }}
       accessibilityLabel={view.tripId ? `${view.title}, ${view.big} ${view.caption}` : 'Start a journey in Wayfare'}
       style={{
         height: 'match_parent',
@@ -46,7 +46,7 @@ function Action({ label, icon, uri }: { label: string; icon: string; uri: string
 }
 
 /** 4×2 (stretches to 4×4): the journey's name and four buttons: Add moment, Moments, Notes, Record. */
-export function ActionsWidget({ view }: { view: TripWidgetView }) {
+export function ActionsWidget({ view, mark }: { view: TripWidgetView; mark: string | null }) {
   return (
     <FlexWidget
       style={{
@@ -60,19 +60,19 @@ export function ActionsWidget({ view }: { view: TripWidgetView }) {
     >
       <FlexWidget
         clickAction="OPEN_URI"
-        clickActionData={{ uri: view.tripId ? widgetLink('trip', view.tripId) : widgetLink('journey') }}
+        clickActionData={{ uri: view.tripId ? widgetLink('trip', { tripId: view.tripId, mark }) : widgetLink('journey', { mark }) }}
         style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 6 }}
       >
         <TextWidget text={view.title} maxLines={1} truncate="END" style={{ fontSize: 15, color: '#ffffff', fontWeight: '800' }} />
         <TextWidget text={view.tripId ? `${view.big} ${view.caption}`.trim() : ''} style={{ fontSize: 12, color: '#e9d5ff' }} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-        <Action label="Add moment" icon={ICON_ADD_MOMENT} uri={widgetLink('moment')} />
-        <Action label="Moments" icon={ICON_MOMENTS} uri={widgetLink('moments')} />
+        <Action label="Add moment" icon={ICON_ADD_MOMENT} uri={widgetLink('moment', { mark })} />
+        <Action label="Moments" icon={ICON_MOMENTS} uri={widgetLink('moments', { mark })} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-        <Action label="Notes" icon={ICON_NOTES} uri={widgetLink('notes')} />
-        <Action label="Voice note" icon={ICON_RECORD} uri={widgetLink('record')} />
+        <Action label="Notes" icon={ICON_NOTES} uri={widgetLink('notes', { mark })} />
+        <Action label="Voice note" icon={ICON_RECORD} uri={widgetLink('record', { mark })} />
       </FlexWidget>
     </FlexWidget>
   );

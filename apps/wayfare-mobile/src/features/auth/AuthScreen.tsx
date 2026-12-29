@@ -3,6 +3,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Button, Checkbox, HelperText, SegmentedButtons, Text } from 'react-native-paper';
+import { NewVersionLine } from '../../components/NewVersionLine';
 import { PRIVACY_URL, TERMS_URL } from '../../config';
 import { useAuth } from '../../context/AuthContext';
 import { appleSignInSupported, signInWithApple } from '../../lib/appleSignIn';
@@ -15,6 +16,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { AppleButton } from '../../ui/AppleButton';
 import { GoogleButton } from '../../ui/GoogleButton';
 import { Icon } from '../../ui/Icon';
+import { InstallCard } from '../../components/InstallCard';
 import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { TextInput } from '../../ui/TextInput';
@@ -22,6 +24,7 @@ import { FromAriyoo } from '../../ui/FromAriyoo';
 import { AuthHero } from './AuthHero';
 import { userMessage } from '../../lib/userMessage';
 import { openLink } from '../../lib/openLink';
+import { DEVICE } from '../../lib/device';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
@@ -31,18 +34,20 @@ type Mode = 'signin' | 'signup';
 /**
  * The one welcome screen for signing in and signing up (/login and /register both show it).
  * "Continue with Google" is the same button for new and returning travellers: Google creates the free
- * account the first time and signs you in after that. That is the only way in that people see.
- * Email and password stay for the automated phone checks only: they open /login?email=1
- * (wayfare://login?email=1); nothing in the app links there.
+ * account the first time and signs you in after that. That is the only way in that people see:
+ * using Wayfare without an account is no longer offered (phones that chose it before keep it).
+ * Email and password stay for Google Play's reviewers (ariyoo.app/wayfare/review/, store/APP_REVIEW_NOTES.md)
+ * and the automated phone checks: they open /login?email=1 (wayfare://login?email=1); nothing in the app
+ * links there.
  */
 export function AuthScreen({ initial }: { initial: Mode }) {
-  const { signIn, signUp, continueAsGuest } = useAuth();
+  const { signIn, signUp } = useAuth();
   const { colors } = useAppTheme();
   const backupNotice = useGuestBackupNotice();
-  // reason=journey: opened by "Start a journey" while journaling without an account.
+  // reason=journey: opened by "Start a journey" on a phone that journals without an account.
   const { reason, email: emailParam } = useLocalSearchParams<{ reason?: string; email?: string }>();
   const forJourney = reason === 'journey';
-  // Only the automated phone checks open the email form (see above).
+  // Only Google Play's reviewers and the automated phone checks open the email form (see above).
   const useEmail = emailParam === '1';
   const [mode, setMode] = useState<Mode>(initial);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -173,11 +178,11 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <EmptyState
           icon="email-check-outline"
           title="Check your email"
-          body={`We sent a confirmation link to ${confirmEmail}. Open it on this phone, then sign in.\n\nNot there in a few minutes? Look in Spam or Promotions.`}
+          body={`We sent a confirmation link to ${confirmEmail}. Open it on this ${DEVICE}, then sign in.\n\nNot there in a few minutes? Look in Spam or Promotions.`}
         />
         <Button
           mode="contained"
-          contentStyle={{ height: 50 }}
+          contentStyle={{ minHeight: 50 }}
           style={{ borderRadius: 26 }}
           onPress={() => {
             setConfirmEmail(null);
@@ -257,7 +262,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
 
       {mode === 'signin' ? (
         <>
-          <Button mode="contained" onPress={submitSignIn} loading={loading} disabled={loading || !email || !password} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+          <Button mode="contained" onPress={submitSignIn} loading={loading} disabled={loading || !email || !password} contentStyle={{ minHeight: 50 }} style={{ borderRadius: 26 }}>
             Sign in
           </Button>
           <Link href="/forgot-password" asChild>
@@ -318,7 +323,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
               I am 18 or older and agree to the {link('Terms of Use', TERMS_URL)} (including our zero-tolerance policy for objectionable content) and the {link('Privacy Policy', PRIVACY_URL)}.
             </Text>
           </Pressable>
-          <Button mode="contained" onPress={submitSignUp} loading={loading} disabled={!signUpValid || loading} contentStyle={{ height: 50 }} style={{ borderRadius: 26 }}>
+          <Button mode="contained" onPress={submitSignUp} loading={loading} disabled={!signUpValid || loading} contentStyle={{ minHeight: 50 }} style={{ borderRadius: 26 }}>
             Sign up with email
           </Button>
         </>
@@ -328,8 +333,9 @@ export function AuthScreen({ initial }: { initial: Mode }) {
 
   return (
     <Screen contentStyle={{ flexGrow: 1, justifyContent: 'space-between', paddingTop: 28 }}>
-      {/* Top: who we are, in one breath. */}
+      {/* Top: who we are, in one breath. A new version first: it may be the one that puts signing in right. */}
       <View style={{ gap: 10 }}>
+        <NewVersionLine />
         <Image source={LOGO} style={{ width: 60, height: 36 }} tintColor={colors.primary} contentFit="contain" accessibilityLabel="Wayfare" />
         <Text style={{ fontSize: 32, lineHeight: 38, fontWeight: '900', letterSpacing: -0.8, marginTop: 6 }}>
           {forJourney ? 'Journeys need an account' : 'Keep your diary safe'}
@@ -347,6 +353,7 @@ export function AuthScreen({ initial }: { initial: Mode }) {
 
       {/* Bottom: the ways in, all the same width, evenly spaced. */}
       <View style={{ gap: 12, marginTop: useEmail ? 32 : 8 }}>
+        <InstallCard place="login" />
         {backupNotice ? <Notice text={backupNotice} icon="cloud-upload-outline" /> : null}
         {appleShown ? <AppleButton onPress={apple} busy={appleBusy} /> : null}
         <GoogleButton onPress={() => google()} busy={googleBusy} />
@@ -358,11 +365,6 @@ export function AuthScreen({ initial }: { initial: Mode }) {
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
           {appleShown ? 'New or returning, use the same button each time.' : "New or returning, it's the same button."} By continuing you confirm you are 18 or older and agree to the {link('Terms', TERMS_URL)} and {link('Privacy Policy', PRIVACY_URL)}.
         </Text>
-        {forJourney ? null : (
-          <Button mode="outlined" onPress={continueAsGuest} icon="cellphone" textColor={colors.onSurface} style={{ borderRadius: 26, borderColor: colors.border }} contentStyle={{ height: 50 }}>
-            Continue without an account
-          </Button>
-        )}
         {error ? <Notice tone="error" text={error} /> : null}
         {useEmail ? emailForm : null}
         <FromAriyoo style={{ marginTop: 4 }} />

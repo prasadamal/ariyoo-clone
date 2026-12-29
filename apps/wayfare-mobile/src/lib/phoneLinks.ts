@@ -7,11 +7,12 @@ import { calendarEventFor, calendarFormNeedsAccess, type CalendarTrip } from './
 /**
  * Opens the phone's calendar form with the journey filled in (all-day, its dates and place); you
  * save it there. Wayfare reads nothing from your calendar. iOS 16 asks for calendar access first,
- * as that version requires it. Returns false where that isn't possible or access was refused.
+ * as that version requires it. A browser asks which calendar (src/web/calendar.ts). Returns false where that isn't
+ * possible or access was refused.
  */
 export async function addTripToCalendar(trip: CalendarTrip): Promise<boolean> {
   const event = calendarEventFor(trip);
-  if (!event || Platform.OS === 'web') return false;
+  if (!event) return false;
   if (calendarFormNeedsAccess(Platform.OS, Platform.Version)) {
     const perm = await Calendar.requestCalendarPermissionsAsync();
     if (!perm.granted) return false;

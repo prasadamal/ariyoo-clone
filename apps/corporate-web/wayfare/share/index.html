@@ -9,8 +9,8 @@
   <link rel="apple-touch-icon" href="/wayfare/web/wayfare-touch-icon.png" />
   <meta name="description" content="A travel journey shared from Wayfare." />
   <style>
-    :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #6a01a3; --teal: #0f766e; }
-    @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #c77dff; --teal: #2dd4bf; } }
+    :root { --ink: #1c1917; --muted: #78716c; --bg: #fafaf9; --card: #fff; --line: #e7e5e4; --ember: #6a01a3; --teal: #0f766e; --bad: #b91c1c; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #fafaf9; --muted: #a8a29e; --bg: #0c0a09; --card: #1c1917; --line: #292524; --ember: #c77dff; --teal: #2dd4bf; --bad: #fca5a5; } }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; color: var(--ink); background: var(--bg); line-height: 1.55; }
     main { max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
@@ -24,9 +24,10 @@
     .entry time { font-size: .78rem; color: var(--muted); }
     .place { color: var(--teal); font-weight: 650; }
     .meta { color: var(--muted); font-size: .85rem; }
-    .error { color: #b91c1c; }
+    .error { color: var(--bad); }
     footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; text-align: center; }
     a { color: var(--ember); }
+    footer a { display: inline-block; padding: .35rem .6rem; }
   </style>
 </head>
 <body>
@@ -38,17 +39,17 @@
       <div id="sub"></div>
     </div>
     <div class="pills" id="pills"></div>
-    <div id="map" role="img" aria-label="Recorded route"></div>
+    <div id="map" role="group" aria-label="Recorded route"></div>
     <p class="error" id="err" role="alert"></p>
     <section id="entries" aria-label="Journal entries"></section>
     <footer>
       Shared read-only from <strong>Wayfare</strong>.<br />
       <a href="/wayfare/">About Wayfare</a>
     </footer>
-    <p class="from-ariyoo" aria-label="Wayfare is from Ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
-      <span aria-hidden="true">from</span>
+    <p class="from-ariyoo" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:1.6rem 0 .4rem;font-size:.85rem;color:var(--muted,#71717a)">
+      <span>from</span>
       <span aria-hidden="true" style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line,#e5e5ea)"><img src="/wayfare/web/ariyoo-logo.png" width="16" height="16" alt="" /></span>
-      <strong aria-hidden="true" style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
+      <strong style="color:var(--ink,#1c1917);font-size:1rem;letter-spacing:-.01em">Ariyoo</strong>
     </p>
   </main>
   <script src="/wayfare/web/wayfare-config.js"></script>

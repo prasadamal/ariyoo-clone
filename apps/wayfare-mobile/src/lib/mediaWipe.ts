@@ -1,11 +1,15 @@
+import { DEVICE } from './device';
+
 /**
  * Removing journals from a phone must remove the files too, not just the database rows.
  * Photos, covers and voice notes live in app folders (see upload.persistFile); picker/recorder
  * copies sit in the cache. Pure so it can be tested without a device.
  */
 export const MEDIA_FOLDERS = ['journal', 'covers', 'voice', 'video'] as const;
-/** Temporary copies made by the photo picker, image resizer and voice recorder. Best effort. */
-export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio', 'Print'] as const;
+/** Our own copies of photos that other apps share into Wayfare (see sharedFiles.ts). */
+export const SHARED_FOLDER = 'Shared';
+/** Temporary copies made by the photo picker, image resizer and voice recorder, and of shared photos. Best effort. */
+export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio', 'Print', SHARED_FOLDER] as const;
 
 export type WipeFs = {
   deleteAsync: (uri: string, opts: { idempotent: true }) => Promise<void>;
@@ -34,8 +38,21 @@ export async function removeMediaFolders(fs: WipeFs, documentDir: string | null,
   return failed;
 }
 
+/** Runs every step, also after one that failed. How many failed. */
+export async function runEach(steps: (() => Promise<unknown>)[]): Promise<number> {
+  let failed = 0;
+  for (const step of steps) {
+    try {
+      await step();
+    } catch {
+      failed += 1;
+    }
+  }
+  return failed;
+}
+
 export const PARTIAL_WIPE_MESSAGE =
-  'Your journals were removed, but some photos or voice notes could not be deleted from this phone. Try again.';
+  `Your journals were removed, but something kept with them (a photo, a voice note or a saved contact) could not be deleted from this ${DEVICE}. Try again.`;
 
 export type LeftoverFs = {
   readDirectoryAsync: (uri: string) => Promise<string[]>;
@@ -48,8 +65,8 @@ export const LEFTOVER_AGE_MS = 60 * 60 * 1000;
 
 /**
  * Copies made only to hand to a share sheet (route .gpx files, and journal PDFs
- * left in the cache's Print folder by older versions) would otherwise sit on the phone with the journal's words and photos inside. Once per launch,
- * the ones older than an hour are deleted. Returns how many went. Best effort: never throws.
+ * left in the cache's Print folder by older versions) would otherwise sit on the phone with the journal's words and photos inside, and so
+ * would our copies of shared photos. Once per launch, the ones older than an hour are deleted. Returns how many went. Best effort: never throws.
  */
 export async function clearShareLeftovers(fs: LeftoverFs, cacheDir: string | null, now = Date.now()) {
   if (!cacheDir) return 0;
@@ -73,5 +90,6 @@ export async function clearShareLeftovers(fs: LeftoverFs, cacheDir: string | nul
   };
   await sweep(`${cacheDir}Print/`, name => !name.toLowerCase().endsWith('.pdf'));
   await sweep(cacheDir, name => !name.toLowerCase().endsWith('.gpx'));
+  await sweep(`${cacheDir}${SHARED_FOLDER}/`, () => false);
   return removed;
 }

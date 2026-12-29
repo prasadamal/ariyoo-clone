@@ -16,6 +16,7 @@ import { ChipSelect } from '../../ui/ChipSelect';
 import { DateRangeField } from '../../ui/DateRangeField';
 import { CoverPicker } from './CoverPicker';
 import { pickPhotos } from './photoPicker';
+import type { CoverPoint } from '../../lib/coverLayout';
 import { persistCoverPhoto } from '../../lib/media';
 import { useToast } from '../../context/ToastContext';
 import { TripCover } from '../../ui/TripCover';
@@ -39,6 +40,8 @@ export type TripFormValues = {
   openToMeet: boolean;
   /** Cover photo kept on this phone (a stored file), or null. */
   coverUri: string | null;
+  /** Where that photo sits in its frame, once you moved it. */
+  coverPoint: CoverPoint | null;
 };
 
 export function emptyTripForm(partial: Partial<TripFormValues> = {}): TripFormValues {
@@ -55,6 +58,7 @@ export function emptyTripForm(partial: Partial<TripFormValues> = {}): TripFormVa
     notes: '',
     openToMeet: false,
     coverUri: null,
+    coverPoint: null,
     ...partial,
   };
 }
@@ -170,7 +174,9 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
             setTitleTouched(true);
             set({ title: t });
           }}
-          onCover={uri => set({ coverUri: uri })}
+          onCover={uri => set({ coverUri: uri, coverPoint: null })}
+          point={v.coverPoint}
+          onMove={point => set({ coverPoint: point })}
           onClose={onClose}
         />
         <View style={{ padding: 16, gap: 12 }}>
@@ -334,7 +340,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
       />
       {showTitleError ? <HelperText type="error" visible style={{ marginTop: -10 }}>Add a name for your journey.</HelperText> : null}
       <PlaceField value={v.destination} onChange={onDestination} label="Going to" />
-      <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri })} fallback={coverArtFor(v.tripType, coverSeed)} />
+      <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri, coverPoint: null })} point={v.coverPoint} onMove={point => set({ coverPoint: point })} fallback={coverArtFor(v.tripType, coverSeed)} />
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
       {/* The last chip is your own type of journey (Wedding, Work trip…). */}
       <ChipSelect
@@ -456,6 +462,8 @@ function CoverHero({
   title,
   onTitle,
   onCover,
+  point,
+  onMove,
   onClose,
   coverSeed,
 }: {
@@ -465,6 +473,8 @@ function CoverHero({
   title: string;
   onTitle: (t: string) => void;
   onCover: (uri: string | null) => void;
+  point: CoverPoint | null;
+  onMove: (point: CoverPoint) => void;
   onClose?: () => void;
 }) {
   const { colors } = useAppTheme();
@@ -495,6 +505,8 @@ function CoverHero({
   return (
     <TripCover
       uri={uri}
+      points={point ? [point] : null}
+      onMove={uri ? (_i, p) => onMove(p) : undefined}
       art={coverArtFor(tripType, coverSeed)}
       gradient={[colors.heroStart, colors.heroEnd]}
       style={{
@@ -508,7 +520,9 @@ function CoverHero({
         justifyContent: 'space-between',
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {/* Between the buttons and the words a finger reaches the photo, to move it. */}
+      <View pointerEvents="box-none" style={{ gap: 8 }}>
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {onClose ? (
           <Pressable
             onPress={onClose}
@@ -519,7 +533,7 @@ function CoverHero({
             <Icon name="close" size={20} color="#fff" />
           </Pressable>
         ) : null}
-        <View style={{ flex: 1 }} />
+        <View pointerEvents="none" style={{ flex: 1 }} />
         {uri ? (
           <Pressable
             onPress={() => onCover(null)}
@@ -535,8 +549,15 @@ function CoverHero({
           <Text style={{ color: '#fff', fontWeight: '700' }}>{uri ? 'Change cover' : 'Add cover'}</Text>
         </Pressable>
       </View>
-      <View>
+        {uri ? (
+          <Text pointerEvents="none" style={{ color: '#ffffffd9', fontSize: 12, fontWeight: '600', textAlign: 'right', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 }}>
+            Drag the photo to move it
+          </Text>
+        ) : null}
+      </View>
+      <View pointerEvents="box-none">
         <Text
+          pointerEvents="none"
           style={{
             color: '#ffffffd9',
             fontSize: 12,
@@ -559,6 +580,8 @@ function CoverHero({
           maxLength={120}
           accessibilityLabel="Journey title"
           testID="journey-title"
+          // As a heading it is large already; larger still, its question took two lines and the second was cut off.
+          maxFontSizeMultiplier={1.15}
           style={{
             color: '#fff',
             fontSize: title.length > 32 ? 22 : 28,

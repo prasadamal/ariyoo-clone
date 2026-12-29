@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { IconButton, Text } from 'react-native-paper';
 import { isVideoUri } from '../lib/media';
+import { AppModal } from './AppModal';
 import { MediaThumb } from './MediaThumb';
 import { VideoClip } from './VideoClip';
 import { ZoomableImage } from './ZoomableImage';
@@ -55,8 +56,8 @@ export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: n
   const onZoomChange = useCallback((z: boolean) => setZoomed(z), []);
   const toggleChrome = useCallback(() => setChrome(c => !c), []);
   return (
-    <Modal visible={index != null} transparent animationType="fade" onRequestClose={onClose} onShow={() => { setAt(index ?? 0); setZoomed(false); setChrome(true); }}>
-      {/* Gestures inside a Modal need their own root on Android. */}
+    <AppModal visible={index != null} transparent animationType="fade" onRequestClose={onClose} onShow={() => { setAt(index ?? 0); setZoomed(false); setChrome(true); }}>
+      {/* Gestures inside a window of its own need their own root on Android. */}
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
         <FlatList
           data={uris}
@@ -84,6 +85,6 @@ export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: n
           </View>
         ) : null}
       </GestureHandlerRootView>
-    </Modal>
+    </AppModal>
   );
 }

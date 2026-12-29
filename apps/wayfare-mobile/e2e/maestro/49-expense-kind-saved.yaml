@@ -1,0 +1,18 @@
+appId: app.ariyoo.wayfare
+name: Budget - the kind is kept, and the panel shows it again
+---
+# device-checks.sh has just chosen Activities in the open panel.
+- tapOn: "Add ₹120"
+- extendedWaitUntil:
+    notVisible: "Add ₹120"
+    timeout: 10000
+# The closing panel's shade still takes taps for a moment after its title has gone: let it fade.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: ".*Boat ride.*"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Edit expense"
+    timeout: 10000
+- waitForAnimationToEnd

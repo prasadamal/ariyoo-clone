@@ -3,8 +3,10 @@
 //    browser offers it as soon as the page loads, often before the app's code has arrived.
 // 2. Registers the offline helper (sw.js): the app opens at once from the Home Screen, even offline.
 // 3. Updates: a new version downloads in the background and is used the next time the app opens. If the
-//    app stays open (iPhone keeps Home Screen apps running for days), it offers a reload, and reloads by
-//    itself when someone comes back to it after half an hour away.
+//    app stays open (iPhone keeps Home Screen apps running for days), it reloads by itself when someone
+//    comes back to it after half an hour away. It never shows a reload button: one that popped up in the
+//    middle of rating films looked like something had gone wrong.
+// 4. If the app's code doesn't arrive, opens the page again, once, and then says so on the launch screen.
 (function () {
   var shared = (window.twotickets = window.twotickets || {});
   window.addEventListener('beforeinstallprompt', function (event) {
@@ -16,6 +18,63 @@
     shared.installed = true;
     window.dispatchEvent(new Event('twotickets-installprompt'));
   });
+
+  // The code didn't arrive: the connection broke, or an update replaced the file at this very moment.
+  // Without this the launch screen would say "Still opening…" forever.
+  var REOPENED = 'twotickets_reopened';
+  var codeMissing = false;
+  window.addEventListener(
+    'error',
+    function (event) {
+      var script = event.target;
+      if (script && script.tagName === 'SCRIPT' && script.src.indexOf('/_expo/') >= 0) codeDidNotArrive();
+    },
+    true
+  );
+  window.addEventListener('load', function () {
+    // Firefox reports a missing file at once, which can be before the line above listens. By now the app's code has
+    // run (then __r is there; scripts/build-web.mjs checks that it still sets it), or it never will.
+    if (!codeMissing && !window.__r) codeDidNotArrive();
+    try {
+      if (!codeMissing) sessionStorage.removeItem(REOPENED);
+    } catch (error) {}
+  });
+
+  function codeDidNotArrive() {
+    codeMissing = true;
+    var firstTime = false;
+    try {
+      firstTime = !sessionStorage.getItem(REOPENED);
+      sessionStorage.setItem(REOPENED, '1');
+    } catch (error) {}
+    if (firstTime) setTimeout(reload, 1000);
+    else sayItDidNotOpen();
+  }
+
+  function reload() {
+    location.reload();
+  }
+
+  function sayItDidNotOpen() {
+    var splash = document.getElementById('tt-splash');
+    var line = splash && splash.querySelector('.tt-slow');
+    if (!line) return;
+    splash.removeAttribute('aria-hidden');
+    splash.querySelector('.tt-bar').style.display = 'none';
+    line.setAttribute('role', 'alert');
+    line.setAttribute('style', 'animation:none;opacity:1');
+    line.textContent = 'TwoTickets couldn’t open. Check your internet connection.';
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.textContent = 'Try again';
+    again.setAttribute(
+      'style',
+      'padding:12px 24px;border:0;border-radius:999px;background:#ff715b;color:#17151d;cursor:pointer;' +
+        'font:600 16px/1.2 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif'
+    );
+    again.addEventListener('click', reload);
+    line.parentNode.appendChild(again);
+  }
 
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
@@ -46,7 +105,6 @@
       return;
     }
     updated = true;
-    if (document.visibilityState === 'visible') offerReload();
   });
 
   document.addEventListener('visibilitychange', function () {
@@ -55,32 +113,13 @@
       return;
     }
     if (updated && hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) {
-      location.reload();
+      reload();
       return;
     }
-    if (updated) offerReload();
     // Back in the app: look for a new version, at most every ten minutes.
     if (registration && Date.now() - lastCheck > 10 * 60 * 1000) {
       lastCheck = Date.now();
       registration.update().catch(function () {});
     }
   });
-
-  function offerReload() {
-    if (document.getElementById('tt-update')) return;
-    var bar = document.createElement('button');
-    bar.id = 'tt-update';
-    bar.type = 'button';
-    bar.textContent = 'TwoTickets has been updated · Tap to reload';
-    bar.setAttribute(
-      'style',
-      'position:fixed;z-index:20;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);' +
-        'max-width:calc(100% - 32px);padding:10px 16px;border:0;border-radius:999px;background:#ff715b;color:#17151d;' +
-        'font:600 14px/1.2 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer'
-    );
-    bar.addEventListener('click', function () {
-      location.reload();
-    });
-    document.body.appendChild(bar);
-  }
 })();

@@ -35,7 +35,7 @@ React Native Paper and Supabase.
 
 **Trust & compliance**
 - Community guidelines gate, report + block on every kind of content, on-device text filter,
-  server auto-hide after 3 reports, in-app account deletion, biometric app lock, guest mode
+  server auto-hide after 3 reports, in-app account deletion, biometric app lock
 
 ## Preview in a browser (for UI work)
 
@@ -44,11 +44,10 @@ npm install
 npm run web        # opens http://localhost:8081
 ```
 
-Changes you save appear in the browser straight away. The preview runs as a guest, so the offline
-journal, planning, budget, packing and settings all work, and entries are kept in the browser. Not available in
-the browser: the route map (a placeholder is shown), background location, voice notes, notifications and
-cloud features, which need the phone app. To try cloud features, copy `.env.example` to `.env.local`
-and fill in the Supabase values.
+Changes you save appear in the browser straight away. The preview runs without the cloud, so no sign-in is needed. To try cloud
+features, copy `.env.example` to `.env.local` and fill in the Supabase values.
+
+**The real browser version** is ariyoo.app/wayfare/app: how it is made, tested and published is in [WEB.md](WEB.md).
 
 ## Architecture
 
@@ -98,21 +97,47 @@ eas login && eas init
 npm run build:all
 ```
 
+**Without Expo build credit:** the GitHub workflow "Wayfare Play build (GitHub, no Expo build credit)"
+(`.github/workflows/wayfare-play-aab.yml`) runs Expo's build steps on GitHub (`eas build --local`) and makes the Play
+`.aab`, signed with the upload key Expo keeps and numbered from Expo's shared build counter. It needs the `EXPO_TOKEN`
+repository secret and runs only from Run workflow.
+
 See `store/SUBMISSION_CHECKLIST.md`, `store/DATA_SAFETY_AND_PRIVACY.md` and `store/APP_REVIEW_NOTES.md`.
 "Continue with Google" without a browser (Google's own sheet on Android): `store/GOOGLE_SIGN_IN.md`.
 
 ## Shipping a fix without a store review
 
 Store builds include `expo-updates`, so a JavaScript-only fix (screens, wording, logic) reaches
-phones in hours instead of waiting for a Play review. Phones check at every start, download in the
-background, and use the fix from the start after. Opening the app never waits for it, offline
-included.
+phones in hours instead of waiting for a Play review. Phones check at every start. From store
+build 12, the start screen waits up to 10 seconds (`LAUNCH_WAIT_MS` in `app.config.ts`) for a new fix
+and opens on it; with no fix or no network it opens as soon as the check ends. A fix that takes longer,
+or arrives while Wayfare is open, needs no closing either: Journeys and the sign-in page say "A new
+version is ready. Restart", and one tap restarts into it (docs/state-machines/WAYFARE.md, "A new version
+is ready"). Builds 11 and earlier open straight away and use a fix from the start after; the line
+reaches them with the first fix that carries it.
 
-**On GitHub:** Actions → "Wayfare fix without a store review" → Run workflow. Choose the channel,
-describe the fix, and pick **check only** first if you want a rehearsal. Production fixes only go
-out from `main`.
+**A new store build has everything that was in `main` when it was built**, and its own code is newer
+than every fix sent before. So merge first and build last: whoever installs it has the newest code
+from the first opening.
 
-**From a terminal** (after `eas login`):
+**The way that works today is Expo's own workflow**, "Wayfare fix to installed apps (production)"
+(`.eas/workflows/wayfare-ota.yml`). It runs the unit tests and the script below on Expo's machine,
+which has everything the store builds have, and it sends to every installed Play build at once:
+
+```bash
+npx eas-cli@27.10.0 workflow:run .eas/workflows/wayfare-ota.yml --ref main
+```
+
+Or press Run on expo.dev → Workflows, or ask Claude to start it. Merge the fix to `main` first.
+
+**On GitHub:** Actions → "Wayfare fix without a store review" → Run workflow adds a rehearsal
+(**check only**), a slow roll-out and **undo**. It needs two things once: the `EXPO_TOKEN` repository
+secret, and `GOOGLE_SERVICES_JSON` on expo.dev (Environment variables, production and preview) with
+visibility "Sensitive", not "Secret". Store builds carry that Firebase file and it counts as native
+code, so without it nothing matches an installed phone and the run stops with that reason.
+
+**From a terminal** (after `eas login`, with the Firebase file saved as `google-services.json` here
+or `GOOGLE_SERVICES_JSON` pointing at it, for the same reason):
 
 ```bash
 npm run update:publish -- --channel preview --message "Fix: expense totals" --dry-run
@@ -131,12 +156,14 @@ The script (`scripts/publish-update.cjs`) refuses to publish when:
 How the big apps do it, and how to do it here:
 
 1. **Try it on a preview build first.** Build one with `eas build --profile preview`. It listens on
-   the `preview` channel, so publish there, open the app twice, and check the fix.
-2. **Roll out gradually.** Start production at `--rollout 20`. In the EAS dashboard (Updates), watch
-   launches and failed launches, then raise the rollout with
-   `npx eas-cli@27.10.0 update:edit --rollout-percentage 100`.
-3. **Undo fast if needed.** The **undo** action puts every phone back on the store build's own code
-   at its next start. `expo-updates` also falls back by itself if a fix crashes while starting.
+   the `preview` channel, so publish there, open the app, tap "Restart" once the line shows, and check the fix.
+2. **Roll out gradually** (GitHub or a terminal; Expo's workflow sends to everyone). Start production
+   at `--rollout 20`. In the EAS dashboard (Updates), watch launches and failed launches, then raise
+   the rollout with `npx eas-cli@27.10.0 update:edit --rollout-percentage 100`.
+3. **Undo fast if needed.** To take back only the last fix, undo its commit on `main` and send again.
+   **undo** goes further: every phone returns at its next start to the code inside its store build,
+   without any of the fixes sent since. `expo-updates` also falls back by itself if a fix crashes
+   while starting.
 4. **Read which fix a phone runs.** Settings and the crash reports show `0.9.0+1a2b3c4d` (the first 8
    characters of the update ID) on a downloaded fix.
 

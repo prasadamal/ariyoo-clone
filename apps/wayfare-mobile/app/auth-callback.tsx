@@ -10,7 +10,9 @@ import { userMessage } from '../src/lib/userMessage';
 /** Coming back from Google (web, or when Android opens the return link as a new screen). */
 export default function AuthCallback() {
   const { colors } = useAppTheme();
-  const url = Linking.useURL();
+  // Not useURL: with Wayfare already open it misses the link that opened this screen, and the spinner
+  // below never ended.
+  const url = Linking.useLinkingURL();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const here = Platform.OS === 'web' ? globalThis.location?.href ?? '' : url ?? '';

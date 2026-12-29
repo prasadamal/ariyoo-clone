@@ -4,11 +4,28 @@
  * Kept in trips.cover_layout (JSON text on the phone, jsonb in the cloud).
  *
  * The cloud function public.story_cover (supabase/migrations/20261218090000_story_covers.sql) picks
- * the same photos for the story page; keep the two in step.
+ * the same photos for the story page; keep the two in step. (It doesn't use `focus`: what a photo
+ * shows in its frame is only for the app and the pictures the app makes.)
  */
 
 export type CoverStyle = 'auto' | 'photo' | 'collage';
-export type CoverLayout = { style: CoverStyle; media: string[] };
+/**
+ * Which part of a photo shows when it doesn't fit its frame, in per cent, like CSS object-position:
+ * x 0 is its left edge and 100 its right one, y 0 its top and 100 its bottom.
+ */
+export type CoverPoint = { x: number; y: number };
+export type CoverLayout = {
+  style: CoverStyle;
+  media: string[];
+  /** Photos you moved in their frame, by photo id (a gallery photo: by the name of its file). */
+  focus?: Record<string, CoverPoint>;
+};
+
+/**
+ * Where a photo sits until you move it: nearer its top than its middle. Covers are wide and most
+ * photos of people are tall, and from the middle the faces were cut off.
+ */
+export const PHOTO_POINT: CoverPoint = { x: 50, y: 15 };
 
 export const MAX_COLLAGE = 5;
 
@@ -27,18 +44,69 @@ export function parseCoverLayout(raw: unknown): CoverLayout {
   if (!value || typeof value !== 'object') return { style: 'auto', media: [] };
   const v = value as { style?: unknown; media?: unknown };
   const style = STYLES.includes(v.style as CoverStyle) ? (v.style as CoverStyle) : 'auto';
-  const media = Array.isArray(v.media) ? v.media.filter((m): m is string => typeof m === 'string' && m.length > 0) : [];
-  return { style, media: [...new Set(media)].slice(0, MAX_COLLAGE) };
+  const all = Array.isArray(v.media) ? v.media.filter((m): m is string => typeof m === 'string' && m.length > 0) : [];
+  const media = [...new Set(all)].slice(0, MAX_COLLAGE);
+  const focus = parseFocus((v as { focus?: unknown }).focus);
+  return { style, media, ...(focus ? { focus } : {}) };
+}
+
+const perCent = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(0, Math.min(100, n))) : null);
+
+/** Saved as {"id": [x, y]}; what can't be read is left out. */
+function parseFocus(raw: unknown): Record<string, CoverPoint> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const out: Record<string, CoverPoint> = {};
+  for (const [id, at] of Object.entries(raw as Record<string, unknown>)) {
+    const pair = Array.isArray(at) ? at : at && typeof at === 'object' ? [(at as CoverPoint).x, (at as CoverPoint).y] : [];
+    const x = perCent(pair[0]);
+    const y = perCent(pair[1]);
+    if (id && x != null && y != null) out[id] = { x, y };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** A gallery photo's name in `focus`: its file's, so another photo chosen later doesn't get its place. */
+export const galleryPhotoName = (uri: string) => uri.split('/').pop() ?? uri;
+
+/** Where a photo of this cover sits (never moved: PHOTO_POINT). */
+export function pointOf(layout: CoverLayout, id: string | null | undefined): CoverPoint {
+  return (id && layout.focus?.[id]) || PHOTO_POINT;
+}
+
+type Size = { width: number; height: number };
+
+/** How much of the photo lies outside its frame, in points of the screen. */
+function hidden(frame: Size, picture: Size): Size {
+  if (!(frame.width > 0 && frame.height > 0 && picture.width > 0 && picture.height > 0)) return { width: 0, height: 0 };
+  const scale = Math.max(frame.width / picture.width, frame.height / picture.height);
+  return { width: picture.width * scale - frame.width, height: picture.height * scale - frame.height };
+}
+
+/** False while the photo fits its frame (or hasn't loaded): there is nothing to move. */
+export const canMovePhoto = (frame: Size, picture: Size) => {
+  const out = hidden(frame, picture);
+  return out.width > 1 || out.height > 1;
+};
+
+/** The photo followed a finger by dx, dy: where it sits now. It stops at its edges. */
+export function movedPoint(from: CoverPoint, by: { dx: number; dy: number }, frame: Size, picture: Size): CoverPoint {
+  const out = hidden(frame, picture);
+  const along = (at: number, d: number, room: number) => (room > 1 ? Math.round(Math.max(0, Math.min(100, at - (d / room) * 100))) : at);
+  return { x: along(from.x, by.dx, out.width), y: along(from.y, by.dy, out.height) };
 }
 
 /** Text to keep on the phone. Always a full object, so a sync never mistakes "auto" for "not set". */
 export function serializeCoverLayout(layout: CoverLayout): string {
   const clean = parseCoverLayout(layout);
-  return JSON.stringify({ style: clean.style, media: clean.style === 'auto' ? [] : clean.media });
+  const media = clean.style === 'auto' ? [] : clean.media;
+  // Only for the photos of this cover: its own ones, or the one from the gallery.
+  const places = Object.entries(clean.focus ?? {}).filter(([id, p]) => (clean.style === 'auto' || media.includes(id)) && (p.x !== PHOTO_POINT.x || p.y !== PHOTO_POINT.y));
+  const focus = Object.fromEntries(places.slice(0, clean.style === 'auto' ? 1 : MAX_COLLAGE).map(([id, p]) => [id, [p.x, p.y]]));
+  return JSON.stringify({ style: clean.style, media, ...(places.length ? { focus } : {}) });
 }
 
 /** What goes to the cloud: the object, or nothing when the phone has never set one. */
-export function coverLayoutToRemote(raw: string | null | undefined): CoverLayout | undefined {
+export function coverLayoutToRemote(raw: string | null | undefined): { style: CoverStyle; media: string[]; focus?: Record<string, [number, number]> } | undefined {
   if (raw == null || raw === '') return undefined;
   return JSON.parse(serializeCoverLayout(parseCoverLayout(raw)));
 }
@@ -108,8 +176,8 @@ export function collageGrid(n: number): CollageGrid {
 
 /**
  * What the wide link card shows, as one string: when it changes, the card is made again.
- * (Title, place, dates and the photos, in order.)
+ * (Title, place, dates and the photos, in order, with where each sits in its frame.)
  */
-export function storyCardSignature(input: { title: string; place: string; ids: string[]; style: string; total: number }): string {
-  return JSON.stringify([2, input.title, input.place, input.style, input.ids, input.total]);
+export function storyCardSignature(input: { title: string; place: string; ids: string[]; points: CoverPoint[]; style: string; total: number }): string {
+  return JSON.stringify([3, input.title, input.place, input.style, input.ids, input.points.map(p => [p.x, p.y]), input.total]);
 }

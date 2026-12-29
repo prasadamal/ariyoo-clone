@@ -1,0 +1,12 @@
+appId: app.ariyoo.wayfare
+name: Open the short journey from a fresh start
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Short test trip"
+    timeout: 60000
+- tapOn: "Short test trip"
+- extendedWaitUntil:
+    visible: "Journey options"
+    timeout: 30000

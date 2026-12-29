@@ -7,7 +7,7 @@ import { Children, useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Button, Dialog, Portal, SegmentedButtons, Switch, Text } from 'react-native-paper';
-import { TextInput } from '../src/ui/TextInput';
+import { DialogTextInput } from '../src/ui/TextInput';
 import { PLAY_STORE_URL, PRIVACY_URL, RUNNING_VERSION, SUPPORT_EMAIL, TERMS_URL } from '../src/config';
 import { useAppLock } from '../src/context/AppLockContext';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
@@ -22,7 +22,7 @@ import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../sr
 import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
 import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
-import { setLocalOwner } from '../src/lib/sync';
+import { setLocalOwner, withBackupStopped } from '../src/lib/sync';
 import { clearDeletedAccountSession, deleteMyAccount, updateMyProfile } from '../src/social/profiles';
 import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
 import { useAppTheme } from '../src/theme';
@@ -34,10 +34,16 @@ import { CREW_ENABLED, SOCIAL_ENABLED } from '../src/lib/features';
 import { packingNudgesActive, setPackingNudgesEnabled } from '../src/lib/packingReminders';
 import { journeysOnly } from '../src/lib/everydayMemories';
 import { listTrips } from '../src/lib/localDb';
+import { DataCredit } from '../src/ui/DataCredit';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
+import { DEVICE, KEEP_PLACE } from '../src/lib/device';
+import { ON_WEB } from '../src/lib/onTheWeb';
+import { addDiaryReminderToCalendar, addPackingRemindersToCalendar } from '../src/lib/webReminders';
+import { InstallCard } from '../src/components/InstallCard';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
-import { canCopyToGallery, copyFilesToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { canKeepFiles, keepFiles } from '../src/lib/keepFiles';
+import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -146,11 +152,17 @@ export default function SettingsScreen() {
   const canConnect = useCanConnect();
   const { mode, setMode } = useWayfareTheme();
   const { enabled: lockEnabled, setEnabled: setLock } = useAppLock();
-  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, setCloudOn, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, noAnswer, setCloudOn, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   const toggleBackup = async (on: boolean) => {
     if (on) return void (await ensureBackup());
-    const off = await ask('Turn off cloud backup?', 'New journeys, moments and photos stay on this phone only. What is already backed up stays in your account until you delete the account.', 'Turn off', 'Keep on');
+    const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);
+    const off = await ask(
+      'Turn off cloud backup?',
+      `New journeys, moments and photos stay on this ${DEVICE} only. What is already backed up stays in your account until you delete the account.${linked ? ' Your trip links stay on and keep showing what is backed up now.' : ''}`,
+      'Turn off',
+      'Keep on'
+    );
     if (!off) return;
     try {
       await setCloudOn(false);
@@ -191,20 +203,31 @@ export default function SettingsScreen() {
     }
   };
 
+  /** Browser only: a reminder for the calendar. */
+  const remind = async (add: () => Promise<void>) => {
+    try {
+      await add();
+    } catch (e) {
+      toast(userMessage(e, 'Could not open your calendar'));
+    }
+  };
+
   const toggleLock = async (on: boolean) => {
     try {
       const ok = await setLock(on);
       if (ok || !on) return;
       // Not switched on: either the phone has no screen lock at all, or the person cancelled the check.
       const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
-      if (level === LocalAuthentication.SecurityLevel.NONE) toast('Set a screen lock (PIN, pattern, fingerprint or face) on this phone first.');
+      if (level === LocalAuthentication.SecurityLevel.NONE) toast(`Set a screen lock (PIN, pattern, fingerprint or face) on this ${DEVICE} first.`);
     } catch (e) {
       toast(userMessage(e, 'Could not change the lock'));
     }
   };
 
-  const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
+  const backup = { syncing, errors: lastErrors, noAnswer, pending, lastSyncAt };
   const backupVerified = backupState(backup) === 'verified';
+  // In plain words: the sync's own notes name tables and error codes.
+  const backupProblems = [...new Set(lastErrors.map(e => userMessage(e, `Some changes aren’t backed up yet. They are safe on this ${DEVICE}, and Wayfare tries again by itself.`)))].slice(0, 2).join(' ');
 
   // Covers and video clips live on this phone only. Before journals are removed from it, the person
   // can copy them to the gallery (they're named in the sign-out box and the remove question).
@@ -214,11 +237,11 @@ export default function SettingsScreen() {
     setSavingPhoneOnly(true);
     try {
       const uris = await listPhoneOnlyMediaUris();
-      const saved = await copyFilesToGallery(uris);
-      toast(saved === uris.length ? `Saved ${saved} to your gallery` : `Saved ${saved} of ${uris.length} to your gallery`);
+      const saved = await keepFiles(uris);
+      toast(saved === uris.length ? `Saved ${saved} to your ${KEEP_PLACE}` : `Saved ${saved} of ${uris.length} to your ${KEEP_PLACE}`);
       return saved === uris.length;
     } catch (e) {
-      toast(userMessage(e, 'Could not save them to your gallery'));
+      toast(userMessage(e, `Could not save them to your ${KEEP_PLACE}`));
       return false;
     } finally {
       setSavingPhoneOnly(false);
@@ -226,8 +249,10 @@ export default function SettingsScreen() {
   };
 
   const signOutKeep = async () => {
-    try { await forgetPushToken(); await signOut(); }
+    setSignOutBusy('keep');
+    try { await forgetPushToken(); await signOut(); setSignOutOpen(false); }
     catch (e) { toast(userMessage(e, 'Could not sign out. Retry.')); }
+    finally { setSignOutBusy(null); }
   };
 
   // Removing journals is only offered once a backup is verified; otherwise "keep" is the safe choice
@@ -235,16 +260,16 @@ export default function SettingsScreen() {
   // The sign-out box follows the backup as it runs: "still running" turns into "backed up" (and the
   // option to remove journals from this phone appears) without closing and reopening it.
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [signOutBusy, setSignOutBusy] = useState(false);
+  const [signOutBusy, setSignOutBusy] = useState<'keep' | 'wipe' | null>(null);
   const confirmSignOut = () => {
     void refreshPending();
     setSignOutOpen(true);
   };
   const signOutAndWipe = async () => {
-    setSignOutBusy(true);
+    setSignOutBusy('wipe');
     try { await forgetPushToken(); await signOut({ wipeLocal: true }); }
     catch (e) { toast(userMessage(e, 'Could not sign out and clear this device. Retry.')); }
-    finally { setSignOutBusy(false); }
+    finally { setSignOutBusy(null); }
   };
   const signOutDialog = (
     <Portal>
@@ -253,7 +278,7 @@ export default function SettingsScreen() {
         <Dialog.Content>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {syncing ? <ActivityIndicator size={18} color={colors.primary} /> : <Icon name={backupVerified ? 'cloud-check-outline' : 'cloud-alert-outline'} size={20} color={backupVerified ? colors.success : colors.warning} />}
-            <Text style={{ flex: 1, lineHeight: 20 }}>{cloudOn === false ? 'Cloud backup is off, so your journals are only on this phone. Back up first, or keep them here.' : signOutMessage(backup)}</Text>
+            <Text style={{ flex: 1, lineHeight: 20 }}>{cloudOn === false ? `Cloud backup is off, so your journals are only on this ${DEVICE}. Back up first, or keep them here.` : signOutMessage(backup)}</Text>
           </View>
           {backupVerified && phoneOnlyText ? (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
@@ -264,24 +289,24 @@ export default function SettingsScreen() {
         </Dialog.Content>
         <View style={{ paddingHorizontal: 24, paddingBottom: 20, gap: 8 }}>
           {!backupVerified ? (
-            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || signOutBusy} onPress={() => void (cloudOn ? syncNow() : ensureBackup())}>
+            <Button mode="contained" icon="cloud-sync-outline" loading={syncing} disabled={syncing || !!signOutBusy} onPress={() => void (cloudOn ? syncNow() : ensureBackup())}>
               {syncing ? 'Backing up…' : 'Back up now'}
             </Button>
           ) : null}
-          <Button mode={backupVerified ? 'contained' : 'outlined'} disabled={signOutBusy} onPress={() => { setSignOutOpen(false); void signOutKeep(); }}>
+          <Button mode={backupVerified ? 'contained' : 'outlined'} loading={signOutBusy === 'keep'} disabled={!!signOutBusy} onPress={() => void signOutKeep()}>
             Sign out, keep journals here
           </Button>
-          {backupVerified && phoneOnlyText && canCopyToGallery() ? (
-            <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || signOutBusy} onPress={() => void savePhoneOnly()}>
-              Save them to my gallery
+          {backupVerified && phoneOnlyText && canKeepFiles() ? (
+            <Button mode="outlined" icon="image-move" loading={savingPhoneOnly} disabled={savingPhoneOnly || !!signOutBusy} onPress={() => void savePhoneOnly()}>
+              Save them to my {KEEP_PLACE}
             </Button>
           ) : null}
           {backupVerified ? (
-            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy} disabled={signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
+            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy === 'wipe'} disabled={!!signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
               Sign out & remove from phone
             </Button>
           ) : null}
-          <Button disabled={signOutBusy} onPress={() => setSignOutOpen(false)}>Cancel</Button>
+          <Button disabled={!!signOutBusy} onPress={() => setSignOutOpen(false)}>Cancel</Button>
         </View>
       </Dialog>
     </Portal>
@@ -289,6 +314,11 @@ export default function SettingsScreen() {
 
   const deleteAccount = async () => {
     setDeleting(true);
+    // Until the account is gone and signed out here: no photo may go up after the files are deleted.
+    await withBackupStopped(deleteAccountNow);
+  };
+
+  const deleteAccountNow = async () => {
     try {
       // iPhone, Sign in with Apple: Apple confirms once so Wayfare's Apple sign-in is revoked too.
       if ((await revokeAppleBeforeDelete(user?.app_metadata?.providers)) === 'cancelled') {
@@ -330,10 +360,11 @@ export default function SettingsScreen() {
   };
 
   const removeFromPhone = async () => {
+    if (syncing) toast('Finishing the backup first, then your journals are removed.');
     try {
       await stopDeviceActivity();
       await wipeDevice();
-      toast('Removed from this phone');
+      toast(`Removed from this ${DEVICE}`);
     } catch (e) {
       toast(userMessage(e, 'Could not remove this device’s journals. Retry.'));
     } finally {
@@ -342,11 +373,11 @@ export default function SettingsScreen() {
   };
   const clearDeviceData = () => {
     const base = backupVerified ? 'This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here. Your backup stays in your account.' : 'Your backup isn’t verified yet, so anything not synced will be lost for good. This deletes every trip, photo and voice note on this device, plus your emergency contacts and other details saved here.';
-    const offerSave = Boolean(phoneOnlyText) && canCopyToGallery();
-    Alert.alert('Remove journals from this phone?', phoneOnlyText ? `${base}\n\n${phoneOnlyText}` : base, [
+    const offerSave = Boolean(phoneOnlyText) && canKeepFiles();
+    Alert.alert(`Remove journals from this ${DEVICE}?`, phoneOnlyText ? `${base}\n\n${phoneOnlyText}` : base, [
       { text: 'Cancel', style: 'cancel' },
       ...(offerSave
-        ? [{ text: 'Save to gallery, then remove', onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
+        ? [{ text: `Save to ${KEEP_PLACE}, then remove`, onPress: () => void (async () => { if (await savePhoneOnly()) await removeFromPhone(); })() }]
         : []),
       { text: 'Remove', style: 'destructive' as const, onPress: () => void removeFromPhone() },
     ]);
@@ -366,12 +397,12 @@ export default function SettingsScreen() {
   const themeOptions: { value: ThemeMode; label: string; icon: string }[] = [
     { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
     { value: 'dark', label: 'Dark', icon: 'weather-night' },
-    { value: 'system', label: 'Phone', icon: 'cellphone' },
+    { value: 'system', label: DEVICE === 'phone' ? 'Phone' : 'Computer', icon: DEVICE === 'phone' ? 'cellphone' : 'laptop' },
   ];
 
   return (
     <Screen>
-      <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: colors.primary }}>
+      <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: colors.card }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffffff26', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name={signedIn ? 'account' : 'account-outline'} size={26} color="#fff" />
@@ -387,18 +418,34 @@ export default function SettingsScreen() {
           {syncing ? <ActivityIndicator size={14} color="#fff" /> : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: backupGood ? '#7ee2a8' : colors.secondary }} />}
           <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{backupText}</Text>
           {offlineMode ? null : !signedIn ? (
-            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => router.push('/login')}>
+            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onWhite} onPress={() => router.push('/login')}>
               Sign in
             </Button>
           ) : cloudOn ? (
-            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onPrimaryContainer} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
+            <Button compact mode="contained" buttonColor="#fff" textColor={colors.onWhite} onPress={() => syncNow()} loading={syncing} disabled={syncing}>
               Sync now
             </Button>
           ) : null}
         </View>
       </View>
-      {signedIn && lastErrors.length ? <View style={{ marginTop: 10 }}><Notice tone="error" text={lastErrors.slice(0, 2).join(' · ')} /></View> : null}
+      {signedIn && backupState(backup) === 'error' ? <View style={{ marginTop: 10 }}><Notice tone="error" text={backupProblems} /></View> : null}
 
+      <InstallCard place="settings" />
+
+      {/* A website can't ring once it is closed: there the calendar does it. */}
+      {ON_WEB ? (
+        <Group title="Reminders">
+          <LinkRow icon="notebook-edit-outline" title="Daily reminder" body="Put it in your calendar: it rings every evening, also with Wayfare closed." onPress={() => void remind(async () => { await addDiaryReminderToCalendar(); })} />
+          <LinkRow
+            icon="bag-checked"
+            title="Packing reminders"
+            body="Put them in your calendar: 3 days before each journey and the evening before."
+            onPress={() => void remind(async () => {
+              if ((await addPackingRemindersToCalendar(journeysOnly(await listTrips()))) === 'none') toast('No journey with a start date is coming up.');
+            })}
+          />
+        </Group>
+      ) : (
       <Group title="Journal">
         <ToggleRow
           icon="notebook-edit-outline"
@@ -435,12 +482,13 @@ export default function SettingsScreen() {
           <ToggleRow
             icon="image-move"
             title="Save photos to gallery"
-            body="Photos you take in Wayfare are copied to your gallery when you save the moment."
+            body="Photos and clips you take in Wayfare are copied to your gallery when you save the moment."
             value={galleryCopy}
             onChange={toggleGalleryCopy}
           />
         ) : null}
       </Group>
+      )}
 
       <View style={{ marginTop: 20 }}>
         <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13, marginLeft: 8, marginBottom: 8 }}>Appearance</Text>
@@ -464,7 +512,7 @@ export default function SettingsScreen() {
       </View>
 
       <Group title="Privacy and security">
-        <ToggleRow icon="fingerprint" title="App lock" body="Fingerprint, face or phone PIN to open your journal." value={lockEnabled} onChange={toggleLock} />
+        <ToggleRow icon="fingerprint" title="App lock" body={ON_WEB ? `Fingerprint, face or your ${DEVICE}’s passcode to open your journal here.` : 'Fingerprint, face or phone PIN to open your journal.'} value={lockEnabled} onChange={toggleLock} />
         {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
             crew and social updates, so the switch shows only when one of them is on. */}
         {CREW_ENABLED || SOCIAL_ENABLED ? (
@@ -533,7 +581,7 @@ export default function SettingsScreen() {
 
       <Group title="Help">
         <LinkRow icon="message-text-outline" title="Send feedback" onPress={() => router.push('/feedback' as never)} />
-        <LinkRow icon="star-outline" title="Rate Wayfare" onPress={() => openLink(PLAY_STORE_URL)} />
+        {ON_WEB ? null : <LinkRow icon="star-outline" title="Rate Wayfare" onPress={() => openLink(PLAY_STORE_URL)} />}
         <LinkRow icon="email-outline" title="Contact support" body={SUPPORT_EMAIL} onPress={() => openLink(`mailto:${SUPPORT_EMAIL}?subject=Wayfare%20support`)} />
         <LinkRow icon="file-document-outline" title="Privacy policy" onPress={() => openLink(PRIVACY_URL)} />
         <LinkRow icon="scale-balance" title="Terms of use" onPress={() => openLink(TERMS_URL)} />
@@ -544,7 +592,7 @@ export default function SettingsScreen() {
           <ToggleRow
             icon={cloudOn ? 'cloud-check-outline' : 'cloud-off-outline'}
             title="Cloud backup"
-            body={cloudOn ? 'A private copy of your journals in your account.' : 'Off: everything stays on this phone only.'}
+            body={cloudOn ? 'A private copy of your journals in your account.' : ON_WEB ? 'Off: everything stays in this browser only, and a browser may clear it. Turn it on to be safe.' : `Off: everything stays on this ${DEVICE} only.`}
             value={cloudOn === true}
             onChange={v => void toggleBackup(v)}
             disabled={cloudOn === null}
@@ -553,13 +601,20 @@ export default function SettingsScreen() {
         {user ? <LinkRow icon="logout" title="Sign out" onPress={confirmSignOut} /> : null}
         {/* Signed in, "Sign out & remove from phone" does this safely; without an account it's the only way. */}
         {!user ? (
-          <LinkRow icon="cellphone-remove" title="Remove journals from this phone" body="Deletes everything on this phone" onPress={clearDeviceData} danger />
+          <LinkRow icon="cellphone-remove" title={`Remove journals from this ${DEVICE}`} body={`Deletes everything on this ${DEVICE}`} onPress={clearDeviceData} danger />
         ) : null}
         {user ? <LinkRow icon="account-remove-outline" title="Delete account" body="Removes your account and its backup" onPress={() => setDeleteOpen(true)} danger /> : null}
       </Group>
 
       <FromAriyoo style={{ marginTop: 24 }} />
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Wayfare {RUNNING_VERSION} · app.ariyoo.wayfare</Text>
+      {/* For the weather kept on a moment and converted totals; the plan and budget also say it in place. */}
+      <View style={{ alignItems: 'center', gap: 4, marginTop: 12 }}>
+        <DataCredit of="weather" />
+        <DataCredit of="rates" />
+        {ON_WEB ? <DataCredit of="towns" /> : null}
+        <DataCredit of="map" style={{ textAlign: 'center' }} />
+      </View>
 
       <Portal>
         {/* Lifts the dialog above the keyboard: with the longer warning, the keyboard covered "Delete forever". */}
@@ -571,9 +626,9 @@ export default function SettingsScreen() {
             <Text style={{ lineHeight: 21 }}>
               {SOCIAL_ENABLED
                 ? 'This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.'
-                : 'This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this phone. It cannot be undone.'}
+                : `This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this ${DEVICE}. It cannot be undone.`}
             </Text>
-            <TextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} style={{ marginTop: 12 }} />
+            <DialogTextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} style={{ marginTop: 12 }} />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDeleteOpen(false)} disabled={deleting}>

@@ -1,7 +1,7 @@
 import { createJournalGate, withJournalLock } from './journalGate';
 import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import type { TaskManagerTaskBody } from 'expo-task-manager';
+import { AppState, Platform } from 'react-native';
 import { uuid } from './id';
 import { createLiveShare, endLiveShare, keepEndingStoppedLink, pushLiveLocation, stopLiveShareHere } from './liveShare';
 import { refreshJourneyActivity, syncJourneyActivity } from './journeyActivity';
@@ -14,14 +14,18 @@ import {
   setTrackingMode,
   type TrackingMode,
 } from './locationState';
-import { resumeLocationOnLaunch, stopAllLocation } from './locationLifecycle';
+import { onlyApproximate, resumeLocationOnLaunch, settleLocation, stopAllLocation, whyNotLocation } from './locationLifecycle';
+import { freshPosition } from './position';
+import { WAYFARE_LOCATION_TASK } from './positionTask';
+import { heightAboveSea } from './seaLevel';
 
 const withLocationLock = createJournalGate();
 
-export const WAYFARE_LOCATION_TASK = 'wayfare-trip-tracking';
+/** While only a live link is on, a position closer than this to the last one sent isn't sent. */
+const LIVE_MIN_MOVE_M = 25;
 
-// Must be defined at module load so background relaunches find it (imported by the root layout).
-TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
+/** New positions from the phone: into the diary, to the live link. No screen has to be there for it (positionTask.ts). */
+export async function takePositionsIn({ data, error }: TaskManagerTaskBody) {
   if (error) return;
   const locations = (data as { locations?: Location.LocationObject[] } | undefined)?.locations ?? [];
   if (!locations.length) return;
@@ -38,21 +42,24 @@ TaskManager.defineTask(WAYFARE_LOCATION_TASK, async ({ data, error }) => {
           recorded_at: new Date(loc.timestamp).toISOString(),
           latitude: loc.coords.latitude,
           longitude: loc.coords.longitude,
-          altitude_m: loc.coords.altitude,
+          altitude_m: heightAboveSea(loc.coords, Platform.OS),
           accuracy_m: loc.coords.accuracy,
         });
       }
     }
   });
+  // The live link may have run out since the last reading: then the phone stops here, by itself.
+  if ((await settleLocationUpdates().catch(() => 'kept')) === 'stopped') return;
+  const recording = !!(await getActiveTripId());
   const last = locations[locations.length - 1];
   await pushLiveLocation({
     latitude: last.coords.latitude,
     longitude: last.coords.longitude,
     accuracy: last.coords.accuracy,
-  }).catch(() => undefined);
+  }, recording ? 0 : LIVE_MIN_MOVE_M).catch(() => undefined);
   // iPhone: distance on the Lock Screen / Dynamic Island (no-op elsewhere; never throws).
   if (Platform.OS === 'ios') await withLocationLock(async () => refreshJourneyActivity(await activityIntent()));
-});
+}
 
 /** What the Live Activity should show: the journey being recorded and when a live link ends. */
 async function activityIntent() {
@@ -60,18 +67,31 @@ async function activityIntent() {
   return { tripId, liveUntil: live ? new Date(live.expiresAt).getTime() : null };
 }
 
-async function requestPermissions() {
-  const fg = await Location.requestForegroundPermissionsAsync();
-  if (!fg.granted) throw new Error('Location permission is required for route recording and live location.');
+/** Asks for the location; throws, in words for the traveller, when the answer isn't enough for what is wanted. */
+async function requestPermissions(wanted: 'route' | 'live') {
+  const why = whyNotLocation(await Location.requestForegroundPermissionsAsync(), wanted);
+  if (why) throw new Error(why);
   // "While using" is enough: updates continue in the background through the Android foreground
   // service and the iOS location background mode, so Wayfare never asks for "Allow all the time".
 }
 
+/** Whether the running service was started with a live link on, and the alarm for when that link runs out. */
+let startedForLive = false;
+let liveEndTimer: ReturnType<typeof setTimeout> | null = null;
+
+const updatesRunning = () => Location.hasStartedLocationUpdatesAsync(WAYFARE_LOCATION_TASK).catch(() => false);
+
 /** Starts or stops OS location updates to match what is active (route recording / live share). */
 async function refreshLocationUpdatesLocked() {
+  if (await updatesRunning()) await Location.stopLocationUpdatesAsync(WAYFARE_LOCATION_TASK);
+  await startWantedUpdates();
+}
+
+/** Starts the updates that are wanted now, or gives running ones their new settings. */
+async function startWantedUpdates() {
   const [tripId, live, mode] = await Promise.all([getActiveTripId(), getLiveShareState(), getTrackingMode()]);
-  const running = await Location.hasStartedLocationUpdatesAsync(WAYFARE_LOCATION_TASK).catch(() => false);
-  if (running) await Location.stopLocationUpdatesAsync(WAYFARE_LOCATION_TASK);
+  if (liveEndTimer) clearTimeout(liveEndTimer);
+  liveEndTimer = null;
   if (!tripId && !live) {
     await syncJourneyActivity({ tripId: null, liveUntil: null });
     return;
@@ -80,7 +100,10 @@ async function refreshLocationUpdatesLocked() {
   await Location.startLocationUpdatesAsync(WAYFARE_LOCATION_TASK, {
     accuracy: precise ? Location.Accuracy.High : Location.Accuracy.Balanced,
     timeInterval: precise ? 15_000 : 60_000,
-    distanceInterval: precise ? 10 : 25,
+    // Android, live link only: report every minute even when the phone lies still, so a link that
+    // runs out is noticed. (iPhone has no time interval: 0 would report every second. There the
+    // alarm below does it.)
+    distanceInterval: precise ? 10 : !tripId && Platform.OS === 'android' ? 0 : 25,
     showsBackgroundLocationIndicator: true,
     pausesUpdatesAutomatically: false,
     activityType: Location.ActivityType.Fitness,
@@ -94,12 +117,20 @@ async function refreshLocationUpdatesLocked() {
       notificationColor: '#6a01a3',
     },
   });
+  startedForLive = !!live;
+  if (live) {
+    // Android holds this back while the app is off screen; there the next reading does the same.
+    liveEndTimer = setTimeout(
+      () => { void settleLocationUpdates().catch(() => undefined); },
+      Math.max(0, new Date(live.expiresAt).getTime() - Date.now()) + 1000
+    );
+  }
   // iPhone: the Live Activity follows the service that is now running (no-op elsewhere; never throws).
   await syncJourneyActivity({ tripId, liveUntil: live ? new Date(live.expiresAt).getTime() : null });
 }
 
 async function startTripTrackingLocked(tripId: string, mode?: TrackingMode) {
-  await requestPermissions();
+  await requestPermissions('route');
   const previousTrip = await getActiveTripId();
   const previousMode = await getTrackingMode();
   if (mode) await setTrackingMode(mode);
@@ -131,8 +162,8 @@ async function getActiveTrackingTripIdLocked() {
 }
 
 async function startLiveSharingLocked(hours: number, label: string | null) {
-  await requestPermissions();
-  const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  await requestPermissions('live');
+  const pos = await freshPosition(Location.Accuracy.High);
   const state = await createLiveShare({
     hours,
     label,
@@ -161,6 +192,21 @@ async function startLiveSharingLocked(hours: number, label: string | null) {
 async function stopLiveSharingLocked() {
   return stopLiveShareHere(refreshLocationUpdatesLocked);
 }
+
+/** Stops the phone's location service once a live link has run out and no route is recording. */
+const settleLocationUpdates = () => withLocationLock(() => settleLocation({
+  intent: async () => ({ tripId: await getActiveTripId(), live: !!(await getLiveShareState()) }),
+  running: updatesRunning,
+  startedForLive: () => startedForLive,
+  onScreen: () => AppState.currentState === 'active',
+  stop: refreshLocationUpdatesLocked,
+  relabel: startWantedUpdates,
+}));
+
+// Back on screen: put right what Android didn't allow while the app was off screen.
+AppState.addEventListener('change', state => {
+  if (state === 'active') void settleLocationUpdates().catch(() => undefined);
+});
 
 export { getLiveShareState, getTrackingMode, setTrackingMode };
 export type { TrackingMode };
@@ -197,6 +243,8 @@ export const resumeLocationUpdates = () => {
   keepEndingStoppedLink();
   return withLocationLock(() => resumeLocationOnLaunch({
   intent: async () => ({ tripId: await getActiveTripId(), live: !!(await getLiveShareState()) }),
+  running: updatesRunning,
+  onlyApproximate: () => Location.getForegroundPermissionsAsync().then(onlyApproximate, () => false),
   refresh: refreshLocationUpdatesLocked,
   clearTrip: () => setActiveTripId(null),
 }));

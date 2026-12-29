@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useSync } from '../../context/SyncContext';
+import { DEVICE } from '../../lib/device';
 
 export const BACKUP_TITLE = 'Back up to the cloud?';
 export const BACKUP_BODY =
-  'Your journeys, moments, photos, voice notes and routes are saved privately to your Wayfare account, so they are safe if you lose this phone. If you backed up before, your journeys come back too. You can turn this off in Settings.';
+  `Your journeys, moments, photos, voice notes and routes are saved privately to your Wayfare account, so they are safe if you lose this ${DEVICE}. If you backed up before, your journeys come back too. You can turn this off in Settings.`;
 export const SIGN_IN_TITLE = 'Back up your journeys?';
-export const SIGN_IN_BODY = 'Everything is saved on this phone only. Sign in with Google to back it up to the cloud and share trip links. What you wrote here comes with you.';
+export const SIGN_IN_BODY = `Everything is saved on this ${DEVICE} only. Sign in with Google to back it up to the cloud and share trip links. What you wrote here comes with you.`;
 
-/** A yes/no question (the browser preview has no Alert buttons, so it uses confirm there). */
+/** A yes/no question. */
 export function ask(title: string, body: string, yes: string, no = 'Not now'): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(typeof window !== 'undefined' && window.confirm(`${title}\n\n${body}`));
   return new Promise(resolve =>
     Alert.alert(title, body, [
       { text: no, style: 'cancel', onPress: () => resolve(false) },

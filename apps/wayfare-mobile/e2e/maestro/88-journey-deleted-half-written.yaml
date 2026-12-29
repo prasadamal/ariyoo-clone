@@ -1,0 +1,27 @@
+appId: app.ariyoo.wayfare
+name: A journey deleted while a moment on it is half-written
+---
+- runFlow: sub/open-short-trip.yaml
+- tapOn: "What happened.*"
+- inputText: "Half a thought"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Journey options"
+    direction: UP
+    timeout: 10000
+- tapOn: "Journey options"
+- extendedWaitUntil:
+    visible: "Delete journey"
+    timeout: 10000
+- tapOn: "Delete journey"
+- extendedWaitUntil:
+    visible: "Delete journey\\?"
+    timeout: 10000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Start a new journey|Start a journey"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Short test trip"
+    timeout: 10000
+- assertNotVisible: "Discard changes\\?"

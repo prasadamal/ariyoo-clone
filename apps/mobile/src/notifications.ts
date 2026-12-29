@@ -52,12 +52,15 @@ export async function registerForPush(ask: boolean): Promise<boolean> {
   }
 }
 
-/** Call before the sign-in token is thrown away, so the next person on this phone gets no alerts for this account. */
-export async function unregisterPush(): Promise<void> {
+/**
+ * Call when signing out, so the next person on this phone gets no alerts for this account. The request carries the
+ * sign-in it ends and is not waited for: a sleeping server can take a minute to answer.
+ */
+export async function unregisterPush(signedInToken: string): Promise<void> {
   const token = await getItem(TOKEN_KEY);
   if (!token) return;
-  await api.delete('/api/user/pushToken', { data: { token } }).catch(() => undefined);
   await deleteItem(TOKEN_KEY);
+  api.delete('/api/user/pushToken', { data: { token }, headers: { Authorization: `Bearer ${signedInToken}` } }).catch(() => undefined);
 }
 
 function open(data: unknown) {

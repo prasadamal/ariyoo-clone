@@ -19,8 +19,22 @@ export const MAX_NOTE_TITLE = 40;
 
 /** Kinds offered as chips when adding a note; each fills the title. */
 export const NOTE_KINDS = ['Wi-Fi password', 'Address', 'Check-in', 'Phone', 'Other'] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
+/**
+ * The kind that shows as chosen: the one the title names, else "Other" once it was tapped or a title of
+ * your own is typed. Nothing on a new note that has no title yet.
+ */
+export function noteKind(title: string, other: boolean): NoteKind | null {
+  const typed = title.trim().toLowerCase();
+  const named = NOTE_KINDS.find(k => k !== 'Other' && k.toLowerCase() === typed);
+  return named ?? (other || typed ? 'Other' : null);
+}
 
 const TITLE_LINE = /^([^:\n/]{1,40}):[ \t]*(.*)$/;
+
+/** Whether the colon there belongs to a time ("Check-in 2:00 pm"): it stands right between two digits. */
+const inTime = (line: string, colon: number) => /^\d:\d$/.test(line.slice(Math.max(0, colon - 1), colon + 2));
 
 export function parseNotes(raw: string | null | undefined): TripNote[] {
   const text = (raw ?? '').replace(/\r\n?/g, '\n').trim();
@@ -32,8 +46,9 @@ export function parseNotes(raw: string | null | undefined): TripNote[] {
     .map(block => {
       const [first, ...rest] = block.split('\n');
       const m = TITLE_LINE.exec(first);
-      // "https://…" is a link, not a title; "Title:" with nothing after keeps the next lines as its text.
-      if (m && !m[2].startsWith('//')) {
+      // "https://…" is a link and "Check-in 2:00 pm" has a time in it: neither has a title. "Title:" with
+      // nothing after keeps the next lines as its text.
+      if (m && !m[2].startsWith('//') && !inTime(first, m[1].length)) {
         const body = [m[2], ...rest].join('\n').trim();
         if (body) return { title: m[1].trim(), text: body, raw: block };
       }

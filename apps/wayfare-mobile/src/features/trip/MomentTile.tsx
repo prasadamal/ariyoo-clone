@@ -6,13 +6,14 @@ import { Alert, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'reac
 import { IconButton, Text } from 'react-native-paper';
 import { EntryVoiceNotes } from '../../components/EntryVoiceNotes';
 import { deleteEntryMedia, listEntryMedia, type LocalEntry, type LocalEntryMedia } from '../../lib/localDb';
-import { isAudio, resolveMediaUri } from '../../lib/media';
+import { isAudio, isVideoUri, resolveMediaUri } from '../../lib/media';
 import { splitMentions } from '../../lib/mentions';
 import { foldsMoment, isShortMoment, moodTint, shortWeather } from '../../lib/momentStyle';
 import { formatMoney } from '../../lib/momentMoney';
 import { stripRich } from '../../lib/richText';
-import { splitTranscripts } from '../../lib/transcript';
+import { PLACEHOLDER_BODIES, splitTranscripts } from '../../lib/transcript';
 import { useAppTheme } from '../../theme';
+import { useSafeAction } from '../../context/ToastContext';
 import { Icon } from '../../ui/Icon';
 import { PhotoViewer } from '../../ui/PhotoGrid';
 import { Sheet, SheetActions, type SheetAction } from '../../ui/Sheet';
@@ -34,7 +35,6 @@ type Props = {
   onDelete: () => void;
 };
 
-const PLACEHOLDER_BODIES = new Set(['📷', '🎬', '🎙 Voice note', '💰']);
 const FOLD_LINES = 4;
 const PHOTO_RADIUS = 16;
 const GAP = 2;
@@ -48,6 +48,7 @@ const GAP = 2;
  */
 export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare, canEdit = true, author, tripId, onChanged, onAddPhotos, onDelete }: Props) {
   const { colors, dark } = useAppTheme();
+  const tryTo = useSafeAction();
   const [photos, setPhotos] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
   const [hasVoice, setHasVoice] = useState(false);
   const [width, setWidth] = useState(0);
@@ -93,11 +94,12 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: async () => {
-          await deleteEntryMedia(m.id);
-          await load();
-          onChanged();
-        },
+        onPress: () =>
+          tryTo(async () => {
+            await deleteEntryMedia(m.id);
+            await load();
+            onChanged();
+          }, undefined, 'Could not remove the photo. Try again.'),
       },
     ]);
 
@@ -124,7 +126,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       onPress={() => setViewer(i)}
       onLongPress={openPhotoMenu(i)}
       delayLongPress={350}
-      accessibilityLabel={`Photo ${i + 1} of ${photos.length}, ${a11yWhen}. Tap to enlarge${canEdit ? ', long press for options' : ''}.`}
+      accessibilityLabel={`${isVideoUri(photos[i].uri) ? 'Video clip' : 'Photo'} ${i + 1} of ${photos.length}, ${a11yWhen}. Tap to ${isVideoUri(photos[i].uri) ? 'play' : 'enlarge'}${canEdit ? ', long press for options' : ''}.`}
       style={{ width: w, height: h }}
     >
       <MediaThumb uri={photos[i].uri} style={{ width: w, height: h }} transition={150} small={w < 140} />

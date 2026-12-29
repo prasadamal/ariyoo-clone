@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { Button, HelperText, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, HelperText, IconButton, Text } from 'react-native-paper';
+import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
 import { getDestination } from '../../content/destinations';
 import { dayCount, formatDay, parseDay, toDayString } from '../../lib/format';
@@ -8,6 +9,7 @@ import { typeTime } from '../../lib/timeInput';
 import { deleteItineraryItem, listItinerary, upsertItineraryItem, type LocalItineraryItem, type LocalTrip } from '../../lib/localDb';
 import { fetchForecast, weatherCodeIcon, weatherCodeLabel, type ForecastDay } from '../../lib/weather';
 import { useAppTheme } from '../../theme';
+import { useSafeAction } from '../../context/ToastContext';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icon';
 import { Meter } from '../../ui/Meter';
@@ -15,6 +17,7 @@ import { Sheet, SheetTextInput } from '../../ui/Sheet';
 import { sortPlan, QUICK_TIMES } from './planRules';
 import { userMessage } from '../../lib/userMessage';
 import { ChipSelect } from '../../ui/ChipSelect';
+import { DataCredit } from '../../ui/DataCredit';
 
 /** readOnly: a crew member (not an admin) sees the plan but can't change it. */
 type Props = { trip: LocalTrip; onChanged: () => void; readOnly?: boolean };
@@ -34,6 +37,7 @@ const extraDaysByTrip = new Map<string, number>();
 
 export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
   const { colors } = useAppTheme();
+  const tryTo = useSafeAction();
   const [items, setItems] = useState<LocalItineraryItem[]>([]);
   const [extraDays, setExtraDaysState] = useState(() => extraDaysByTrip.get(trip.id) ?? 0);
   const setExtraDays = (next: (n: number) => number) =>
@@ -148,11 +152,12 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
     onChanged();
   };
 
-  const toggle = async (item: LocalItineraryItem) => {
-    await upsertItineraryItem({ ...item, done: item.done ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });
-    await load();
-    onChanged();
-  };
+  const toggle = (item: LocalItineraryItem) =>
+    tryTo(async () => {
+      await upsertItineraryItem({ ...item, done: item.done ? 0 : 1, sync_status: 'pending', updated_at: new Date().toISOString() });
+      await load();
+      onChanged();
+    }, undefined, 'Could not save that. Try again.');
 
   const remove = (item: LocalItineraryItem) =>
     Alert.alert('Remove from plan?', item.title, [
@@ -160,11 +165,13 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: async () => {
+        onPress: () => {
           setSheet(null);
-          await deleteItineraryItem(item.id);
-          await load();
-          onChanged();
+          void tryTo(async () => {
+            await deleteItineraryItem(item.id);
+            await load();
+            onChanged();
+          }, undefined, 'Could not remove the plan. Try again.');
         },
       },
     ]);
@@ -178,7 +185,9 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
         text: 'Clear day',
         style: 'destructive',
         onPress: async () => {
-          for (const it of day.items) await deleteItineraryItem(it.id);
+          await tryTo(async () => {
+            for (const it of day.items) await deleteItineraryItem(it.id);
+          }, undefined, 'Could not clear the day. Try again.');
           await load();
           onChanged();
         },
@@ -303,6 +312,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
           Add a day
         </Button>
       )}
+      {days.some(d => d.date && forecast[d.date]) ? <DataCredit of="weather" style={{ alignSelf: 'center', marginTop: 14 }} /> : null}
 
       {/* Add or change a plan: what, when (or a quick time), and remove when editing. */}
       <Sheet visible={sheet !== null} onDismiss={() => setSheet(null)} title={sheet?.item ? 'Edit plan' : `Add to day ${(sheet?.day ?? 0) + 1}`}>
@@ -342,7 +352,7 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
             </Button>
           ) : null}
           <View style={{ flex: 1 }} />
-          <Button mode="contained" onPress={saveSheet} contentStyle={{ paddingHorizontal: 14, height: 44 }}>
+          <Button mode="contained" onPress={saveSheet} contentStyle={{ paddingHorizontal: 14, minHeight: 44 }}>
             {sheet?.item ? 'Save' : 'Add plan'}
           </Button>
         </View>

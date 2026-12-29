@@ -1,0 +1,11 @@
+appId: app.ariyoo.wayfare
+name: The same again with a yes, and it records at once
+---
+- tapOn: "Record a voice note"
+- extendedWaitUntil:
+    visible: "While using the app"
+    timeout: 20000
+- tapOn: "While using the app"
+- extendedWaitUntil:
+    visible: "Recording . tap to stop"
+    timeout: 20000

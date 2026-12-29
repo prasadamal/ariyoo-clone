@@ -3,13 +3,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ReactNode } from 'react';
-import { FlatList, Image, Platform, Pressable, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { completeOnboarding } from '../src/lib/onboarding';
 import { Icon } from '../src/ui/Icon';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
+import { PictureText } from '../src/ui/PictureText';
 
 /**
  * The welcome: three screens, each showing the real thing small, the way it looks in the app.
@@ -23,6 +24,9 @@ const BODY = '#5f5246';
 const PURPLE = '#6a01a3';
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
 const shadow = { shadowColor: '#3b2a1a', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
+
+/** The tallest picture, before it is made to fit the page. */
+const PICTURE = 370;
 
 const LOGO = require('../assets/logo-mark.png');
 const ROAD = require('../assets/covers/road.jpg');
@@ -41,7 +45,9 @@ function Note({ text, font, arrow, style }: { text: string; font?: string; arrow
       <Path d={d[1]} stroke={PURPLE} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
-  const label = <Text style={{ fontFamily: font, fontWeight: font ? undefined : '700', color: PURPLE, fontSize: 17, lineHeight: 21, transform: [{ rotate: '-3deg' }] }}>{text}</Text>;
+  // A fixed space at each end: from Android 15 on, a line also needs room for ink that leans over its edge, as this
+  // handwriting does. Without that room it lost its last word ("no signal? still").
+  const label = <PictureText style={{ fontFamily: font, fontWeight: font ? undefined : '700', color: PURPLE, fontSize: 17, lineHeight: 21, transform: [{ rotate: '-3deg' }] }}>{`\u00a0${text}\u00a0`}</PictureText>;
   return (
     <View style={[{ position: 'absolute', flexDirection: 'row', alignItems: arrow === 'down-right' ? 'flex-start' : 'flex-end', gap: 2 }, style]}>
       {arrow === 'up-left' ? (
@@ -68,32 +74,32 @@ function JourneyArt({ hand }: { hand?: string }) {
         <LinearGradient colors={['#00000000', '#00000099']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 }} />
         <View style={{ position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#00000059', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}>
           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#4ade80' }} />
-          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>On the road</Text>
+          <PictureText style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>On the road</PictureText>
         </View>
         <View style={{ position: 'absolute', top: 10, right: 14, alignItems: 'flex-end' }}>
-          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>Day 3</Text>
-          <Text style={{ color: '#ffffffd9', fontSize: 12, fontWeight: '700', marginTop: -2 }}>of 6</Text>
+          <PictureText style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>Day 3</PictureText>
+          <PictureText style={{ color: '#ffffffd9', fontSize: 12, fontWeight: '700', marginTop: -2 }}>of 6</PictureText>
         </View>
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14 }}>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }}>Spiti with the gang</Text>
-          <Text style={{ color: '#ffffffd9', fontSize: 12, fontWeight: '600', marginTop: 2 }}>14 moments · 52 photos · 312 km</Text>
+          <PictureText style={{ color: '#fff', fontSize: 22, fontWeight: '900' }}>Spiti with the gang</PictureText>
+          <PictureText style={{ color: '#ffffffd9', fontSize: 12, fontWeight: '600', marginTop: 2 }}>14 moments · 52 photos · 312 km</PictureText>
         </View>
       </View>
       <View style={{ position: 'absolute', right: -4, top: 166, width: 214, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 6, transform: [{ rotate: '2deg' }], ...shadow }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontWeight: '800', color: INK, fontSize: 13 }}>7:40 am · Kaza</Text>
+          <PictureText style={{ fontWeight: '800', color: INK, fontSize: 13 }}>7:40 am · Kaza</PictureText>
           <View style={{ backgroundColor: '#e7f0ff', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ fontSize: 12, color: '#1d4ed8', fontWeight: '700' }}>🥶 Cold</Text>
+            <PictureText style={{ fontSize: 12, color: '#1d4ed8', fontWeight: '700' }}>🥶 Cold</PictureText>
           </View>
         </View>
-        <Text style={{ color: INK, fontSize: 14, lineHeight: 20 }}>Chai at the dhaba before the climb. Fingers frozen, views unreal.</Text>
+        <PictureText style={{ color: INK, fontSize: 14, lineHeight: 20 }}>Chai at the dhaba before the climb. Fingers frozen, views unreal.</PictureText>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <View style={{ backgroundColor: '#fff1e2', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ fontSize: 12, color: '#a2560c', fontWeight: '700' }}>₹40</Text>
+            <PictureText style={{ fontSize: 12, color: '#a2560c', fontWeight: '700' }}>₹40</PictureText>
           </View>
           <View style={{ backgroundColor: '#f3e8fb', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
             <Icon name="signal-off" size={11} color={PURPLE} />
-            <Text style={{ fontSize: 12, color: PURPLE, fontWeight: '700' }}>Saved offline</Text>
+            <PictureText style={{ fontSize: 12, color: PURPLE, fontWeight: '700' }}>Saved offline</PictureText>
           </View>
         </View>
       </View>
@@ -109,21 +115,21 @@ function DiaryArt({ hand }: { hand?: string }) {
   const rule = '#eadcf4';
   const line = (t: string) => (
     <View style={{ borderBottomWidth: 1, borderBottomColor: rule, paddingVertical: 3 }}>
-      <Text style={{ fontFamily: serif, color: ink, fontSize: 15 }} numberOfLines={1}>
+      <PictureText style={{ fontFamily: serif, color: ink, fontSize: 15 }} numberOfLines={1}>
         {t}
-      </Text>
+      </PictureText>
     </View>
   );
   return (
     <View style={{ width: 320, height: 330, alignItems: 'flex-end' }}>
       <View style={{ width: 270, backgroundColor: '#f6effb', borderRadius: 22, overflow: 'hidden', transform: [{ rotate: '-1.5deg' }], ...shadow }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
-          <Text style={{ fontFamily: serif, color: ink, fontSize: 30, fontWeight: '800' }}>14</Text>
+          <PictureText style={{ fontFamily: serif, color: ink, fontSize: 30, fontWeight: '800' }}>14</PictureText>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: serif, color: ink, fontSize: 13, fontWeight: '700' }}>Friday</Text>
-            <Text style={{ fontFamily: serif, color: faint, fontSize: 12 }}>November 2026</Text>
+            <PictureText style={{ fontFamily: serif, color: ink, fontSize: 13, fontWeight: '700' }}>Friday</PictureText>
+            <PictureText style={{ fontFamily: serif, color: faint, fontSize: 12 }}>November 2026</PictureText>
           </View>
-          <Text style={{ fontSize: 22 }}>😌</Text>
+          <PictureText style={{ fontSize: 22 }}>😌</PictureText>
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
           {line('Long walk by the lake after work.')}
@@ -134,11 +140,11 @@ function DiaryArt({ hand }: { hand?: string }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: '#00000010' }}>
           <Icon name="image-plus" size={18} color={faint} />
           <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: rule, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14 }}>😌</Text>
+            <PictureText style={{ fontSize: 14 }}>😌</PictureText>
           </View>
           <Icon name="format-color-text" size={18} color={faint} />
           <View style={{ flex: 1 }} />
-          <Text style={{ fontFamily: serif, color: faint, fontSize: 11 }}>18 words</Text>
+          <PictureText style={{ fontFamily: serif, color: faint, fontSize: 11 }}>18 words</PictureText>
         </View>
       </View>
       <Note text="photo right where you wrote it" font={hand} arrow="up-right" style={{ left: -4, top: 300 }} />
@@ -151,39 +157,39 @@ function WrappedArt({ hand }: { hand?: string }) {
   const moods = ['😊', '😌', '', '😴', '😊', '🥹', '😌', '😮', '', '😊', '🔥', '😌', '😊', '😅'];
   const stat = (v: string, l: string) => (
     <View style={{ width: '50%', paddingVertical: 5 }}>
-      <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }} numberOfLines={1}>{v}</Text>
-      <Text style={{ color: '#ffffffc0', fontSize: 11 }} numberOfLines={1}>{l}</Text>
+      <PictureText style={{ color: '#fff', fontSize: 18, fontWeight: '900' }} numberOfLines={1}>{v}</PictureText>
+      <PictureText style={{ color: '#ffffffc0', fontSize: 11 }} numberOfLines={1}>{l}</PictureText>
     </View>
   );
   return (
     <View style={{ width: 320, height: 370, alignItems: 'center' }}>
       {/* Behind, left: a month of moods. */}
       <View style={{ position: 'absolute', left: -22, top: 70, width: 150, backgroundColor: '#fff', borderRadius: 18, padding: 12, transform: [{ rotate: '-10deg' }], ...shadow }}>
-        <Text style={{ fontWeight: '800', color: INK, fontSize: 12, marginBottom: 6 }}>October</Text>
+        <PictureText style={{ fontWeight: '800', color: INK, fontSize: 12, marginBottom: 6 }}>October</PictureText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {moods.map((m, i) => (
             <View key={i} style={{ width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 12 }}>{m || '·'}</Text>
+              <PictureText style={{ fontSize: 12 }}>{m || '·'}</PictureText>
             </View>
           ))}
         </View>
       </View>
       {/* Behind, right: places. */}
       <View style={{ position: 'absolute', right: -22, top: 56, width: 150, backgroundColor: '#fff', borderRadius: 18, padding: 12, transform: [{ rotate: '9deg' }], ...shadow }}>
-        <Text style={{ fontWeight: '800', color: INK, fontSize: 12, textAlign: 'right' }}>Places</Text>
-        <Text style={{ fontSize: 20, marginTop: 4, letterSpacing: 2, textAlign: 'right' }}>🇮🇳 🇳🇵 🇧🇹</Text>
-        <Text style={{ color: BODY, fontSize: 12, marginTop: 4, textAlign: 'right' }}>3 countries{'\n'}9 states</Text>
+        <PictureText style={{ fontWeight: '800', color: INK, fontSize: 12, textAlign: 'right' }}>Places</PictureText>
+        <PictureText style={{ fontSize: 20, marginTop: 4, letterSpacing: 2, textAlign: 'right' }}>🇮🇳 🇳🇵 🇧🇹</PictureText>
+        <PictureText style={{ color: BODY, fontSize: 12, marginTop: 4, textAlign: 'right' }}>3 countries{'\n'}9 states</PictureText>
       </View>
       {/* In front: the year card. */}
       <View style={{ marginTop: 6, width: 206, borderRadius: 24, overflow: 'hidden', ...shadow }}>
         <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16 }}>
-          <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 1.5, fontSize: 10 }}>WAYFARE · 2026</Text>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900', marginTop: 4, lineHeight: 25 }}>My year in travel</Text>
+          <PictureText style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 1.5, fontSize: 10 }}>WAYFARE · 2026</PictureText>
+          <PictureText style={{ color: '#fff', fontSize: 22, fontWeight: '900', marginTop: 4, lineHeight: 25 }}>My year in travel</PictureText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, padding: 9, borderRadius: 14, backgroundColor: '#ffffff1f' }}>
             <Icon name="image-filter-hdr" size={24} color="#fff" />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>The Summit Seeker</Text>
-              <Text style={{ color: '#ffffffd0', fontSize: 11 }}>Thin air and big views.</Text>
+              <PictureText style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>The Summit Seeker</PictureText>
+              <PictureText style={{ color: '#ffffffd0', fontSize: 11 }}>Thin air and big views.</PictureText>
             </View>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
@@ -194,7 +200,7 @@ function WrappedArt({ hand }: { hand?: string }) {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 8 }}>
             <Image source={LOGO} style={{ width: 22, height: 12, tintColor: '#fff' }} resizeMode="contain" />
-            <Text style={{ color: '#ffffffb3', fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>JOURNALED ON WAYFARE</Text>
+            <PictureText style={{ color: '#ffffffb3', fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>JOURNALED ON WAYFARE</PictureText>
           </View>
         </LinearGradient>
       </View>
@@ -244,6 +250,8 @@ export default function OnboardingScreen() {
   const last = index === SLIDES.length - 1;
   // The picture shrinks on small phones so the words under it always fit (they take about 190 px).
   const artScale = Math.max(0.62, Math.min(1.12, (width - 40) / 320, pageHeight ? (pageHeight - 200) / 370 : 1));
+  // With large text they take far more: what each page's words leave for its picture (measured).
+  const [rooms, setRooms] = useState<Record<string, number>>({});
 
   const finish = async () => {
     await completeOnboarding();
@@ -281,21 +289,38 @@ export default function OnboardingScreen() {
         keyExtractor={s => s.key}
         onMomentumScrollEnd={onScrollEnd}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item }) => (
-          <View style={{ width, height: pageHeight || undefined, paddingHorizontal: 28, paddingBottom: 8 }}>
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityRole="image" accessibilityLabel={item.label}>
-              {/* A soft wash of colour behind the picture. */}
-              <View style={{ position: 'absolute', width: 300 * artScale, height: 300 * artScale, borderRadius: 150 * artScale, backgroundColor: item.glow, opacity: 0.7 }} />
-              <View style={{ transform: [{ scale: artScale }] }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                {item.art(hand)}
+        renderItem={({ item }) => {
+          const scale = Math.min(artScale, (rooms[item.key] ?? PICTURE) / PICTURE);
+          return (
+            // Still too many words for a small phone at its largest text: then the page scrolls.
+            <ScrollView alwaysBounceVertical={false} style={{ width, height: pageHeight || undefined }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 28, paddingBottom: 8 }}>
+              <View
+                style={{ flex: 1 }}
+                onLayout={e => {
+                  const { height } = e.nativeEvent.layout;
+                  setRooms(r => (r[item.key] === height ? r : { ...r, [item.key]: height }));
+                }}
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel={item.label}
+              >
+                {scale < 0.35 ? null : ( // too small to make anything out
+                  <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+                    {/* A soft wash of colour behind the picture. */}
+                    <View style={{ position: 'absolute', width: 300 * scale, height: 300 * scale, borderRadius: 150 * scale, backgroundColor: item.glow, opacity: 0.7 }} />
+                    <View style={{ transform: [{ scale }] }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                      {item.art(hand)}
+                    </View>
+                  </View>
+                )}
               </View>
-            </View>
-            <Text accessibilityRole="header" style={{ fontFamily: serif, color: INK, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.3 }}>
-              {item.title}
-            </Text>
-            <Text style={{ color: BODY, fontSize: 16, lineHeight: 24, marginTop: 10, marginBottom: 8 }}>{item.body}</Text>
-          </View>
-        )}
+              <Text accessibilityRole="header" style={{ fontFamily: serif, color: INK, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.3 }}>
+                {item.title}
+              </Text>
+              <Text style={{ color: BODY, fontSize: 16, lineHeight: 24, marginTop: 10, marginBottom: 8 }}>{item.body}</Text>
+            </ScrollView>
+          );
+        }}
       />
 
       <View style={{ paddingHorizontal: 28, paddingTop: 14, gap: 18 }}>
@@ -309,7 +334,7 @@ export default function OnboardingScreen() {
           buttonColor={PURPLE}
           textColor="#fff"
           onPress={() => (last ? finish() : goTo(index + 1))}
-          contentStyle={{ height: 52 }}
+          contentStyle={{ minHeight: 52 }}
           labelStyle={{ fontSize: 16, fontWeight: '700' }}
           style={{ borderRadius: 26 }}
         >

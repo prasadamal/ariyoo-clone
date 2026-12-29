@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 import { isEverydayTrip, onThisDay, type MemoryGroup } from '../lib/everydayMemories';
 import { listAllEntries, listTrips, type LocalEntry, type LocalTrip } from '../lib/localDb';
 import { stripRich } from '../lib/richText';
+import { toDayString } from '../lib/format';
 import { useAppTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 
@@ -40,7 +41,7 @@ export function OnThisDayCard({ refreshKey }: { refreshKey?: string | null }) {
   const first = group.entries.find(e => wordsOf(e)) ?? group.entries[0];
   const words = wordsOf(first) || (first.body === '🎙 Voice note' ? 'A voice note' : first.body ? 'A photo moment' : first.mood ? 'How you felt that day' : 'A moment');
   const everyday = trip ? isEverydayTrip(trip) : false;
-  const open = () => (everyday || !trip ? router.push('/(tabs)/journal') : router.push(`/trip/${trip.id}`));
+  const open = () => (everyday || !trip ? router.push({ pathname: '/(tabs)/journal', params: { day: toDayString(new Date(first.recorded_at)) } }) : router.push(`/trip/${trip.id}`));
   return (
     <Pressable
       onPress={open}

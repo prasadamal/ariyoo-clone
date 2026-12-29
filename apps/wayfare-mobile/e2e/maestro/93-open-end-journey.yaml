@@ -1,0 +1,53 @@
+appId: app.ariyoo.wayfare
+name: A journey without an end date, begun four days ago - an older memory goes on its own day
+---
+# device-checks.sh has just opened "New journey" with the title and only a first day filled in.
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 93-open-end-journey
+- tapOn: "What happened.*"
+- inputText: "An older memory"
+- hideKeyboard
+- tapOn: "Set when it happened"
+- extendedWaitUntil:
+    visible: "When did it happen?"
+    timeout: 10000
+# Until 28 December 2026 a journey like this one offered Day 1 only.
+- assertVisible: "Day 5 . Today"
+- tapOn: "Day 4 .*"
+- tapOn: "Noon"
+- assertVisible: "13:00"
+- assertVisible:
+    text: "Noon"
+    selected: true
+- takeScreenshot: 93-day-4-noon
+- tapOn: "Other date. Opens a calendar"
+- extendedWaitUntil:
+    visible: "Which day was it?"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 93-calendar
+- back
+- extendedWaitUntil:
+    visible: "Set time"
+    timeout: 10000
+- tapOn: "Set time"
+- extendedWaitUntil:
+    notVisible: "When did it happen?"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 93-the-time-in-the-box
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: "An older memory"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 93-saved

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { IconButton, Text } from 'react-native-paper';
 import { useAppTheme } from '../../theme';
+import { AppModal } from '../../ui/AppModal';
 import { monthGrid } from './moodCalendarRules';
 
 type Written = { recorded_at: string; mood?: string | null; trip_id?: string | null };
@@ -20,7 +21,7 @@ export function MoodCalendar({ visible, onClose, entries, today, onPick, diaryTr
   const written = weeks.flat().filter(c => c.written).length;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'center', padding: 16 }} onPress={onClose} accessibilityLabel="Close calendar">
         <Pressable onPress={() => undefined} style={{ backgroundColor: colors.surface, borderRadius: 24, padding: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -62,6 +63,6 @@ export function MoodCalendar({ visible, onClose, entries, today, onPick, diaryTr
           ))}
         </Pressable>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }

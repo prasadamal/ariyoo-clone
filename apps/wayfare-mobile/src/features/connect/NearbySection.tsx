@@ -16,6 +16,7 @@ import { Hero } from '../../ui/Hero';
 import { Notice } from '../../ui/Notice';
 import { Pill } from '../../ui/Pill';
 import { SectionHeader } from '../../ui/SectionHeader';
+import { freshPosition } from '../../lib/position';
 import { userMessage } from '../../lib/userMessage';
 
 const DURATIONS = [1, 4, 12, 24];
@@ -25,7 +26,7 @@ async function currentPosition() {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (!perm.granted) throw new Error('Location permission is needed to find travellers near you.');
   const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 });
-  return (last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }))).coords;
+  return (last ?? (await freshPosition(Location.Accuracy.Balanced))).coords;
 }
 
 async function localityLabel(lat: number, lng: number) {

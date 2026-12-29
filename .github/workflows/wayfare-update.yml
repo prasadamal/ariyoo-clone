@@ -4,6 +4,7 @@ name: Wayfare fix without a store review
 # Actions → this workflow → Run workflow. Try "preview" first on a preview build, then "production".
 # What it does and refuses: apps/wayfare-mobile/scripts/publish-update.cjs; how-to: the app README,
 # "Shipping a fix without a store review". Needs the EXPO_TOKEN repository secret (as store builds do).
+# Without that secret use Expo's own workflow, apps/wayfare-mobile/.eas/workflows/wayfare-ota.yml.
 
 on:
   workflow_dispatch:
@@ -67,6 +68,14 @@ jobs:
           cache-dependency-path: apps/wayfare-mobile/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Fetch Google's Firebase file from Expo
+        # Store builds carry it and it counts as native code. Without it nothing here matches an
+        # installed phone, so publish, check only and undo would all be refused.
+        run: |
+          npx --yes eas-cli@27.10.0 env:pull "$CHANNEL" --non-interactive --path "$RUNNER_TEMP/eas.env"
+          if ! grep '^GOOGLE_SERVICES_JSON=' "$RUNNER_TEMP/eas.env" >> "$GITHUB_ENV"; then
+            echo "::warning::Expo keeps GOOGLE_SERVICES_JSON to itself (visibility Secret) or has none for $CHANNEL. Nothing will match from here: run the Expo workflow .eas/workflows/wayfare-ota.yml instead."
+          fi
       - name: Same checks as every change (typecheck, unit tests)
         if: env.ACTION != 'undo'
         run: npm run verify
@@ -78,7 +87,8 @@ jobs:
             undo) args+=(--undo) ;;
             *) if [ "$ROLLOUT" != 100 ]; then args+=(--rollout "$ROLLOUT"); fi ;;
           esac
-          npm run update:publish -- "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/update.log"
+          status=0
+          npm run update:publish -- "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/update.log" || status=$?
           {
             echo "### Wayfare fix: $ACTION on $CHANNEL"
             echo
@@ -86,4 +96,5 @@ jobs:
             grep -E '✔|✖|runtime|Published|Done|Dry run' "$RUNNER_TEMP/update.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status" # red when the script refused, because then nothing reached a phone
         shell: bash -o pipefail {0}

@@ -1,14 +1,15 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
-import { isLockHeld, shouldLockOnReturn } from '../lib/lockHold';
+import { isLockHeld, lockIsOn, mayTurnLockOff, shouldLockOnReturn } from '../lib/lockHold';
+import { msSince } from '../lib/phoneClock';
 import { ActivityIndicator, Button, Portal, Text } from 'react-native-paper';
 import { getBiometricLockEnabled, setBiometricLockEnabled } from '../lib/settings';
 import { useAppTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 import { WayfarePrivacy } from '../../modules/wayfare-privacy';
 
-type Ctx = { enabled: boolean; setEnabled: (v: boolean) => Promise<boolean> };
+type Ctx = { enabled: boolean; setEnabled: (v: boolean) => Promise<boolean>; /** The journal is covered: nothing said now would be seen. */ locked: boolean; /** Locked, or covered while the app is left: windows that lie above the cover close for now (AppModal). */ covered: boolean };
 
 const AppLockContext = createContext<Ctx | null>(null);
 
@@ -22,31 +23,28 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   // journal stays locked and says how to fix it (never opens without a check).
   const [noSecurity, setNoSecurity] = useState(false);
 
-  /** Any way the phone itself can confirm it's you: fingerprint, face, or the phone's PIN/pattern. */
+  /** Any way the phone itself can confirm it's you: fingerprint, face, or the phone's PIN/pattern. Null: it didn't answer. */
   const phoneCanVerify = async () => {
     try {
       return (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
     } catch {
-      return false;
+      return null;
     }
   };
+  const itsYou = async (options: LocalAuthentication.LocalAuthenticationOptions) =>
+    (await LocalAuthentication.authenticateAsync({ ...options, disableDeviceFallback: false }).catch(() => null))?.success ?? false;
 
   /** Turning the lock on or off requires a successful check first (someone handed the unlocked phone can't switch it off). */
   const setEnabled = useCallback(async (v: boolean) => {
     if (!v) {
-      // The phone's own lock was removed: nothing to check against, so it can be turned off.
-      if (await phoneCanVerify()) {
-        const check = await LocalAuthentication.authenticateAsync({ promptMessage: 'Turn off Wayfare lock', disableDeviceFallback: false });
-        if (!check.success) return false;
-      }
+      if (!(await mayTurnLockOff(await phoneCanVerify(), () => itsYou({ promptMessage: 'Turn off Wayfare lock' })))) return false;
       await setBiometricLockEnabled(false);
       setEnabledState(false);
       setUnlocked(true);
       return true;
     }
     if (!(await phoneCanVerify())) return false;
-    const result = await LocalAuthentication.authenticateAsync({ promptMessage: 'Enable Wayfare lock', disableDeviceFallback: false });
-    if (!result.success) return false;
+    if (!(await itsYou({ promptMessage: 'Enable Wayfare lock' }))) return false;
     await setBiometricLockEnabled(true);
     setEnabledState(true);
     setUnlocked(true);
@@ -54,18 +52,17 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const promptUnlock = useCallback(async () => {
-    if (!(await phoneCanVerify())) {
+    if ((await phoneCanVerify()) === false) {
       setNoSecurity(true);
       setUnlocked(false);
       return;
     }
     setNoSecurity(false);
-    const result = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Wayfare', cancelLabel: 'Cancel', disableDeviceFallback: false });
-    setUnlocked(result.success);
+    setUnlocked(await itsYou({ promptMessage: 'Unlock Wayfare', cancelLabel: 'Cancel' }));
   }, []);
 
   useEffect(() => {
-    getBiometricLockEnabled()
+    lockIsOn(getBiometricLockEnabled)
       .then(v => {
         setEnabledState(v);
         setUnlocked(!v);
@@ -104,7 +101,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
         const left = leftAt.current;
         leftAt.current = null;
         setCovered(false);
-        if (left && shouldLockOnReturn(Date.now() - left.at, left.held || isLockHeld())) {
+        if (left && shouldLockOnReturn(msSince(left.at), left.held || isLockHeld())) {
           setUnlocked(false);
           promptUnlock();
         }
@@ -150,7 +147,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AppLockContext.Provider value={{ enabled, setEnabled }}>
+    <AppLockContext.Provider value={{ enabled, setEnabled, locked: checking || (enabled && !unlocked), covered: !!cover }}>
       <View style={{ flex: 1 }}>
         {/* While locked, the app underneath can't be reached by touch or by screen readers. */}
         <View style={{ flex: 1 }} pointerEvents={cover ? 'none' : 'auto'} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!cover}>

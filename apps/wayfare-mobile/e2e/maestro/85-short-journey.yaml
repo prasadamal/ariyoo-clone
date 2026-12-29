@@ -1,0 +1,20 @@
+appId: app.ariyoo.wayfare
+name: A short journey with one moment, for the pages that are left on purpose
+---
+# device-checks.sh has just opened "New journey" with the title and the dates filled in.
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 30000
+- tapOn: "What happened.*"
+- inputText: "A moment that goes again"
+- hideKeyboard
+- tapOn: "Save moment"
+- scrollUntilVisible:
+    element: "Moment options"
+    direction: DOWN
+    timeout: 20000

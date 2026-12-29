@@ -18,16 +18,20 @@ import { tripRole } from '../../../src/lib/crewRules';
 import { isEverydayTrip } from '../../../src/lib/everydayMemories';
 import { shareTripStory } from '../../../src/lib/shareTrip';
 import { sharedMessage } from '../../../src/lib/storyLink';
-import { dayCount, formatDateRange, formatKm } from '../../../src/lib/format';
+import { formatDateRange, formatKm } from '../../../src/lib/format';
 import { getTrip, type LocalTrip } from '../../../src/lib/localDb';
 import { recapCaption, recapFacts } from '../../../src/lib/recapRules';
 import { track } from '../../../src/lib/telemetry';
 import { tripCoverPictures } from '../../../src/lib/tripCover';
 import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
+import type { CoverPoint } from '../../../src/lib/coverLayout';
 import { CoverCollage } from '../../../src/ui/CoverCollage';
+import { CoverPhoto } from '../../../src/ui/CoverPhoto';
+import { daysSoFar } from '../../../src/lib/travelStats';
 import { computeTripStats, type TripStats } from '../../../src/lib/tripStats';
 import { useAppTheme } from '../../../src/theme';
 import { Confetti } from '../../../src/ui/Confetti';
+import { PictureText } from '../../../src/ui/PictureText';
 import { coverArtFor } from '../../../src/ui/coverArt';
 import { userMessage } from '../../../src/lib/userMessage';
 
@@ -49,6 +53,7 @@ export default function TripRecapScreen() {
   const [stats, setStats] = useState<TripStats | null>(null);
   // The cover: one photo, or a collage (2 to 5 pictures).
   const [cover, setCover] = useState<string[]>([]);
+  const [coverPoints, setCoverPoints] = useState<CoverPoint[]>([]);
   const [sharing, setSharing] = useState(false);
   const [linking, setLinking] = useState(false);
   // Whether the trip link goes with the picture. On by default once the journey has a link.
@@ -71,7 +76,9 @@ export default function TripRecapScreen() {
       setWithLink(t.visibility === 'link' && Boolean(t.share_id));
       setStats(await computeTripStats(t.id, t));
       if (celebrate === '1') setBurst(1);
-      setCover((await tripCoverPictures(t, 'share').catch(() => null))?.uris ?? []);
+      const pictures = await tripCoverPictures(t, 'share').catch(() => null);
+      setCover(pictures?.uris ?? []);
+      setCoverPoints(pictures?.points ?? []);
     })().catch(() => setGone('failed'));
   }, [id, celebrate]);
 
@@ -170,7 +177,7 @@ export default function TripRecapScreen() {
   // Only the owner can make the link; it asks to sign in or back up first (the page reads the cloud copy).
   const canLink = !offlineMode && Boolean(user) && tripRole(trip) === 'owner' && !isEverydayTrip(trip);
   const facts = recapFacts({
-    days: Math.max(dayCount(trip.starts_on, trip.ends_on), 1),
+    days: Math.max(daysSoFar(trip.starts_on, trip.ends_on, stats.lastEntryAt), 1),
     moments: stats.entryCount,
     photos: stats.photoCount,
     km: stats.distanceKm >= 0.5 ? formatKm(stats.distanceKm) : null,
@@ -178,7 +185,6 @@ export default function TripRecapScreen() {
   // The preview is drawn at screen size; everything inside scales with its width.
   const W = Math.min(screenWidth - 96, 320);
   const s = W / 360;
-  const picture = cover[0] ? { uri: cover[0] } : coverArtFor(trip.trip_type, trip.id);
   const place = [trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ');
 
   return (
@@ -189,7 +195,13 @@ export default function TripRecapScreen() {
             (the outer view); the captured picture itself is square-cornered. */}
         <View style={{ width: W, height: (W * 16) / 9, borderRadius: 22 * s, overflow: 'hidden' }}>
           <View ref={frame} collapsable={false} style={{ width: W, height: (W * 16) / 9, backgroundColor: '#1b1218' }}>
-            {cover.length >= 2 ? <CoverCollage uris={cover} gap={3 * s} vertical /> : <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />}
+            {cover.length >= 2 ? (
+              <CoverCollage uris={cover} points={coverPoints} gap={3 * s} vertical />
+            ) : cover[0] ? (
+              <CoverPhoto uri={cover[0]} point={coverPoints[0]} />
+            ) : (
+              <Image source={coverArtFor(trip.trip_type, trip.id)} style={StyleSheet.absoluteFill} contentFit="cover" />
+            )}
             {/* Dark fades top and bottom keep the white words readable on any photo. */}
             <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130 * s }} />
             <LinearGradient
@@ -199,28 +211,28 @@ export default function TripRecapScreen() {
             />
             <View style={{ position: 'absolute', top: 26 * s, left: 24 * s, flexDirection: 'row', alignItems: 'center', gap: 7 * s }}>
               <Image source={LOGO} style={{ width: 30 * s, height: 17 * s }} tintColor="#ffffff" contentFit="contain" />
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 * s }}>Wayfare</Text>
+              <PictureText style={{ color: '#fff', fontWeight: '800', fontSize: 15 * s }}>Wayfare</PictureText>
             </View>
             <View style={{ position: 'absolute', left: 24 * s, right: 24 * s, bottom: 30 * s }}>
-              {place ? <Text style={{ color: '#ffffffd9', fontSize: 14 * s, marginBottom: 6 * s }} numberOfLines={1}>{place}</Text> : null}
-              <Text style={{ color: '#fff', fontSize: 42 * s, lineHeight: 45 * s, fontWeight: '900', letterSpacing: -0.5 * s }} numberOfLines={3}>
+              {place ? <PictureText style={{ color: '#ffffffd9', fontSize: 14 * s, marginBottom: 6 * s }} numberOfLines={1}>{place}</PictureText> : null}
+              <PictureText style={{ color: '#fff', fontSize: 42 * s, lineHeight: 45 * s, fontWeight: '900', letterSpacing: -0.5 * s }} numberOfLines={3}>
                 {trip.title}
-              </Text>
+              </PictureText>
               <View style={{ height: 1, backgroundColor: '#ffffff40', marginTop: 20 * s, marginBottom: 16 * s }} />
               <View style={{ flexDirection: 'row' }}>
                 {facts.map(f => (
                   <View key={f.label} style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 28 * s, fontWeight: '900', color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>
+                    <PictureText style={{ fontSize: 28 * s, fontWeight: '900', color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>
                       {f.value}
-                    </Text>
-                    <Text style={{ fontSize: 12 * s, color: '#ffffffcc' }} numberOfLines={1}>{f.label}</Text>
+                    </PictureText>
+                    <PictureText style={{ fontSize: 12 * s, color: '#ffffffcc' }} numberOfLines={1}>{f.label}</PictureText>
                   </View>
                 ))}
               </View>
               {stats.topMood ? (
-                <Text style={{ color: '#ffffffd9', fontSize: 13 * s, marginTop: 14 * s }}>Mood of the trip: {stats.topMood}</Text>
+                <PictureText style={{ color: '#ffffffd9', fontSize: 13 * s, marginTop: 14 * s }}>Mood of the trip: {stats.topMood}</PictureText>
               ) : null}
-              <Text style={{ color: '#ffffffb3', fontSize: 12 * s, marginTop: 18 * s }}>Journaled on Wayfare</Text>
+              <PictureText style={{ color: '#ffffffb3', fontSize: 12 * s, marginTop: 18 * s }}>Journaled on Wayfare</PictureText>
             </View>
           </View>
         </View>
@@ -238,10 +250,10 @@ export default function TripRecapScreen() {
         ) : null}
         {withLink && linkUrl ? (
           <>
-            <Button mode="contained" icon="link-variant" onPress={() => void sendLink()} loading={sendingLink} disabled={sendingLink || sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+            <Button mode="contained" icon="link-variant" onPress={() => void sendLink()} loading={sendingLink} disabled={sendingLink || sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ minHeight: 48 }}>
               Send link
             </Button>
-            <Button mode="outlined" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking || sendingLink} style={{ marginTop: 8, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+            <Button mode="outlined" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking || sendingLink} style={{ marginTop: 8, alignSelf: 'stretch' }} contentStyle={{ minHeight: 48 }}>
               Share story picture
             </Button>
             <Text style={{ color: colors.muted, fontSize: 13, marginTop: 8, textAlign: 'center' }}>
@@ -249,7 +261,7 @@ export default function TripRecapScreen() {
             </Text>
           </>
         ) : (
-          <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ height: 48 }}>
+          <Button mode="contained" icon="share-variant" onPress={share} loading={sharing} disabled={sharing || linking} style={{ marginTop: 14, alignSelf: 'stretch' }} contentStyle={{ minHeight: 48 }}>
             Share
           </Button>
         )}

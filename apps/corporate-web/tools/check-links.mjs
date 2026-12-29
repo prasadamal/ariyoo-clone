@@ -10,7 +10,10 @@ const problems = [];
 
 for (const page of pages) {
   const html = readFileSync(join(root, page), 'utf8');
-  for (const [, ref] of html.matchAll(/\s(?:href|src|content)="((?:0; url=)?[^"]+)"/g)) {
+  const refs = [...html.matchAll(/\s(?:href|src|content)="((?:0; url=)?[^"]+)"/g)].map(m => m[1]);
+  // srcset="small.webp 480w, large.webp 960w": every size has to exist.
+  for (const [, set] of html.matchAll(/\s(?:image)?srcset="([^"]+)"/gi)) refs.push(...set.split(',').map(s => s.trim().split(/\s+/)[0]));
+  for (const ref of refs) {
     if (/^#[0-9a-f]{3,6}$/i.test(ref)) continue; // a colour, not an anchor
     if (/^(mailto:|tel:|data:|#?$)/.test(ref) || (/^https?:/.test(ref) && !ref.startsWith('https://ariyoo.app/'))) continue;
     if (!/^(https:\/\/ariyoo\.app\/|\/|\.|[a-z0-9-]+\.(html|png|webp|jpg|css)|#)/i.test(ref)) continue;

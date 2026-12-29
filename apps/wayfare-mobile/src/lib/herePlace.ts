@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { placeFromCoords, type FoundPlace } from './reverseGeocode';
 import { trustedFix } from './fixTrust';
+import { heightAboveSea } from './seaLevel';
 
 /** Where you are now: the place's name, and the point when the reading can be trusted. */
 export type HerePlace = FoundPlace & {
@@ -20,7 +21,6 @@ export type HerePlace = FoundPlace & {
  * no point and isn't verified, so verified places can't be faked.
  */
 export async function placeHere(): Promise<HerePlace> {
-  if (Platform.OS === 'web') throw new Error('Location works in the app on your phone. Long-press the pin to type the place.');
   const perm = await Location.requestForegroundPermissionsAsync();
   if (!perm.granted) throw new Error('Allow location to add where you are, or long-press the pin to type the place.');
   if (!(await Location.hasServicesEnabledAsync().catch(() => true))) throw new Error('Turn on location, or long-press the pin to type the place.');
@@ -36,7 +36,7 @@ export async function placeHere(): Promise<HerePlace> {
     ...place,
     latitude: verified ? fix.coords.latitude : null,
     longitude: verified ? fix.coords.longitude : null,
-    altitude: verified ? fix.coords.altitude ?? null : null,
+    altitude: verified ? heightAboveSea(fix.coords, Platform.OS) : null,
     verified,
     fixedAt: fix.timestamp,
   };

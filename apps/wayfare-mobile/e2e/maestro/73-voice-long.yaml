@@ -1,0 +1,14 @@
+appId: app.ariyoo.wayfare
+name: Start a voice note and then leave the phone alone
+---
+- extendedWaitUntil:
+    visible: "Device test trip"
+    timeout: 60000
+- tapOn: "Device test trip"
+- extendedWaitUntil:
+    visible: "Record a voice note"
+    timeout: 30000
+- tapOn: "Record a voice note"
+- extendedWaitUntil:
+    visible: "Recording . tap to stop"
+    timeout: 20000

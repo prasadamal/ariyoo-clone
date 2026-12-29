@@ -4,7 +4,7 @@ Use isolated staging accounts and test trips. Run on both signed Android and iOS
 
 Record the build version, device/OS, account aliases, result and failure recovery. Do not log tokens, chat contents or precise coordinates.
 
-1. Cold start with an existing guest journal: guest restoration completes before routing, and the journal stays available offline.
+1. Update over a journal kept without an account (from before 23 Dec 2026): it opens, offers "Sign in", and signing in brings it along. New people see no such choice. Signed in, cold start with no signal hours after the last use opens on the journal, not on sign-in. (`e2e/signin-checks.sh`)
 2. Sign in to account A, then switch to B with A's unsynced trips still on the phone. Journal contents stay covered/noninteractive, sync stays paused, and ownership resolution offers retry/sign-out rather than adopting A's data. Test a failed local database read and a rapid A → B → A transition.
 3. In the ownership dialog, tap each action repeatedly. Only one operation runs. Test failure/retry. Sign-out stops local recording and clearly preserves any older owner's live link for that owner to revoke.
 4. Open the microphone permission prompt, navigate away/cancel while preparation is pending, and confirm the microphone never starts after the screen closes. Tap record/stop rapidly; only one recorder and one saved clip exist. Simulate a save failure and verify an existing moment is retained.
@@ -12,6 +12,7 @@ Record the build version, device/OS, account aliases, result and failure recover
 6. End a live link online. Its public API/viewer immediately reports inactive and has null latitude/longitude/accuracy. Retry ending in airplane mode: failure remains visible and local retry information is retained. Sign back into its owner account if RLS denies revocation from a different account.
 7. Sign out, delete the account and remove device data while sync/recording is active (separate runs). Native activity shuts down before destructive cleanup. Force each preflight failure; the app must not report completion or wipe first. After success, foreground/restart the app and confirm no late route points or voice clips recreate wiped rows.
 8. Check normal sign-in/sign-out, recovery from ownership errors, deep links and modal screens for navigation-before-root-mount errors. Verify screen-reader focus does not enter covered journal content.
+9. Set the phone's clock back five hours by hand, as on arrival in another country. A moment written then is still there once it is backed up, and a live link opens with a position and ends after the hours it says.
 
 The local SQLite journal is shared by the installation rather than physically partitioned per account. Separate background JS runtimes and native callbacks require these explicit tests. Production release stays blocked until results are recorded.
 
@@ -71,3 +72,23 @@ loosely, retry a tap once if nothing changed, and re-run a flow once (saying so)
 under a second.
 
 Still manual: voice notes (4), TalkBack focus order (8), and everything on iOS.
+
+### Final audit (26 Dec 2026)
+
+Branch `claude/audit-dec26`, app code `da30487` (version 1.0.0), built on GitHub. Pixel 6 emulators against the live
+server, with throwaway accounts that the run deletes at the end. **Nothing failed.**
+
+| Check | Android 14 (API 34) | Android 16 (API 36) |
+|---|---|---|
+| All of the above, and: live links that run out, a clock that is wrong, trip links on and off, older days, kinds of expense, notes, taps right after Android closed the app | PASS, 132 of 132 | PASS, 132 of 132 |
+| Sign-in up to Google's real page (`e2e/signin-checks.sh`) | PASS, 12 of 12 | Not run |
+| Update over the app of 25 Dec | PASS, 22 of 22 | Not run |
+| Three cold starts | 4.2, 2.7, 2.3 s | 5.6, 4.8, 4.0 s |
+| 4,000 random taps (monkey) | 0 crashes, 0 freezes, 0 JS errors; 188 MB memory after | the same; 218 MB |
+
+Runs: Android 14 and sign-in https://github.com/prasadamal/ariyoo-clone/actions/runs/52002601572, Android 16
+https://github.com/prasadamal/ariyoo-clone/actions/runs/52007832531, update
+https://github.com/prasadamal/ariyoo-clone/actions/runs/52006721168
+
+Still manual: voice notes (4), TalkBack focus order (8), signing in with a real Google account, a route outdoors on a
+real phone, and everything on iOS.

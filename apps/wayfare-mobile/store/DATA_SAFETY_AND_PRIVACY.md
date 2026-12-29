@@ -12,7 +12,8 @@ matching) are switched off in this release, so they are not declared.
   (You → Settings → Delete account) and on the web.
 - **Delete account URL:** `https://ariyoo.app/wayfare/delete-account/`
 - **Is data shared with third parties?** No. Supabase, Expo, Open-Meteo and OpenFreeMap process
-  data on our behalf (service providers), which Play does not count as sharing.
+  data on our behalf (service providers), which Play does not count as sharing. Place names come from
+  the phone's own maps service (Google on Android, Apple on iPhone).
 
 | Data type | Collected | Required or optional | Purposes | What it is |
 | --- | --- | --- | --- | --- |
@@ -22,7 +23,7 @@ matching) are switched off in this release, so they are not declared.
 | Personal info → User IDs | Yes | Required for an account | App functionality | Username (used to add people to a journey) |
 | Personal info → Other info | Yes | Optional | App functionality | Bio, home region |
 | Photos and videos → Photos | Yes | Optional | App functionality | Photos added to moments (journey covers stay on the phone) |
-| Photos and videos → Videos | No | | | Adding video clips is switched off in this version; older clips stay on the phone and are never uploaded |
+| Photos and videos → Videos | No | | | Video clips added to moments stay on the phone and are never uploaded |
 | Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice notes |
 | App activity → Other user-generated content | Yes | Optional | App functionality | Journal text, plans, packing lists, expenses |
 | App activity → App interactions | Yes | Optional (asked once; nothing sent until the user says yes; switch in Settings) | Analytics | Anonymous usage counts ("app opened", "moment added"), not linked to the account |
@@ -44,9 +45,24 @@ are still asked for first (crash reports are on unless turned off); say so in th
 - **Photo and video permissions:** not needed. Photos come from the system photo picker, and
   every `READ_MEDIA_*` and storage permission is removed from the build.
 - **Location permissions (background):** not needed. `ACCESS_BACKGROUND_LOCATION` is removed.
-- **Precise location:** if Play asks why coarse location isn't enough: "Wayfare records the
-  route of a journey the user starts and tags a moment with where it happened; both need
-  precise location to be useful."
+- **Location permissions (precise): fill in before 27 January 2027.** From that day
+  [Google Play acts against apps](https://support.google.com/googleplay/android-developer/answer/17033915)
+  that ask for `ACCESS_FINE_LOCATION` and haven't sent this form. Play Console → Monitor and improve →
+  Policy and programs → App content → Location permissions. If the form isn't there yet, look again in
+  January; Play Console also offers 60 more days.
+  - *Which user-facing features require ACCESS_FINE_LOCATION?* "1. Route recording: on a journey's Route tab
+    the user taps Start recording. Until they tap Stop, Wayfare draws the path they walk, ride or drive, with
+    its distance and climb. 2. Live location: the user can create a private link that shows their position to
+    the people they send it to, until they stop it or its time is up. A notification is shown the whole time."
+  - *Why isn't ACCESS_COARSE_LOCATION or the location button sufficient?* "A route is a line through many
+    points, taken while the user moves and the screen is off: every 15 seconds or 10 metres in Precise mode,
+    about every minute or 25 metres in Battery saver. Approximate location only says which few square
+    kilometres the user is in, so the path, its distance and its climb would be wrong, and someone who
+    follows a live link for safety could not find the user. The location button gives a position for a
+    one-time need; these features need positions for as long as the recording or the link runs. Both start
+    only when the user starts them. Wayfare doesn't ask for background location."
+  - Later, when the app targets Android 17: a single position, such as the place on a moment, must then come
+    from Android's location button.
 - **Foreground service — Location (`FOREGROUND_SERVICE_LOCATION`):** declare it.
   Use case: user-initiated route recording and live-location sharing.
   Description: "When the user taps Start recording on a journey's Route tab, or starts a
@@ -78,7 +94,7 @@ are still asked for first (crash reports are on unless turned off); say so in th
   is measured, and nothing is personalised. Answer that the app has no health features; if the
   form asks about health or medical *information* content, tick the closest
   "medical reference / education" option rather than leaving it out.
-- App access: reviewers sign in with any Google account (see `APP_REVIEW_NOTES.md`).
+- App access: the demo email login, or any Google account (see `APP_REVIEW_NOTES.md`).
 
 ## Export compliance
 

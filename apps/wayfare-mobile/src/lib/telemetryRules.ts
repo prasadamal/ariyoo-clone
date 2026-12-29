@@ -9,15 +9,17 @@ export type UsageEvent = (typeof USAGE_EVENTS)[number];
 export const MAX_QUEUE = 100;
 
 /**
- * Strips anything personal from an error text before it leaves the phone: emails, long numbers,
- * file paths with names in them, URLs' query strings. Keeps it short.
+ * Strips anything personal from an error text before it leaves the phone: emails, long numbers, places,
+ * file paths with names in them, app links and what follows ? or # in a web address. Keeps it short.
  */
 export function scrubDetail(text: string | null | undefined, max = 1500): string | null {
   if (!text) return null;
   const out = String(text)
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<email>')
+    .replace(/wayfare:\/\/\S+/g, 'wayfare://…')
+    .replace(/-?\b\d{1,3}\.\d{4,}\b/g, '<place>')
     .replace(/\b\d{6,}\b/g, '<number>')
-    .replace(/(https?:\/\/[^\s?#]+)\?[^\s]*/g, '$1?…')
+    .replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1?…')
     .replace(/file:\/\/\S+/g, '<file>')
     .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '<token>');
   return out.length > max ? `${out.slice(0, max)}…` : out;

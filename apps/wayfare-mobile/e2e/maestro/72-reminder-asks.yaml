@@ -1,0 +1,35 @@
+appId: app.ariyoo.wayfare
+name: The daily reminder, with a no and then a yes to Android's question
+---
+- extendedWaitUntil:
+    visible: "You"
+    timeout: 60000
+- tapOn: "You"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Daily reminder.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Daily reminder.*"
+- extendedWaitUntil:
+    visible: "Allow"
+    timeout: 20000
+- takeScreenshot: 72-android-asks-for-notifications
+- tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "Allow notifications so Wayfare can remind you."
+    timeout: 10000
+- assertVisible:
+    text: "Daily reminder"
+    checked: false
+- tapOn: "Daily reminder.*"
+- extendedWaitUntil:
+    visible: "Allow"
+    timeout: 20000
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Reminder set for .*"
+    timeout: 10000
+- assertVisible:
+    text: "Daily reminder"
+    checked: true

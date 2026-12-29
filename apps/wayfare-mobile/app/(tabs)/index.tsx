@@ -7,6 +7,7 @@ import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } fro
 import { IconButton, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnnouncementBanner } from '../../src/components/AnnouncementBanner';
+import { NewVersionLine } from '../../src/components/NewVersionLine';
 import { TripCard } from '../../src/components/TripCard';
 import { NEW_JOURNEY_SIGNUP, useAuth, useCanStartJourney } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
@@ -15,9 +16,10 @@ import { timeAgoPhrase } from '../../src/lib/format';
 import { journeysOnly } from '../../src/lib/everydayMemories';
 import { listTrips, type LocalTrip } from '../../src/lib/localDb';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
+import { msSince } from '../../src/lib/phoneClock';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
 import { getActiveTrackingTripId } from '../../src/lib/locationTask';
-import { backupLine } from '../../src/lib/backupStatus';
+import { backupLine, backupState } from '../../src/lib/backupStatus';
 import { homeTiles, pinnedFirst, recentFirst } from '../../src/lib/tripList';
 import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
@@ -29,6 +31,7 @@ import { Pill } from '../../src/ui/Pill';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
 import { featuredYear } from '../../src/lib/yearInTravel';
+import { DEVICE } from '../../src/lib/device';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -49,7 +52,7 @@ const TILE_COMFORT = 170;
 export default function JourneysTab() {
   const { colors } = useAppTheme();
   const { user, profile, guest, offlineMode, journalReady } = useAuth();
-  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, refreshPending } = useSync();
+  const { syncing, syncNow, pending, phoneOnly, lastSyncAt, lastErrors, noAnswer, refreshPending } = useSync();
   const { cloudOn, ensureBackup } = useCloudBackup();
   // Every journey's basic details (cheap); the three featured tiles; the full list, a page at a time.
   const [all, setAll] = useState<LocalTrip[]>([]);
@@ -101,7 +104,7 @@ export default function JourneysTab() {
     // Home-screen widgets read a small copy of the journeys (Android; iPhone gets a week of entries).
     void refreshWidgets(list, pinned).catch(() => undefined);
     // Packing nudges follow packing and date changes; re-planned at most every 10 minutes.
-    if (Date.now() - nudgedAt.current > 10 * 60 * 1000) {
+    if (msSince(nudgedAt.current) > 10 * 60 * 1000) {
       nudgedAt.current = Date.now();
       void refreshPackingNudges(list);
     }
@@ -207,7 +210,7 @@ export default function JourneysTab() {
   const recordingTrip = all.find(t => t.id === recordingTripId);
   const firstName = (profile?.display_name ?? '').split(' ')[0];
 
-  const backup = { syncing, errors: lastErrors, pending, lastSyncAt };
+  const backup = { syncing, errors: lastErrors, noAnswer, pending, lastSyncAt };
   // Same words as the line at the top of Settings (see backupLine).
   const syncLine = backupLine({
     ...backup,
@@ -329,9 +332,21 @@ export default function JourneysTab() {
             </View>
           )}
           {/* Shown after tapping the cloud, or when something needs your attention. */}
-          {showStatus || syncing || lastErrors.length || guest || !user || cloudOn === false ? (
+          {!user && !offlineMode ? (
+            // No account (only phones that chose that earlier): signing in keeps everything on this phone.
+            <Pressable
+              onPress={() => router.push('/login')}
+              accessibilityRole="button"
+              accessibilityLabel={`Your journal is only on this ${DEVICE}. Sign in to keep it safe`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.primaryContainer }}
+            >
+              <Icon name="cloud-upload-outline" size={20} color={colors.onPrimaryContainer} />
+              <Text style={{ flex: 1, color: colors.onPrimaryContainer, fontSize: 13, lineHeight: 18 }}>Your journal is only on this {DEVICE}. Sign in and it all comes with you.</Text>
+              <Text style={{ color: colors.primary, fontWeight: '800' }}>Sign in</Text>
+            </Pressable>
+          ) : showStatus || syncing || lastErrors.length || cloudOn === false ? (
             <Pressable onPress={backUp} accessibilityRole="button">
-              <Text style={{ color: lastErrors.length ? colors.error : colors.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
+              <Text style={{ color: backupState(backup) === 'error' ? colors.error : colors.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
                 {syncLine}
               </Text>
             </Pressable>
@@ -341,6 +356,7 @@ export default function JourneysTab() {
 
       {/* A short message from the Wayfare team (admin console), if there is one. */}
       <AnnouncementBanner />
+      <NewVersionLine />
 
       {recordingTrip ? (
         <Pressable onPress={() => router.push(`/trip/${recordingTrip.id}?tab=route`)} accessibilityRole="button" accessibilityLabel={`Recording route, ${recordingTrip.title}. Open its route`}>

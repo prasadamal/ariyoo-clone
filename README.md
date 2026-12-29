@@ -1,6 +1,6 @@
 # ariyoo-clone
 
-Private monorepo combining the Ariyoo / YourFriend expert Q&A app.
+Monorepo combining the Ariyoo / YourFriend expert Q&A app.
 
 Initial import of the code from:
 - [amalpras/AriyooApp](https://github.com/amalpras/AriyooApp) (full history preserved; only real code)

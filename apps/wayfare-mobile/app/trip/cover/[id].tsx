@@ -8,12 +8,12 @@ import { useToast } from '../../../src/context/ToastContext';
 import { pickPhotos } from '../../../src/features/trip/photoPicker';
 import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
 import { canEditTrip } from '../../../src/lib/crewRules';
-import { MAX_COLLAGE, parseCoverLayout, resolveCover, serializeCoverLayout } from '../../../src/lib/coverLayout';
+import { galleryPhotoName, MAX_COLLAGE, parseCoverLayout, PHOTO_POINT, resolveCover, serializeCoverLayout, type CoverPoint } from '../../../src/lib/coverLayout';
 import { formatDateRange } from '../../../src/lib/format';
 import { getTrip, setTripCover, updateTrip, type LocalTrip } from '../../../src/lib/localDb';
 import { persistCoverPhoto } from '../../../src/lib/media';
 import { pushTripNow } from '../../../src/lib/sync';
-import { asCoverPhotos, listTripPhotos, photoUris, tripCoverUri, type TripPhoto } from '../../../src/lib/tripCover';
+import { asCoverPhotos, listTripPhotos, photoUris, saveGalleryCover, tripCoverUri, type TripPhoto } from '../../../src/lib/tripCover';
 import { userMessage } from '../../../src/lib/userMessage';
 import { useAppTheme } from '../../../src/theme';
 import { coverArtFor } from '../../../src/ui/coverArt';
@@ -23,6 +23,7 @@ import { Screen } from '../../../src/ui/Screen';
 import { StoryCard } from '../../../src/ui/StoryCard';
 import { TripCover } from '../../../src/ui/TripCover';
 import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
+import { DEVICE } from '../../../src/lib/device';
 
 /** The photo from the phone's gallery (kept on this phone only), shown first in the grid. */
 const GALLERY = 'gallery';
@@ -31,6 +32,7 @@ const GALLERY = 'gallery';
  * A journey's cover: one of its photos, or a collage of up to 5. The same cover shows on the
  * journey's card and page, on the recap picture, on the trip link's page and on the link card that
  * chats show. A photo from the phone's gallery still works as before (on this phone and the recap).
+ * Dragging a photo in the picture on top chooses which part of it shows, so nobody's face is cut off.
  */
 export default function TripCoverScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,6 +49,8 @@ export default function TripCoverScreen() {
   const [style, setStyle] = useState<'photo' | 'collage'>('photo');
   // Photo ids in the order tapped; GALLERY for the gallery photo.
   const [picked, setPicked] = useState<string[]>([]);
+  // Where each photo sits in its frame, by the same ids; one never moved isn't in here.
+  const [points, setPoints] = useState<Record<string, CoverPoint>>({});
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const leave = useDiscardGuard(dirty && !saving);
@@ -62,6 +66,8 @@ export default function TripCoverScreen() {
       setPhotos(found.ids.map((photoId, i) => ({ id: photoId, uri: found.uris[i] })));
       setGallery(t.cover_uri ?? null);
       const layout = parseCoverLayout(t.cover_layout);
+      const ofGallery = t.cover_uri ? layout.focus?.[galleryPhotoName(t.cover_uri)] : undefined;
+      setPoints({ ...layout.focus, ...(ofGallery ? { [GALLERY]: ofGallery } : {}) });
       if (layout.style === 'auto') {
         // Never chosen: what the journey shows today (the gallery photo, or its first photo).
         setStyle('photo');
@@ -81,7 +87,9 @@ export default function TripCoverScreen() {
     if (gallery) map.set(GALLERY, gallery);
     return map;
   }, [photos, gallery]);
-  const shown = (style === 'photo' ? picked.slice(0, 1) : picked.filter(p => p !== GALLERY)).map(p => uriOf.get(p)).filter((u): u is string => Boolean(u));
+  const shownIds = (style === 'photo' ? picked.slice(0, 1) : picked.filter(p => p !== GALLERY)).filter(p => uriOf.has(p));
+  const shown = shownIds.map(p => uriOf.get(p) as string);
+  const shownPoints = shownIds.map(p => points[p] ?? PHOTO_POINT);
 
   if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />;
   if (!trip) return <JourneyGone />;
@@ -124,6 +132,8 @@ export default function TripCoverScreen() {
       setGallery(uri);
       setStyle('photo');
       setPicked([GALLERY]);
+      // Another photo: it starts from where every photo starts.
+      setPoints(({ [GALLERY]: _old, ...others }) => others);
       setDirty(true);
     } catch (e) {
       toast(userMessage(e, 'Could not add the photo'));
@@ -138,10 +148,9 @@ export default function TripCoverScreen() {
     try {
       const usesGallery = style === 'photo' && picked[0] === GALLERY;
       if (usesGallery) {
-        if (gallery !== trip.cover_uri) await setTripCover(trip.id, gallery);
-        await updateTrip(trip.id, { cover_layout: serializeCoverLayout({ style: 'auto', media: [] }) });
+        await saveGalleryCover(trip.id, gallery, points[GALLERY]);
       } else {
-        await updateTrip(trip.id, { cover_layout: serializeCoverLayout({ style, media: picked.filter(p => p !== GALLERY) }) });
+        await updateTrip(trip.id, { cover_layout: serializeCoverLayout({ style, media: picked.filter(p => p !== GALLERY), focus: points }) });
         // A gallery photo replaced by the journey's own photos goes, as "remove cover" always did.
         if (trip.cover_uri) await setTripCover(trip.id, null);
       }
@@ -160,6 +169,11 @@ export default function TripCoverScreen() {
     }
   };
 
+  const move = (i: number, point: CoverPoint) => {
+    setPoints(now => ({ ...now, [shownIds[i]]: point }));
+    setDirty(true);
+  };
+
   const cardWidth = Math.min(width - 32, 520);
   const tile = Math.floor((Math.min(width, 560) - 32 - 3 * 8) / 4);
   const place = [trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ');
@@ -170,15 +184,28 @@ export default function TripCoverScreen() {
       <TripCover
         uri={shown[0] ?? null}
         uris={shown.length >= 2 ? shown : null}
+        points={shownPoints}
+        onMove={shown.length ? move : undefined}
         art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
-        style={{ borderRadius: 22, padding: 16, minHeight: 190, justifyContent: 'flex-end' }}
+        style={{ borderRadius: 22, padding: 16, minHeight: 210, justifyContent: 'flex-end' }}
       >
-        {place ? <Text style={{ color: '#ffffffd9', fontSize: 13 }}>{place}</Text> : null}
-        <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }} numberOfLines={2}>
-          {trip.title}
-        </Text>
+        {/* The words lie on the photo; a finger on them moves it too. */}
+        <View pointerEvents="none">
+          {place ? <Text style={{ color: '#ffffffd9', fontSize: 13 }}>{place}</Text> : null}
+          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }} numberOfLines={2}>
+            {trip.title}
+          </Text>
+        </View>
       </TripCover>
+      {shown.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+          <Icon name="cursor-move" size={16} color={colors.primary} />
+          <Text style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>
+            {shown.length >= 2 ? 'Drag a photo to move it, so faces show.' : 'Drag the photo to move it, so faces show.'}
+          </Text>
+        </View>
+      ) : null}
 
       <SegmentedButtons
         style={{ marginTop: 16 }}
@@ -235,7 +262,7 @@ export default function TripCoverScreen() {
       ) : null}
       {style === 'photo' && picked[0] === GALLERY ? (
         <Text style={{ color: colors.muted, fontSize: 13 }}>
-          A gallery photo stays on this phone. The trip link’s page shows a collage of the journey’s own photos instead.
+          A gallery photo stays on this {DEVICE}. The trip link’s page shows a collage of the journey’s own photos instead.
         </Text>
       ) : null}
 
@@ -249,6 +276,7 @@ export default function TripCoverScreen() {
               place={place}
               line=""
               uris={shown}
+              points={shownPoints}
               art={coverArtFor(trip.trip_type, trip.id)}
               width={cardWidth}
             />
@@ -256,7 +284,7 @@ export default function TripCoverScreen() {
         </View>
       ) : null}
 
-      <Button mode="contained" onPress={() => void save()} loading={saving} disabled={!canSave || saving} style={{ marginTop: 20 }} contentStyle={{ height: 48 }}>
+      <Button mode="contained" onPress={() => void save()} loading={saving} disabled={!canSave || saving} style={{ marginTop: 20 }} contentStyle={{ minHeight: 48 }}>
         Save cover
       </Button>
       {!canSave && style === 'collage' ? <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6, textAlign: 'center' }}>Pick at least 2 photos for a collage.</Text> : null}
