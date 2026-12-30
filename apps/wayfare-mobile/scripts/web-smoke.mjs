@@ -92,7 +92,8 @@ if (engineName) {
       button: (name, wait) => press(page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) }), wait),
       text: (what, wait) => press(page.getByText(what, typeof what === 'string' ? { exact: true } : {}), wait),
       press,
-      sees: async (what, timeout = 10_000) => visible(page.getByText(what)).first().waitFor({ timeout }).catch(() => { throw new Error(`"${what}" is not on the page: ${page.url()}`); }),
+      // On the page itself: words still in the writing box (a browser counts them as its text) don't tell that a moment was saved.
+      sees: async (what, timeout = 10_000) => visible(page.getByText(what)).and(page.locator(':not(textarea)')).first().waitFor({ timeout }).catch(() => { throw new Error(`"${what}" is not on the page: ${page.url()}`); }),
       gone: async (what, timeout = 10_000) => page.waitForFunction(t => !document.body.innerText.includes(t), what, { timeout }),
       dialog: page.locator('[role=alertdialog]'),
       picture: name => page.screenshot({ path: `${OUT}/${engineName}-${only}${name ? `-${name}` : ''}.png` }),

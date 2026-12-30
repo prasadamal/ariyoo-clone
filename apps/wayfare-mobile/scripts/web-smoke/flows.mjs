@@ -858,7 +858,11 @@ export const flows = {
       await w.sees('The long climb of the second day.');
       await w.go('/settings/');
       const place = body => cloud.rows('entries').find(e => e.body === body);
-      for (let i = 0; i < 40 && !place('The long climb of the second day.'); i++) await pause(w, 250);
+      // The backup sends them by itself, some seconds after Wayfare was opened.
+      const all = ['Tea at the pass.', 'A walk to the river, and back.', 'The long climb of the second day.'];
+      const began = Date.now();
+      while (!all.every(place) && Date.now() - began < 45_000) await pause(w, 250);
+      expect(all.every(place), `all three are backed up: ${cloud.rows('entries').map(e => e.body)}`);
       expect(place('Tea at the pass.')?.place_name === 'Manali' && place('Tea at the pass.').latitude != null, `the first has its place: ${JSON.stringify(place('Tea at the pass.'))}`);
       expect(place('A walk to the river, and back.')?.place_name == null, 'the second has none');
       expect(place('The long climb of the second day.')?.place_name == null && place('The long climb of the second day.').latitude == null, 'the one of day 2 has none');
