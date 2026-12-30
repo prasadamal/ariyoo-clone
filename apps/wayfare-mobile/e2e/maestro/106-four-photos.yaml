@@ -4,7 +4,8 @@ name: Four photos of one day chosen for one moment
 - runFlow: sub/open-open-trip.yaml
 - tapOn: "What happened.*"
 - inputText: "On the road"
-- hideKeyboard
+# No hideKeyboard: see 93-open-end-journey.yaml.
+- waitForAnimationToEnd
 - tapOn: "Add photos"
 - runFlow:
     when:

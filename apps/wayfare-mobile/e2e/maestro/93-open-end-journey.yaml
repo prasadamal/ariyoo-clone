@@ -14,7 +14,8 @@ name: A journey without an end date, begun four days ago - an older memory goes 
 - takeScreenshot: 93-open-end-journey
 - tapOn: "What happened.*"
 - inputText: "An older memory"
-- hideKeyboard
+# No hideKeyboard: it is the Back key, which leaves the journey when the keyboard isn't open just then.
+- waitForAnimationToEnd
 - tapOn: "Set when it happened"
 - extendedWaitUntil:
     visible: "When did it happen?"
