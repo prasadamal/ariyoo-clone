@@ -23,6 +23,8 @@ name: A journey without an end date, begun four days ago - an older memory goes 
 # Until 28 December 2026 a journey like this one offered Day 1 only.
 - assertVisible: "Day 5 . Today"
 - tapOn: "Day 4 .*"
+# "Evening" first: from 12:00 to 17:00 "Noon" is chosen already, and a tap on the one that is chosen keeps the exact time.
+- tapOn: "Evening"
 - tapOn: "Noon"
 - assertVisible: "13:00"
 - assertVisible:
