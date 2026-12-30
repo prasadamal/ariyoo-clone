@@ -3,7 +3,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
-import { getDestination } from '../../content/destinations';
+import { getPlace } from '../../lib/places';
 import { dayCount, formatDay, parseDay, toDayString } from '../../lib/format';
 import { typeTime } from '../../lib/timeInput';
 import { deleteItineraryItem, listItinerary, upsertItineraryItem, type LocalItineraryItem, type LocalTrip } from '../../lib/localDb';
@@ -61,8 +61,8 @@ export function PlanTab({ trip, onChanged, readOnly = false }: Props) {
     load();
   }, [load]);
 
-  const lat = trip.dest_lat ?? getDestination(trip.place_key)?.lat;
-  const lng = trip.dest_lng ?? getDestination(trip.place_key)?.lng;
+  const lat = trip.dest_lat ?? getPlace(trip.place_key)?.lat;
+  const lng = trip.dest_lng ?? getPlace(trip.place_key)?.lng;
   useEffect(() => {
     if (lat == null || lng == null || !trip.starts_on) return;
     const start = parseDay(trip.starts_on);

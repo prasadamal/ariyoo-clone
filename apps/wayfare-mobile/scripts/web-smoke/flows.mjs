@@ -149,6 +149,55 @@ export const flows = {
     },
   },
 
+  places: {
+    what: 'where a journey goes: ideas in the empty box, places all over the world, the place’s currency, and places visited',
+    run: async ({ device }) => {
+      const w = await device();
+      const box = () => w.page.getByLabel('Going to').first();
+      const title = () => w.page.getByPlaceholder('Name your journey');
+      const offered = name => w.page.getByRole('button', { name }).filter({ visible: true }).first();
+      await w.go('/trip/new/');
+      await w.press(box(), 0);
+      await offered(/^Bali/).waitFor({ timeout: 8000 });
+      await w.picture('ideas');
+      // Two places with one name: the country stands beside each.
+      await box().fill('granada');
+      await offered(/^Granada\s+Nicaragua/).waitFor({ timeout: 5000 });
+      await w.sees('Granada · Spain');
+      await w.picture('two-granadas');
+      await w.press(offered(/^Granada\s+Nicaragua/));
+      same(await box().inputValue(), 'Granada, Nicaragua', 'the box says which Granada');
+      same(await title().inputValue(), 'Granada', 'the journey is called after the place');
+      expect(!(await offered(/^Granada\s+Spain/).count()), 'after a tap nothing more is offered');
+      await w.sees('Granada · Nicaragua');
+      await w.text(/^More/);
+      await w.page.getByText('NIO', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5000 });
+      await w.sees('Expected budget (NIO, optional)');
+      await w.picture('currency');
+      // Going on to somewhere it doesn't know: nothing of Granada stays.
+      await box().fill('Kukke, Karnataka');
+      await w.sees('Expected budget (INR, optional)');
+      same(await title().inputValue(), '', 'the title goes with it');
+      // Several places: the journey is called what was typed.
+      await box().fill('Rome, Florence, Venice');
+      same(await title().inputValue(), 'Rome, Florence, Venice', 'the title is all three');
+      await w.sees('Expected budget (EUR, optional)');
+      // Without accents, in small letters.
+      await box().fill('sao paulo');
+      await w.sees('São Paulo · Brazil');
+      same(await title().inputValue(), 'São Paulo', 'named as it is written there');
+      await w.press(w.page.getByRole('switch', { name: 'No end date yet' }));
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      // The journey has begun: Brazil is among the places visited, with São Paulo in it.
+      await w.go('/profile/');
+      await w.sees('Brazil', 20_000);
+      await w.sees('1 place');
+      await w.sees('São Paulo');
+      await w.picture('visited');
+    },
+  },
+
   route: {
     what: 'a route recorded while walking, drawn on the map and sent on as a file',
     run: async ({ device, read }) => {

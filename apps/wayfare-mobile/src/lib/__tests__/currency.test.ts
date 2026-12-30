@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { convert, currencySymbol, formatMoney, formatPendingMoney, splitSpend, sumInCurrency } from '../currencyMath';
+import { convert, currencyChoices, currencySymbol, formatMoney, formatPendingMoney, splitSpend, sumInCurrency } from '../currencyMath';
 
 const rates = { USD: 1, INR: 83, NPR: 132.8, EUR: 0.92 };
 
@@ -57,4 +57,13 @@ test('compact amounts read naturally in every currency', () => {
   assert.equal(formatMoney(25000000, 'INR', { compact: true }), '₹2.5Cr');
   assert.equal(formatMoney(120000, 'LKR', { compact: true }), 'Rs120k');
   assert.equal(formatMoney(12000000, 'VND', { compact: true }), '₫12M');
+});
+
+test("a journey's own currency is among the ones to choose from", () => {
+  assert.equal(currencyChoices('INR').filter(c => c === 'INR').length, 1);
+  assert.equal(currencyChoices('INR').length, currencyChoices('').length);
+  assert.equal(currencyChoices('MAD')[0], 'MAD');
+  assert.equal(currencyChoices('MAD').length, currencyChoices('INR').length + 1);
+  assert.deepEqual(currencyChoices('MAD', 'NIO').slice(0, 2), ['MAD', 'NIO']);
+  assert.equal(currencyChoices('MAD', 'MAD').length, currencyChoices('MAD', undefined).length);
 });

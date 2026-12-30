@@ -278,7 +278,7 @@
       "flow": "Place search / tips / votes",
       "sources": "`src/ui/PlaceField.tsx`, `src/features/place/TipsSection.tsx`, `app/search.tsx`, `src/social/places.ts`",
       "transitions": "query → suggestions/results; tip draft → posted; voted ↔ unvoted",
-      "decision": "Latest query owns displayed data; server owns eligibility/counters. Keep; audit stale query handling.",
+      "decision": "Latest query owns displayed data; server owns eligibility/counters. Keep; audit stale query handling. A journey's place: typed text → `readPlace` (a guide, a place of the world list, or neither) → title, currency and type follow it until you touch them, and go back when the text names another; a tapped suggestion writes text that reads back as the same place (`placeText`).",
       "inventory": "WAYFARE.md"
     },
     {

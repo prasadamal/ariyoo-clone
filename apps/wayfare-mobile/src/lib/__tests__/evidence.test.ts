@@ -87,3 +87,19 @@ test('notes in a journey not taken yet add no places, states or countries', () =
   const everyday = computeTravelStats({ trips: [planned], entries: [{ ...note, trip_id: 'everyday' }], trackPointsByTrip: {}, photos: 0, voiceNotes: 0 }, '2026-12-06');
   assert.equal(everyday.countries, 1);
 });
+
+test('a place of the world list: recorded live proves the journey; near it, or in its country, proves the place', () => {
+  const near = travelEvidence({ trips: [trip('p', 'paris', 'Paris')], entries: [], trackPointsByTrip: { p: route(48.85, 2.35) } });
+  assert.ok(near.trips.has('p'));
+  assert.deepEqual([...near.countries], ['FR']);
+  // Typed "Paris", but the route is in Munnar: a real journey, no proof of France.
+  const away = travelEvidence({ trips: [trip('p', 'paris', 'Paris')], entries: [], trackPointsByTrip: { p: route(10.09, 77.06) } });
+  assert.ok(away.trips.has('p'));
+  assert.equal(away.countries.size, 0);
+  // A whole state has no one position: a moment pinned in it proves it, a route alone only the journey.
+  const state = travelEvidence({ trips: [trip('m', 'kerala', 'Kerala')], entries: [munnarPin], trackPointsByTrip: {} });
+  assert.ok(state.trips.has('m') && state.states.has('kerala'));
+  const line = travelEvidence({ trips: [trip('m', 'kerala', 'Kerala')], entries: [], trackPointsByTrip: { m: route(10.09, 77.06) } });
+  assert.ok(line.trips.has('m'));
+  assert.equal(line.states.size, 0);
+});

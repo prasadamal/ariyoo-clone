@@ -2,6 +2,13 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Automatic places, and many more places for a journey
+
+- **Automatic places: live in the browser since 30 December 2026.** During a journey a moment gets its place by itself (Settings has the
+  switch). Android phones get it with the next over-the-air update.
+- **Places to go to:** "Going to" now knows every country, India's states and about 1,900 places around the world, not only the 48
+  with a guide. The place's currency comes with it, and "Places visited" and the passport count it. On its branch, not merged yet.
+
 ## Trip Partners in Wayfare: live since 30 December 2026
 
 Friends add their own moments to a trip, from their own Wayfare. The live database has all three changes

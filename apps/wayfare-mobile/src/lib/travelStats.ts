@@ -1,7 +1,7 @@
 import { canonicalState, destinationState, stateKey } from './stateNames';
 import { travelEvidence } from './evidence';
 /** Aggregates the on-device journal into traveller stats (pure: feed it rows, get numbers). */
-import { getDestination } from '../content/destinations';
+import { getPlace, tripPlaceName } from './places';
 import { elevationStats, haversineM, trackDistanceKm, type TrackPoint } from './geo';
 import { dayCount, parseDay, toDayString } from './format';
 
@@ -57,7 +57,7 @@ export type TravelStats = {
   states: string[];
   /** States visited, grouped by country code (sorted); "" holds states whose country isn't known. */
   statesByCountry: Record<string, string[]>;
-  /** Named places you went (a moment's place, a journey's destination), per "COUNTRY|State" key, sorted. */
+  /** Named places you went (a moment's place, a journey's destination), per "COUNTRY|State" key, sorted ("COUNTRY|" without a state). */
   placesByRegion: Record<string, string[]>;
   longestTripDays: number;
   longestStreakDays: number;
@@ -155,23 +155,25 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
   const addPlace = (country: string, state: string, place: string | null | undefined) => {
     const name = place?.trim();
     // "Goa" inside Goa or "Ladakh" inside Ladakh adds nothing: the state already says it.
-    if (!state || !name || name.toLowerCase() === state.toLowerCase()) return;
+    // Without a state (Paris, Bali picked from the list) it stands under the country itself.
+    if (!name || !(state || country) || name.toLowerCase() === state.toLowerCase()) return;
     const key = `${country}|${stateNames.get(state.toLowerCase()) ?? state}`;
     if (!places.has(key)) places.set(key, new Map());
     const m = places.get(key)!;
     if (!m.has(name.toLowerCase())) m.set(name.toLowerCase(), name);
   };
   for (const t of trips) {
-    const d = getDestination(t.place_key);
+    const d = getPlace(t.place_key);
+    const name = tripPlaceName(t);
     // A listed destination and the same name typed in are one place.
-    const key = (d?.name ?? t.destination ?? '').trim().toLowerCase() || null;
+    const key = (name ?? '').trim().toLowerCase() || null;
     if (key) placeKeys.add(key);
     if (d) {
       countries.add(d.countryCode);
       const region = destinationState(d);
       if (region) states.add(region);
       addState(d.countryCode, region);
-      addPlace(d.countryCode, region, d.name);
+      if (d.area !== 'country') addPlace(d.countryCode, region, name);
     }
   }
   for (const e of takenEntries) {
@@ -286,10 +288,12 @@ export function stateWord(code: string, n: number) {
   return n === 1 ? w : `${w}s`;
 }
 
-/** Places you went in one country: its states (with the places in each) and how many places in all. */
+/** Places you went in one country: its states (with the places in each), those with no state known, and how many in all. */
 export function countryPlaces(stats: Pick<TravelStats, 'statesByCountry' | 'placesByRegion'>, code: string) {
   const states = (stats.statesByCountry[code] ?? []).map(name => ({ name, places: stats.placesByRegion[`${code}|${name}`] ?? [] }));
-  return { states, placeCount: states.reduce((n, s) => n + s.places.length, 0) };
+  const inStates = new Set(states.flatMap(s => [s.name, ...s.places]).map(n => n.toLowerCase()));
+  const elsewhere = (code && stats.placesByRegion[`${code}|`] || []).filter(p => !inStates.has(p.toLowerCase()));
+  return { states, elsewhere, placeCount: states.reduce((n, s) => n + s.places.length, elsewhere.length) };
 }
 
 /** "6 states · 24 places" (whichever parts there are). */

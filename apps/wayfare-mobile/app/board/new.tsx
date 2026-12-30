@@ -7,7 +7,7 @@ import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { MEETUP_SAFETY } from '../../src/content/safety';
 import { useToast } from '../../src/context/ToastContext';
 import { screenText } from '../../src/lib/contentFilter';
-import { matchDestination, placeLabel } from '../../src/lib/places';
+import { getPlace, placeLabel } from '../../src/lib/places';
 import { BOARD_KINDS, createBoardPost } from '../../src/social/board';
 import type { BoardKind } from '../../src/social/types';
 import { useAppTheme } from '../../src/theme';
@@ -25,7 +25,7 @@ export default function NewBoardPostScreen() {
   const params = useLocalSearchParams<{ placeKey?: string }>();
   const { colors } = useAppTheme();
   const toast = useToast();
-  const initialPlace = params.placeKey ? matchDestination(String(params.placeKey))?.name ?? placeLabel(String(params.placeKey)) : '';
+  const initialPlace = params.placeKey ? getPlace(String(params.placeKey))?.name ?? placeLabel(String(params.placeKey)) : '';
   const [kind, setKind] = useState<BoardKind>('buddy');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');

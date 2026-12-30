@@ -6,6 +6,11 @@ export const POPULAR_CURRENCIES = [
   'INR', 'USD', 'EUR', 'GBP', 'NPR', 'THB', 'IDR', 'LKR', 'VND', 'AED', 'SGD', 'MYR', 'JPY', 'AUD', 'BTN', 'CAD', 'CHF',
 ] as const;
 
+/** The currencies to choose from, with these in front when they aren't popular ones (Morocco: MAD). */
+export function currencyChoices(...also: (string | undefined)[]): string[] {
+  return [...new Set([...also.filter((c): c is string => !!c && !(POPULAR_CURRENCIES as readonly string[]).includes(c)), ...POPULAR_CURRENCIES])];
+}
+
 const SYMBOLS: Record<string, string> = {
   INR: '₹', USD: '$', EUR: '€', GBP: '£', JPY: '¥', THB: '฿', VND: '₫', NPR: 'रू', LKR: 'Rs', IDR: 'Rp',
   AED: 'AED ', SGD: 'S$', MYR: 'RM', AUD: 'A$', CAD: 'C$', CHF: 'CHF ', BTN: 'Nu.',

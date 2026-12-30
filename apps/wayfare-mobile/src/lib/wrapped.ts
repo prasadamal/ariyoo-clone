@@ -1,5 +1,5 @@
 /** "Year in travel" summary (pure). */
-import { getDestination } from '../content/destinations';
+import { tripPlaceName } from './places';
 import { computeTravelStats, stateWord, type StatsInput, type TravelStats } from './travelStats';
 import { parseDay, toDayString } from './format';
 
@@ -98,7 +98,7 @@ export function buildWrapped(
   for (const e of expenses) spendByCurrency[e.currency] = (spendByCurrency[e.currency] ?? 0) + e.amount;
 
   const destinations = Array.from(
-    new Set(trips.map(t => getDestination(t.place_key)?.name ?? t.destination?.trim()).filter((x): x is string => !!x))
+    new Set(trips.map(tripPlaceName).filter((x): x is string => !!x))
   );
 
   const highlights: string[] = [];

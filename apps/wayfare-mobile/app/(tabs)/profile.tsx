@@ -156,7 +156,7 @@ export default function ProfileTab() {
   const km = Math.max(stats?.km ?? 0, profile?.verified_km ?? 0);
   const byCountry = stats?.statesByCountry ?? {};
   // Country → its states → the places you went in each. Most places first; unknown country last.
-  const placesOf = (c: string) => (stats ? countryPlaces(stats, c) : { states: [], placeCount: 0 });
+  const placesOf = (c: string) => (stats ? countryPlaces(stats, c) : { states: [], elsewhere: [], placeCount: 0 });
   const countries = [...(stats?.countryCodes ?? []), ...(byCountry[''] ? [''] : [])].sort((a, b) => {
     if (a === '' || b === '') return a === '' ? 1 : -1;
     const pa = placesOf(a), pb = placesOf(b);
@@ -253,13 +253,14 @@ export default function ProfileTab() {
                 that scrolls inside, so a hundred countries don't stretch the page. */}
             <ScrollView style={{ maxHeight: 316 }} contentContainerStyle={{ gap: 8 }} nestedScrollEnabled showsVerticalScrollIndicator={countries.length > 4}>
               {countries.map(c => {
-                const { states, placeCount } = placesOf(c);
+                const { states, elsewhere, placeCount } = placesOf(c);
+                const inside = states.length > 0 || elsewhere.length > 0;
                 const open = expanded === c;
                 return (
                   <View key={c || 'other'} style={{ backgroundColor: colors.surface, borderRadius: 16, overflow: 'hidden' }}>
                     <Pressable
                       onPress={() => setOpenCountry(open ? '__none__' : c)}
-                      disabled={!states.length}
+                      disabled={!inside}
                       accessibilityRole="button"
                       accessibilityState={{ expanded: open }}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
@@ -274,9 +275,9 @@ export default function ProfileTab() {
                         </View>
                         <Text style={{ color: colors.muted, fontSize: 12 }}>{countrySummary(c, states.length, placeCount)}</Text>
                       </View>
-                      {states.length ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} /> : null}
+                      {inside ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} /> : null}
                     </Pressable>
-                    {open && states.length ? (
+                    {open && inside ? (
                       // Each state with the places you went there, as plain lines.
                       <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}>
                         {states.map(st => (
@@ -293,6 +294,9 @@ export default function ProfileTab() {
                             </View>
                           </View>
                         ))}
+                        {elsewhere.length ? (
+                          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>{elsewhere.join(' · ')}</Text>
+                        ) : null}
                       </View>
                     ) : null}
                   </View>

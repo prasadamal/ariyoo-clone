@@ -7,7 +7,7 @@ React Native Paper and Supabase.
 ## What's in 2.0
 
 **Journal (offline-first, SQLite)**
-- Journeys with destination autocomplete (45-place catalog), dates, companions, currency, budget
+- Journeys with place suggestions from all over the world (48 guides, `src/content/destinations.ts`, and about 1,900 places and every country, `src/content/worldPlaces.ts`), dates, companions, currency, budget
 - Moments with photos (camera or library, compressed), voice notes, mood, weather, geotag + altitude; edit/delete
 - Day-by-day **plan** with times, check-off and live daily forecasts
 - **Budget**: multi-currency expenses (cached FX rates, offline), category breakdown, budget progress,

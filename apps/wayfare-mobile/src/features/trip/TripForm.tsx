@@ -6,11 +6,10 @@ import { ActivityIndicator, Platform, Pressable, TextInput as RNTextInput, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, HelperText, Switch, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
-import type { Destination } from '../../content/destinations';
 import { TRIP_TYPES, typeForDestination } from '../../content/tripTypes';
 import { useCanConnect } from '../../context/AuthContext';
-import { POPULAR_CURRENCIES } from '../../lib/currencyMath';
-import { matchDestination } from '../../lib/places';
+import { currencyChoices } from '../../lib/currencyMath';
+import { readPlace, type Place } from '../../lib/places';
 import { useAppTheme } from '../../theme';
 import { ChipSelect } from '../../ui/ChipSelect';
 import { DateRangeField } from '../../ui/DateRangeField';
@@ -29,7 +28,7 @@ import { userMessage } from '../../lib/userMessage';
 export type TripFormValues = {
   title: string;
   destination: string;
-  destinationMatch: Destination | undefined;
+  destinationMatch: Place | undefined;
   tripType: string;
   startsOn: string | null;
   endsOn: string | null;
@@ -112,18 +111,17 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
     setCustomType(initial.tripType && !TRIP_TYPES.some(t => t.value === initial.tripType) ? (initial.tripType === 'custom' ? '' : initial.tripType) : null);
   }, [initial.title, initial.destination]);
 
-  const onDestination = (text: string, match: Destination | undefined) => {
-    const patch: Partial<TripFormValues> = {
-      destination: text,
-      destinationMatch: match ?? matchDestination(text),
-    };
-    const d = patch.destinationMatch;
-    if (d && !titleTouched) patch.title = d.name;
+  const onDestination = (text: string, match: Place | undefined) => {
+    const read = readPlace(text);
+    const d = match ?? read?.place;
+    // What the place suggests goes again when the text goes on to name another ("Pai", then "Pailin").
+    const patch: Partial<TripFormValues> = { destination: text, destinationMatch: d };
+    // "Rome, Florence, Venice" is a better name for it than the first of them.
+    if (!titleTouched) patch.title = d ? (read?.whole ? d.name : text.trim()) : initial.title;
     // The destination's currency (Bali → IDR, then Goa → INR again), until you choose one yourself.
-    if (d && !currencyTouched && v.currency !== d.currency) patch.currency = d.currency;
+    if (!currencyTouched) patch.currency = d?.currency ?? initial.currency;
     // The destination suggests the type (Goa → Beach), until you pick one yourself.
-    const suggested = d ? typeForDestination(d) : null;
-    if (suggested && !typeTouched && customType == null && v.tripType !== suggested) patch.tripType = suggested;
+    if (!typeTouched && customType == null) patch.tripType = (d && typeForDestination(d)) ?? initial.tripType;
     set(patch);
   };
   /** A type you chose yourself: kept, whatever destination you pick after. */
@@ -181,7 +179,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         />
         <View style={{ padding: 16, gap: 12 }}>
           {showTitleError ? <HelperText type="error" visible style={{ marginTop: -8 }}>Add a name for your journey above.</HelperText> : null}
-          <PlaceField value={v.destination} onChange={onDestination} label="Going to" />
+          <PlaceField value={v.destination} onChange={onDestination} label="Going to" ideas />
           <DateRangeField split startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} />
           {datesInvalid ? <HelperText type="error">The end date is before the start date.</HelperText> : null}
           <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
@@ -254,7 +252,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
               <Text style={{ fontWeight: '600', marginTop: 4 }}>Trip currency</Text>
               <ChipSelect
                 scroll
-                options={POPULAR_CURRENCIES.map(c => ({
+                options={currencyChoices(v.destinationMatch?.currency, v.currency).map(c => ({
                   value: c,
                   label: c,
                 }))}
@@ -339,7 +337,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         error={showTitleError}
       />
       {showTitleError ? <HelperText type="error" visible style={{ marginTop: -10 }}>Add a name for your journey.</HelperText> : null}
-      <PlaceField value={v.destination} onChange={onDestination} label="Going to" />
+      <PlaceField value={v.destination} onChange={onDestination} label="Going to" ideas />
       <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri, coverPoint: null })} point={v.coverPoint} onMove={point => set({ coverPoint: point })} fallback={coverArtFor(v.tripType, coverSeed)} />
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
       {/* The last chip is your own type of journey (Wedding, Work trip…). */}
@@ -395,7 +393,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         </>
       ) : null}
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Trip currency</Text>
-      <ChipSelect scroll options={POPULAR_CURRENCIES.map(c => ({ value: c, label: c }))} value={v.currency} onChange={c => { setCurrencyTouched(true); set({ currency: c }); }} />
+      <ChipSelect scroll options={currencyChoices(v.destinationMatch?.currency, v.currency).map(c => ({ value: c, label: c }))} value={v.currency} onChange={c => { setCurrencyTouched(true); set({ currency: c }); }} />
       <TextInput
         mode="outlined"
         label={`Expected budget (${v.currency}, optional)`}

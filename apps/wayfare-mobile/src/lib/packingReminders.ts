@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { getDestination } from '../content/destinations';
+import { getPlace } from './places';
 import type { LocalTrip } from './localDb';
 import { configureNotifications } from './notifications';
 import { nudgeContent, nudgePlan, tripForecast, weatherTip } from './packingNudges';
@@ -73,8 +73,8 @@ async function plan(trips: LocalTrip[]) {
     const left = stats && stats.packingTotal ? stats.packingTotal - stats.packingDone : null;
     // The forecast covers ~16 days; a trip further out gets the tip on a later re-plan.
     let tip = null;
-    const lat = t.dest_lat ?? getDestination(t.place_key)?.lat;
-    const lng = t.dest_lng ?? getDestination(t.place_key)?.lng;
+    const lat = t.dest_lat ?? getPlace(t.place_key)?.lat;
+    const lng = t.dest_lng ?? getPlace(t.place_key)?.lng;
     if (lat != null && lng != null && new Date(`${t.starts_on}T00:00:00`).getTime() - Date.now() < 15 * 86400000) {
       tip = weatherTip(tripForecast(await fetchForecast(lat, lng, 16).catch(() => []), t.starts_on, t.ends_on));
     }

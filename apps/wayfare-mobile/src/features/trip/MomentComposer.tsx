@@ -13,7 +13,7 @@ import { ChipSelect } from '../../ui/ChipSelect';
 import { Icon } from '../../ui/Icon';
 import { PlaceField } from '../../ui/PlaceField';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
-import type { Destination } from '../../content/destinations';
+import type { Place } from '../../lib/places';
 import { categoryLabel, EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
 import type { PickedPhoto } from './photoPicker';
 import { WhenPicker } from '../../ui/WhenPicker';
@@ -151,7 +151,7 @@ export function MomentComposer(p: Props) {
   const [moneyOpen, setMoneyOpen] = useState(false);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [placeText, setPlaceText] = useState('');
-  const [placeMatch, setPlaceMatch] = useState<Destination | undefined>(undefined);
+  const [placeMatch, setPlaceMatch] = useState<Place | undefined>(undefined);
   // "When did it happen?": a day of the journey and a time, for moments written up afterwards.
   const [whenOpen, setWhenOpen] = useState(false);
   const [whenDay, setWhenDay] = useState('');
@@ -458,7 +458,7 @@ export function MomentComposer(p: Props) {
             disabled={!placeText.trim()}
             contentStyle={{ paddingHorizontal: 12 }}
             onPress={() => {
-              p.onPlace?.({ name: placeText.trim(), region: placeMatch?.region ?? null, countryCode: placeMatch?.countryCode ?? null });
+              p.onPlace?.({ name: placeText.trim(), region: placeMatch?.region || null, countryCode: placeMatch?.countryCode ?? null });
               setPlaceOpen(false);
             }}
           >
