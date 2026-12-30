@@ -130,7 +130,7 @@ export async function deleteMessage(id: string) {
 }
 
 export function chatImageUrl(path: string) {
-  return signedUrl(CHAT_MEDIA_BUCKET, path, 3600);
+  return signedUrl(CHAT_MEDIA_BUCKET, path);
 }
 
 /** Live messages for one conversation. Returns an unsubscribe function. */

@@ -140,8 +140,10 @@ export default function SharedIntoWayfare() {
         done(false);
         router.replace({ pathname: '/trip/[id]', params: { id: trip.id, tab: 'pack' } });
       } else {
-        const { skipped } = await saveSharedMoment(trip.id, text, await separated, takenAt);
-        toast(skipped ? `Saved to ${trip.title}. ${skipped} clip${skipped === 1 ? ' was' : 's were'} too long or too big.` : `Saved to ${trip.title}`);
+        const { said } = await saveSharedMoment(trip.id, text, await separated, takenAt);
+        toast(said ? `Saved to ${trip.title}. ${said}` : `Saved to ${trip.title}`);
+        // Something stayed out: it is said here, before Wayfare steps aside.
+        if (said) await new Promise(resolve => setTimeout(resolve, 2500));
         done(true);
       }
     } catch (e) {

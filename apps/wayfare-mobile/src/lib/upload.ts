@@ -1,10 +1,36 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 import { supabaseAnonKey, supabaseUrl } from '../config';
+import { inOneQuestion, keptAddress } from './cloudPicture';
 import { msSince } from './phoneClock';
 import { signedInSession, supabase } from './supabase';
 
 export type PreparedImage = { uri: string; width: number; height: number; mimeType: 'image/jpeg' };
+
+/**
+ * On Android a photo is opened no larger than it is needed. Opening all of it first (12 to 200 megapixels, 50 MB of memory
+ * and more) took most of the time, and the largest ones didn't fit into a cheap phone's memory at all. Null: it can't be
+ * opened this way (a moving picture), so the usual way has to do.
+ */
+async function openedSmall(uri: string, maxEdge: number, quality: number): Promise<PreparedImage | null> {
+  if (Platform.OS !== 'android') return null;
+  let small: Awaited<ReturnType<typeof Image.loadAsync>> | null = null;
+  try {
+    small = await Image.loadAsync({ uri }, { maxWidth: maxEdge, maxHeight: maxEdge });
+    const context = ImageManipulator.manipulate(small);
+    const image = await context.renderAsync();
+    if (Math.max(image.width, image.height) > maxEdge) return null;
+    const out = await image.saveAsync({ compress: quality, format: SaveFormat.JPEG });
+    context.release();
+    return { uri: out.uri, width: out.width, height: out.height, mimeType: 'image/jpeg' };
+  } catch {
+    return null;
+  } finally {
+    small?.release();
+  }
+}
 
 /**
  * Resizes (long edge ≤ maxEdge) and re-encodes to JPEG: HEIC-safe and upload-friendly.
@@ -16,6 +42,8 @@ export async function prepareImage(
   quality = 0.72,
   size?: { width?: number; height?: number }
 ): Promise<PreparedImage> {
+  const small = await openedSmall(uri, maxEdge, quality);
+  if (small) return small;
   const context = ImageManipulator.manipulate(uri);
   try {
     let width = size?.width ?? 0;
@@ -93,15 +121,23 @@ export function publicUrl(bucket: string, path: string | null | undefined) {
 }
 
 const signedCache = new Map<string, { url: string; at: number; goodFor: number }>();
+const PASS_SECONDS = 3600;
 
-/** Signed URL for private buckets, cached for most of its lifetime. */
-export async function signedUrl(bucket: string, path: string, expiresIn = 3600) {
+const ask = inOneQuestion(async (bucket, paths) => {
+  const { data, error } = await supabase!.storage.from(bucket).createSignedUrls(paths, PASS_SECONDS);
+  return error ? [] : data ?? [];
+});
+
+/** Signed URL for private buckets, cached for most of its lifetime. Null: no signal, or no such file. */
+export async function signedUrl(bucket: string, path: string) {
   if (!supabase) return null;
   const key = `${bucket}/${path}`;
   const hit = signedCache.get(key);
   if (hit && msSince(hit.at) < hit.goodFor) return hit.url;
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresIn);
-  if (error || !data?.signedUrl) return null;
-  signedCache.set(key, { url: data.signedUrl, at: Date.now(), goodFor: (expiresIn - 300) * 1000 });
-  return data.signedUrl;
+  const url = await ask(bucket, path);
+  if (url) signedCache.set(key, { url, at: Date.now(), goodFor: (PASS_SECONDS - 300) * 1000 });
+  return url;
 }
+
+/** The address of a photo seen before, for when nobody can be asked for a pass: it opens only from what is kept here. */
+export const keptUrl = (bucket: string, path: string) => (supabaseUrl ? keptAddress(supabaseUrl, bucket, path) : null);

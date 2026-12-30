@@ -1,5 +1,4 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { Image } from 'expo-image';
 import { wipeLocalData, wipeLocalRows } from './localDb';
 import { PARTIAL_WIPE_MESSAGE, removeMediaFolders, runEach } from './mediaWipe';
 import { clearDiaryReminder } from './diaryReminder';
@@ -9,6 +8,7 @@ import { clearPins } from './pins';
 import { clearWidgets } from '../widgets/widgetStore';
 import { refreshPackingNudges } from './packingReminders';
 import { clearSafetyData } from './safety';
+import { forgetSeenPictures } from './seenPictures';
 import { clearAllUnsavedCopies } from './unsavedChangesStore';
 import { clearUpiIds } from './upiIds';
 import { clearStoryCardNotes } from './storyCard';
@@ -32,9 +32,7 @@ const MADE_FROM_IT: (() => Promise<unknown>)[] = [
   clearStoryCardNotes,
   () => refreshPackingNudges([]),
   clearDiaryReminder,
-  // Copies of photos seen from the cloud, kept so they open faster.
-  () => Image.clearDiskCache(),
-  () => Image.clearMemoryCache(),
+  forgetSeenPictures,
 ];
 
 /** Every step runs, whatever happens to the others: one that failed used to leave the contacts after it. */

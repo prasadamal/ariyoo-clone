@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { Button, Icon, SegmentedButtons, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, SegmentedButtons, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
 import { useAuth } from '../../src/context/AuthContext';
@@ -17,7 +17,7 @@ import { isPhoto } from '../../src/lib/media';
 import { getPlace, matchDestination, placeKeyFor, type Place } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
 import { computeTripStats } from '../../src/lib/tripStats';
-import { createPost } from '../../src/social/feed';
+import { createPost, MAX_PHOTOS_PER_POST } from '../../src/social/feed';
 import { useAppTheme } from '../../src/theme';
 import { Notice } from '../../src/ui/Notice';
 import { PlaceField } from '../../src/ui/PlaceField';
@@ -90,21 +90,27 @@ export default function NewPostScreen() {
     })();
   }, [params.entryId, params.tripId, params.placeKey, isTripStory]);
 
+  const [adding, setAdding] = useState(false);
+  const [sent, setSent] = useState(0);
   const addPhotos = async () => {
+    if (adding) return;
     try {
-      const picked = await pickPhotos(true);
-      setPhotos(prev => [...prev, ...picked].slice(0, 10));
+      const picked = await pickPhotos(true, () => setAdding(true), { limit: MAX_PHOTOS_PER_POST - photos.length, say: toast });
+      setPhotos(prev => [...prev, ...picked].slice(0, MAX_PHOTOS_PER_POST));
     } catch (e) {
       toast(userMessage(e, 'Could not add photos'));
+    } finally {
+      setAdding(false);
     }
   };
 
   const filter = screenText(body);
-  const canPost = (body.trim().length > 0 || photos.length > 0 || includeRoute) && filter.ok && !busy;
+  const canPost = (body.trim().length > 0 || photos.length > 0 || includeRoute) && filter.ok && !busy && !adding;
 
   const submit = async () => {
     if (!user) return;
     setBusy(true);
+    setSent(0);
     try {
       let tripId: string | null = null;
       if (trip) {
@@ -123,7 +129,7 @@ export default function NewPostScreen() {
         includeRoute,
         visibility,
         stats: isTripStory ? stats : null,
-      });
+      }, setSent);
       toast('Shared ✨');
       router.replace(`/post/${id}`);
     } catch (e) {
@@ -157,14 +163,15 @@ export default function NewPostScreen() {
               </View>
             </Pressable>
           ))}
-          {photos.length < 10 ? (
+          {photos.length < MAX_PHOTOS_PER_POST ? (
             <Pressable
               onPress={addPhotos}
+              disabled={adding || busy}
               style={{ width: 86, height: 86, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.outline, alignItems: 'center', justifyContent: 'center' }}
               accessibilityRole="button"
               accessibilityLabel="Add photos"
             >
-              <Icon source="camera-plus-outline" size={24} color={colors.onSurfaceVariant} />
+              {adding ? <ActivityIndicator accessibilityLabel="Adding photos" /> : <Icon source="camera-plus-outline" size={24} color={colors.onSurfaceVariant} />}
             </Pressable>
           ) : null}
         </View>
@@ -199,7 +206,7 @@ export default function NewPostScreen() {
           ]}
         />
         <Button mode="contained" style={{ marginTop: 20 }} onPress={submit} loading={busy} disabled={!canPost}>
-          {busy ? 'Sharing…' : 'Share'}
+          {!busy ? 'Share' : photos.length > 1 ? `Sharing photo ${Math.min(sent + 1, photos.length)} of ${photos.length}…` : 'Sharing…'}
         </Button>
         <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10 }}>
           Your private journal is never shared automatically — only what you post here.

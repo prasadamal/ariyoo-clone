@@ -109,6 +109,7 @@ export default function TripDetailScreen() {
   }, []);
   const { refreshPending, syncNow, lastSyncAt } = useSync();
   const toast = useToast();
+  const [coverBusy, setCoverBusy] = useState(false);
   const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);
   const [stats, setStats] = useState<TripStats | null>(null);
   const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');
@@ -271,14 +272,17 @@ export default function TripDetailScreen() {
   const until = daysUntil(trip.starts_on);
 
   const changeCover = async () => {
+    if (coverBusy) return;
     try {
-      const [photo] = await pickPhotos(false);
+      const [photo] = await pickPhotos(false, () => setCoverBusy(true));
       if (!photo) return;
       await saveGalleryCover(trip.id, await persistCoverPhoto(photo.uri, photo));
       await load();
       toast(`Cover photo set. It stays on this ${DEVICE} (your moments and their photos are backed up).`);
     } catch (e) {
       toast(userMessage(e, 'Could not change the cover photo'));
+    } finally {
+      setCoverBusy(false);
     }
   };
 
@@ -504,6 +508,7 @@ export default function TripDetailScreen() {
       <Stack.Screen options={{ title: titleInHeader ? trip.title : '' }} />
       <TripCover
         glass
+        busy={coverBusy ? 'Adding the photo…' : null}
         uri={coverUri}
         uris={coverUris}
         points={coverPoints}

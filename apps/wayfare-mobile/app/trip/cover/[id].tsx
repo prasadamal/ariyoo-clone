@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
@@ -21,6 +20,7 @@ import { useAppTheme } from '../../../src/theme';
 import { coverArtFor } from '../../../src/ui/coverArt';
 import { Icon } from '../../../src/ui/Icon';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
+import { MediaThumb } from '../../../src/ui/MediaThumb';
 import { PhotoCrop } from '../../../src/ui/PhotoCrop';
 import { Screen } from '../../../src/ui/Screen';
 import { StoryCard } from '../../../src/ui/StoryCard';
@@ -58,6 +58,7 @@ export default function TripCoverScreen() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cropping, setCropping] = useState(false);
+  const [adding, setAdding] = useState(false);
   const leave = useDiscardGuard(dirty && !saving);
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function TripCoverScreen() {
       setTrip(t);
       if (!t) return;
       const list = await listTripPhotos(t.id);
-      const found = await photoUris(list.map(p => p.id), list);
+      const found = await photoUris(list.map(p => p.id), list, true);
       setList(list.filter(p => found.ids.includes(p.id)));
       setPhotos(found.ids.map((photoId, i) => ({ id: photoId, uri: found.uris[i] })));
       setGallery(t.cover_uri ?? null);
@@ -129,8 +130,9 @@ export default function TripCoverScreen() {
   };
 
   const fromGallery = async () => {
+    if (adding) return;
     try {
-      const [photo] = await pickPhotos(false);
+      const [photo] = await pickPhotos(false, () => setAdding(true));
       if (!photo) return;
       const uri = await persistCoverPhoto(photo.uri, photo);
       // Kept as a draft until Save: the old gallery file stays until then.
@@ -142,6 +144,8 @@ export default function TripCoverScreen() {
       setDirty(true);
     } catch (e) {
       toast(userMessage(e, 'Could not add the photo'));
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -256,7 +260,7 @@ export default function TripCoverScreen() {
                 accessibilityLabel={p.id === GALLERY ? 'Photo from your gallery' : 'Journey photo'}
                 style={{ width: tile, height: tile, borderRadius: 12, overflow: 'hidden', borderWidth: 3, borderColor: on ? colors.primary : 'transparent' }}
               >
-                <Image source={{ uri: p.uri }} style={{ flex: 1 }} contentFit="cover" recyclingKey={p.uri} />
+                <MediaThumb uri={p.uri} style={{ flex: 1 }} small />
                 {on && style === 'collage' ? (
                   <View style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{at + 1}</Text>
@@ -274,7 +278,7 @@ export default function TripCoverScreen() {
       )}
 
       {style === 'photo' ? (
-        <Button icon="image-plus" onPress={() => void fromGallery()} style={{ alignSelf: 'flex-start', marginTop: 8 }}>
+        <Button icon="image-plus" onPress={() => void fromGallery()} loading={adding} disabled={adding || saving} style={{ alignSelf: 'flex-start', marginTop: 8 }}>
           Choose from your gallery
         </Button>
       ) : null}

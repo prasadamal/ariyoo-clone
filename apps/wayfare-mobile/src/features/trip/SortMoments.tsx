@@ -26,8 +26,8 @@ import {
   momentSaved, movePhoto, onlyWhatIsHere, photoCount, rowKeys, showAsMany, showAsOne, shownMoments, sortFiles, timeOf, type MomentSort, type SortMoment, type SortPhoto,
 } from '../../lib/momentSort';
 import { ON_COMPUTER, ON_WEB } from '../../lib/onTheWeb';
+import { howFull, MOMENT_FULL, roomInMoment } from '../../lib/momentLimits';
 import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
-import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { track } from '../../lib/telemetry';
 import { userMessage } from '../../lib/userMessage';
 import { useAppTheme } from '../../theme';
@@ -36,11 +36,11 @@ import { useDiscardGuard } from '../../ui/useDiscardGuard';
 import { moneyIcon, TrayPill } from './MomentComposer';
 import { MomentMenuBar, type MenuTool } from './MomentMenuBar';
 import { MoneySheet } from './MoneySheet';
-import { goodClips, latePhotos, pickPhotos } from './photoPicker';
+import { goodClips, IPHONE_HANDS_OVER, latePhotos, pickPhotos } from './photoPicker';
 import { PlaceSheet } from './PlaceSheet';
 import { PhotoStill, SortCard, shortTime } from './SortCard';
 import { keepOnDesk, leaveDesk, onDesk, savedFromDesk } from './sortDesk';
-import { storeMoment } from './storeMoment';
+import { storeMoment, photosKept } from './storeMoment';
 import { useSortDrag } from './useSortDrag';
 import { useVoiceNote } from './useVoiceNote';
 import { WhenSheet } from './WhenSheet';
@@ -89,6 +89,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'mood' | 'place' | 'money' | 'when' | null>(null);
   const [picking, setPicking] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [placeBusy, setPlaceBusy] = useState(false);
   /** While saving: how many photos there are to save. */
   const [saving, setSaving] = useState<{ of: number } | null>(null);
@@ -132,7 +133,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
           const there = new Set((await Promise.all(files.map(async f => ((await fileStillHere(f)) ? f : '')))).filter(Boolean));
           const left = onlyWhatIsHere(kept, uri => there.has(uri));
           here = left.sort;
-          const late = kept.picking ? await latePhotos(kept.picking.source, savedAt, files) : [];
+          const late = kept.picking ? await goodClips(await latePhotos(kept.picking.source, savedAt, files), toast) : [];
           if (here && kept.picking && late.length) here = addPhotos(here, kept.picking.momentId, late, uuid).sort;
           if (here) here = { ...here, picking: null };
           if (alive && left.missing) toast(here ? `Your photos are back, but ${many(left.missing, 'file')} could not be found any more.` : 'Those photos can’t be found any more. Choose them again.');
@@ -254,18 +255,15 @@ export function SortMoments({ tripId }: { tripId: string }) {
 
   const morePhotos = async (m: SortMoment) => {
     if (picking) return;
-    if (m.photos.length >= MAX_PHOTOS_PER_MOMENT) {
-      toast(`A moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos.`);
-      return;
-    }
+    if (!roomInMoment(howFull(m.photos))) return void toast(MOMENT_FULL);
     try {
-      const picked = goodClips(
+      const picked = await goodClips(
         await pickPhotos(true, source => {
           setPicking(true);
           // Android may close Wayfare while its camera is open: then the photo still finds its moment.
           change(s => ({ ...s, picking: { source, momentId: m.id } }));
           void keep();
-        }, { videos: true, forMoment: true }),
+        }, { videos: true, forMoment: true, limit: roomInMoment(howFull(m.photos)), onWaiting: IPHONE_HANDS_OVER ? setWaiting : undefined, say: toast }),
         toast
       );
       const now = latest.current;
@@ -339,7 +337,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
         const m = shownMoments(latest.current!).find(x => x.id === id)!;
         await storeMoment(trip, m, timeOf(m, all.fallback) ?? new Date().toISOString(), () => countStored.current(++stored));
         await savedFromDesk(tripId, m);
-        void saveCameraPhotos(m.photos);
+        photosKept(m.photos);
         done += 1;
         latest.current = momentSaved(latest.current!, m.id);
         // Written now: closed right here, the next start must not offer this one again.
@@ -545,7 +543,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
               tools={['mood', 'photo', 'voice', 'place', ...(partner ? [] : ['money' as const]), ...(everyday ? [] : ['when' as const])]}
               has={{ mood: Boolean(chosen.mood), voice: chosen.voices.length > 0, place: Boolean(chosen.place), money: Boolean(chosen.money), when: Boolean(chosen.when) }}
               moneyIcon={moneyIcon(symbol)}
-              busy={picking ? 'photo' : placeBusy ? 'place' : voice.busy ? 'voice' : null}
+              busy={picking || waiting ? 'photo' : placeBusy ? 'place' : voice.busy ? 'voice' : null}
               recording={voice.recording}
               onTool={onTool}
               moodOpen={sheet === 'mood'}

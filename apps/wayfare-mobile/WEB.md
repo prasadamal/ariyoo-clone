@@ -20,6 +20,9 @@ One app, one source. `npm run build:web` exports it for the browser; there is no
   `src/lib/readyPhoto.ts`). A worker beside the page does it (`public/photo-worker.js`, `src/web/besidePage.ts`), so the page never freezes;
   where a browser has no such drawing, or doesn't turn photos upright there, the page does it as before. Covers, posts and chat still
   get the photo itself.
+- **Photos that are only in the cloud** are kept by the offline helper once they were seen (the 300 newest), so they are there without signal
+  and aren't downloaded again (`wayfare-seen-photos` in `public/sw.js`). They go when the journals are removed.
+- **Clips** are measured before they are copied: over 60 seconds, over 150 MB or more than the browser has room for is refused with the reason.
 - **Backup, sign-in and links** use the same server, rules and accounts as the phone app. Nothing on the server is different.
 - **Google** sends people back over `ariyoo.app/wayfare/google/`, which is registered already (`store/GOOGLE_SIGN_IN.md`).
 

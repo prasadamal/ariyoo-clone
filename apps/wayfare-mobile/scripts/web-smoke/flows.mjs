@@ -1,4 +1,5 @@
 // What the browser test does (scripts/web-smoke.mjs). Each flow has a Wayfare of its own.
+import { rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { makeCloud, makePerson } from './fake-cloud.mjs';
 
 const expect = (yes, what) => {
@@ -303,6 +304,156 @@ export const flows = {
       await other.go('/journal/');
       await pause(other, 800);
       same(await other.page.locator('textarea').first().inputValue(), 'A quiet page of my own.', 'the diary came along');
+    },
+  },
+
+  limits: {
+    what: 'how much a moment and a page hold, and a clip that is too big: said clearly, and nothing else is lost',
+    run: async ({ device, file, OUT, engine }) => {
+      const w = await device();
+      await newJourney(w);
+      await words(w).fill('One photo at first.');
+      await addToMoment(w, [file('photo.jpg')]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      const addMore = async files => {
+        await w.press(w.page.getByRole('button', { name: 'Moment options' }), 700);
+        const add = () => w.press(w.page.getByText('Add photos', { exact: true }));
+        if (!/Android/.test(await w.page.evaluate(() => navigator.userAgent))) return choose(w, add, files);
+        await add();
+        await w.sees('Choose from library');
+        await choose(w, () => w.text('Choose from library'), files);
+      };
+      const seen = w.page.getByText(/^Adding /).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      await addMore(Array.from({ length: 12 }, () => file('photo.jpg')));
+      await w.sees('Up to 9 photos at once: the last 3 are not added.');
+      expect(await seen, 'its tile says that photos are on their way');
+      await w.page.getByLabel(/^Photo 1 of 10,/).filter({ visible: true }).first().waitFor({ timeout: 20_000 });
+      await w.press(w.page.getByRole('button', { name: 'Moment options' }), 700);
+      await w.press(w.page.getByText('Add photos', { exact: true }));
+      await w.sees(/This moment is full/);
+      await w.picture('full');
+
+      // 160 MB that nobody has to send anywhere: an empty file of that size.
+      const huge = `${OUT}/${engine}-huge.webm`;
+      writeFileSync(huge, '');
+      truncateSync(huge, 160 * 1024 * 1024);
+      try {
+        await addToMoment(w, [huge, file('photo.jpg')]);
+        await w.sees(/over 150 MB/);
+        await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+        const kept = await w.page.evaluate(async () => (await (await caches.open('wayfare-files')).keys()).filter(r => /\.webm$/.test(r.url)).length);
+        same(kept, 0, 'it was not copied first');
+      } finally {
+        rmSync(huge, { force: true });
+      }
+
+      await w.go('/journal/');
+      const box = w.page.locator('textarea').first();
+      await box.waitFor();
+      const addToPage = () => w.press(w.page.getByRole('button', { name: 'Add a photo where you are writing' }));
+      const twelve = Array.from({ length: 12 }, () => file('photo.jpg'));
+      if (/Android/.test(await w.page.evaluate(() => navigator.userAgent))) {
+        await addToPage();
+        await w.sees('Choose from library');
+        await choose(w, () => w.text('Choose from library'), twelve);
+      } else await choose(w, addToPage, twelve);
+      await w.sees('Up to 10 photos at once: the last 2 are not added.');
+      await w.page.getByRole('button', { name: 'Add a photo where you are writing' }).filter({ visible: true }).waitFor({ timeout: 20_000 });
+      const there = async () => (await pictures(w)).filter(Boolean).length;
+      for (let i = 0; (await there()) < 10; i++) {
+        expect(i < 80, `ten photos on the page, not ${await there()}`);
+        await pause(w, 100);
+      }
+      await w.picture('page');
+    },
+  },
+
+  'cloud-photos': {
+    what: 'photos added on another phone: they say that they are loading, come once only, are there without signal, and say when they can’t be loaded',
+    run: async ({ device, file }) => {
+      const cloud = makeCloud(makePerson());
+      const backUp = async w => {
+        await w.go('/settings/');
+        await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+        await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+        await w.sees(/Backed up/, 30_000);
+      };
+      const first = await device({ cloud });
+      await newJourney(first, 'Spiti by road');
+      await words(first).fill('Three from the pass.');
+      await addToMoment(first, [file('photo.jpg'), file('photo.jpg'), file('photo.jpg')]);
+      await first.page.getByRole('button', { name: 'Remove photo 3' }).waitFor({ timeout: 20_000 });
+      await first.button('Save moment');
+      await first.sees('1 moment');
+      await backUp(first);
+
+      const photos = () => cloud.calls.filter(c => /^GET .*sign\/entry-media/.test(c));
+      const there = async w => (await pictures(w)).filter(Boolean).length;
+      const until = async (what, yes, ms = 15_000) => {
+        for (const end = Date.now() + ms; !(await yes()); ) {
+          expect(Date.now() < end, what);
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      };
+
+      const w = await device({ cloud });
+      await backUp(w);
+      cloud.pictures.wait = 2500;
+      const open = async () => {
+        await w.go('/');
+        await w.text('Spiti by road');
+        await w.sees('Three from the pass.');
+      };
+      await open();
+      const loading = w.page.getByLabel('Loading the photo').filter({ visible: true });
+      await loading.first().waitFor({ timeout: 5000 });
+      expect((await loading.count()) >= 2, 'each photo has its place, and says that it is on its way');
+      await w.picture('loading');
+      await until('the photos came', async () => (await there(w)) >= 4, 20_000);
+      same(await loading.count(), 0, 'and no wheel is left');
+      const names = photos();
+      expect(new Set(names).size === names.length, `each photo is downloaded once, also the one on the cover: ${names}`);
+
+      // Opened again: from what this browser kept, whatever the new passes are.
+      await open();
+      await until('the kept photos show', async () => (await there(w)) >= 4, 2000);
+      same(photos().length, names.length, 'nothing is downloaded a second time');
+      cloud.offline = true;
+      await w.context.setOffline(true);
+      await open();
+      await until('also without signal', async () => (await there(w)) >= 4, 8000);
+      await w.picture('no-signal');
+      await w.context.setOffline(false);
+      cloud.offline = false;
+
+      // The journals go, and so do these.
+      const kept = () => w.page.evaluate(async () => (await caches.has('wayfare-seen-photos')) && (await (await caches.open('wayfare-seen-photos')).keys()).length);
+      same(await kept(), names.length, 'kept in the browser');
+      expect((await w.page.evaluate(async () => (await (await caches.open('wayfare-seen-photos')).keys()).map(k => k.url))).every(u => !u.includes('token')), 'without their passes');
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('button', { name: /Sign out/ }), 800);
+      await w.press(w.page.getByRole('button', { name: /remove from phone/ }), 1500);
+      await until('the kept photos went with the journals', async () => !(await kept()));
+
+      // A phone that can't get them.
+      cloud.pictures.wait = 0;
+      cloud.pictures.refuse = true;
+      const third = await device({ cloud });
+      await backUp(third);
+      await third.go('/');
+      await third.text('Spiti by road');
+      await third.sees('Three from the pass.');
+      await pause(third, 1200);
+      await third.picture('refused');
+      await third.press(third.page.getByLabel(/^Photo 1 of 3/).filter({ visible: true }).first(), 600);
+      await third.sees('This photo could not be loaded.');
+      await third.picture('refused-large');
+      cloud.pictures.refuse = false;
+      await third.text('Try again');
+      await until('tried again, it shows, and so do the others', async () => (await there(third)) >= 4);
+      await until('nothing says no any more', async () => !(await third.page.getByText(/could not be loaded/).count()), 6000);
     },
   },
 

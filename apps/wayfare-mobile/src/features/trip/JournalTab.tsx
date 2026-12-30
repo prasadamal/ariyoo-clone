@@ -13,14 +13,14 @@ import { useSync } from '../../context/SyncContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDay, toDayString } from '../../lib/format';
 import { defaultMomentTime } from '../../lib/momentTime';
-import { countEntries, deleteEntry, deleteExpense, listEntries, listEntriesOnDay, listEntriesPage, listEntryMedia, listEntryTimes, listExpenses, moveMyPendingMoments, upsertEntry, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
+import { countEntries, deleteEntry, deleteExpense, getEntry, listEntries, listEntriesOnDay, listEntriesPage, listEntryMedia, listEntryTimes, listExpenses, moveMyPendingMoments, upsertEntry, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../lib/localDb';
 import { currencySymbol } from '../../lib/currencyMath';
 import { totalsByMoment } from '../../lib/momentMoney';
 import { heightAboveSea } from '../../lib/seaLevel';
 import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
 import { MAX_VOICE_PER_MOMENT, startSort } from '../../lib/momentSort';
 import { comesInSeveral, MAX_PHOTOS_AT_ONCE } from '../../lib/photoMoments';
-import { MAX_VIDEOS_PER_MOMENT } from '../../lib/videoRules';
+import { fitsInMoment, howFull, howFullSaved, MOMENT_FULL, roomInMoment } from '../../lib/momentLimits';
 import type { VoiceDraft } from '../../lib/voiceNote';
 import { earliestTakenAt } from '../../lib/photoTime';
 import { persistFile } from '../../lib/upload';
@@ -31,11 +31,10 @@ import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
 import { asksWhereFrom, CLIPS_STAY_HERE, goodClips, IPHONE_HANDS_OVER, pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
 import { goOnSorting, leaveDesk, sortPhotos, whenBoxSaved } from './sortDesk';
-import { attachFile, keepPhoto, momentExpense, pointOf, voiceFile, wordsFor } from './storeMoment';
+import { attachFile, keepPhotos, momentExpense, photosKept, pointOf, voiceFile, wordsFor } from './storeMoment';
 import { useVoiceNote } from './useVoiceNote';
 import { useKeptMoment } from './useKeptMoment';
 import { emptyDraft, writtenAt } from '../../lib/momentDraft';
-import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { Pill } from '../../ui/Pill';
 import { pillRowHeight } from '../../ui/TabStrip';
 import { DayPill } from '../../ui/DayPill';
@@ -288,10 +287,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const attachPhotos = async (entryId: string, picked: PickedPhoto[], onStored?: (count: number) => void) => {
     let count = 0;
-    for (const p of picked) {
-      await attachFile(trip.id, entryId, await keepPhoto(p, uuid()));
+    await keepPhotos(picked, uuid, async file => {
+      await attachFile(trip.id, entryId, file);
       onStored?.(++count);
-    }
+    });
   };
 
   /** The money typed into the composer becomes an expense tied to this moment. */
@@ -450,6 +449,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     empty: !picking && emptyDraft(kept),
     active,
     attempt: saveAttempt,
+    say: toast,
     onBack: (d, missing) => {
       saveAttempt.current = d.attempt;
       setText(d.text);
@@ -512,7 +512,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
           // Photos already stored are in the moment now: a retry adds only the rest.
           if (stored && stored < photos.length) setPhotos(prev => prev.slice(stored));
         }
-        void saveCameraPhotos(photos);
+        photosKept(photos);
       }
       for (const v of voices) await attachFile(trip.id, entry.id, voiceFile(v));
       saveAttempt.current = null;
@@ -557,14 +557,6 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     void loadRef.current();
   };
 
-  /** At most 3 clips a moment. */
-  const fewClips = (picked: PickedPhoto[], clipsAlready: number) => {
-    let clips = clipsAlready;
-    const kept = picked.filter(p => !p.video || ++clips <= MAX_VIDEOS_PER_MOMENT);
-    if (kept.length < picked.length) toast(`A moment holds up to ${MAX_VIDEOS_PER_MOMENT} video clips.`);
-    return kept;
-  };
-
   const addPhotosToDraft = async () => {
     if (addingPhotos) return;
     // Photos of several times become several moments, unless this one's time was set by hand: then they all belong to it.
@@ -575,13 +567,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       return;
     }
     try {
-      const chosen = goodClips(
+      const chosen = await goodClips(
         await pickPhotos(true, setPicking, {
           videos: true,
           forMoment: true,
           onWaiting: IPHONE_HANDS_OVER ? setWaiting : undefined,
-          limit: mayBeSeveral ? MAX_PHOTOS_AT_ONCE : MAX_PHOTOS_PER_MOMENT,
-          onLeftBehind: n => toast(`Up to ${mayBeSeveral ? MAX_PHOTOS_AT_ONCE : MAX_PHOTOS_PER_MOMENT} photos at once: the last ${n} ${n === 1 ? 'is' : 'are'} not added.`),
+          limit: mayBeSeveral ? MAX_PHOTOS_AT_ONCE : roomInMoment(howFull(photos)),
+          say: toast,
         }),
         toast
       );
@@ -591,13 +583,10 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         sortPhotos(trip.id, startSort([...photos, ...chosen], { inBox: photos.length, box: { text, mood, place: typedPlace, money, voices }, fallback: defaultWhen }, uuid));
         return;
       }
-      const picked = fewClips(chosen, photos.filter(p => p.video).length);
-      if (picked.length) {
-        const room = MAX_PHOTOS_PER_MOMENT - photos.length;
-        if (picked.length > room) toast(`Added ${room} of ${picked.length}: a moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos.`);
-        else if (picked.some(p => p.video) && !asksWhereFrom()) toast(CLIPS_STAY_HERE);
-        setPhotos(prev => [...prev, ...picked].slice(0, MAX_PHOTOS_PER_MOMENT));
-      }
+      const { taken, said } = fitsInMoment(chosen, p => Boolean(p.video), howFull(photos));
+      if (said) toast(said);
+      else if (taken.some(p => p.video) && !asksWhereFrom()) toast(CLIPS_STAY_HERE);
+      if (taken.length) setPhotos(prev => [...prev, ...taken].slice(0, MAX_PHOTOS_PER_MOMENT));
     } catch (e) {
       toast(userMessage(e, 'Could not add photos'));
     } finally {
@@ -605,24 +594,50 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
   };
 
+  // Photos on their way into a saved moment: its tile says how far they are.
+  const [adding, setAdding] = useState<{ entryId: string; text: string } | null>(null);
   const addPhotosToEntry = async (entryId: string) => {
+    if (adding) return void toast('One moment: photos are still being added.');
+    let stored = 0;
+    let of = 0;
     try {
-      let picked = fewClips(goodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true, forMoment: true }), toast), 0);
-      if (isPartnerTrip(trip)) {
-        // The cloud takes 10 photos in a partner's moment (clips stay on this phone and don't count).
-        let room = MAX_PHOTOS_PER_MOMENT - (await listEntryMedia(entryId)).filter(m => (m.mime_type ?? 'image/').startsWith('image/')).length;
-        const all = picked.length;
-        picked = picked.filter(p => p.video || room-- > 0);
-        if (picked.length < all) toast(`A moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos. Put the others in a new one.`);
-      }
-      if (!picked.length) return;
-      await attachPhotos(entryId, picked);
-      void saveCameraPhotos(picked);
-      setMediaKey(k => k + 1);
-      onChanged();
-      if (picked.some(p => p.video) && !asksWhereFrom()) toast(CLIPS_STAY_HERE);
+      const room = roomInMoment(howFullSaved(await listEntryMedia(entryId)));
+      if (!room) return void toast(MOMENT_FULL);
+      const say = (text: string) => setAdding({ entryId, text });
+      const chosen = await goodClips(
+        await pickPhotos(true, () => say('Adding photos…'), {
+          videos: true,
+          forMoment: true,
+          limit: room,
+          onWaiting: IPHONE_HANDS_OVER ? on => (on ? say('Waiting for your photos…') : setAdding(null)) : undefined,
+          say: toast,
+        }),
+        toast
+      );
+      if (!chosen.length) return;
+      // As it is now: another device or a second tap may have added to it meanwhile, or it may be gone.
+      if (!(await getEntry(entryId))) return void toast('This moment was deleted.');
+      const { taken, said } = fitsInMoment(chosen, p => Boolean(p.video), howFullSaved(await listEntryMedia(entryId)));
+      if (said) toast(said);
+      else if (taken.some(p => p.video) && !asksWhereFrom()) toast(CLIPS_STAY_HERE);
+      of = taken.length;
+      if (!of) return;
+      const far = () => say(of > 1 ? `Adding ${Math.min(stored + 1, of)} of ${of}…` : 'Adding…');
+      far();
+      await attachPhotos(entryId, taken, n => {
+        stored = n;
+        far();
+      });
+      photosKept(taken);
     } catch (e) {
-      toast(userMessage(e, 'Could not add photos'));
+      toast(`${stored ? `${stored} of ${of} added. ` : ''}${userMessage(e, 'Could not add photos')}`);
+    } finally {
+      setAdding(null);
+      // Also when a later one failed: those before it are in the moment.
+      if (stored) {
+        setMediaKey(k => k + 1);
+        onChanged();
+      }
     }
   };
 
@@ -952,6 +967,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
                         money={moneyByMoment.get(e.id)}
                         currencySymbol={symbol}
                         mediaKey={mediaKey}
+                        busyWith={adding?.entryId === e.id ? adding.text : undefined}
                         canShare={social && !e.author_id}
                         canEdit={partner ? !e.author_id : canEdit && !(e.author_id && canTakeOut?.(e.author_id))}
                         author={e.author_id ? crewNames[e.author_id] ?? (canTakeOut || partner ? 'Trip Partner' : 'Crew') : isSharedTrip(trip) ? 'You' : undefined}

@@ -2,9 +2,13 @@ import type { HerePlace } from '../../lib/herePlace';
 import { toDayString } from '../../lib/format';
 import { pinFitsMoment } from '../../lib/fixTrust';
 import { upsertEntry, upsertEntryMedia, upsertExpense, type LocalEntryMedia, type LocalExpense, type LocalTrip } from '../../lib/localDb';
+import { inOrder } from '../../lib/inOrder';
+import { dropPickedCopies } from '../../lib/localFiles';
 import { persistJournalPhoto } from '../../lib/media';
 import type { SortMoment } from '../../lib/momentSort';
 import type { FoundPlace } from '../../lib/reverseGeocode';
+import { ON_WEB } from '../../lib/onTheWeb';
+import { saveCameraPhotos } from '../../lib/saveToGallery';
 import { persistVideo } from '../../lib/video';
 import type { VoiceDraft } from '../../lib/voiceNote';
 import type { MomentMoney } from './MoneySheet';
@@ -24,6 +28,13 @@ export async function keepPhoto(p: PickedPhoto, id: string): Promise<Kept> {
   const stored = await persistJournalPhoto(p.uri, id, p);
   return { id, local_uri: stored.uri, mime_type: stored.mimeType, sync_status: 'pending' };
 }
+
+/** Copies them two at a time, in their order. One at a time in a browser: an older iPhone hasn't the memory for more. */
+export const keepPhotos = <P extends PickedPhoto>(photos: readonly P[], idFor: (p: P) => string, kept: (file: Kept) => Promise<void> | void) =>
+  inOrder(photos, p => keepPhoto(p, idFor(p)), kept, ON_WEB ? 1 : 2);
+
+/** The moment has them now: those just taken go to the gallery too (Settings), and the picker's copies are thrown away. */
+export const photosKept = (photos: readonly PickedPhoto[]) => void saveCameraPhotos([...photos]).then(() => dropPickedCopies([...photos]));
 
 export const voiceFile = (v: VoiceDraft): Kept => ({ id: v.id, local_uri: v.uri, mime_type: v.mime ?? 'audio/m4a', sync_status: 'pending' });
 
@@ -69,10 +80,10 @@ export function pointOf(pin: FoundPlace | HerePlace | null, at: string) {
  */
 export async function storeMoment(trip: LocalTrip, m: SortMoment, at: string, onFile?: () => void) {
   const files: Kept[] = [];
-  for (const p of m.photos) {
-    files.push(await keepPhoto(p, p.id));
+  await keepPhotos(m.photos, p => p.id, file => {
+    files.push(file);
     onFile?.();
-  }
+  });
   files.push(...m.voices.map(voiceFile));
   const point = pointOf(m.place, at);
   await upsertEntry({

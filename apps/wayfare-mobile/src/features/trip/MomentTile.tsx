@@ -1,12 +1,13 @@
 import { isVerifiedPlace } from '../../lib/fixTrust';
 import { MediaThumb } from '../../ui/MediaThumb';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { IconButton, Text } from 'react-native-paper';
 import { EntryVoiceNotes } from '../../components/EntryVoiceNotes';
-import { deleteEntryMedia, listEntryMedia, type LocalEntry, type LocalEntryMedia } from '../../lib/localDb';
-import { isAudio, isVideoUri, resolveMediaUri } from '../../lib/media';
+import { deleteEntryMedia, type LocalEntry, type LocalEntryMedia } from '../../lib/localDb';
+import { isAudio, isVideoUri } from '../../lib/media';
+import { useEntryPictures } from '../../lib/useEntryPictures';
 import { splitMentions } from '../../lib/mentions';
 import { foldsMoment, isShortMoment, moodTint, shortWeather } from '../../lib/momentStyle';
 import { formatMoney } from '../../lib/momentMoney';
@@ -39,6 +40,8 @@ type Props = {
    * moves to the partner's own journal). The owner never edits it.
    */
   onTakeOut?: () => void;
+  /** Photos are on their way into it: "Adding 2 of 5…". */
+  busyWith?: string;
   tripId: string;
   onChanged: () => void;
   onAddPhotos: () => void;
@@ -56,35 +59,20 @@ const GAP = 2;
  * Tap a photo to see it full screen; tap long words to open or fold them; ⋯ or a long-press opens
  * Edit / Add photos / Remove photo / Delete. The date lives in the day heading above.
  */
-export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare, canEdit: canEditOwn = true, author, face, onTakeOut, tripId, onChanged, onAddPhotos, onDelete }: Props) {
+export function MomentTile({ entry: e, busyWith, money, currencySymbol, mediaKey, canShare, canEdit: canEditOwn = true, author, face, onTakeOut, tripId, onChanged, onAddPhotos, onDelete }: Props) {
   const { colors, dark } = useAppTheme();
   const toast = useToast();
   // A partner's moment, for the owner: its menu only takes it out of the journey.
   const canEdit = canEditOwn || Boolean(onTakeOut);
   const tryTo = useSafeAction();
-  const [photos, setPhotos] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
-  const [hasVoice, setHasVoice] = useState(false);
+  const { pictures: photos, all, reload } = useEntryPictures(e.id, mediaKey);
+  const hasVoice = all.some(m => isAudio(m.mime_type));
   const [width, setWidth] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   // The photo you long-pressed (its own "Remove this photo"); null when ⋯ opened the menu.
   const [menuPhoto, setMenuPhoto] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
-
-  const load = useCallback(async () => {
-    const media = await listEntryMedia(e.id);
-    setHasVoice(media.some(m => isAudio(m.mime_type)));
-    const resolved: { media: LocalEntryMedia; uri: string }[] = [];
-    for (const m of media.filter(x => !isAudio(x.mime_type))) {
-      const uri = await resolveMediaUri(m);
-      if (uri) resolved.push({ media: m, uri });
-    }
-    setPhotos(resolved);
-  }, [e.id]);
-
-  useEffect(() => {
-    load();
-  }, [load, mediaKey]);
 
   const at = new Date(e.recorded_at);
   const time = at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
@@ -110,7 +98,7 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
         onPress: () =>
           tryTo(async () => {
             await deleteEntryMedia(m.id);
-            await load();
+            await reload();
             onChanged();
           }, undefined, 'Could not remove the photo. Try again.'),
       },
@@ -242,6 +230,13 @@ export function MomentTile({ entry: e, money, currencySymbol, mediaKey, canShare
       {photos.length ? (
         <View onLayout={(ev: LayoutChangeEvent) => setWidth(ev.nativeEvent.layout.width)} style={{ borderRadius: PHOTO_RADIUS, overflow: 'hidden', backgroundColor: colors.surfaceVariant, minHeight: width ? undefined : 200 }}>
           {mosaic()}
+        </View>
+      ) : null}
+
+      {busyWith ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 }} accessibilityRole="progressbar" accessibilityLabel={busyWith} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={{ flex: 1, fontSize: 13.5, color: colors.muted }}>{busyWith}</Text>
         </View>
       ) : null}
 

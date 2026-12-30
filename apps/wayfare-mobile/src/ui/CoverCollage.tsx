@@ -18,6 +18,7 @@ type Props = {
   instant?: boolean;
   /** Called as each picture loads or fails (to know when a captured picture is complete). */
   onSettled?: () => void;
+  onFailed?: (uri: string) => void;
   /** For a tall space (the 9:16 story picture): the same shapes turned on their side, so tiles stay wide. */
   vertical?: boolean;
 };
@@ -27,7 +28,7 @@ type Props = {
  * 2 side by side, 3 one big and two stacked, 4 a 2 x 2 grid, 5 one big and four small.
  * Fills its parent (absolute), so it can sit behind a cover's words.
  */
-export function CoverCollage({ uris, points, onMove, gap = 2, style, imageKey, instant, onSettled, vertical }: Props) {
+export function CoverCollage({ uris, points, onMove, gap = 2, style, imageKey, instant, onSettled, onFailed, vertical }: Props) {
   const shown = uris.slice(0, MAX_COLLAGE);
   const flat = collageGrid(shown.length);
   const grid = vertical
@@ -58,7 +59,7 @@ export function CoverCollage({ uris, points, onMove, gap = 2, style, imageKey, i
             }}
           >
             <View style={{ flex: 1, overflow: 'hidden' }}>
-              <CoverPhoto uri={uri} point={points?.[i]} onMove={onMove ? p => onMove(i, p) : undefined} imageKey={imageKey} transition={instant ? 0 : 150} onSettled={onSettled} />
+              <CoverPhoto uri={uri} point={points?.[i]} onMove={onMove ? p => onMove(i, p) : undefined} imageKey={imageKey} transition={instant ? 0 : 150} onSettled={onSettled} onFailed={onFailed} />
             </View>
           </View>
         );

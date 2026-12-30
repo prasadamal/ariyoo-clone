@@ -7,8 +7,9 @@
 import { EXIF_READ_BYTES, readJpegExif } from '../lib/jpegExif';
 import { uuid } from '../lib/id';
 import { everyBrowserOpens, readyName } from '../lib/readyPhoto';
+import { videoProblem } from '../lib/videoRules';
 import { cacheDirectory, documentDirectory, writeFile } from './fileSystem';
-import { measurePicture, measureVideo } from './pictures';
+import { CannotOpen, measurePicture, measureVideo } from './pictures';
 import { makeReady } from './readyPhotos';
 
 type Options = {
@@ -85,12 +86,16 @@ async function toAsset(file: File) {
   const video = file.type.startsWith('video/');
   const extension = EXTENSIONS[file.type] ?? /\.([a-z0-9]{2,4})$/i.exec(file.name)?.[1]?.toLowerCase() ?? (video ? 'mp4' : 'jpg');
   const uri = `${cacheDirectory}ImagePicker/${uuid()}.${extension}`;
-  await writeFile(uri, file);
   const base = { uri, assetId: null, fileName: file.name, fileSize: file.size, mimeType: file.type || undefined };
   if (video) {
     const { width, height, seconds } = await measureVideo(file);
-    return { ...base, type: 'video' as const, width, height, duration: seconds == null ? null : Math.round(seconds * 1000), exif: null };
+    const duration = seconds == null ? null : Math.round(seconds * 1000);
+    // One that will be refused anyway (goodClips) isn't copied first: an iPhone's holiday film can be some gigabytes.
+    const refused = Boolean(videoProblem({ durationMs: duration, fileSize: file.size }));
+    if (!refused) await writeFile(uri, file);
+    return { ...base, uri: refused ? '' : uri, type: 'video' as const, width, height, duration, exif: null };
   }
+  await writeFile(uri, file);
   const exif = readJpegExif(new Uint8Array(await file.slice(0, EXIF_READ_BYTES).arrayBuffer()));
   const { width, height } = await measurePicture(file);
   return { ...base, type: 'image' as const, width, height, duration: null, exif };
@@ -102,17 +107,25 @@ async function pick(files: File[], limit?: number, { onChosen, readyAs }: Option
   onChosen?.();
   const assets = [];
   const later: (() => void)[] = [];
+  let unopened = 0;
   // One after the other: ten large photos at once are too much for an older iPhone's memory.
   for (const file of chosen) {
-    if (readyAs && !file.type.startsWith('video/')) {
-      const { asset, start } = await toComingAsset(file, readyAs);
-      assets.push(asset);
-      later.push(start);
-    } else assets.push(await toAsset(file));
+    try {
+      if (readyAs && !file.type.startsWith('video/')) {
+        const { asset, start } = await toComingAsset(file, readyAs);
+        assets.push(asset);
+        later.push(start);
+      } else assets.push(await toAsset(file));
+    } catch (error) {
+      // One photo this browser can't open doesn't take the others with it.
+      if (chosen.length === 1 || !(error instanceof CannotOpen)) throw error;
+      unopened += 1;
+    }
   }
+  if (!assets.length) throw new CannotOpen();
   for (const start of later) start();
   // The browser's chooser knows no limit: the caller says how many stayed behind.
-  return { canceled: false as const, assets, leftBehind: files.length - chosen.length };
+  return { canceled: false as const, assets, leftBehind: files.length - chosen.length, unopened };
 }
 
 const wants = (options: Options, kind: 'images' | 'videos') => (options.mediaTypes ?? ['images']).includes(kind);

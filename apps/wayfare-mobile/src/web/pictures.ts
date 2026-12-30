@@ -1,7 +1,12 @@
 /** Opens pictures and clips in the browser: their size, a smaller JPEG, a still frame. */
 import { shrinkBesidePage } from './besidePage';
 
-const CANT_OPEN = 'This photo can’t be opened here. Choose a JPEG or PNG photo.';
+/** A picture this browser doesn't know how to show (HEIC on most computers), or a damaged one. */
+export class CannotOpen extends Error {
+  constructor() {
+    super('This photo can’t be opened here. Choose a JPEG or PNG photo.');
+  }
+}
 
 async function opened<T>(source: Blob | string, use: (image: HTMLImageElement) => T | Promise<T>): Promise<T> {
   const address = typeof source === 'string' ? source : URL.createObjectURL(source);
@@ -10,9 +15,9 @@ async function opened<T>(source: Blob | string, use: (image: HTMLImageElement) =
     image.src = address;
     await image.decode().catch(() => {
       // Some browsers refuse decode() for very large pictures that they can show.
-      if (!image.naturalWidth) throw new Error(CANT_OPEN);
+      if (!image.naturalWidth) throw new CannotOpen();
     });
-    if (!image.naturalWidth) throw new Error(CANT_OPEN);
+    if (!image.naturalWidth) throw new CannotOpen();
     return await use(image);
   } finally {
     if (typeof source !== 'string') URL.revokeObjectURL(address);
@@ -36,7 +41,7 @@ function drawn(image: CanvasImageSource, width: number, height: number, white: b
   canvas.width = width;
   canvas.height = height;
   const draw = canvas.getContext('2d');
-  if (!draw) throw new Error(CANT_OPEN);
+  if (!draw) throw new CannotOpen();
   if (white) {
     // White behind see-through pictures, which would turn black in a JPEG.
     draw.fillStyle = '#fff';

@@ -26,15 +26,15 @@ import { useSync } from '../../src/context/SyncContext';
 import { useToast } from '../../src/context/ToastContext';
 import { DIARY_LINE_HEIGHT, DIARY_THEMES, diaryTheme, type DiaryTheme, type DiaryThemeId } from '../../src/features/diary/diaryThemes';
 import { dayOf, diarySheets, linesToTap, pageIndexFor, swipeOutcome, todayPageKey, type DiarySheet } from '../../src/features/diary/diaryPages';
-import { pickPhotos } from '../../src/features/trip/photoPicker';
-import { saveCameraPhotos } from '../../src/lib/saveToGallery';
+import { IPHONE_HANDS_OVER, pickPhotos } from '../../src/features/trip/photoPicker';
+import { keepPhotos, photosKept } from '../../src/features/trip/storeMoment';
+import { MAX_PHOTOS_PER_MOMENT, MAX_PHOTOS_PER_PAGE } from '../../src/lib/shareInRules';
 import { MoodCalendar } from '../../src/features/diary/MoodCalendar';
 import { writingStreak } from '../../src/features/diary/moodCalendarRules';
 import { ensureEverydayTrip } from '../../src/lib/everyday';
 import { formatDay } from '../../src/lib/format';
 import { uuid } from '../../src/lib/id';
 import { deleteEntry, deleteEntryMedia, listAllEntries, listEntries, listEntryMedia, updateTrip, upsertEntry, upsertEntryMedia, type LocalEntry, type LocalTrip } from '../../src/lib/localDb';
-import { persistJournalPhoto } from '../../src/lib/media';
 import { capitalizeWords } from '../../src/lib/names';
 import { parseRich, RICH_COLORS, stripRich, toggleLine, toggleWrap, type RichColor, type RichLine, type Selection } from '../../src/lib/richText';
 import { useAppTheme } from '../../src/theme';
@@ -380,12 +380,20 @@ export default function DiaryScreen() {
   );
 
   /** Photos go on the line after the one you're writing, and the cursor waits on the line under them. */
+  const [addingPhotos, setAddingPhotos] = useState<string | null>(null);
   const addPhoto = async () => {
-    if (!trip || !activeKey) return;
+    if (!trip || !activeKey || addingPhotos) return;
     const key = activeKey;
     const at = cursorKnown.current ? selection.current.end : null;
+    const room = MAX_PHOTOS_PER_PAGE - photoIds(latestDrafts.current[key] ?? '').length;
+    if (room <= 0) return void toast(`A page holds up to ${MAX_PHOTOS_PER_PAGE} photos.`);
     try {
-      const picked = await pickPhotos(true, undefined, { forMoment: true });
+      const picked = await pickPhotos(true, () => setAddingPhotos('Adding photos'), {
+        forMoment: true,
+        limit: Math.min(room, MAX_PHOTOS_PER_MOMENT),
+        onWaiting: IPHONE_HANDS_OVER ? on => setAddingPhotos(on ? 'Waiting for your photos' : null) : undefined,
+        say: toast,
+      });
       if (!picked.length) return;
       // A save that is creating this page's entry finishes first (never two entries for one page).
       await chains.current[key];
@@ -399,12 +407,11 @@ export default function DiaryScreen() {
       const entry = entryByKey.current[key]!;
       const added: string[] = [];
       try {
-        for (const p of picked) {
-          const mediaId = uuid();
-          const stored = await persistJournalPhoto(p.uri, mediaId, p);
-          await upsertEntryMedia({ id: mediaId, trip_id: trip.id, entry_id: entry.id, local_uri: stored.uri, storage_path: null, mime_type: stored.mimeType, sync_status: 'pending', updated_at: new Date().toISOString() });
-          added.push(mediaId);
-        }
+        await keepPhotos(picked, uuid, async file => {
+          await upsertEntryMedia({ ...file, trip_id: trip.id, entry_id: entry.id, storage_path: null, updated_at: new Date().toISOString() });
+          added.push(file.id);
+          if (picked.length > 1) setAddingPhotos(`Adding photos, ${added.length} of ${picked.length} done`);
+        });
       } finally {
         // The photos that were saved go into the writing, even if a later one failed.
         if (added.length) {
@@ -412,13 +419,15 @@ export default function DiaryScreen() {
           const r = insertPhotos(body, at ?? body.length, added);
           applyEdit(key, r.text, { start: r.cursor, end: r.cursor });
           void save(key, r.text);
-          void saveCameraPhotos(picked.filter((_, i) => i < added.length));
+          photosKept(picked.slice(0, added.length));
           setMediaKey(k => k + 1);
           refreshPending();
         }
       }
     } catch (e) {
       toast(userMessage(e, 'Could not add the photo'));
+    } finally {
+      setAddingPhotos(null);
     }
   };
 
@@ -791,7 +800,13 @@ export default function DiaryScreen() {
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-                <IconButton icon="image-plus" size={22} iconColor={theme.faint} onPress={addPhoto} accessibilityLabel="Add a photo where you are writing" />
+                {addingPhotos ? (
+                  <View style={{ width: 38, height: 38, margin: 6, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="progressbar" accessibilityLabel={addingPhotos}>
+                    <ActivityIndicator size={20} color={theme.ink} />
+                  </View>
+                ) : (
+                  <IconButton icon="image-plus" size={22} iconColor={theme.faint} onPress={addPhoto} accessibilityLabel="Add a photo where you are writing" />
+                )}
                 {/* The day's overall mood: it shows on the page and in the mood calendar. */}
                 <Menu
                   visible={moodOpen && isActive}

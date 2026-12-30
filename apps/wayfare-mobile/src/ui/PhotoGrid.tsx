@@ -51,14 +51,14 @@ export function PhotoGrid({ uris, height = 220, radius = 14 }: Props) {
  * a photo is zoomed), tap once to hide or show the buttons. A mouse can't swipe: on a computer there are arrows, on the
  * page and on the keyboard.
  */
-export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: number | null; onClose: () => void }) {
+export function PhotoViewer({ uris, index, onClose }: { /** null: its address is still on its way. */ uris: (string | null)[]; index: number | null; onClose: () => void }) {
   const { width, height } = usePageDimensions();
   const [zoomed, setZoomed] = useState(false);
   const [chrome, setChrome] = useState(true);
   const [at, setAt] = useState(index ?? 0);
   const onZoomChange = useCallback((z: boolean) => setZoomed(z), []);
   const toggleChrome = useCallback(() => setChrome(c => !c), []);
-  const list = useRef<FlatList<string>>(null);
+  const list = useRef<FlatList<string | null>>(null);
   const turnTo = (i: number) => {
     if (i < 0 || i >= uris.length) return;
     setZoomed(false);
@@ -104,10 +104,10 @@ export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: n
           // A browser never says that a swipe has come to rest, only where the page is.
           onScroll={ON_WEB ? e => setAt(Math.round(e.nativeEvent.contentOffset.x / width)) : undefined}
           scrollEventThrottle={32}
-          keyExtractor={(u, i) => u + i}
+          keyExtractor={(_, i) => String(i)}
           extraData={`${zoomed}-${at}`}
           renderItem={({ item, index: i }) =>
-            isVideoUri(item) ? (
+            item && isVideoUri(item) ? (
               <VideoClip uri={item} width={width} height={height} active={i === at} />
             ) : (
               <ZoomableImage uri={item} width={width} height={height} zoomed={zoomed} onZoomChange={onZoomChange} onTap={toggleChrome} />

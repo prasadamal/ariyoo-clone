@@ -6,8 +6,10 @@
  * - Photos, voice notes and clips of the journal: they are kept in this browser only (src/web/fileSystem.ts) and have
  *   addresses under _files/, which this helper answers. They never go to the network from here.
  * - The map: the pieces that were looked at are kept, so a map opened before still shows without signal.
+ * - Photos of the journal that are only in the account (added on another phone): each is downloaded once and kept, so it
+ *   shows at once the next time, also without signal. They go with the journals (src/lib/seenPictures.web.ts).
  *
- * Wayfare's server, Google, weather and rates are other sites and never pass through here.
+ * Everything else from Wayfare's server, and Google, weather and rates, are other sites and never pass through here.
  */
 const VERSION = 'dev'; // filled in by the build
 const PRECACHE = []; // filled in by the build
@@ -17,6 +19,10 @@ const FILES = 'wayfare-files'; // the same name in src/web/fileSystem.ts
 const MAP = 'wayfare-map';
 const MAP_HOST = 'https://tiles.openfreemap.org';
 const MAP_PIECES = 1500;
+const SEEN = 'wayfare-seen-photos'; // the same name in src/lib/seenPictures.web.ts
+const SEEN_PHOTOS = 300; // about 100 MB
+// A private address carries a pass (?token=…) that is new every time; the part before it is the photo's own.
+const CLOUD_PHOTO = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/sign\/entry-media\//;
 const SCOPE = new URL(self.registration.scope).pathname; // "/wayfare/app/"
 const SHELL = SCOPE + 'index.html';
 // Names with a content hash (entry-<md5>.js) never change content.
@@ -90,8 +96,7 @@ async function mapPiece(event) {
           .put(url, copy)
           .then(async () => {
             if (++mapSaves % 100) return;
-            const keys = await cache.keys(); // oldest first
-            await Promise.all(keys.slice(0, Math.max(0, keys.length - MAP_PIECES)).map(k => cache.delete(k)));
+            await atMost(cache, MAP_PIECES);
           })
           .catch(() => undefined), // no room: the map still shows, it just isn't kept
       );
@@ -103,10 +108,41 @@ async function mapPiece(event) {
   }
 }
 
+/** The most recently kept `most` of a store; the oldest go. */
+async function atMost(cache, most) {
+  const keys = await cache.keys(); // oldest first
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - most)).map(k => cache.delete(k)));
+}
+
+/** A photo from the account: the kept one, or fetched and kept. Its content never changes. */
+async function seenPhoto(event) {
+  const address = event.request.url;
+  const own = address.split('?')[0];
+  const cache = await caches.open(SEEN).catch(() => null);
+  const hit = await cache?.match(own);
+  if (hit) return hit;
+  // Asked for in the open way: of what a picture asks for by itself, nobody could tell here whether it is one.
+  const res = await fetch(address, { mode: 'cors', credentials: 'omit' });
+  if (cache && res.ok && /^image\//.test(res.headers.get('content-type') || '')) {
+    const copy = res.clone();
+    event.waitUntil(
+      cache
+        .put(own, copy)
+        .then(() => atMost(cache, SEEN_PHOTOS))
+        .catch(() => undefined), // no room: it still shows, it just isn't kept
+    );
+  }
+  return res;
+}
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (req.destination === 'image' && CLOUD_PHOTO.test(req.url)) {
+    event.respondWith(seenPhoto(event));
+    return;
+  }
   if (url.origin === MAP_HOST) {
     event.respondWith(mapPiece(event));
     return;

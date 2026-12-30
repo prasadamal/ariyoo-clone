@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +40,7 @@ import { block } from '../../src/social/profiles';
 import type { ChatMessage, ConversationMember } from '../../src/social/types';
 import { useAppTheme } from '../../src/theme';
 import { Avatar } from '../../src/ui/Avatar';
+import { MediaThumb } from '../../src/ui/MediaThumb';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { Icon } from '../../src/ui/Icon';
 import { PhotoViewer } from '../../src/ui/PhotoGrid';
@@ -52,13 +52,12 @@ function ChatImage({ message }: { message: ChatMessage }) {
   const [uri, setUri] = useState<string | null>(message.local_uri ?? null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!uri && message.media_path) chatImageUrl(message.media_path).then(setUri);
+    if (uri === null && message.media_path) chatImageUrl(message.media_path).then(url => setUri(url ?? ''), () => setUri(''));
   }, [message.media_path, uri]);
-  if (!uri) return <View style={{ width: 200, height: 200, borderRadius: 14, backgroundColor: '#0002' }} />;
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityLabel="Open photo">
-        <Image source={{ uri }} style={{ width: 220, height: 220, borderRadius: 14 }} contentFit="cover" transition={120} />
+        <MediaThumb uri={uri} style={{ width: 220, height: 220, borderRadius: 14 }} />
       </Pressable>
       <PhotoViewer uris={[uri]} index={open ? 0 : null} onClose={() => setOpen(false)} />
     </>

@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
+import { cloudKey, pictureSource } from '../lib/cloudPicture';
 import { canMovePhoto, movedPoint, PHOTO_POINT, type CoverPoint } from '../lib/coverLayout';
 
 type Props = {
@@ -13,13 +14,14 @@ type Props = {
   transition?: number;
   /** Called when the photo has loaded or failed. */
   onSettled?: () => void;
+  onFailed?: (uri: string) => void;
 };
 
 /** How far one step moves it, for somebody who uses the screen reader instead of dragging. */
 const STEP = 10;
 
 /** A cover's photo, filling its parent. It keeps the part you chose in sight, whatever the shape of the frame. */
-export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transition = 150, onSettled }: Props) {
+export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transition = 150, onSettled, onFailed }: Props) {
   const frame = useRef({ width: 0, height: 0 });
   const picture = useRef({ width: 0, height: 0 });
   const from = useRef(point);
@@ -46,8 +48,8 @@ export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transit
   const image = (
     <Image
       key={imageKey}
-      source={{ uri }}
-      recyclingKey={uri}
+      source={pictureSource(uri)}
+      recyclingKey={cloudKey(uri) ?? uri}
       style={box}
       contentFit="cover"
       contentPosition={{ left: `${point.x}%`, top: `${point.y}%` }}
@@ -56,7 +58,10 @@ export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transit
         picture.current = { width: e.source.width, height: e.source.height };
         onSettled?.();
       }}
-      onError={onSettled}
+      onError={() => {
+        onFailed?.(uri);
+        onSettled?.();
+      }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />
