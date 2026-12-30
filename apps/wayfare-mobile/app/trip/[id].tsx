@@ -89,6 +89,8 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
   );
 }
 
+const PARTNERS_HINT = 'Partners add their moments from their own Wayfare';
+
 export default function TripDetailScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: string; start?: string; open?: string }>();
   // From a shortcut or widget: open ready to write a moment, or recording a voice note (never from a link).
@@ -417,6 +419,9 @@ export default function TripDetailScreen() {
     Alert.alert(still ? 'Still shared until online' : 'Trip link turned off', stopMessage(still ? 'pending' : 'stopped'));
   };
 
+  // Trip Partners is offered without an account too, and then asks to sign in: a row that isn't there explains nothing.
+  const canPartner = PARTNERS_ENABLED && role === 'owner' && !everyday && !offlineMode;
+
   // What the Share sheet offers. Each closes the sheet first, then does its thing.
   const shareActions: SheetAction[] = [
     ...(canLink
@@ -426,8 +431,8 @@ export default function TripDetailScreen() {
             : { icon: 'link-variant', label: 'Make a trip link', hint: 'Family and friends read it in a browser. Money stays private.', onPress: () => { setShareOpen(false); void sendLink(); } },
         ]
       : []),
-    ...(PARTNERS_ENABLED && role === 'owner' && !everyday && user && !offlineMode
-      ? [{ icon: 'account-multiple-plus-outline', label: 'Trip Partners', hint: 'Partners add their moments from their own Wayfare', onPress: () => { setShareOpen(false); void openPartners(); } }]
+    ...(canPartner
+      ? [{ icon: 'account-multiple-plus-outline', label: 'Trip Partners', hint: PARTNERS_HINT, onPress: () => { setShareOpen(false); void openPartners(); } }]
       : []),
     { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
     ...(social
@@ -463,6 +468,7 @@ export default function TripDetailScreen() {
     { icon: pinned ? 'pin-off-outline' : 'pin-outline', label: pinned ? 'Unpin' : 'Pin', onPress: closeMenuThen(() => void togglePin()) },
   ];
   const menuRows: SheetAction[] = [
+    ...(canPartner ? [{ icon: 'account-multiple-plus-outline', label: 'Trip Partners', hint: PARTNERS_HINT, onPress: closeMenuThen(() => void openPartners()) }] : []),
     ...(tracked ? [{ icon: 'creation-outline', label: 'Journey wrapped', hint: 'Your journey as a story', onPress: closeMenuThen(() => router.push(`/trip/wrapped/${trip.id}` as never)) }] : []),
     // Only for a journey still to come: a past one has no use in the calendar.
     ...(!everyday && trip.starts_on && phase === 'upcoming'

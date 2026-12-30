@@ -3,11 +3,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ReactNode } from 'react';
-import { FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { completeOnboarding } from '../src/lib/onboarding';
+import { usePageDimensions } from '../src/lib/pageWidth';
 import { Icon } from '../src/ui/Icon';
 import { FromAriyoo } from '../src/ui/FromAriyoo';
 import { PictureText } from '../src/ui/PictureText';
@@ -239,7 +240,7 @@ const SLIDES: Slide[] = [
 ];
 
 export default function OnboardingScreen() {
-  const { width } = useWindowDimensions();
+  const { width } = usePageDimensions();
   const insets = useSafeAreaInsets();
   const [fontsLoaded] = useFonts({ Kalam_700Bold });
   const hand = fontsLoaded ? 'Kalam_700Bold' : undefined;

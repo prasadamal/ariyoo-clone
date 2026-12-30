@@ -1,16 +1,17 @@
 import { MediaThumb } from '../../ui/MediaThumb';
 import { useEffect, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ActivityIndicator, Text } from 'react-native-paper';
 import { listTripMedia } from '../../lib/localDb';
 import { isAudio, resolveMediaUri } from '../../lib/media';
+import { usePageDimensions } from '../../lib/pageWidth';
 import { useAppTheme } from '../../theme';
 import { PhotoViewer } from '../../ui/PhotoGrid';
 
 /** Every photo of a journey in a three-column grid; tap one to see it large (swipe, double-tap to zoom). */
 export function PhotoGrid({ tripId, refreshKey }: { tripId: string; refreshKey?: number }) {
   const { colors } = useAppTheme();
-  const { width } = useWindowDimensions();
+  const { width } = usePageDimensions();
   const [uris, setUris] = useState<string[] | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const size = Math.floor((Math.min(width, 520) - 32 - 8) / 3);

@@ -29,7 +29,7 @@ import { useAppTheme } from '../../theme';
 import { EmptyState } from '../../ui/EmptyState';
 import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
-import { pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
+import { asksWhereFrom, CLIPS_STAY_HERE, pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
 import { useKeptMoment } from './useKeptMoment';
 import { useLeftWhileRecording } from './useLeftWhileRecording';
 import { emptyDraft, writtenAt } from '../../lib/momentDraft';
@@ -622,6 +622,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       if (picked.length) {
         const room = MAX_PHOTOS_PER_MOMENT - photos.length;
         if (picked.length > room) toast(`Added ${room} of ${picked.length}: a moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos.`);
+        else if (picked.some(p => p.video) && !asksWhereFrom()) toast(CLIPS_STAY_HERE);
         setPhotos(prev => [...prev, ...picked].slice(0, MAX_PHOTOS_PER_MOMENT));
       }
     } catch (e) {
@@ -646,6 +647,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       void saveCameraPhotos(picked);
       setMediaKey(k => k + 1);
       onChanged();
+      if (picked.some(p => p.video) && !asksWhereFrom()) toast(CLIPS_STAY_HERE);
     } catch (e) {
       toast(userMessage(e, 'Could not add photos'));
     }

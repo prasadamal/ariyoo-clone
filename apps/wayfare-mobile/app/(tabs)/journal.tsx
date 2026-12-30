@@ -11,7 +11,6 @@ import {
   Pressable,
   ScrollView,
   TextInput as NativeInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
@@ -42,6 +41,7 @@ import { useAppTheme } from '../../src/theme';
 import { Icon } from '../../src/ui/Icon';
 import { Sheet } from '../../src/ui/Sheet';
 import { userMessage } from '../../src/lib/userMessage';
+import { usePageDimensions } from '../../src/lib/pageWidth';
 
 const THEME_KEY = 'wayfare_diary_theme_v1';
 const SAVE_DELAY_MS = 700;
@@ -152,7 +152,7 @@ function DiaryReadEntry({ entry, theme, padLeft, photoWidth, time }: { entry: Lo
 export default function DiaryScreen() {
   const { colors, dark } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = usePageDimensions();
   const toast = useToast();
   const { refreshPending } = useSync();
   const [trip, setTrip] = useState<LocalTrip | null>(null);
