@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Button, Switch, Text } from 'react-native-paper';
 import { captureRef } from 'react-native-view-shot';
 import { WayfareShare } from '../../../modules/wayfare-share';
@@ -34,6 +34,7 @@ import { Confetti } from '../../../src/ui/Confetti';
 import { PictureText } from '../../../src/ui/PictureText';
 import { coverArtFor } from '../../../src/ui/coverArt';
 import { userMessage } from '../../../src/lib/userMessage';
+import { usePageDimensions } from '../../../src/lib/pageWidth';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
@@ -47,7 +48,7 @@ export default function TripRecapScreen() {
   // celebrate=1: opened by "Complete & see recap", so the journey's end gets a burst of confetti.
   const { id, celebrate } = useLocalSearchParams<{ id: string; celebrate?: string }>();
   const { colors } = useAppTheme();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth } = usePageDimensions();
   const frame = useRef<View>(null);
   const [trip, setTrip] = useState<LocalTrip | null>(null);
   const [stats, setStats] = useState<TripStats | null>(null);

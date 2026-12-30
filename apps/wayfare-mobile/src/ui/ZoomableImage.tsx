@@ -1,10 +1,17 @@
 import { Image } from 'expo-image';
 import { useMemo } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { ON_WEB } from '../lib/onTheWeb';
 import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const MAX_SCALE = 5;
 const DOUBLE_TAP_SCALE = 2.5;
+/**
+ * In a browser a photo has to say which finger movements it leaves to the page. Without a word the gestures take all of them
+ * (touch-action: none), and nobody could swipe to the next photo. Sideways belongs to the page until the photo is zoomed.
+ */
+const SIDEWAYS_TURNS_THE_PAGE = ON_WEB ? ({ touchAction: 'pan-x' } as object) : undefined;
+const FINGER_MOVES_THE_PHOTO = ON_WEB ? ({ touchAction: 'none' } as object) : undefined;
 
 type Props = {
   uri: string;
@@ -79,6 +86,8 @@ export function ZoomableImage({ uri, width, height, onZoomChange, onTap, zoomed:
       });
     const singleTap = Gesture.Tap()
       .numberOfTaps(1)
+      // A quick drag over a zoomed photo is no tap.
+      .maxDistance(12)
       .onEnd(() => {
         runOnJS(tapped)();
       });
@@ -119,9 +128,9 @@ export function ZoomableImage({ uri, width, height, onZoomChange, onTap, zoomed:
   }));
 
   return (
-    <GestureDetector gesture={gesture}>
+    <GestureDetector gesture={gesture} touchAction="pan-x">
       <Reanimated.View style={[{ width, height, overflow: 'hidden' }]} collapsable={false}>
-        <Reanimated.View style={[{ width, height }, style]}>
+        <Reanimated.View style={[{ width, height }, panEnabled ? FINGER_MOVES_THE_PHOTO : SIDEWAYS_TURNS_THE_PAGE, style]}>
           <Image source={{ uri }} style={{ width, height }} contentFit="contain" accessibilityIgnoresInvertColors />
         </Reanimated.View>
       </Reanimated.View>

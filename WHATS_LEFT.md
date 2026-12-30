@@ -24,6 +24,8 @@ begins with "Wayfare 1.0.0+01a2c502"; it takes two starts of the app.
   outside the code"). Google sign-in works without them.
 - **Still to do on a real iPhone:** both on the Home Screen; the camera, a voice note, Face ID, a short route and a backup that comes back in Wayfare;
   a notification in TwoTickets.
+- **After the owner's try on an iPhone, 30 December:** photos can be swiped in full screen, "Photo" opens the iPhone's own menu without a question before it,
+  and Trip Partners is in the journey's ⋯ menu. The menu row comes to Android with the next over-the-air update.
 - **Also for Android, over the air:** in the moment box the words under the icons (Photo, Place, ...) can be tapped too, not only the icons.
 
 ## The final audit of 26 December 2026: live since 27 and 28 December

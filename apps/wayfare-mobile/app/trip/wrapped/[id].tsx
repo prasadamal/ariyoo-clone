@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Share, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Share, View } from 'react-native';
 import { Button, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -25,6 +25,7 @@ import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker'
 import { sharedMessage } from '../../../src/lib/storyLink';
 import { track } from '../../../src/lib/telemetry';
 import { userMessage } from '../../../src/lib/userMessage';
+import { usePageDimensions } from '../../../src/lib/pageWidth';
 import { Confetti } from '../../../src/ui/Confetti';
 import { Icon } from '../../../src/ui/Icon';
 
@@ -53,7 +54,7 @@ function Kicker({ children }: { children: string }) {
 export default function JourneyWrappedScreen() {
   // celebrate=1: opened as the journey was completed.
   const { id, celebrate } = useLocalSearchParams<{ id: string; celebrate?: string }>();
-  const { width } = useWindowDimensions();
+  const { width } = usePageDimensions();
   const { user, offlineMode } = useAuth();
   const { ensureBackup } = useCloudBackup();
   const toast = useToast();

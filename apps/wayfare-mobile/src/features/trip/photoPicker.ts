@@ -7,7 +7,7 @@ import { exifTakenAt } from '../../lib/photoTime';
 import { videoFileTakenAt } from '../../lib/sharedPhotoTime';
 import { VIDEO_ENABLED } from '../../lib/features';
 import { isVideoUri, MAX_VIDEO_SECONDS } from '../../lib/videoRules';
-import { DEVICE } from '../../lib/device';
+import { BROWSER_ASKS_FOR_PHOTOS, DEVICE } from '../../lib/device';
 
 /**
  * takenAt: when the photo or clip was taken (from the file itself), when it says. video: set for a
@@ -30,6 +30,12 @@ export type PhotoSource = 'camera' | 'library';
  * which Wayfare doesn't have, so it refuses every time: there, take the photo with the phone's own camera and choose it.
  */
 export const canOpenCamera = () => Platform.OS !== 'android' || Number(Platform.Version) >= 29;
+
+/** Whether Wayfare asks "camera or library?" itself: not where the camera can't open, nor where the browser asks anyway. */
+export const asksWhereFrom = () => canOpenCamera() && !BROWSER_ASKS_FOR_PHOTOS;
+
+/** Said in the question, and without the question once a clip was picked. */
+export const CLIPS_STAY_HERE = `Video clips stay on this ${DEVICE} (they are not backed up).`;
 
 const toPicked = async (a: ImagePicker.ImagePickerAsset): Promise<PickedPhoto> => ({
   uri: a.uri,
@@ -58,7 +64,7 @@ async function fromCamera(): Promise<PickedPhoto[]> {
 }
 
 // The system photo picker needs no library permission (Android Photo Picker / iOS PHPicker).
-async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPhoto[]> {
+async function fromLibrary(multiple: boolean, videos = false, onChosen?: () => void): Promise<PickedPhoto[]> {
   const res = await holdLock(() =>
     ImagePicker.launchImageLibraryAsync({
       mediaTypes: videos ? ['images', 'videos'] : ['images'],
@@ -66,6 +72,8 @@ async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPho
       allowsMultipleSelection: multiple,
       selectionLimit: multiple ? 10 : 1,
       exif: true,
+      // Only the browser's picker (src/web/imagePicker.ts) knows this one.
+      ...(onChosen ? { onChosen } : {}),
     })
   );
   if (res.canceled) return [];
@@ -75,6 +83,7 @@ async function fromLibrary(multiple: boolean, videos = false): Promise<PickedPho
 /**
  * Asks camera vs library, resolves with the picked photos (empty when cancelled). onPicking runs as
  * soon as a source is chosen, so the screen can show it's busy while the phone hands the photos over.
+ * Where the browser asks by itself, its menu opens at once and onPicking waits until something was picked there.
  */
 export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean } = {}): Promise<PickedPhoto[]> {
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
@@ -82,13 +91,14 @@ export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) =>
     const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
     const library = go(() => fromLibrary(multiple, opts.videos), 'library');
     if (!canOpenCamera()) return library();
+    if (!asksWhereFrom()) return void fromLibrary(multiple, opts.videos, () => onPicking?.('library')).then(resolve, reject);
     const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
     // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
     // asks "photo or clip" in a second step.
     const camera = opts.videos
       ? () => Alert.alert('Camera', undefined, [{ text: 'Take photo', onPress: go(fromCamera) }, { text: 'Record a clip', onPress: go(recordVideo) }, cancel], { cancelable: true, onDismiss: () => resolve([]) })
       : go(fromCamera);
-    Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? `Video clips stay on this ${DEVICE} (they are not backed up).` : undefined, [
+    Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? CLIPS_STAY_HERE : undefined, [
       { text: opts.videos ? 'Camera' : 'Take photo', onPress: camera },
       { text: 'Choose from library', onPress: library },
       cancel,

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, SegmentedButtons, Text } from 'react-native-paper';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useToast } from '../../../src/context/ToastContext';
@@ -24,6 +24,7 @@ import { StoryCard } from '../../../src/ui/StoryCard';
 import { TripCover } from '../../../src/ui/TripCover';
 import { useDiscardGuard } from '../../../src/ui/useDiscardGuard';
 import { DEVICE } from '../../../src/lib/device';
+import { usePageDimensions } from '../../../src/lib/pageWidth';
 
 /** The photo from the phone's gallery (kept on this phone only), shown first in the grid. */
 const GALLERY = 'gallery';
@@ -38,7 +39,7 @@ export default function TripCoverScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tripId = String(id);
   const { colors } = useAppTheme();
-  const { width } = useWindowDimensions();
+  const { width } = usePageDimensions();
   const { user, offlineMode } = useAuth();
   const toast = useToast();
   const { maker, makeCard } = useStoryCardMaker();

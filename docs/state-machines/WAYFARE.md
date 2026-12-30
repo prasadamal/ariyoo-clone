@@ -52,6 +52,18 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W44 Everyday journal / On this day | `src/lib/everyday.ts`, `src/lib/everydayMemories.ts`, `app/journal.tsx`, `app/(tabs)/index.tsx`, `20261120000000_everyday_journal.sql` | absent → creating (single flight, journal lock) → ready; duplicates after sync → lowest id kept, entries moved; today unwritten → written; memories none → shown | Stored as a private trip (`trip_type = 'everyday'`) so sync, media and backup are reused; excluded from journey lists, matching, safety trip lookup, travel trip counts and server `trips_count`. Device test of two-phone duplicate merge remains. |
 | W45 Trip Partners (invite, accept, add, leave) | `src/lib/tripPartners.ts`, `src/lib/tripPartnersRules.ts`, `src/lib/partnerFaces.ts`, `src/features/trip/TripPartnersSheet.tsx`, `src/components/PartnerInvites.tsx`, `src/components/PersonBadge.tsx`, `src/lib/sync.ts`, `20261229120000_trip_partners.sql`, `20261229130000_trip_partners_on.sql`, `20261229140000_trip_partners_corrections.sql` | username typed → previewed (ok / none / self / already / invited / later / full / busy) → invited → accepted / declined (quietly, or for good) / ended after 14 days; partner → adding open ↔ paused by owner; completed → open 7 more days → closed; partner → left (moments kept or deleted) / removed (kept or moved to their journal); trip deleted → partners' moments moved to their journals | Owner-only invites, nobody added without accepting. Partners read moments and people, add their own moments (photos and voice notes), change only their own; never the trip row (notes, budget), expenses, plan, route or packing. The trip's title and dates reach the partner's app through `partner_trip_cards`. Moments the owner takes out, or that a removal or deletion would lose, move to the partner's own everyday journal (server); their unsent ones move there on the phone. Initials badges with one colour per person. **Corrected after a full test (29 Dec 2026):** see "Trip Partners: what a full test found" below. |
 
+## Photos and Trip Partners in the browser (30 December 2026)
+
+The owner tried the web version on an iPhone. Tests: flows `photos`, `swipe`, `partners`, `partners-guest`, `days` and `computer` in
+`scripts/web-smoke/flows.mjs`.
+
+- **Full-screen photos** (`PhotoViewer`, `ZoomableImage`): fit → swiped to the next or the one before; fit ↔ zoomed (double tap, pinch); zoomed → the finger
+  moves the photo and the page stays. In a browser no photo could be swiped: the zoom gestures took every movement. The counter and a clip's start
+  waited for an event that browsers don't send; they follow the position now. A quick drag over a zoomed photo is no tap any more (also on Android).
+- **Adding a photo:** where the browser asks "library, camera or files?" itself, its menu opens at once: idle → its menu → (closed: idle) → picked → adding.
+  "Adding" starts when something was picked, because a closed menu isn't always reported.
+- **Trip Partners** stands in the journey's own ⋯ menu too, not only under Share, and without an account it asks to sign in instead of being absent.
+
 ## Trip Partners: what a full test found (29 December 2026)
 
 Two people used it in a browser against the real migrations on a local copy, and the backup ran against a pretend cloud

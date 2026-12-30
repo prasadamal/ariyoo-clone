@@ -1,4 +1,5 @@
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { usePageDimensions } from '../lib/pageWidth';
 import { Pill } from './Pill';
 
 /** The height of a sideways row of pills at this text size. */
@@ -10,7 +11,7 @@ export type TabItem<T extends string> = { value: T; label: string; icon?: string
 export function TabStrip<T extends string>({ tabs, value, onChange }: { tabs: TabItem<T>[]; value: T; onChange: (v: T) => void }) {
   // Narrower phones drop the icons so every tab fits without scrolling: five tabs with icons need
   // about 420 pt (at 390 pt the fifth, Plan, was cut off).
-  const { width, fontScale } = useWindowDimensions();
+  const { width, fontScale } = usePageDimensions();
   const compact = width < (tabs.length >= 5 ? 420 : 380);
   return (
     // A set height keeps the sideways row from stretching inside the page on Android. It grows with the

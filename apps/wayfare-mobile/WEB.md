@@ -25,10 +25,18 @@ One app, one source. `npm run build:web` exports it for the browser; there is no
 | Reminders with Wayfare closed | Through the phone's calendar: Settings puts the diary and packing reminders in it |
 | Check-in timer | Rings while Wayfare is open. The page says to set an alarm too |
 | Home Screen widgets, share menu, app shortcuts | iPhones offer none of these to web apps. Android's and computers' browsers have the shortcuts |
+| "Camera or library?" | An iPhone and a computer ask by themselves, so Wayfare doesn't ask before them (`src/lib/device.ts`). On Android it does |
+| Photos in full screen | Swiped with a finger, as in the app. On a computer: arrows on the page and on the keyboard |
 | Photos taken in Wayfare | Not copied to the gallery. Clips and covers can be saved before journals are removed |
 | Place names for a position | From a list that comes with the app (`public/data/towns.json`), so the position goes to nobody |
 | App lock | A passkey of this device (Face ID, fingerprint or passcode) |
 | Updates | New versions download by themselves; "Restart" is offered where the phone app offers its fixes |
+
+**Fingers.** A browser scrolls only where the page lets it. A view with gestures (`GestureDetector`) takes every movement unless it
+says otherwise: give it `touchAction` (`src/ui/ZoomableImage.tsx`), or nothing under it can be swiped or scrolled.
+
+**Wide windows.** Wayfare is a column in the middle there. A page that calculates with its width asks `usePageDimensions`
+(`src/lib/pageWidth.ts`), not `useWindowDimensions`.
 
 **Storage.** A browser may clear a website's data. Safari does after 7 days of use without a visit, unless the site is on the
 Home Screen. So Wayfare asks the browser to keep its data, advises the Home Screen, and says plainly that cloud backup is what
