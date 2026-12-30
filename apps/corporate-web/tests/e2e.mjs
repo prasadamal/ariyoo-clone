@@ -117,6 +117,88 @@ check('story page: photos that cannot be loaded are said so, with "Try again"', 
 const fewer = await storyPage(storyData, n => ({ json: { urls: {}, n } }));
 check('story page: photos left out are counted', /1 of 1 photos can’t be shown/.test(fewer.text));
 
+// A link opened while the traveller's phone is still sending photos (29 December 2026: those moments stood there
+// without their photos, and nothing said so, until the page was opened again).
+const openStory = async ({ story, photo = () => ({ contentType: 'image/png', body: PIXEL }) }) => {
+  const visit = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await visit.newPage();
+  p.on('pageerror', e => errors.push(`story: ${e.message}`));
+  const w = { p, story, asked: [], signs: 0, visit };
+  await p.clock.install();
+  await p.route('https://*.supabase.co/**', route => {
+    const url = route.request().url();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (url.endsWith('/rpc/get_trip_story')) return route.fulfill({ json: w.story, headers: CORS });
+    if (url.endsWith('/story-photos')) {
+      const n = ++w.signs;
+      return route.fulfill({ json: { urls: Object.fromEntries((w.story?.moments ?? []).flatMap(m => m.photos).map(f => [f, `https://ref.supabase.co/${f}?n=${n}`])) }, headers: CORS });
+    }
+    w.asked.push(url.split('.co/')[1]);
+    return route.fulfill({ ...photo(url, w), headers: CORS });
+  });
+  await p.goto(SITE + '/wayfare/story/?s=AbCd1234EfGh');
+  await p.locator('.moment').first().waitFor({ timeout: 8000 });
+  w.photos = state => p.locator(`button.photo[data-state="${state}"]`).count();
+  // The page's clock moves on, and the answers get a moment of real time.
+  w.pass = async ms => { for (let left = ms; left > 0; left -= 1000) { await p.clock.runFor(Math.min(left, 1000)); await p.waitForTimeout(25); } };
+  w.until = async (what, ms = 5000) => { for (let i = 0; i < ms / 50; i++) { if (await what()) return true; await p.waitForTimeout(50); } return false; };
+  return w;
+};
+const journey = (...photos) => ({ ...storyData, moments: photos.map((list, i) => ({ id: `m${i}`, recorded_at: `2026-12-01T${String(3 + i).padStart(2, '0')}:00:00Z`, body: i === 2 ? '📷' : `Moment ${i}`, mood: null, place_name: null, photos: list })) });
+{
+  const w = await openStory({ story: journey(['a.png'], [], []) });
+  check('story page: a photo shows once it has loaded', await w.until(async () => (await w.photos('ready')) === 1));
+  check('story page: a moment whose only photo is still on its way shows a photo that is loading', (await w.p.getByRole('img', { name: 'A photo is on its way' }).count()) === 1 && (await w.p.locator('.moment').count()) === 3);
+  await w.p.evaluate(() => { document.querySelector('button.photo img').mine = true; });
+  w.story = journey(['a.png'], ['b.png', 'c.png'], ['d.png']);
+  await w.pass(5000);
+  check('story page: photos that arrive later show by themselves', (await w.until(async () => (await w.photos('ready')) === 4)) && /4 photos/.test(await w.p.locator('#sub').innerText()));
+  check('story page: it says that photos are still arriving', (await w.p.locator('#arriving').isVisible()) && /Photos are still arriving · 4 so far/.test(await w.p.locator('#arriving').innerText()));
+  check('story page: a photo that is there stays, and is not fetched again', (await w.p.evaluate(() => document.querySelector('button.photo img').mine === true)) && w.asked.filter(u => u.startsWith('a.png')).length <= 2);
+  if (shots) await w.p.screenshot({ path: `${shots}/story-arriving.png` });
+  await w.pass(46000);
+  check('story page: "still arriving" goes when no more photos come', !(await w.p.locator('#arriving').isVisible()));
+  await w.p.locator('button.photo').nth(1).click();
+  check('story page: a photo opens large, with its number', (await w.p.locator('#viewer-count').innerText()) === '2 / 4');
+  w.story = journey(['a.png', 'e.png'], ['b.png', 'c.png'], ['d.png']);
+  await w.pass(61000);
+  check('story page: the open photo stays open when others arrive before it', await w.until(async () => (await w.p.locator('#viewer-count').innerText()) === '3 / 5'));
+  await w.p.keyboard.press('Escape');
+  w.story = null;
+  await w.pass(61000);
+  check('story page: a link that is turned off while the page is open takes the journey away', (await w.until(async () => (await w.p.locator('.moment').count()) === 0)) && !/Fort Kochi/.test(await w.p.evaluate(() => document.body.innerText)) && !(await w.p.locator('#arriving').isVisible()));
+  await w.visit.close();
+}
+{
+  const long = photos => journey(...Array.from({ length: 14 }, (_, i) => (i < 3 ? photos : [])));
+  const w = await openStory({ story: long([]) });
+  const line = () => w.p.getByText('Moment 9', { exact: true }).evaluate(n => n.getBoundingClientRect().top);
+  await w.p.getByText('Moment 9', { exact: true }).evaluate(n => window.scrollTo(0, window.scrollY + n.getBoundingClientRect().top - 300));
+  await w.p.waitForTimeout(200);
+  const before = await line();
+  w.story = { ...long([]), moments: long([]).moments.map((m, i) => ({ ...m, photos: i < 3 ? [`${i}a.png`, `${i}b.png`] : [] })) };
+  await w.pass(5000);
+  const came = await w.until(async () => (await w.p.locator('button.photo').count()) === 6);
+  await w.p.waitForTimeout(300);
+  const after = await line();
+  check(`story page: the line being read stays where it is when photos come in above it (${Math.round(before)}, ${Math.round(after)})`, came && Math.abs(after - before) <= 3);
+  await w.visit.close();
+}
+{
+  const w = await openStory({ story: journey(['a.png', 'b.png'], ['c.png']), photo: (url, { fixed }) => (/a\.png\?n=1$/.test(url) || (/b\.png/.test(url) && !fixed) ? { status: 400, json: {} } : { contentType: 'image/png', body: PIXEL }) });
+  await w.pass(8000);
+  check('story page: a photo whose address no longer works gets a new one', await w.until(async () => (await w.photos('ready')) === 2));
+  check('story page: until then it shows as loading, never as an empty place', (await w.photos('loading')) === 1 && (await w.photos('failed')) === 0);
+  await w.pass(40000);
+  check('story page: a photo that keeps failing says so', (await w.until(async () => (await w.photos('failed')) === 1)) && (await w.p.locator('button.photo[data-state="failed"]').getByText('Didn’t load. Tap to try again.').isVisible()));
+  if (shots) await w.p.screenshot({ path: `${shots}/story-failed.png` });
+  w.fixed = true;
+  await w.p.locator('button.photo[data-state="failed"]').click();
+  await w.pass(1000);
+  check('story page: and loads when it is tapped', (await w.until(async () => (await w.photos('ready')) === 3)) && !(await w.p.locator('#viewer').isVisible()));
+  await w.visit.close();
+}
+
 // The live-location page, with slow and late answers from a stand-in server and a clock the test moves on.
 const LIVE = '0b8f7c1e-0000-4000-8000-000000000001';
 const position = (latitude, active = true) => ({ display_name: 'Asha', label: 'On the way', latitude: active ? latitude : null, longitude: active ? 76.24 : null, accuracy_m: 20, active, updated_at: new Date().toISOString() });

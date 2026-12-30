@@ -26,6 +26,17 @@ async function saveMoment(w, text) {
   await w.button('Save moment');
   await w.sees(text);
 }
+/** Picks from a menu once it stands there. While it opens it can't be seen yet, and it still moves to its place. */
+async function pick(w, name, wait) {
+  const item = w.page.getByRole('menuitem', { name }).filter({ visible: true }).first();
+  await item.waitFor({ timeout: 10_000 });
+  const shown = () => item.evaluate(n => { let seen = 1; for (let e = n; e; e = e.parentElement) seen *= Number(getComputedStyle(e).opacity); return seen > 0.99; });
+  for (let i = 0; !(await shown()); i++) {
+    expect(i < 100, `the menu with ${name} never opened`);
+    await pause(w, 50);
+  }
+  await w.press(item, wait);
+}
 async function choose(w, open, files) {
   const [chooser] = await Promise.all([w.page.waitForEvent('filechooser', { timeout: 8000 }), open()]);
   await chooser.setFiles(files);
@@ -60,7 +71,7 @@ export const flows = {
       await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
       await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await w.text('Mood');
-      await w.press(w.page.getByRole('menuitem', { name: /Cold/ }));
+      await pick(w, /Cold/);
       // Only Chromium has a made-up microphone.
       if (engine === 'chromium') {
         await w.text('Voice', 1500);
@@ -173,6 +184,82 @@ export const flows = {
       await other.go('/journal/');
       await pause(other, 800);
       same(await other.page.locator('textarea').first().inputValue(), 'A quiet page of my own.', 'the diary came along');
+    },
+  },
+
+  partners: {
+    what: 'two people in one trip: the invite, the partner’s moment, what each may do, a pause, and leaving',
+    run: async ({ device, file }) => {
+      const cloud = makeCloud(makePerson('Olga Owner', 'olga'));
+      const theirs = makeCloud(makePerson('Pat Partner', 'pat'), { with: cloud });
+      const w = await device({ cloud });
+      const id = await newJourney(w, 'Goa with friends');
+      await saveMoment(w, 'Olga saw the sea.');
+      await w.button('Journey options', 400);
+      await w.button('Share', 600);
+      await w.text('Trip Partners');
+      await w.press(w.dialog.getByRole('button', { name: 'Back up and go on' }));
+      await w.sees('Invite by username', 20_000);
+      await pause(w, 1000);
+      const asked = () => cloud.calls.filter(c => c.endsWith('/trip_people')).length;
+      const before = asked();
+      await pause(w, 2000);
+      expect(asked() - before <= 1, `an open sheet asks once, not again and again: ${asked() - before} times in 2 seconds`);
+      const box = w.page.getByLabel('Invite by username').last();
+      await box.fill('@nobody');
+      await w.sees('Send them Wayfare');
+      await box.fill('@pat');
+      await w.button('Invite Pat');
+      await w.sees('invited today');
+
+      const p = await device({ cloud: theirs });
+      await p.go('/');
+      await p.sees('Olga Owner invited you to be a Trip Partner', 15_000);
+      await p.button('Accept');
+      await p.press(p.dialog.getByRole('button', { name: 'Back up and join' }));
+      await p.sees('Olga saw the sea.', 20_000);
+      for (const hers of ['Budget', 'Notes', 'Plan', 'Route', 'Money']) same(await p.page.getByText(hers, { exact: true }).filter({ visible: true }).count(), 0, `${hers} is not for a partner`);
+      same(await p.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true }).count(), 0, 'nor is changing her moment');
+      await words(p).fill('Pat found crabs.');
+      await p.text('Photo');
+      await choose(p, () => p.text('Choose from library'), [file('photo.jpg')]);
+      await p.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await p.button('Save moment');
+      await p.sees('2 moments');
+      await p.sees('Pat found crabs.');
+      await p.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ state: 'detached' });
+      await p.go(`/trip/${id}`); // opening again backs up at once
+      for (let i = 0; !cloud.rows('entry_media').length; i++) {
+        expect(i < 60, 'the partner’s photo never went up');
+        await pause(p, 250);
+      }
+
+      await w.go(`/trip/${id}`);
+      await w.sees('Pat found crabs.', 20_000); // it appears by itself when the backup ends
+      await w.sees('Pat added 1 moment today');
+      await w.picture('owner');
+      const menus = w.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true });
+      const tile = menus.nth((await w.page.evaluate(() => document.body.innerText)).indexOf('Pat found crabs.') < (await w.page.evaluate(() => document.body.innerText)).indexOf('Olga saw the sea.') ? 0 : 1);
+      await w.press(tile, 500);
+      await w.sees('Take out of the trip');
+      same(await w.page.getByText(/^(Edit|Delete)/).filter({ visible: true }).count(), 0, 'the owner takes a partner’s moment out, but never changes it');
+      await w.go(`/trip/${id}`);
+
+      await w.button('2 people in this trip');
+      await w.sees('Partners can add');
+      await w.press(w.page.getByRole('switch').first(), 500);
+      await p.go(`/trip/${id}`);
+      await p.sees('Adding is closed for now', 20_000);
+      same(await words(p).count(), 0, 'no box to write in while it is closed');
+      await p.picture('paused');
+
+      await w.button('Remove Pat Partner');
+      await w.press(w.dialog.getByRole('button', { name: 'Remove, keep moments' }), 800);
+      await w.go(`/trip/${id}`);
+      await w.sees('Pat found crabs.', 20_000);
+      await w.sees('Trip Partner');
+      await p.go('/');
+      await p.gone('Goa with friends', 20_000);
     },
   },
 
@@ -469,6 +556,54 @@ export const flows = {
       same(await pull(0, 60), [true, false], 'a short pull shows the ring and lets go');
       same(await pull(-180, 20), [false, false], 'a swipe is no pull');
       same(await pull(0, 240), [true, true], 'a real pull refreshes');
+    },
+  },
+
+  days: {
+    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left',
+    run: async ({ device }) => {
+      const person = makePerson();
+      const cloud = makeCloud(person);
+      const day = n => new Date(Date.now() - (5 - n) * 86_400_000);
+      // The day it is on this test's phone (India), where the date changes five and a half hours before it does here.
+      const date = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+      const id = '6d0a7c1e-0000-4000-8000-000000000001';
+      const row = { user_id: person.id, created_at: day(0).toISOString(), updated_at: day(0).toISOString() };
+      cloud.rows('trips').push({ ...row, id, title: 'Six days in Spiti', trip_type: 'trek', destination: 'Spiti', starts_on: date(day(0)), ends_on: null, status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      for (let n = 0; n < 6; n++) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000001${n}`, trip_id: id, recorded_at: day(n).toISOString(), body: `Words of day ${n + 1}`, mood: null, place_name: null });
+      const w = await device({ cloud });
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.go(`/trip/${id}`);
+      await w.sees('Words of day 6');
+      const button = name => w.page.getByRole('button', { name }).filter({ visible: true }).first();
+      const row1 = [button('Show photos as a grid'), button(/^Order: /), button('All days'), button('Day 1')];
+      await row1[2].scrollIntoViewIfNeeded();
+      await w.picture('row');
+      const boxes = await Promise.all(row1.map(b => b.boundingBox()));
+      expect(boxes.every((b, i) => !i || b.x >= boxes[i - 1].x + boxes[i - 1].width), `one after the other, from the left: ${JSON.stringify(boxes)}`);
+      const middles = boxes.map(b => b.y + b.height / 2);
+      expect(Math.max(...middles) - Math.min(...middles) <= 1.5, `their middles are in one line: ${middles}`);
+      expect(boxes.every(b => Math.abs(b.height - boxes[2].height) <= 2), `they are equally high: ${boxes.map(b => b.height)}`);
+      await w.press(row1[1]);
+      await pick(w, /Oldest first/);
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      // The button says it at once; the list turns around a moment later.
+      let inOrder = false;
+      for (let i = 0; i < 25 && !inOrder; i++) {
+        const [first, last] = await Promise.all(['Words of day 1', 'Words of day 2'].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
+        inOrder = !!first && !!last && first.y < last.y;
+        if (!inOrder) await pause(w, 200);
+      }
+      expect(inOrder, 'oldest first: day 1 stands above day 2');
+      await w.press(button('Day 2'));
+      await w.gone('Words of day 1').catch(() => expect(false, 'one day alone'));
+      await w.sees('Words of day 2');
+      await w.press(button('All days'));
+      await w.press(button('Show photos as a grid'));
+      await button('Show moments as a list').waitFor({ timeout: 5000 });
     },
   },
 

@@ -10,7 +10,7 @@ import { isStopPending, listPendingStops } from './storyStopQueue';
 import { flushStoryStops } from './storyStops';
 import { saveUnsavedCopy } from './unsavedChangesStore';
 import { rememberCanAdd, type PartnerTripCard } from './tripPartners';
-import { partnerTripRow } from './tripPartnersRules';
+import { partnerRefusalLine, partnerTripRow } from './tripPartnersRules';
 import {
   clearTombstone,
   discardPendingInTrip,
@@ -23,7 +23,9 @@ import {
   listPendingTrackPoints,
   listTombstones,
   markSynced,
+  moveMomentHere,
   moveMyPendingMoments,
+  myMomentIdsIn,
   markTrackPointsSynced,
   removeSyncedRowsNotIn,
   removeSyncedTripsNotIn,
@@ -314,7 +316,9 @@ async function pushTable<T extends RowWithMeta>(
   toRemote: (row: T, userId: string) => Record<string, unknown>,
   userId: string,
   result: SyncResult,
-  key: string
+  key: string,
+  /** What to say when the cloud refuses this row, in words for people; null: the technical line. */
+  refused: (row: T, message: string) => string | null = () => null
 ) {
   const all = await listPending<T>(table);
   const pending = all.filter(r => !foreignOwner(table, r as Record<string, any>));
@@ -343,13 +347,19 @@ async function pushTable<T extends RowWithMeta>(
       const single = await supabase!.from(table).upsert(remote);
       stopIfNoAnswer(single.error);
       if (single.error) {
-        if (!(await waitsForParent(row))) result.errors.push(`${key} ${row.id.slice(0, 8)}: ${single.error.message}`);
+        if (!(await waitsForParent(row))) result.errors.push(refused(row, single.error.message) ?? `${key} ${row.id.slice(0, 8)}: ${single.error.message}`);
         continue;
       }
       await markSynced(table, row.id, row.updated_at);
       result.pushed[key]++;
     }
   }
+}
+
+/** In a journey you're a Trip Partner in: what the cloud's refusal of a moment or photo means, in plain words. */
+async function partnerRefusals() {
+  const titles = new Map((await listTrips()).filter(t => t.my_role === 'partner').map(t => [t.id, t.title]));
+  return (tripId: string, message: string) => (titles.has(tripId) ? partnerRefusalLine(titles.get(tripId)!, message) : null);
 }
 
 async function fetchAll(table: string, select: string, userId: string) {
@@ -436,6 +446,13 @@ async function fetchShares(result: SyncResult): Promise<Share[] | null> {
     return null;
   }
   return (data ?? []) as Share[];
+}
+
+/** My journeys that nobody else is in now, but that hold moments of Trip Partners who left: they are fetched too. */
+async function fetchLeftMomentTrips(): Promise<string[]> {
+  const { data, error } = await supabase!.rpc('my_trips_with_left_moments');
+  stopIfNoAnswer(error);
+  return error ? [] : ((data ?? []) as string[]);
 }
 
 async function applyShares(shares: Share[]) {
@@ -691,6 +708,7 @@ async function sendMedia(userId: string, media: LocalEntryMedia): Promise<'sent'
  */
 async function pushEntryMedia(userId: string, result: SyncResult) {
   const pending = await listPending<LocalEntryMedia>('entry_media');
+  const refusedByTrip = await partnerRefusals();
   // Two files in a row without an answer means the connection is gone. One alone may be that file's
   // own trouble, and must not hold up the ones after it.
   let unanswered = 0;
@@ -706,7 +724,8 @@ async function pushEntryMedia(userId: string, result: SyncResult) {
       else if (++unanswered >= 2) stopIfNoAnswer(e);
       // Nothing to report when it was deleted meanwhile, or when its moment has to go up first.
       if (!(await getRowMeta('entry_media', media.id)) || (await waitsForParent(media))) continue;
-      result.errors.push(`media ${media.id.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`);
+      const message = e instanceof Error ? e.message : String(e);
+      result.errors.push(refusedByTrip(media.trip_id, message) ?? `media ${media.id.slice(0, 8)}: ${message}`);
     }
   }
 }
@@ -801,6 +820,19 @@ async function runSync(userId: string): Promise<SyncResult> {
   return result;
 }
 
+/**
+ * A backup of everything but the files, now: a journey you have just joined is on this phone without
+ * waiting for your own photos, which can take minutes the first time. False when it couldn't run.
+ */
+export async function syncWordsNow(userId: string): Promise<boolean> {
+  try {
+    return await withJournalLock(() => syncRows(userId, emptyResult()));
+  } catch (e) {
+    if (e instanceof NoAnswer) return false;
+    throw e;
+  }
+}
+
 /** Everything but the files, in one turn. False when this account can't back up now (the reason is in the result). */
 async function syncRows(userId: string, result: SyncResult): Promise<boolean> {
   if (stopped) {
@@ -838,14 +870,15 @@ async function replicate(userId: string, result: SyncResult) {
   const shares = await fetchShares(result);
   if (shares) await applyShares(shares);
   const shareByTrip = new Map((shares ?? []).map(s => [s.trip_id, s]));
-  const sharedTripIds = (shares ?? []).map(s => s.trip_id);
+  const sharedTripIds = [...(shares ?? []).map(s => s.trip_id), ...(await fetchLeftMomentTrips())];
   // Crew unknown this time (the lookup failed): never remove local rows on the strength of an
   // incomplete list of shared journeys. Reconciliation waits for a sync that knows the crew.
   const crewKnown = shares !== null;
 
   await pushDeletes(userId, result);
   await pushTable<LocalTrip>('trips', tripToRemote, userId, result, 'trips');
-  await pushTable<LocalEntry>('entries', entryToRemote, userId, result, 'entries');
+  const refusedByTrip = await partnerRefusals();
+  await pushTable<LocalEntry>('entries', entryToRemote, userId, result, 'entries', (row, message) => refusedByTrip(row.trip_id, message));
   await pushTable<LocalExpense>('expenses', expenseToRemote, userId, result, 'expenses');
   await pushTable<LocalPackingItem>('packing_items', packingToRemote, userId, result, 'packing');
   await pushTable<LocalItineraryItem>('itinerary_items', itineraryToRemote, userId, result, 'itinerary');
@@ -884,16 +917,28 @@ async function replicate(userId: string, result: SyncResult) {
     // Crew unknown this time: keep shared journeys rather than drop them.
     if (!shares) for (const t of await listTrips()) if (t.owner_id) keep.add(t.id);
     if (mayReconcile(ownTrips.length + joinedTrips.length, accessVerified)) {
-      // A journey I was a Trip Partner in is gone (I left, was removed, or it was deleted): my moments
-      // that never uploaded move to my own journal first, so nothing I wrote is lost with it.
-      if (shares) for (const t of await listTrips()) if (t.my_role === 'partner' && !keep.has(t.id)) await moveMyPendingMoments(t.id);
+      // A journey I was a Trip Partner in is gone (I left, was removed, or it was deleted). What the cloud
+      // moved to my own journal goes there on this phone too, with the clips that are only here; then what
+      // never uploaded, so nothing I wrote is lost with it.
+      if (shares) {
+        for (const t of await listTrips()) {
+          if (t.my_role !== 'partner' || keep.has(t.id)) continue;
+          for (const r of await fetchIn('entries', 'id', await myMomentIdsIn(t.id))) if (r.trip_id !== t.id) await moveMomentHere(r.id, r.trip_id);
+          await moveMyPendingMoments(t.id);
+        }
+      }
       await removeGone('trips', keep, userId, result);
     }
   } catch (e) {
     if (e instanceof NoAnswer) throw e;
     result.errors.push((e as Error).message);
   }
-  await pullTable('entries', entryFromRemote, upsertEntry, userId, result, 'entries', sharedTripIds, accessVerified, crewKnown);
+  const writeEntry = async (row: LocalEntry) => {
+    await upsertEntry(row);
+    // Its photos and clips on this phone follow a moment that is in another journey now.
+    await moveMomentHere(row.id, row.trip_id);
+  };
+  await pullTable('entries', entryFromRemote, writeEntry, userId, result, 'entries', sharedTripIds, accessVerified, crewKnown);
   await pullTable('expenses', expenseFromRemote, upsertExpense, userId, result, 'expenses', sharedTripIds, accessVerified, crewKnown);
   await pullTable('packing_items', packingFromRemote, upsertPackingItem, userId, result, 'packing', [], accessVerified);
   await pullTable('itinerary_items', itineraryFromRemote, upsertItineraryItem, userId, result, 'itinerary', sharedTripIds, accessVerified, crewKnown);

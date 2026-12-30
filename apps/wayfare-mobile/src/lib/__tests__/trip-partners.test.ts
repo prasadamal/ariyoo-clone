@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { facesFor, initialsFor, nameParts, PARTNER_TONES, PARTNER_TONES_DARK, tonesFor } from '../partnerFaces';
-import { partnerStatusLine, partnerTripRow, type PartnerStatus } from '../tripPartnersRules';
+import { partnerRefusalLine, partnerStatusLine, partnerTripRow, type PartnerStatus } from '../tripPartnersRules';
 
 const p = (user_id: string, display_name: string | null, username: string | null = null, role = 'partner') => ({ user_id, display_name, username, role });
 
@@ -52,6 +52,12 @@ test('every answer from the server has its own plain line', () => {
   assert.equal(new Set(lines).size, all.length);
   assert.match(partnerStatusLine('none', 'riya.menn'), /No traveller called @riya\.menn/);
   assert.match(partnerStatusLine('ok', 'riya', null), /@riya accepts/);
+});
+
+test('a refusal says what to know, never the database\u2019s words', () => {
+  assert.equal(partnerRefusalLine('Goa', 'new row violates row-level security policy for table "entries"'), 'Adding to Goa is closed. What you wrote is safe here.');
+  assert.equal(partnerRefusalLine('Goa', 'A moment can have up to 10 photos.'), 'Goa: A moment can have up to 10 photos.');
+  assert.equal(partnerRefusalLine('Goa', 'duplicate key value violates unique constraint'), null);
 });
 
 test('a partner trip never carries notes, budget or a link', () => {

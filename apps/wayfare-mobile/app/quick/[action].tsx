@@ -5,6 +5,7 @@ import { useAppLock } from '../../src/context/AppLockContext';
 import { useAuth, useCanStartJourney } from '../../src/context/AuthContext';
 import { takeLaunch } from '../../src/lib/appShortcuts';
 import { journeysOnly } from '../../src/lib/everyday';
+import { isPartnerTrip } from '../../src/lib/crewRules';
 import { listTrips } from '../../src/lib/localDb';
 import { loadPins } from '../../src/lib/pins';
 import { quickTarget, type Launch } from '../../src/lib/quickActions';
@@ -54,7 +55,8 @@ export default function QuickAction() {
         router.dismissTo('/(tabs)');
         return;
       }
-      const target = quickTarget(String(action), trips, { pins, canStartJourney, tripId: trip ?? null, startMic: launch === 'new' });
+      // Trip notes are the owner's: in a trip you're a Trip Partner in there are none to open.
+      const target = quickTarget(String(action), action === 'notes' ? trips.filter(t => !isPartnerTrip(t)) : trips, { pins, canStartJourney, tripId: trip ?? null, startMic: launch === 'new' });
       if (action === 'record' && !target.startsWith('/trip/')) toast('No journey is on the road. Open a journey to record a voice note.');
       else if (action === 'record' && launch !== 'new') toast('Tap the microphone to record.');
       leaveRecordPass(target);

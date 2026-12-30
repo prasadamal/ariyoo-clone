@@ -9,6 +9,7 @@ import { cleanHandle, loadCrew, personName, validHandle, type CrewPerson } from 
 import type { LocalTrip } from '../../lib/localDb';
 import { facesFor } from '../../lib/partnerFaces';
 import { supabase } from '../../lib/supabase';
+import { syncWordsNow } from '../../lib/sync';
 import {
   cancelInvite,
   invitePartner,
@@ -69,6 +70,7 @@ export function TripPartnersSheet({
   const { syncNow } = useSync();
   const owner = !trip.owner_id;
   const [people, setPeople] = useState<CrewPerson[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [waiting, setWaiting] = useState<WaitingInvite[]>([]);
   const [paused, setPaused] = useState(false);
   const [lineOn, setLineOn] = useState(true);
@@ -76,22 +78,27 @@ export function TripPartnersSheet({
   const [preview, setPreview] = useState<PartnerPreview | null | undefined>(null);
   const [busy, setBusy] = useState(false);
   const asked = useRef(0);
+  // The page hands over a new function each time it is drawn, and it is drawn anew after every load. Were it
+  // among what `load` depends on, an open sheet would ask the server again and again without end.
+  const tellPage = useRef(onChanged);
+  tellPage.current = onChanged;
 
   const load = useCallback(async () => {
+    setFailed(false);
     try {
       const list = await loadCrew(trip.id);
       setPeople(list);
-      onChanged(list);
+      tellPage.current(list);
       if (owner) {
         setWaiting(await waitingInvites(trip.id).catch(() => []));
         const row = await supabase?.from('trips').select('partners_paused').eq('id', trip.id).maybeSingle();
         setPaused(Boolean((row?.data as { partners_paused?: boolean } | null)?.partners_paused));
         setLineOn(await partnerLineOn(trip.id));
       }
-    } catch (e) {
-      toast(userMessage(e, 'Could not load Trip Partners. Try again when you have signal.'));
+    } catch {
+      setFailed(true);
     }
-  }, [trip.id, owner, onChanged, toast]);
+  }, [trip.id, owner]);
 
   useEffect(() => {
     if (visible) void load();
@@ -113,11 +120,15 @@ export function TripPartnersSheet({
     const timer = setTimeout(() => {
       previewPartner(trip.id, clean).then(
         p => turn === asked.current && setPreview(p),
-        () => turn === asked.current && setPreview(null)
+        e => {
+          if (turn !== asked.current) return;
+          setPreview(null);
+          toast(userMessage(e, 'Could not look up that username. Try again when you have signal.'));
+        }
       );
     }, 350);
     return () => clearTimeout(timer);
-  }, [owner, clean, trip.id]);
+  }, [owner, clean, trip.id, toast]);
 
   const faces = facesFor(people ?? []);
   const partners = (people ?? []).filter(p => p.role === 'partner');
@@ -161,6 +172,8 @@ export function TripPartnersSheet({
   const leave = () => {
     const go = (deleteMoments: boolean) => async () => {
       try {
+        // What is still on its way goes up first, so it stays in the trip with the rest.
+        if (!deleteMoments && myId) await syncWordsNow(myId).catch(() => false);
         await leaveAsPartner(trip.id, deleteMoments);
         onDismiss();
         onLeft();
@@ -204,7 +217,15 @@ export function TripPartnersSheet({
       title="Trip Partners"
       subtitle={owner ? 'Up to 10 partners. They add moments with their initials on them, and never see the budget, notes, plan or route.' : `Everyone here adds moments to ${trip.owner_name || 'the owner'}\u2019s trip.`}
     >
-      {people === null ? <ActivityIndicator style={{ marginVertical: 16 }} /> : people.map(row)}
+      {failed ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+          <Text style={{ flex: 1, color: colors.muted }}>
+            {people ? 'This list may be out of date: there is no connection.' : 'Could not load who is in this trip. Check your connection.'}
+          </Text>
+          <Button compact onPress={() => void load()}>Try again</Button>
+        </View>
+      ) : null}
+      {people ? people.map(row) : failed ? null : <ActivityIndicator style={{ marginVertical: 16 }} />}
 
       {owner
         ? waiting.map(w => (
