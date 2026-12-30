@@ -1,0 +1,14 @@
+appId: app.ariyoo.wayfare
+name: The first words in a journey that was made just now
+---
+# device-checks.sh has just opened "New journey" with the title and the dates filled in, and watches the keyboard meanwhile.
+- scrollUntilVisible:
+    element: "Create journey"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Create journey"
+- extendedWaitUntil:
+    visible: "What happened.*"
+    timeout: 30000
+- tapOn: "What happened.*"
+- inputText: "The first words"
