@@ -5,7 +5,6 @@ import { Pressable, Switch, View } from 'react-native';
 import { Button, Icon, SegmentedButtons, Text } from 'react-native-paper';
 import { TextInput } from '../../src/ui/TextInput';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
-import type { Destination } from '../../src/content/destinations';
 import { useAuth } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
 import { useToast } from '../../src/context/ToastContext';
@@ -15,7 +14,7 @@ import { dayCount, formatKm } from '../../src/lib/format';
 import { trackDistanceKm, elevationStats } from '../../src/lib/geo';
 import { getEntry, getTrip, listEntryMedia, listTrackPoints, type LocalTrip } from '../../src/lib/localDb';
 import { isPhoto } from '../../src/lib/media';
-import { matchDestination, placeKeyFor } from '../../src/lib/places';
+import { getPlace, matchDestination, placeKeyFor, type Place } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
 import { computeTripStats } from '../../src/lib/tripStats';
 import { createPost } from '../../src/social/feed';
@@ -34,7 +33,7 @@ export default function NewPostScreen() {
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [placeText, setPlaceText] = useState('');
-  const [placeMatch, setPlaceMatch] = useState<Destination | undefined>();
+  const [placeMatch, setPlaceMatch] = useState<Place | undefined>();
   const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
   const [trip, setTrip] = useState<LocalTrip | null>(null);
   const [routeKm, setRouteKm] = useState(0);
@@ -82,7 +81,7 @@ export default function NewPostScreen() {
         }
       }
       if (params.placeKey) {
-        const d = matchDestination(String(params.placeKey));
+        const d = getPlace(String(params.placeKey));
         if (d) {
           setPlaceText(d.name);
           setPlaceMatch(d);

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { tripTypeIcon } from '../../src/components/TripCard';
-import { getDestination } from '../../src/content/destinations';
+import { tripPlaceName } from '../../src/lib/places';
 import { useAuth, useCanConnect, useSocial } from '../../src/context/AuthContext';
 import { useSync } from '../../src/context/SyncContext';
 import { isTrackedJourney } from '../../src/lib/journeyWrapped';
@@ -267,7 +267,6 @@ export default function TripDetailScreen() {
   // Budget: crew members by name, and every name that means the viewer.
   const authorNames: Record<string, string> = Object.fromEntries(crew.map(p => [p.user_id, personName(p)]));
   const myNames = [profile?.display_name?.split(' ')[0] ?? '', profile?.display_name ?? '', profile?.username ?? ''].filter(Boolean);
-  const dest = getDestination(trip.place_key);
   const phase = tripPhase(trip.starts_on, trip.ends_on);
   const until = daysUntil(trip.starts_on);
 
@@ -532,7 +531,7 @@ export default function TripDetailScreen() {
               style={{ color: '#ffffffe6', marginTop: 2 }}
               onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
             >
-              {[dest?.name ?? trip.destination, unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+              {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
               {social && trip.place_key ? '  ›' : ''}
             </Text>
           </View>

@@ -355,3 +355,21 @@ test('where you went: countries when you crossed a border, else states, else des
   assert.deepEqual(whereYouWent({ stats: none, destinations: ['Somewhere'] }, names), { count: 1, noun: 'place', items: [{ name: 'Somewhere' }], verified: 0 });
   assert.equal(whereYouWent({ stats: none, destinations: [] }, names), null);
 });
+
+test('a place abroad stands under its country, without a state', () => {
+  const trip = (id: string, place_key: string, destination: string) => ({ id, title: id, destination, place_key, starts_on: '2026-02-01', ends_on: '2026-02-03', status: 'completed' });
+  const stats = computeTravelStats({
+    trips: [trip('a', 'paris', 'Paris'), trip('b', 'nice', 'Nice'), trip('c', 'country-th', 'Thailand'), trip('d', 'hampi', 'Hampi'), trip('e', 'kerala', 'Kerala')],
+    entries: [], trackPointsByTrip: {}, photos: 0, voiceNotes: 0,
+  }, '2026-12-31');
+  assert.deepEqual(stats.countryCodes, ['FR', 'IN', 'TH']);
+  const france = countryPlaces(stats, 'FR');
+  assert.deepEqual([france.states, france.elsewhere, france.placeCount], [[], ['Nice', 'Paris'], 2]);
+  assert.equal(countrySummary('FR', 0, france.placeCount), '2 places');
+  // The country itself is no place inside it, and neither is the state.
+  assert.equal(countryPlaces(stats, 'TH').placeCount, 0);
+  assert.deepEqual(countryPlaces(stats, 'IN').states, [{ name: 'Karnataka', places: ['Hampi'] }, { name: 'Kerala', places: [] }]);
+  // A moment that names the state puts the place there, once.
+  const known = { statesByCountry: { FR: ['Île-de-France'] }, placesByRegion: { 'FR|': ['Nice', 'Paris'], 'FR|Île-de-France': ['Paris'] } };
+  assert.deepEqual([countryPlaces(known, 'FR').elsewhere, countryPlaces(known, 'FR').placeCount], [['Nice'], 2]);
+});

@@ -1,6 +1,6 @@
 import { canonicalState, destinationState } from './stateNames';
 /** Passport stamps: one per country, dated with the first visit (pure, unit-tested). */
-import { getDestination } from '../content/destinations';
+import { getPlace } from './places';
 import { toDayString } from './format';
 import { journeyTaken, type StatsEntry, type StatsTrip } from './travelStats';
 import type { TrackPoint } from './geo';
@@ -52,7 +52,7 @@ export function passportStamps(
     note(e.country_code, day, day > today, canonicalState(e.region) || null);
   }
   for (const t of trips) {
-    const d = getDestination(t.place_key);
+    const d = getPlace(t.place_key);
     if (!d || !t.starts_on) continue;
     const started = t.starts_on.slice(0, 10) <= today;
     note(d.countryCode, t.starts_on.slice(0, 10), !started, started ? destinationState(d) || null : null);

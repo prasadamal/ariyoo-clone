@@ -9,6 +9,7 @@
  * was written there, or a verified journey went there.
  */
 import { getDestination } from '../content/destinations';
+import { getPlace } from './places';
 import { cleanTrack, haversineM, type LatLng, type TrackPoint } from './geo';
 import { isVerifiedPlace } from './fixTrust';
 import { destinationState, stateKey } from './stateNames';
@@ -49,15 +50,13 @@ export function travelEvidence(input: { trips: Trip[]; entries: Entry[]; trackPo
     const route = cleanTrack(input.trackPointsByTrip[t.id] ?? []);
     const points: LatLng[] = [...moments.map(e => ({ latitude: e.latitude as number, longitude: e.longitude as number })), ...route];
     if (!points.length) continue;
-    const d = getDestination(t.place_key);
-    if (!d) {
-      // A destination typed in (not from the list): the journey was recorded live; the places it
-      // proves are the ones its pinned moments were written in.
-      if (moments.length || route.length >= 2) out.trips.add(t.id);
-      continue;
-    }
+    const d = getPlace(t.place_key);
+    // Without a guide (a place of the world list, or one typed in) the journey was recorded live, wherever it
+    // went; a typed place proves the places its pinned moments were written in, a listed one also itself.
+    if (!getDestination(t.place_key) && (moments.length || route.length >= 2)) out.trips.add(t.id);
+    if (!d) continue;
     const state = destinationState(d);
-    const near = points.some(p => haversineM(p, { latitude: d.lat, longitude: d.lng }) <= NEAR_DESTINATION_KM * 1000);
+    const near = d.lat != null && d.lng != null && points.some(p => haversineM(p, { latitude: d.lat!, longitude: d.lng! }) <= NEAR_DESTINATION_KM * 1000);
     // Big areas (Ladakh, Bhutan): a pinned moment named in the destination's state, or its country
     // when the destination covers several states, counts too.
     const inArea = moments.some(e =>

@@ -1466,47 +1466,47 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 34,
+          "line": 33,
           "text": "const [body, setBody] = useState('');"
         },
         {
-          "line": 35,
+          "line": 34,
           "text": "const [photos, setPhotos] = useState<PickedPhoto[]>([]);"
         },
         {
-          "line": 36,
+          "line": 35,
           "text": "const [placeText, setPlaceText] = useState('');"
         },
         {
-          "line": 37,
-          "text": "const [placeMatch, setPlaceMatch] = useState<Destination | undefined>();"
+          "line": 36,
+          "text": "const [placeMatch, setPlaceMatch] = useState<Place | undefined>();"
         },
         {
-          "line": 38,
+          "line": 37,
           "text": "const [visibility, setVisibility] = useState<'public' | 'followers'>('public');"
         },
         {
-          "line": 39,
+          "line": 38,
           "text": "const [trip, setTrip] = useState<LocalTrip | null>(null);"
         },
         {
-          "line": 40,
+          "line": 39,
           "text": "const [routeKm, setRouteKm] = useState(0);"
         },
         {
-          "line": 41,
+          "line": 40,
           "text": "const [includeRoute, setIncludeRoute] = useState(false);"
         },
         {
-          "line": 42,
+          "line": 41,
           "text": "const [stats, setStats] = useState<Record<string, number> | null>(null);"
         },
         {
-          "line": 43,
+          "line": 42,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 67,
+          "line": 66,
           "text": "`${t.title}${t.status === 'completed' ? ' — done! ' : ' '}` +"
         }
       ]
@@ -1979,63 +1979,63 @@
           "text": "const [completing, setCompleting] = useState(false);"
         },
         {
-          "line": 271,
+          "line": 270,
           "text": "const phase = tripPhase(trip.starts_on, trip.ends_on);"
         },
         {
-          "line": 290,
+          "line": 289,
           "text": "await updateTrip(trip.id, { status: done ? 'completed' : 'active', ...closeEnd });"
         },
         {
-          "line": 350,
+          "line": 349,
           "text": "const linkOn = trip.visibility === 'link';"
         },
         {
-          "line": 393,
+          "line": 392,
           "text": "setTimeout(() => setPartnersOpen(true), 250);"
         },
         {
-          "line": 451,
+          "line": 450,
           "text": "trip.status === 'completed'"
         },
         {
-          "line": 455,
+          "line": 454,
           "text": ": phase === 'upcoming' && until != null"
         },
         {
-          "line": 457,
+          "line": 456,
           "text": ": phase === 'ongoing'"
         },
         {
-          "line": 459,
+          "line": 458,
           "text": ": phase === 'past'"
         },
         {
-          "line": 466,
+          "line": 465,
           "text": "{ icon: 'share-variant-outline', label: 'Share', onPress: closeMenuThen(() => setTimeout(() => setShareOpen(true), 250)) },"
         },
         {
-          "line": 474,
+          "line": 473,
           "text": "...(!everyday && trip.starts_on && phase === 'upcoming'"
         },
         {
-          "line": 489,
+          "line": 488,
           "text": "? [trip.status === 'completed'"
         },
         {
-          "line": 497,
+          "line": 496,
           "text": "? { icon: 'exit-run', label: 'Leave trip', hint: 'You choose what happens to your moments', danger: true, onPress: closeMenuThen(() => setTimeout(() => setPartnersOpen(true), 250)) }"
         },
         {
-          "line": 500,
+          "line": 499,
           "text": "const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };"
         },
         {
-          "line": 615,
+          "line": 614,
           "text": "const next = await updateTrip(trip.id, { status: 'completed' });"
         },
         {
-          "line": 684,
+          "line": 683,
           "text": "active={journalShown}"
         }
       ]
@@ -2134,27 +2134,27 @@
           "text": "import { useEffect, useMemo, useState } from 'react';"
         },
         {
-          "line": 22,
+          "line": 21,
           "text": "const [busy, setBusy] = useState(false);"
         },
         {
-          "line": 24,
+          "line": 23,
           "text": "const [dirty, setDirty] = useState(false);"
         },
         {
-          "line": 46,
+          "line": 45,
           "text": "const [newId] = useState(uuid);"
         },
         {
-          "line": 59,
+          "line": 58,
           "text": "visibility: 'private',"
         },
         {
-          "line": 61,
+          "line": 60,
           "text": "status: 'active',"
         },
         {
-          "line": 70,
+          "line": 69,
           "text": "sync_status: 'pending',"
         }
       ]
@@ -2616,11 +2616,11 @@
           "text": "const kind = (groupCount ?? 0) > 1 ? status : chipKind(trip, status);"
         },
         {
-          "line": 117,
+          "line": 116,
           "text": "<StatusChip status={chip} count={groupCount} />"
         },
         {
-          "line": 132,
+          "line": 131,
           "text": "{showUpload && trip.sync_status === 'pending' ? <Icon name=\"cloud-upload-outline\" size={16} color=\"#ffffffaa\" /> : null}"
         }
       ]
@@ -2639,6 +2639,19 @@
         {
           "line": 22,
           "text": "const t = setTimeout(() => {"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/content/worldPlaces.ts",
+      "evidence": [
+        {
+          "line": 38,
+          "text": "/** India, state by state: the state as a place of its own (null where a guide or a place already has its name), then its places. */"
+        },
+        {
+          "line": 39,
+          "text": "const INDIA: [state: string, itself: string | null, places: string][] = ["
         }
       ]
     },
@@ -3530,7 +3543,7 @@
         },
         {
           "line": 154,
-          "text": "const [placeMatch, setPlaceMatch] = useState<Destination | undefined>(undefined);"
+          "text": "const [placeMatch, setPlaceMatch] = useState<Place | undefined>(undefined);"
         },
         {
           "line": 156,
@@ -3886,35 +3899,35 @@
           "text": "import { useEffect, useState } from 'react';"
         },
         {
-          "line": 92,
+          "line": 91,
           "text": "const [v, setV] = useState<TripFormValues>(initial);"
         },
         {
-          "line": 93,
+          "line": 92,
           "text": "const [titleTouched, setTitleTouched] = useState(!!initial.title);"
         },
         {
-          "line": 95,
+          "line": 94,
           "text": "const [typeTouched, setTypeTouched] = useState(!!initial.title);"
         },
         {
-          "line": 96,
+          "line": 95,
           "text": "const [more, setMore] = useState(false);"
         },
         {
-          "line": 98,
+          "line": 97,
           "text": "const [currencyTouched, setCurrencyTouched] = useState(!!initial.title);"
         },
         {
-          "line": 103,
+          "line": 102,
           "text": "const [customType, setCustomType] = useState<string | null>("
         },
         {
-          "line": 142,
+          "line": 140,
           "text": "const [tried, setTried] = useState(false);"
         },
         {
-          "line": 483,
+          "line": 481,
           "text": "const [busy, setBusy] = useState(false);"
         }
       ]
@@ -4149,15 +4162,15 @@
       "path": "apps/wayfare-mobile/src/lib/currencyMath.ts",
       "evidence": [
         {
-          "line": 77,
+          "line": 82,
           "text": "const pending: MoneyAmount[] = unconverted"
         },
         {
-          "line": 87,
+          "line": 92,
           "text": "export function formatPendingMoney(pending: MoneyAmount[], opts: { compact?: boolean } = {}) {"
         },
         {
-          "line": 95,
+          "line": 100,
           "text": "export function formatSpendLine(total: number, currency: string, pending: MoneyAmount[] = []): string {"
         }
       ]
@@ -4187,7 +4200,7 @@
       "path": "apps/wayfare-mobile/src/lib/evidence.ts",
       "evidence": [
         {
-          "line": 59,
+          "line": 58,
           "text": "const state = destinationState(d);"
         }
       ]
@@ -5106,7 +5119,7 @@
           "text": "const addPlace = (country: string, state: string, place: string | null | undefined) => {"
         },
         {
-          "line": 222,
+          "line": 224,
           "text": "completedTrips: trips.filter(t => t.status === 'completed').length,"
         }
       ]
@@ -5479,11 +5492,15 @@
           "text": "import { useMemo, useState } from 'react';"
         },
         {
-          "line": 22,
+          "line": 31,
           "text": "const [focused, setFocused] = useState(false);"
         },
         {
-          "line": 38,
+          "line": 33,
+          "text": "const [picked, setPicked] = useState<string | null>(null);"
+        },
+        {
+          "line": 51,
           "text": "onBlur={() => setTimeout(() => setFocused(false), 150)}"
         }
       ]

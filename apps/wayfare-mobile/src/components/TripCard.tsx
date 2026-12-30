@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
-import { getDestination } from '../content/destinations';
+import { tripPlaceName } from '../lib/places';
 import { CREW_ENABLED, SOCIAL_ENABLED } from '../lib/features';
 import type { CoverPoint } from '../lib/coverLayout';
 import { formatDateRange } from '../lib/format';
@@ -93,10 +93,9 @@ export function TripCard({ trip, synopsis, tracking, coverUri, coverUris, showUp
   // A group tile stands for several journeys, so it keeps their shared status.
   const kind = (groupCount ?? 0) > 1 ? status : chipKind(trip, status);
   const chip: ChipKind = kind === 'upcoming' && !trip.starts_on && (groupCount ?? 0) <= 1 ? 'planning' : kind;
-  const dest = getDestination(trip.place_key);
   // Every tile: days to go, the day you're on, or how many days it was.
   const big = tileCount(trip);
-  const details = synopsis || [dest?.name ?? trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ') || 'Add a destination and dates';
+  const details = synopsis || [tripPlaceName(trip), formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ') || 'Add a destination and dates';
   const stacked = (groupCount ?? 0) > 1;
   // On short phones the three home tiles get less room: a compact tile keeps the title and the count.
   const compact = height != null && height < 110;

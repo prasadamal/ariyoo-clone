@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, Share, View } from 'react-native';
 import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
-import { getDestination } from '../src/content/destinations';
+import { getPlace } from '../src/lib/places';
 import { ALTITUDE_GUIDE, EMERGENCY_NUMBERS, MEETUP_SAFETY, TREK_CHECKLIST, emergencyNumbersFor } from '../src/content/safety';
 import { useAuth, useCanConnect } from '../src/context/AuthContext';
 import { useToast } from '../src/context/ToastContext';
@@ -84,7 +84,7 @@ export default function SafetyScreen() {
     const recording = await getActiveTrackingTripId();
     const current = trips.find(t => t.id === recording) ?? trips.find(t => tripPhase(t.starts_on, t.ends_on) === 'ongoing');
     setTripTitle(current?.title ?? null);
-    const cc = getDestination(current?.place_key)?.countryCode;
+    const cc = getPlace(current?.place_key)?.countryCode;
     if (cc) setCountryCode(cc);
   }, [profile?.display_name]);
 

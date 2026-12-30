@@ -633,7 +633,7 @@ export default function SettingsScreen() {
       <View style={{ alignItems: 'center', gap: 4, marginTop: 12 }}>
         <DataCredit of="weather" />
         <DataCredit of="rates" />
-        {ON_WEB ? <DataCredit of="towns" /> : null}
+        <DataCredit of="towns" />
         <DataCredit of="map" style={{ textAlign: 'center' }} />
       </View>
 

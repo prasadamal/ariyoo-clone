@@ -39,7 +39,10 @@ export type Destination = {
   transport: string;
   highlights: string[];
   safety?: string;
+  /** Other names for this very place. */
   aliases?: string[];
+  /** Places inside it that are in `worldPlaces.ts` themselves: Discover finds this guide by their names too. */
+  covers?: string[];
 };
 
 export const DESTINATIONS: Destination[] = [
@@ -140,7 +143,8 @@ export const DESTINATIONS: Destination[] = [
     transport: 'Rishikesh → Joshimath → Govindghat (road), then trek to Ghangaria.',
     highlights: ['Hundreds of flower species', 'Hemkund Sahib lake', 'Pushpawati river'],
     safety: 'Monsoon landslides can block roads — keep buffer days.',
-    aliases: ['vof', 'ghangaria', 'hemkund'],
+    aliases: ['vof', 'ghangaria'],
+    covers: ['hemkund'],
   },
   {
     key: 'chadar',
@@ -254,7 +258,8 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Limited after Joshimath.',
     transport: 'Rishikesh → Joshimath (~9 hrs).',
     highlights: ['Nanda Devi & Dronagiri views', 'Oak and rhododendron forests', 'Auli slopes'],
-    aliases: ['curzon-trail', 'auli'],
+    aliases: ['curzon-trail'],
+    covers: ['auli'],
   },
   {
     key: 'har-ki-dun',
@@ -299,7 +304,8 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'None after Yuksom.',
     transport: 'NJP / Bagdogra → Yuksom (~7 hrs).',
     highlights: ['Dzongri top sunrise', 'Samiti lake', 'Viewpoint 1 at dawn'],
-    aliases: ['goecha-la', 'dzongri', 'yuksom'],
+    aliases: ['goecha-la', 'dzongri'],
+    covers: ['yuksom'],
   },
   {
     key: 'markha-valley',
@@ -345,7 +351,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Works in Kasol/Barshaini; patchy above.',
     transport: 'Bhuntar → Kasol → Barshaini by bus or taxi.',
     highlights: ['Parvati valley forests', 'Hot spring pool', 'Rudranag waterfall'],
-    aliases: ['kasol', 'parvati-valley', 'tosh'],
+    covers: ['kasol', 'parvati-valley', 'tosh'],
   },
 
   // ---------------------------------------------------------------- Nepal
@@ -463,7 +469,8 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good 4G and cafe Wi-Fi.',
     transport: 'Fly into Kathmandu, or overland via Sunauli / Raxaul borders.',
     highlights: ['Boudhanath stupa', 'Swayambhunath', 'Bhaktapur & Patan Durbar squares'],
-    aliases: ['thamel', 'patan', 'bhaktapur'],
+    aliases: ['thamel'],
+    covers: ['patan', 'bhaktapur'],
   },
 
   // ---------------------------------------------------------------- Mountains & hill regions (India)
@@ -489,7 +496,8 @@ export const DESTINATIONS: Destination[] = [
     transport: 'Fly to Leh, or drive Manali–Leh / Srinagar–Leh highways.',
     highlights: ['Pangong Tso', 'Nubra dunes & Diskit', 'Khardung La', 'Thiksey monastery'],
     safety: 'Never fly in and drive to a 5,000 m pass the next day — AMS can be serious.',
-    aliases: ['leh', 'leh-ladakh', 'pangong', 'nubra', 'khardung-la'],
+    aliases: ['leh', 'leh-ladakh'],
+    covers: ['pangong', 'nubra', 'khardung-la'],
   },
   {
     key: 'spiti-valley',
@@ -533,7 +541,8 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good 4G in town.',
     transport: 'Overnight Volvo from Delhi (~12–14 hrs) or fly to Bhuntar.',
     highlights: ['Old Manali', 'Solang valley', 'Atal tunnel to Sissu', 'Jogini falls'],
-    aliases: ['old-manali', 'solang', 'sissu'],
+    aliases: ['old-manali', 'solang'],
+    covers: ['sissu'],
   },
   {
     key: 'dharamshala',
@@ -572,7 +581,8 @@ export const DESTINATIONS: Destination[] = [
     transport: 'Dehradun airport (~45 min) or train to Haridwar.',
     highlights: ['White-water rafting', 'Triveni Ghat aarti', 'Laxman & Ram Jhula'],
     safety: 'Rafting season usually pauses in monsoon (Jul–Aug).',
-    aliases: ['haridwar', 'tapovan'],
+    aliases: ['tapovan'],
+    covers: ['haridwar'],
   },
   {
     key: 'darjeeling',
@@ -612,7 +622,8 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good in Gangtok; poor in the north.',
     transport: 'NJP / Bagdogra / Pakyong → Gangtok.',
     highlights: ['Rumtek monastery', 'Tsomgo lake', 'Yumthang valley', 'Gurudongmar lake'],
-    aliases: ['gangtok', 'lachung', 'lachen', 'gurudongmar'],
+    aliases: ['gangtok'],
+    covers: ['lachung', 'lachen', 'gurudongmar'],
   },
   {
     key: 'meghalaya',
@@ -631,7 +642,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good in Shillong; weak in villages.',
     transport: 'Guwahati → Shillong (~3 hrs) → Cherrapunji / Dawki.',
     highlights: ['Double-decker root bridge at Nongriat', 'Dawki’s Umngot river', 'Mawlynnong village'],
-    aliases: ['shillong', 'cherrapunji', 'sohra', 'dawki', 'nongriat'],
+    covers: ['shillong', 'cherrapunji', 'sohra', 'dawki', 'nongriat'],
   },
   {
     key: 'tawang',
@@ -765,7 +776,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good on most canals.',
     transport: 'Kochi → Alleppey (~1.5 hrs).',
     highlights: ['Overnight houseboat', 'Kumarakom bird sanctuary', 'Village canoe tours'],
-    aliases: ['alleppey', 'alappuzha', 'kumarakom'],
+    covers: ['alleppey', 'alappuzha', 'kumarakom'],
   },
   {
     key: 'andaman',
@@ -785,7 +796,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Limited and slow — download what you need beforehand.',
     transport: 'Fly to Port Blair; ferries to Swaraj Dweep (Havelock) and Shaheed Dweep (Neil).',
     highlights: ['Radhanagar beach', 'Scuba at Swaraj Dweep', 'Cellular Jail light show'],
-    aliases: ['havelock', 'swaraj-dweep', 'port-blair', 'neil-island'],
+    covers: ['havelock', 'swaraj-dweep', 'port-blair', 'neil-island'],
   },
   {
     key: 'pondicherry',
@@ -960,7 +971,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good 4G in towns (B-Mobile / TashiCell SIMs).',
     transport: 'Fly into Paro, or overland via Phuentsholing.',
     highlights: ['Paro Taktsang (Tiger’s Nest)', 'Punakha Dzong', 'Dochula pass'],
-    aliases: ['paro', 'thimphu', 'tigers-nest', 'punakha'],
+    covers: ['paro', 'thimphu', 'tigers-nest', 'punakha'],
   },
   {
     key: 'sri-lanka',
@@ -980,7 +991,8 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good 4G (Dialog / Mobitel SIMs).',
     transport: 'Fly to Colombo; Kandy → Ella train is a highlight.',
     highlights: ['Nine Arches Bridge', 'Little Adam’s Peak', 'Sigiriya rock', 'Mirissa whale watching'],
-    aliases: ['ella', 'kandy', 'sigiriya', 'srilanka'],
+    aliases: ['srilanka'],
+    covers: ['ella', 'kandy', 'sigiriya'],
   },
   {
     key: 'bali',
@@ -1001,7 +1013,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Good 4G; buy a local SIM at the airport.',
     transport: 'Fly to Denpasar; scooters or drivers to get around.',
     highlights: ['Mount Batur sunrise hike', 'Ubud rice terraces', 'Uluwatu temple', 'Nusa Penida'],
-    aliases: ['ubud', 'canggu', 'nusa-penida', 'uluwatu'],
+    covers: ['ubud', 'canggu', 'nusa-penida', 'uluwatu'],
   },
   {
     key: 'thailand',
@@ -1021,7 +1033,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Excellent.',
     transport: 'Fly or overnight train from Bangkok to Chiang Mai; minivan to Pai.',
     highlights: ['Doi Suthep', 'Sunday walking street', 'Pai canyon', 'Ethical elephant sanctuaries'],
-    aliases: ['chiang-mai', 'pai', 'chiang-rai'],
+    covers: ['chiang-mai', 'pai', 'chiang-rai'],
   },
   {
     key: 'thailand-islands',
@@ -1041,7 +1053,7 @@ export const DESTINATIONS: Destination[] = [
     connectivity: 'Excellent.',
     transport: 'Fly to Krabi or Phuket; ferries between islands.',
     highlights: ['Railay beach', 'Phi Phi islands', 'Koh Lanta'],
-    aliases: ['krabi', 'phuket', 'phi-phi', 'koh-lanta'],
+    covers: ['krabi', 'phuket', 'phi-phi', 'koh-lanta'],
   },
   {
     key: 'vietnam',
@@ -1062,7 +1074,8 @@ export const DESTINATIONS: Destination[] = [
     transport: 'Sleeper bus Hanoi → Ha Giang (~6 hrs); Ha Long Bay by road.',
     highlights: ['Ma Pi Leng pass', 'Dong Van karst plateau', 'Hanoi old quarter', 'Ha Long Bay'],
     safety: 'Ride with an easy rider if you are not experienced on mountain roads.',
-    aliases: ['ha-giang', 'hanoi', 'ha-long-bay', 'sapa'],
+    aliases: ['ha-giang'],
+    covers: ['hanoi', 'ha-long-bay', 'sapa'],
   },
 ];
 

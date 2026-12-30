@@ -7,14 +7,15 @@ import { useAppTheme } from '../theme';
  * The credit each free data service asks for in return, as a link, next to where its data shows:
  * - weather: open-meteo.com/en/licence
  * - rates: exchangerate-api.com/docs/free (this exact link text)
- * - towns: geonames.org (CC BY 4.0), the browser version's list for naming a place without signal (scripts/make-towns.mjs)
+ * - towns: geonames.org (CC BY 4.0), the positions of the places a journey can go to (src/content/worldPlaces.ts), and the browser version's
+ *   list for naming a place without signal (scripts/make-towns.mjs)
  * - map: the map itself shows its credit behind ⓘ; this one is for Settings.
  */
 const CREDITS = {
   weather: { text: 'Weather data by Open-Meteo.com', url: 'https://open-meteo.com/' },
   rates: { text: 'Rates By Exchange Rate API', url: 'https://www.exchangerate-api.com' },
   map: { text: 'Maps by OpenFreeMap © OpenMapTiles, data from OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' },
-  towns: { text: 'Town names by GeoNames', url: 'https://www.geonames.org/' },
+  towns: { text: 'Places and town names by GeoNames', url: 'https://www.geonames.org/' },
 } as const;
 
 /** One credit line. Small and quiet: a tap opens the service's site. */

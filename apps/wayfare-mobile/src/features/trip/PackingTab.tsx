@@ -31,7 +31,7 @@ import { FloatingTabs } from '../../ui/FloatingTabs';
 import { Meter } from '../../ui/Meter';
 import { Icon } from '../../ui/Icon';
 import { Sheet, SheetTextInput } from '../../ui/Sheet';
-import { getDestination } from '../../content/destinations';
+import { getPlace } from '../../lib/places';
 import { packTipQuestion, tripForecast, weatherTip, type WeatherTip } from '../../lib/packingNudges';
 import { fetchForecast } from '../../lib/weather';
 
@@ -65,8 +65,8 @@ export function PackingTab({ trip, onChanged }: Props) {
   const [tip, setTip] = useState<WeatherTip | null>(null);
   const tipKey = `wayfare_pack_tip_skip_${trip.id}`;
   useEffect(() => {
-    const lat = trip.dest_lat ?? getDestination(trip.place_key)?.lat;
-    const lng = trip.dest_lng ?? getDestination(trip.place_key)?.lng;
+    const lat = trip.dest_lat ?? getPlace(trip.place_key)?.lat;
+    const lng = trip.dest_lng ?? getPlace(trip.place_key)?.lng;
     if (lat == null || lng == null || !trip.starts_on) return;
     const days = (new Date(`${trip.starts_on}T00:00:00`).getTime() - Date.now()) / 86400000;
     if (days > 15 || days < -1) return; // the forecast reaches ~16 days ahead; past trips don't need it
