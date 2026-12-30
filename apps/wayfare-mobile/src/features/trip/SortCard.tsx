@@ -141,7 +141,7 @@ export function SortCard({ moment, title, subtitle, stills, liftedId, over, sele
             multiline
             value={moment.text}
             onChangeText={onText}
-            placeholder="What happened? (optional)"
+            placeholder="What happened?"
             accessibilityLabel={`What happened, ${title}`}
             maxLength={MAX_MOMENT_TEXT}
             style={{ backgroundColor: 'transparent', minHeight: 44, maxHeight: 140, fontSize: 16 }}

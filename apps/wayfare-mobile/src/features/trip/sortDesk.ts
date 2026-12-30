@@ -9,13 +9,13 @@ import type { MomentSort } from '../../lib/momentSort';
  */
 const desk = new Map<string, MomentSort>();
 const outcomes = new Map<string, SortOutcome>();
+/** The moment boxes that are open now, under the page: how each is emptied. */
+const boxes = new Map<string, () => void>();
 
 export type SortOutcome = {
   /** Moments that are in the journal now. */
   saved: number;
   photos: number;
-  /** What was in the moment box went with them. */
-  boxSaved: boolean;
 };
 
 const openPage = (tripId: string) => router.push({ pathname: '/trip/sort/[id]', params: { id: tripId } } as never);
@@ -43,9 +43,20 @@ export function keepOnDesk(tripId: string, sort: MomentSort) {
 }
 
 export async function savedFromDesk(tripId: string, moment: { photos: readonly unknown[]; fromBox: boolean }) {
-  const so = outcomes.get(tripId) ?? { saved: 0, photos: 0, boxSaved: false };
-  outcomes.set(tripId, { saved: so.saved + 1, photos: so.photos + moment.photos.length, boxSaved: so.boxSaved || moment.fromBox });
-  if (moment.fromBox) await clearMomentDraft(tripId).catch(() => undefined);
+  const so = outcomes.get(tripId) ?? { saved: 0, photos: 0 };
+  outcomes.set(tripId, { saved: so.saved + 1, photos: so.photos + moment.photos.length });
+  if (!moment.fromBox) return;
+  // At once, not on the way back: left with another moment still unsaved, the journal would write its box down again.
+  boxes.get(tripId)?.();
+  await clearMomentDraft(tripId).catch(() => undefined);
+}
+
+/** For the journal: what empties its moment box once that is saved among the several. */
+export function whenBoxSaved(tripId: string, empty: () => void) {
+  boxes.set(tripId, empty);
+  return () => {
+    if (boxes.get(tripId) === empty) boxes.delete(tripId);
+  };
 }
 
 /** The page was left (saved, cancelled, or with the back button): the desk is empty, and this is what came of it. */

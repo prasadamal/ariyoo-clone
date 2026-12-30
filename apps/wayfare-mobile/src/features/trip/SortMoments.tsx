@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -153,7 +154,6 @@ export function SortMoments({ tripId }: { tripId: string }) {
     };
   }, [keep]);
 
-  const leave = useDiscardGuard(Boolean(sort?.touched) && !saving);
   const goBack = useCallback(() => {
     if (router.canGoBack()) router.back();
     else {
@@ -192,7 +192,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
 
   const rows = useMemo(() => rowKeys(moments), [moments]);
   const drag = useSortDrag({ sort, rows, padTop: PAD_TOP, onDrop: moveTo });
-  const ghost = useAnimatedStyle(() => ({ transform: [{ translateX: drag.x.value - 40 }, { translateY: drag.y.value - 62 }, { rotate: '-4deg' }] }));
+  const ghost = useAnimatedStyle(() => ({ transform: [{ translateX: drag.x.value - 40 }, { translateY: drag.y.value - 96 }, { rotate: '-4deg' }] }));
   const handlers = {
     lift: (photo: SortPhoto, x: number, y: number) => {
       setOpenPhoto(null);
@@ -215,6 +215,9 @@ export function SortMoments({ tripId }: { tripId: string }) {
       if (AppState.currentState !== 'active') void keep();
     },
   });
+  const leave = useDiscardGuard((Boolean(sort?.touched) || voice.recording) && !saving);
+  // Back while it saves waits for the end: the journal under it then hears of every moment.
+  usePreventRemove(Boolean(saving), () => undefined);
   const closeMenu = () => {
     setSelected(null);
     setSheet(null);
@@ -336,6 +339,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
       }
       void track('moment_added');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      setSaving(null);
       leave(goBack);
     } catch (e) {
       setSort(latest.current);

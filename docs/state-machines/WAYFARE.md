@@ -772,6 +772,8 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
   looked as if it had not been added. From the fifth photo on they are a little smaller, so ten are two lines on a small phone.
 - **The icon of what is in the moment is in the brand colour,** with its name: photo, voice, place, money, when, mood. The screen
   reader says "selected".
+  Since 30 December (the owner's choice among five looks) nothing lies behind such an icon, the mood is a label with × like the rest, and
+  the labels begin right beside the photos.
 - **The time of a photo** shows in the box, with × for "now". Until then the moment took it without a word, and "Use now" in the
   panel was ignored while a photo had a time of its own. Several photos: the earliest one counts.
 - **Morning, Noon, Evening, Night** (`DAY_PARTS`, `dayPartOf` in `whenRules.ts`): the one that fits the time is chosen by itself
@@ -807,6 +809,32 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
   passed, without recording (that phone's camera app crashes too). The [whole check on Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52424665770)
   had 157 of 158: the first tap on Journeys was lost while the tiles moved up ("Small, seen once" in `WHATS_LEFT.md`). The same step
   passed in [a second run](https://github.com/prasadamal/ariyoo-clone/actions/runs/52446505523).
+
+## Photos of several times become several moments (30 December 2026)
+
+Asked for by the owner: photos of 10:30, 10:32, 10:34, 11:30, 11:32, 11:34 and 12:00, chosen together, are three moments. All of it is
+JavaScript; the native fingerprint is unchanged.
+
+- **When it asks** (`photoMoments.ts`): a new moment begins after more than 20 minutes without a photo, on another day, or when ten photos or
+  three clips are full. Photos of one stop go into the moment box as before, without a question. So do photos for a moment whose time was
+  set by hand, and for one that was saved halfway. Photos without a time stay together, last. Up to 30 photos are chosen at once.
+- **A page of its own** (`app/trip/sort/[id].tsx`, `SortMoments.tsx`), because panels open over it. States: reading (from the journal, or from the
+  phone after a restart) -> sorting (several, or just one) -> saving moment n of m -> left. A failed Save stays on the page with the moments
+  that are not saved yet, and says how many are. Back waits while it saves; with changes it asks first.
+- **The rules are pure functions** (`momentSort.ts`): move, "a moment of its own", join, leave out, just one moment and back, more photos,
+  one saved. A moment without photos stays as long as it has words, a place, money or a voice note. Going to one moment and back loses nothing.
+  "Undo" is the sort before the last step, offered only while nothing else has changed.
+- **Drag and drop** (`useSortDrag.ts`): a finger holds a photo for 220 ms, a mouse moves it 8 points. Where it lands follows from the heights of the
+  rows, which don't change while a photo is held (`dropAt`). Everything a drag does can also be done with taps ("Move to 11:30 am").
+- **The floating bar** (`MomentMenuBar.tsx`): mood, photo, voice, place, money and time for the one moment whose + was tapped. A voice note belongs
+  to the moment where it was started. Place and time use the moment box's own panels (`PlaceSheet`, `WhenSheet`), the recorder is shared too
+  (`useVoiceNote`). Trip Partners see no money, the everyday journal no time.
+- **Between the two pages** (`sortDesk.ts`): the journal lays the sort down in memory and on the phone (`wayfare_moment_sort_v1_<journey>`), opens the
+  page, and hears on the way back what was saved. What was in the moment box goes with its photos, and the box is emptied the moment
+  that one is saved. Cancel leaves the box as it was.
+- **Saving** (`storeMoment.ts`): each moment's files are copied first, then its entry, media and expense are written with ids that were fixed when the
+  photos were sorted. A second try, also after Android closed the app halfway, writes the same moment and not another one.
+- **Checks:** `moment-sort` and `sort-moments-page` tests; browser flows `sorting` and `sorting-computer`; on a phone `CHECKS=sorting`.
 
 ## Wayfare in the browser (29 December 2026)
 

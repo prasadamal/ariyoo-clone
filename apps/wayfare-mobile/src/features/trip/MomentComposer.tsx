@@ -153,18 +153,16 @@ export function MomentComposer(p: Props) {
   // Everything added is in sight at once, on as many lines as it takes. (It used to be one row to swipe
   // sideways: with two photos, a place and money in it, nobody saw that the voice note was there too.)
   const hasPictures = p.photos.length > 0 || Boolean(p.addingPhotos);
-  const hasPills = Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(at) || Boolean(p.place);
+  const hasPills = Boolean(p.mood) || Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(at) || Boolean(p.place);
   // Up to ten pictures: from the fifth on they are a little smaller, so ten are two lines of five.
   const side = p.photos.length + (p.addingPhotos ? 1 : 0) > 4 ? 52 : 60;
   const thumb = { width: side, height: side, borderRadius: 12 };
   const openPlaceSheet = () => setPlaceOpen(true);
-  // The chosen mood's emoji replaces the smiley button itself (no extra chip).
-  const moodEmoji = p.mood ? p.mood.split(' ')[0] : '';
 
   const openMoney = () => setMoneyOpen(true);
 
   // Each tool has a one-word name under its icon, so ₹ (money spent) and the clock are easy to find.
-  // The icon and name of what the moment already has are in the brand colour. A tap on the word does what the icon does.
+  // The icon and name of what the moment already has are in the brand colour, with nothing behind them. A tap on the word does what the icon does.
   const named = (name: string, button: ReactNode, active: boolean, onPress: (() => void) | undefined) => (
     <View style={styles.toolCol}>
       {button}
@@ -184,7 +182,7 @@ export function MomentComposer(p: Props) {
         disabled={disabled}
         accessibilityLabel={label}
         iconColor={active ? colors.primary : colors.onSurfaceVariant}
-        style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
+        style={{ margin: 0 }}
         accessibilityState={{ selected: active, disabled }}
       />,
       active,
@@ -194,7 +192,8 @@ export function MomentComposer(p: Props) {
   return (
     // While you type, the box outline turns the brand colour so it's clear where the words go.
     <View style={[styles.box, { backgroundColor: colors.surface, borderColor: focused ? colors.primary : colors.border, borderWidth: focused ? 2 : 1, padding: focused ? 7 : 8 }]}>
-      {hasPictures ? (
+      {/* Photos first, and right beside them everything else that was added. */}
+      {hasPictures || hasPills ? (
         <View style={styles.tray}>
           {p.photos.map((photo, i) => {
             // A ring while the thumbnail draws, and while saving until this photo is stored.
@@ -238,10 +237,7 @@ export function MomentComposer(p: Props) {
               <ActivityIndicator color={colors.primary} />
             </View>
           ) : null}
-        </View>
-      ) : null}
-      {hasPills ? (
-        <View style={styles.tray}>
+          {p.mood ? <TrayPill label={p.mood} onPress={p.recording ? undefined : () => setMoodOpen(true)} onRemove={() => p.onMood('')} removeLabel="Remove mood" /> : null}
           {/* The time you set, or the one the photo brought along (tap it to change it, × for now). */}
           {at ? (
             <TrayPill
@@ -319,28 +315,17 @@ export function MomentComposer(p: Props) {
           onDismiss={() => setMoodOpen(false)}
           anchor={named(
             'Mood',
-            moodEmoji ? (
-              <Pressable
-                onPress={() => setMoodOpen(true)}
-                disabled={p.recording}
-                accessibilityRole="button"
-                accessibilityLabel={`Mood: ${p.mood}. Tap to change`}
-                style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryContainer }}
-              >
-                <Text style={{ fontSize: 22 }}>{moodEmoji}</Text>
-              </Pressable>
-            ) : (
-              <IconButton
-                icon="emoticon-happy-outline"
-                size={22}
-                onPress={() => setMoodOpen(true)}
-                disabled={p.recording}
-                accessibilityLabel="Add a mood"
-                iconColor={colors.onSurfaceVariant}
-                style={{ margin: 0 }}
-              />
-            ),
-            Boolean(moodEmoji),
+            <IconButton
+              icon="emoticon-happy-outline"
+              size={22}
+              onPress={() => setMoodOpen(true)}
+              disabled={p.recording}
+              accessibilityLabel={p.mood ? 'Change the mood' : 'Add a mood'}
+              iconColor={p.mood ? colors.primary : colors.onSurfaceVariant}
+              style={{ margin: 0 }}
+              accessibilityState={{ selected: Boolean(p.mood), disabled: p.recording }}
+            />,
+            Boolean(p.mood),
             p.recording ? undefined : () => setMoodOpen(true)
           )}
         >
@@ -378,7 +363,7 @@ export function MomentComposer(p: Props) {
             accessibilityLabel={p.onPlaceHere ? 'Add where you are now' : 'Add a place'}
             accessibilityHint={p.onPlaceHere ? 'Long-press to type a place instead' : undefined}
             iconColor={p.place ? colors.primary : colors.onSurfaceVariant}
-            style={{ margin: 0, backgroundColor: p.place ? colors.primaryContainer : 'transparent' }}
+            style={{ margin: 0 }}
             accessibilityState={{ selected: Boolean(p.place), disabled: p.recording || Boolean(p.placeBusy) }}
           />,
           Boolean(p.place),

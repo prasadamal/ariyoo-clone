@@ -30,7 +30,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
 import { asksWhereFrom, CLIPS_STAY_HERE, goodClips, pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
-import { goOnSorting, leaveDesk, sortPhotos } from './sortDesk';
+import { goOnSorting, leaveDesk, sortPhotos, whenBoxSaved } from './sortDesk';
 import { attachFile, keepPhoto, momentExpense, pointOf, voiceFile, wordsFor } from './storeMoment';
 import { useVoiceNote } from './useVoiceNote';
 import { useKeptMoment } from './useKeptMoment';
@@ -535,14 +535,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
   };
 
+  const boxSaved = useRef<() => void>(() => undefined);
+  boxSaved.current = () => {
+    saveAttempt.current = null;
+    setText('');
+    emptyBox();
+  };
+  useEffect(() => whenBoxSaved(trip.id, () => boxSaved.current()), [trip.id]);
   backFromSorting.current = () => {
     sorting.current = false;
     const outcome = leaveDesk(trip.id);
-    if (outcome?.boxSaved) {
-      saveAttempt.current = null;
-      setText('');
-      emptyBox();
-    }
     if (outcome) {
       setMediaKey(k => k + 1);
       if (!everyday) setLimit(total + outcome.saved);
@@ -563,7 +565,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const addPhotosToDraft = async () => {
     if (addingPhotos) return;
     // Photos of several times become several moments, unless this one's time was set by hand: then they all belong to it.
-    const mayBeSeveral = usePhotoTime && !chosenWhen;
+    // One that was saved halfway (its last Save failed) stays one as well: part of it is in the journal already.
+    const mayBeSeveral = usePhotoTime && !chosenWhen && !saveAttempt.current;
     if (!mayBeSeveral && photos.length >= MAX_PHOTOS_PER_MOMENT) {
       toast(`A moment holds up to ${MAX_PHOTOS_PER_MOMENT} photos. Save this one and start another.`);
       return;

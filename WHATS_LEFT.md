@@ -2,6 +2,15 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Photos of several times become several moments: built, not live yet
+
+Choose photos of a whole day at once, and Wayfare sorts them into moments (a new one after 20 minutes without a photo). Photos can be dragged
+from one moment to another, each moment has its own mood, place, money and voice notes, or all of it stays one moment. It is on the branch
+`claude/sweet-thompson-9h9enz`. How it works: "Photos of several times become several moments" in `docs/state-machines/WAYFARE.md`.
+
+- **Needs the owner's yes:** the merge (then the browser version updates itself) and the over-the-air update for Android phones.
+- **Still to do then:** try it on a real phone with real photos.
+
 ## Automatic places, and many more places for a journey
 
 - **Automatic places: live in the browser since 30 December 2026.** During a journey a moment gets its place by itself (Settings has the

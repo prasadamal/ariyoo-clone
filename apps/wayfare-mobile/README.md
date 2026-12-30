@@ -9,6 +9,7 @@ React Native Paper and Supabase.
 **Journal (offline-first, SQLite)**
 - Journeys with place suggestions from all over the world (48 guides, `src/content/destinations.ts`, and about 1,900 places and every country, `src/content/worldPlaces.ts`), dates, companions, currency, budget
 - Moments with photos (camera or library, compressed), voice notes, mood, weather, geotag + altitude; edit/delete
+- Photos of a whole day chosen at once are sorted into moments by the time they were taken; dragged from one to another
 - Day-by-day **plan** with times, check-off and live daily forecasts
 - **Budget**: multi-currency expenses (cached FX rates, offline), category breakdown, budget progress,
   paid-by / split-between companions and minimal **settle-up** transfers
