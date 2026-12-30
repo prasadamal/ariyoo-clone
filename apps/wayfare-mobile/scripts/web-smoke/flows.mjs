@@ -41,6 +41,27 @@ async function choose(w, open, files) {
   const [chooser] = await Promise.all([w.page.waitForEvent('filechooser', { timeout: 8000 }), open()]);
   await chooser.setFiles(files);
 }
+/** Photos or a clip for the moment being written. An iPhone shows its own menu for that, so Wayfare must not ask before it. */
+async function addToMoment(w, files) {
+  if (/Android/.test(await w.page.evaluate(() => navigator.userAgent))) {
+    await w.text('Photo');
+    await w.sees('Choose from library');
+    return choose(w, () => w.text('Choose from library'), files);
+  }
+  await choose(w, () => w.text('Photo'), files);
+  same(await w.page.getByText('Choose from library').count(), 0, 'the phone asks by itself: a question of ours is the same one twice');
+}
+/** A finger over the glass, sideways. Only Chromium lets a test do that. */
+async function finger(w, from, to, y, steps = 10) {
+  w.tools ??= await w.context.newCDPSession(w.page);
+  await w.tools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+  for (let i = 1; i <= steps; i++) {
+    await w.tools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / steps, y }] });
+    await pause(w, 16);
+  }
+  await w.tools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await pause(w, 900);
+}
 /** Every one of the person's own pictures on the page is really there (from the phone, or from the account). */
 const pictures = w => w.page.evaluate(() => [...document.images].filter(i => /\/_files\/|^blob:|entry-media/.test(i.src)).map(i => i.complete && i.naturalWidth > 0));
 
@@ -60,15 +81,33 @@ export const flows = {
     },
   },
 
+  computer: {
+    what: 'the welcome pages on a computer: each fits into Wayfare’s column, one after the other',
+    run: async ({ device }) => {
+      const w = await device({ signedIn: false, computer: true });
+      await w.go('/');
+      const inColumn = async title => {
+        await w.sees(title);
+        await pause(w, 700);
+        const [page, box] = await Promise.all([w.page.evaluate(() => { const b = document.body.getBoundingClientRect(); return [b.left, b.right]; }), w.page.getByText(title).filter({ visible: true }).first().boundingBox()]);
+        expect(box.x >= page[0] - 1 && box.x + box.width <= page[1] + 1, `"${title}" is inside the column: ${JSON.stringify(box)} in ${page}`);
+      };
+      await inColumn('Every trip, kept as it happened');
+      await w.picture('first');
+      await w.text(/^(Next|Continue)$/);
+      await pause(w, 900);
+      same(await w.page.getByText('Every trip, kept as it happened').evaluate(n => n.getBoundingClientRect().right <= document.body.getBoundingClientRect().left + 1), true, 'the first page has gone all the way');
+      await w.picture('second');
+    },
+  },
+
   journey: {
     what: 'a journey with photos, a mood, a voice note and a place, all there after opening again',
     run: async ({ device, engine, file }) => {
       const w = await device();
       const id = await newJourney(w);
       await words(w).fill('Chai at the dhaba before the climb.');
-      await w.text('Photo');
-      await w.sees('Choose from library');
-      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await addToMoment(w, [file('photo.jpg')]);
       await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await w.text('Mood');
       await pick(w, /Cold/);
@@ -150,8 +189,7 @@ export const flows = {
       const w = await device({ cloud });
       await newJourney(w, 'Spiti by road');
       await words(w).fill('First snow of the year.');
-      await w.text('Photo');
-      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await addToMoment(w, [file('photo.jpg')]);
       await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await w.button('Save moment');
       await w.sees('1 moment');
@@ -195,7 +233,10 @@ export const flows = {
       const w = await device({ cloud });
       const id = await newJourney(w, 'Goa with friends');
       await saveMoment(w, 'Olga saw the sea.');
+      // In the journey's menu, and in Share.
       await w.button('Journey options', 400);
+      await w.sees('Trip Partners');
+      await w.picture('menu');
       await w.button('Share', 600);
       await w.text('Trip Partners');
       await w.press(w.dialog.getByRole('button', { name: 'Back up and go on' }));
@@ -221,8 +262,7 @@ export const flows = {
       for (const hers of ['Budget', 'Notes', 'Plan', 'Route', 'Money']) same(await p.page.getByText(hers, { exact: true }).filter({ visible: true }).count(), 0, `${hers} is not for a partner`);
       same(await p.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true }).count(), 0, 'nor is changing her moment');
       await words(p).fill('Pat found crabs.');
-      await p.text('Photo');
-      await choose(p, () => p.text('Choose from library'), [file('photo.jpg')]);
+      await addToMoment(p, [file('photo.jpg')]);
       await p.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await p.button('Save moment');
       await p.sees('2 moments');
@@ -271,8 +311,7 @@ export const flows = {
       const w = await device();
       const id = await newJourney(w);
       await words(w).fill('Before the pass.');
-      await w.text('Photo');
-      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await addToMoment(w, [file('photo.jpg')]);
       await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await w.button('Save moment');
       await w.sees('1 moment');
@@ -456,8 +495,7 @@ export const flows = {
       const w = await device();
       const id = await newJourney(w);
       await words(w).fill('For the picture.');
-      await w.text('Photo');
-      await choose(w, () => w.text('Choose from library'), [file('photo.jpg')]);
+      await addToMoment(w, [file('photo.jpg')]);
       await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
       await w.button('Save moment');
       await w.sees('1 moment');
@@ -483,8 +521,7 @@ export const flows = {
     run: async ({ device, file, engine }) => {
       const w = await device();
       const id = await newJourney(w);
-      await w.text('Photo');
-      await choose(w, () => w.text('Choose from library'), [file('clip.webm')]);
+      await addToMoment(w, [file('clip.webm')]);
       await w.page.getByRole('button', { name: 'Remove video clip 1' }).waitFor({ timeout: 20_000 });
       const stills = () => w.page.evaluate(() => [...document.images].filter(i => /Manipulator|thumb/.test(i.src) && i.naturalWidth > 0).length);
       await pause(w, 800);
@@ -505,13 +542,49 @@ export const flows = {
     },
   },
 
+  photos: {
+    what: 'an iPhone and a computer ask by themselves where a photo comes from: Wayfare does not ask as well',
+    run: async ({ device, engine, file }) => {
+      const iPhone = engine === 'webkit' ? {} : { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' };
+      for (const kind of [{ options: iPhone }, { computer: true }]) {
+        const w = await device(kind);
+        const id = await newJourney(w);
+        const busy = () => w.page.getByLabel('Adding photos').filter({ visible: true }).count();
+        const [first] = await Promise.all([w.page.waitForEvent('filechooser', { timeout: 8000 }), w.text('Photo')]);
+        expect(first.isMultiple(), 'several photos at once');
+        same(await w.dialog.count(), 0, 'nothing of ours over the menu');
+        same(await busy(), 0, 'nothing is on its way while the menu is open');
+        // Closed without a photo: the button works again.
+        await w.page.evaluate(() => document.querySelector('input[type=file]').dispatchEvent(new Event('cancel')));
+        await addToMoment(w, [file('photo.jpg')]);
+        await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+        await words(w).fill('One question is enough.');
+        await w.button('Save moment');
+        await w.sees('1 moment');
+        // A clip: what the question said about clips is said once there is one.
+        await addToMoment(w, [file('clip.webm')]);
+        await w.sees(/Video clips stay on this (phone|computer) \(they are not backed up\)\./);
+        await w.page.getByRole('button', { name: 'Remove video clip 1' }).waitFor({ timeout: 20_000 });
+        await w.picture(kind.computer ? 'computer' : 'iphone');
+        await w.button('Save moment');
+        await w.sees('2 moments');
+        // The profile photo, with none to remove yet.
+        await w.go('/profile/edit/');
+        await choose(w, () => w.press(w.page.getByRole('button', { name: 'Change profile photo' })), [file('photo.jpg')]);
+        await w.press(w.page.getByRole('button', { name: 'Change profile photo' }), 600);
+        await w.sees('Remove photo');
+        same(await w.page.getByText('Take a photo').count(), 0, 'no camera of ours next to the phone’s own');
+        void id;
+      }
+    },
+  },
+
   leaving: {
     what: 'signing out with a video clip that is only here: it can be saved first',
     run: async ({ device, file }) => {
       const w = await device({ cloud: makeCloud(makePerson()) });
       await newJourney(w);
-      await w.text('Photo');
-      await choose(w, () => w.text('Choose from library'), [file('clip.webm')]);
+      await addToMoment(w, [file('clip.webm')]);
       await w.page.getByRole('button', { name: 'Remove video clip 1' }).waitFor({ timeout: 20_000 });
       await w.button('Save moment');
       await w.sees('1 moment');
@@ -559,9 +632,103 @@ export const flows = {
     },
   },
 
+  swipe: {
+    what: 'photos of a moment, full screen: swiped one by one with a finger, zoomed, and a clip that plays when it is reached',
+    run: async ({ device, engine, file }) => {
+      const w = await device();
+      await newJourney(w);
+      await addToMoment(w, [file('photo.jpg'), file('photo.jpg'), file('clip.webm')]);
+      await w.page.getByRole('button', { name: 'Remove video clip 3' }).waitFor({ timeout: 20_000 });
+      await words(w).fill('Three to look at.');
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      await pause(w, 500);
+      const open = async n => {
+        await w.press(w.page.getByRole('button', { name: new RegExp(`^(Photo|Video clip) ${n} of 3`) }).or(w.page.getByLabel(new RegExp(`^(Photo|Video clip) ${n} of 3`))).filter({ visible: true }).first(), 600);
+        await w.sees(`${n} / 3`).catch(async e => expect(false, `${e.message}; at ${await list()}, the focus is on ${await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName)}`));
+      };
+      const list = () => w.page.evaluate(() => {
+        const wide = [...document.querySelectorAll('[role=dialog] *, [aria-modal] *')].filter(e => e.scrollWidth > innerWidth * 2 && /auto|scroll|hidden/.test(getComputedStyle(e).overflowX));
+        return wide.length ? Math.round((wide[0].scrollLeft / wide[0].clientWidth) * 100) / 100 : null;
+      });
+      await open(1);
+      same(await list(), 0, 'the first photo');
+      same(await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Close photo', 'the focus is on what closes it, not on a clip further on');
+      // Only Chromium lets a test move a finger; elsewhere at least the page lets the browser take a sideways one.
+      if (engine === 'chromium') {
+        await finger(w, 330, 70, 420);
+        same(await list(), 1, 'a swipe to the left brings the second photo');
+        await w.sees('2 / 3');
+        // Zoomed in, the finger moves the photo itself; back at its size it turns the page again.
+        const twice = async () => { await w.page.touchscreen.tap(206, 420); await pause(w, 90); await w.page.touchscreen.tap(206, 420); await pause(w, 700); };
+        await twice();
+        await finger(w, 330, 70, 420);
+        same(await list(), 1, 'a zoomed photo stays');
+        await w.sees('2 / 3');
+        await twice();
+        // A quick flick is one photo, not two.
+        await finger(w, 330, 70, 420, 3);
+        same(await list(), 2, 'and on to the clip');
+        await w.sees('3 / 3');
+        await w.page.waitForFunction(() => [...document.querySelectorAll('video')].some(v => v.currentTime > 0), null, { timeout: 8000 });
+        await finger(w, 70, 330, 420);
+        await w.sees('2 / 3');
+        await w.picture('second');
+      }
+      await w.press(w.page.getByRole('button', { name: 'Close photo' }), 500);
+      await open(2);
+      same(await list(), 1, 'opened at the photo that was tapped');
+      if (engine !== 'chromium') return;
+
+      // A mouse has no finger: arrows on the page and on the keyboard.
+      const c = await device({ computer: true });
+      await newJourney(c);
+      await addToMoment(c, [file('photo.jpg'), file('photo.jpg')]);
+      await c.page.getByRole('button', { name: 'Remove photo 2' }).waitFor({ timeout: 20_000 });
+      await words(c).fill('Two to look at.');
+      await c.button('Save moment');
+      await c.sees('1 moment');
+      await c.press(c.page.getByLabel(/^Photo 1 of 2/).filter({ visible: true }).first(), 600);
+      same(await c.page.getByLabel('Previous photo').count(), 0, 'nothing before the first');
+      await c.press(c.page.getByRole('button', { name: 'Next photo' }), 900);
+      await c.sees('2 / 2');
+      await c.picture('computer');
+      // Whole, inside Wayfare's column: not laid out for the window and cut off.
+      const column = await c.page.evaluate(() => { const b = document.body.getBoundingClientRect(); return [b.left, b.right]; });
+      const photo = await c.page.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] img, [aria-modal] img')].at(-1).getBoundingClientRect(); return [b.left, b.right]; });
+      expect(photo[0] >= column[0] - 1 && photo[1] <= column[1] + 1, `the photo is inside the column: ${photo} in ${column}`);
+      same(await c.page.getByLabel('Next photo').count(), 0, 'nothing after the last');
+      await c.page.keyboard.press('ArrowLeft');
+      await c.sees('1 / 2');
+      await c.page.keyboard.press('ArrowRight');
+      await c.sees('2 / 2');
+    },
+  },
+
+  'partners-guest': {
+    what: 'Trip Partners without an account: it is in the menu, and says that it needs signing in',
+    run: async ({ device }) => {
+      const w = await device({ signedIn: false });
+      // It is no longer offered; who chose it earlier keeps it (src/lib/session.ts).
+      await w.page.addInitScript(() => localStorage.setItem('wayfare_guest_mode_v1', '1'));
+      await newJourney(w);
+      await saveMoment(w, 'On my own for now.');
+      await w.button('Journey options', 400);
+      await w.text('Trip Partners');
+      await w.dialog.getByText(/Sign in with Google to back it up/).waitFor({ timeout: 5000 });
+      await w.picture('');
+      await w.press(w.dialog.getByRole('button', { name: 'Not now' }));
+      await w.sees('On my own for now.');
+      await w.button('Journey options', 400);
+      await w.text('Trip Partners');
+      await w.press(w.dialog.getByRole('button', { name: 'Sign in' }));
+      await w.sees('Continue with Google');
+    },
+  },
+
   days: {
     what: 'a journey of six days: the grid and order buttons and the days in one line, from the left',
-    run: async ({ device }) => {
+    run: async ({ device, engine }) => {
       const person = makePerson();
       const cloud = makeCloud(person);
       const day = n => new Date(Date.now() - (5 - n) * 86_400_000);
@@ -602,6 +769,22 @@ export const flows = {
       await w.gone('Words of day 1').catch(() => expect(false, 'one day alone'));
       await w.sees('Words of day 2');
       await w.press(button('All days'));
+      if (engine === 'chromium') {
+        // A finger over the moments turns the days: the next one, and back.
+        const over = async text => {
+          const words = w.page.getByText(text).filter({ visible: true }).first();
+          await words.scrollIntoViewIfNeeded();
+          const b = await words.boundingBox();
+          return b.y + b.height / 2;
+        };
+        await w.press(button('Day 2'));
+        await finger(w, 340, 90, await over('Words of day 2'));
+        await w.gone('Words of day 2').catch(() => expect(false, 'a swipe to the left leaves day 2'));
+        await w.sees('Words of day 3');
+        await finger(w, 90, 340, await over('Words of day 3'));
+        await w.sees('Words of day 2');
+        await w.press(button('All days'));
+      }
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
     },

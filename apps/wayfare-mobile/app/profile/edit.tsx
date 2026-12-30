@@ -20,7 +20,7 @@ import { Screen } from '../../src/ui/Screen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../../src/ui/Icon';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
-import { canOpenCamera } from '../../src/features/trip/photoPicker';
+import { asksWhereFrom } from '../../src/features/trip/photoPicker';
 import { SOCIAL_ENABLED } from '../../src/lib/features';
 import { userMessage } from '../../src/lib/userMessage';
 
@@ -102,7 +102,7 @@ export default function EditProfileScreen() {
   };
   const hasPhoto = !removeAvatar && Boolean(avatarUri || profile.avatar_path);
   const photoActions: SheetAction[] = [
-    ...(canOpenCamera()
+    ...(asksWhereFrom()
       ? [{ icon: 'camera-outline', label: 'Take a photo', onPress: () => { setPhotoSheet(false); void takeAvatar().catch(e => toast(userMessage(e, 'Could not open the camera'))); } }]
       : []),
     { icon: 'image-outline', label: 'Choose from gallery', onPress: () => { setPhotoSheet(false); void pickAvatar().catch(e => toast(userMessage(e, 'Could not open your photos'))); } },
@@ -110,6 +110,12 @@ export default function EditProfileScreen() {
       ? [{ icon: 'delete-outline', label: 'Remove photo', hint: 'Your initials show instead', danger: true, onPress: () => { setPhotoSheet(false); setAvatarUri(null); setRemoveAvatar(true); } }]
       : []),
   ];
+
+  // With one way to a photo and none to remove there is nothing to ask: straight to it.
+  const changePhoto = () => {
+    if (photoActions.length > 1) setPhotoSheet(true);
+    else photoActions[0].onPress();
+  };
 
   const bioCheck = screenText(`${name} ${bio}`);
 
@@ -162,7 +168,7 @@ export default function EditProfileScreen() {
       />
       <LinearGradient colors={['#1c1917', '#57534e']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 110 }} />
       <Pressable
-        onPress={() => setPhotoSheet(true)}
+        onPress={changePhoto}
         style={{ marginTop: -46, marginLeft: 16, alignSelf: 'flex-start', borderRadius: 50, borderWidth: 4, borderColor: colors.background }}
         accessibilityRole="button"
         accessibilityLabel="Change profile photo"
