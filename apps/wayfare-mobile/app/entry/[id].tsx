@@ -12,6 +12,7 @@ import { categoryLabel } from '../../src/lib/expenseCategories';
 import { currencySymbol } from '../../src/lib/currencyMath';
 import { formatMoney } from '../../src/lib/momentMoney';
 import { SETTLEMENT } from '../../src/lib/split';
+import { isPartnerTrip } from '../../src/lib/crewRules';
 import { uuid } from '../../src/lib/id';
 import { useAppTheme } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
@@ -187,7 +188,7 @@ export default function EditEntryScreen() {
         <TextInput mode="outlined" label="What happened?" value={body} onChangeText={setBody} multiline maxLength={MAX_MOMENT_TEXT} style={{ minHeight: 140 }} error={tried && empty} />
         {tried && empty ? <HelperText type="error" visible style={{ marginTop: -8 }}>Write something, or delete the moment below.</HelperText> : null}
         <TextInput mode="outlined" label="Place" value={place} onChangeText={setPlace} maxLength={120} left={<TextInput.Icon icon="map-marker-outline" />} />
-        {/* Money spent at this moment: added to the journey's budget. */}
+        {/* Money spent at this moment: added to the journey's budget (its owner's, so not for a Trip Partner). */}
         {money ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pressable
@@ -204,7 +205,7 @@ export default function EditEntryScreen() {
             </Pressable>
             <IconButton icon="close" size={20} onPress={() => setMoney(null)} accessibilityLabel="Remove money spent" />
           </View>
-        ) : (
+        ) : trip && isPartnerTrip(trip) ? null : (
           <Button mode="outlined" icon={moneyIcon(symbol)} onPress={() => setMoneyOpen(true)} style={{ alignSelf: 'flex-start' }}>
             Add money spent
           </Button>

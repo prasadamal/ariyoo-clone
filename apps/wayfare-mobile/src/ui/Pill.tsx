@@ -10,9 +10,11 @@ type Props = {
   background?: string;
   onPress?: () => void;
   selected?: boolean;
+  /** Only the icon shows; the label is read out. */
+  iconOnly?: boolean;
 };
 
-export function Pill({ label, icon, color, background, onPress, selected }: Props) {
+export function Pill({ label, icon, color, background, onPress, selected, iconOnly }: Props) {
   const { colors } = useAppTheme();
   const fg = selected ? colors.onPrimary : color ?? colors.onSurfaceVariant;
   const bg = selected ? colors.primary : background ?? colors.surfaceVariant;
@@ -29,13 +31,13 @@ export function Pill({ label, icon, color, background, onPress, selected }: Prop
         alignSelf: 'flex-start',
       }}
     >
-      {icon ? <Icon name={icon} size={14} color={fg} /> : null}
-      <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+      {icon ? <Icon name={icon} size={iconOnly ? 15 : 14} color={fg} /> : null}
+      {iconOnly ? null : <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>{label}</Text>}
     </View>
   );
   if (!onPress) return body;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!selected }} hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={iconOnly ? label : undefined} accessibilityState={{ selected: !!selected }} hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}>
       {body}
     </Pressable>
   );

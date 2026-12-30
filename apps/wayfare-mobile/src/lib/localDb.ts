@@ -416,15 +416,16 @@ export async function tombstone(table: SyncedTable, id: string, storagePath: str
 export async function deleteTrip(id: string) {
   const database = await getDb();
   const trip = await getTrip(id);
-  const media = await database.getAllAsync<{ id: string; storage_path: string | null; local_uri: string | null }>(
-    'SELECT id, storage_path, local_uri FROM entry_media WHERE trip_id = ?',
+  const media = await database.getAllAsync<{ id: string; storage_path: string | null; local_uri: string | null; author_id: string | null }>(
+    'SELECT id, storage_path, local_uri, author_id FROM entry_media WHERE trip_id = ?',
     [id]
   );
   // Even a pending trip may have reached the cloud before its latest edit, so always queue
   // the remote delete (deleting a row the cloud never had is a harmless no-op).
   if (trip) await tombstone('trips', id);
+  // Only your own files: a Trip Partner's photos move to their own journal with their moments.
   for (const m of media) {
-    if (m.storage_path) await tombstone('entry_media', m.id, m.storage_path);
+    if (m.storage_path && !m.author_id) await tombstone('entry_media', m.id, m.storage_path);
   }
   await database.withTransactionAsync(async () => {
     await database.runAsync('DELETE FROM entry_media WHERE trip_id = ?', [id]);
@@ -1058,17 +1059,41 @@ export async function forgetTrip(tripId: string) {
 }
 
 /**
+ * A moment that is in another journey now (the cloud says so): its photos, voice notes and clips on this
+ * phone go with it. Clips are only here, so without this they were lost when the first journey went away.
+ */
+export async function moveMomentHere(entryId: string, tripId: string) {
+  const database = await getDb();
+  await database.runAsync('UPDATE entries SET trip_id = ? WHERE id = ? AND trip_id <> ?', [tripId, entryId, tripId]);
+  await database.runAsync('UPDATE entry_media SET trip_id = ? WHERE entry_id = ? AND trip_id <> ?', [tripId, entryId, tripId]);
+}
+
+/** Your own moments in one journey, on this phone. */
+export async function myMomentIdsIn(tripId: string) {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ id: string }>('SELECT id FROM entries WHERE trip_id = ? AND author_id IS NULL', [tripId]);
+  return rows.map(r => r.id);
+}
+
+/**
  * Trip Partners: your own moments in someone else's journey that never reached the cloud, when the journey
  * goes away from this phone (you left, were removed, or it was deleted). They move into your everyday
  * journal with their photos and voice notes, so nothing you wrote is lost. Returns how many moved.
  *
+ * They go as new moments, with files of their own: an earlier version of the same moment may have stayed in
+ * that journey, and the cloud no longer lets you change that one.
+ *
  * Runs inside a backup (which already holds the journal lock), so it doesn't use ensureEverydayTrip; it
  * picks the journal the same way (lowest id) and makes one like it when there is none.
  */
-export async function moveMyPendingMoments(fromTripId: string) {
+export async function moveMyPendingMoments(fromTripId: string, wordsOnly = false) {
   const database = await getDb();
+  // A moment whose words are in the cloud but not all its files (a photo on its way, a clip, which stays on
+  // this phone) comes along too, unless its writer has just chosen to delete it (`wordsOnly`).
   const ids = await database.getAllAsync<{ id: string }>(
-    "SELECT id FROM entries WHERE trip_id = ? AND author_id IS NULL AND sync_status = 'pending'",
+    `SELECT id FROM entries WHERE trip_id = ? AND author_id IS NULL AND (sync_status = 'pending' ${
+      wordsOnly ? '' : "OR id IN (SELECT entry_id FROM entry_media WHERE author_id IS NULL AND sync_status IN ('pending', 'local') AND local_uri <> '')"
+    })`,
     [fromTripId]
   );
   if (!ids.length) return 0;
@@ -1101,11 +1126,19 @@ export async function moveMyPendingMoments(fromTripId: string) {
   const to = journal.id;
   await database.withTransactionAsync(async () => {
     for (const { id } of ids) {
-      await database.runAsync(
-        "UPDATE entry_media SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE entry_id = ? AND author_id IS NULL",
-        [to, now, id]
+      const fresh = uuid();
+      const files = await database.getAllAsync<{ id: string }>(
+        "SELECT id FROM entry_media WHERE entry_id = ? AND author_id IS NULL AND local_uri IS NOT NULL AND local_uri <> ''",
+        [id]
       );
-      await database.runAsync("UPDATE entries SET trip_id = ?, sync_status = 'pending', updated_at = ? WHERE id = ?", [to, now, id]);
+      await database.runAsync("UPDATE entries SET id = ?, trip_id = ?, sync_status = 'pending', updated_at = ? WHERE id = ?", [fresh, to, now, id]);
+      for (const file of files) {
+        await database.runAsync(
+          `UPDATE entry_media SET id = ?, entry_id = ?, trip_id = ?, storage_path = NULL, updated_at = ?,
+             sync_status = CASE WHEN sync_status = 'local' THEN 'local' ELSE 'pending' END WHERE id = ?`,
+          [uuid(), fresh, to, now, file.id]
+        );
+      }
     }
   });
   return ids.length;

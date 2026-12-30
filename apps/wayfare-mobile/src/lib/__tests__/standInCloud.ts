@@ -28,6 +28,13 @@ export const cloud = {
   refuse: (() => null) as (table: string, row: Row) => Refusal | null,
   /** The phone gets that table's list as it was then (see cloudFetch.ts); a question about certain rows gets today's answer. */
   oldLists: {} as Record<string, Row[]>,
+  /** The journeys with other people in them (my_trip_shares) and the cards of those I'm a Trip Partner in. */
+  shares: [] as Row[],
+  partnerCards: [] as Row[],
+  /** My journeys nobody else is in now, with moments of people who left. */
+  leftMoments: [] as string[],
+  /** What this account may read. */
+  readable: (() => true) as (table: string, row: Row) => boolean,
   has: (table: string) => [...cloud.rows[table].keys()].sort(),
 };
 /** What happens on the phone while the cloud is busy with a call ("upsert entries", "upload photo-1"), once each. */
@@ -60,7 +67,7 @@ function from(table: string) {
     await during(`${op} ${table}`);
     if (!cloud.online) return { data: null, error: NO_SIGNAL };
     if (!cloud.signedIn) return { data: op === 'select' ? [] : null, error: op === 'select' ? null : { code: '42501', message: 'signed out' } };
-    const mine = () => [...cloud.rows[table].values()].filter(r => filters.every(f => f(r)));
+    const mine = () => [...cloud.rows[table].values()].filter(r => cloud.readable(table, r) && filters.every(f => f(r)));
     if (op === 'upsert') {
       const error = rows.map(r => rule(table, r)).find(Boolean) ?? null;
       // As the real one: a field only some rows of one request have is emptied in the others, and a new journey is private.
@@ -78,6 +85,7 @@ function from(table: string) {
     update: (r: Row) => { op = 'update'; patch = r; return query; },
     delete: () => { op = 'delete'; return query; },
     eq: (c: string, v: unknown) => { filters.push(r => r[c] === v); return query; },
+    neq: (c: string, v: unknown) => { filters.push(r => r[c] !== v); return query; },
     in: (c: string, v: unknown[]) => { certainRows = true; filters.push(r => v.includes(r[c])); return query; },
     then: (done: (v: unknown) => unknown, failed: (e: unknown) => unknown) => run().then(done, failed),
   };
@@ -87,7 +95,9 @@ function from(table: string) {
 
 async function rpc(name: string, args: Row = {}) {
   if (!cloud.online) return { data: null, error: NO_SIGNAL };
-  if (name === 'my_trip_shares') return { data: [], error: null };
+  if (name === 'my_trip_shares') return { data: cloud.shares, error: null };
+  if (name === 'my_trips_with_left_moments') return { data: cloud.leftMoments, error: null };
+  if (name === 'partner_trip_cards') return { data: cloud.partnerCards, error: null };
   if (name !== 'get_trip_story') return { data: null, error: null };
   const trip = [...cloud.rows.trips.values()].find(t => t.share_id === args.p_share_id && t.visibility === 'link');
   return { data: trip ? { trip, entries: [...cloud.rows.entries.values()].filter(e => e.trip_id === trip.id) } : null, error: null };
@@ -175,7 +185,7 @@ const standIns: Record<string, unknown> = {
 const loader = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
 const realLoad = loader._load;
 loader._load = (request, ...rest) => (request in standIns ? standIns[request] : realLoad.call(loader, request, ...rest));
-export const { syncAll, pushTripNow, backupFinished, withBackupStopped } = require('../sync') as typeof import('../sync');
+export const { syncAll, syncWordsNow, pushTripNow, backupFinished, withBackupStopped } = require('../sync') as typeof import('../sync');
 export const { shareTripStory, stopTripStory, deleteTripAndLink } = require('../shareTrip') as typeof import('../shareTrip');
 export const { uploadStoryCard } = require('../storyCard') as typeof import('../storyCard');
 export const { ensureEverydayTrip } = require('../everyday') as typeof import('../everyday');
@@ -226,6 +236,10 @@ export async function freshStart() {
   cloud.oldToken = false;
   cloud.refuse = () => null;
   cloud.oldLists = {};
+  cloud.shares = [];
+  cloud.partnerCards = [];
+  cloud.leftMoments = [];
+  cloud.readable = () => true;
   meanwhile.clear();
   settings.clear();
   photosOnPhone.clear();

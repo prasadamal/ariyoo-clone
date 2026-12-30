@@ -105,7 +105,7 @@ export default function TripDetailScreen() {
   useEffect(() => {
     getRates().then(setRates).catch(() => null);
   }, []);
-  const { refreshPending, syncNow } = useSync();
+  const { refreshPending, syncNow, lastSyncAt } = useSync();
   const toast = useToast();
   const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);
   const [stats, setStats] = useState<TripStats | null>(null);
@@ -184,7 +184,8 @@ export default function TripDetailScreen() {
     return () => {
       alive = false;
     };
-  }, [shared, tripId, canConnect]);
+    // crew_count: someone joined or left while the page was open.
+  }, [shared, tripId, canConnect, trip?.crew_count]);
 
   useFocusEffect(
     useCallback(() => {
@@ -192,6 +193,14 @@ export default function TripDetailScreen() {
       if (PARTNERS_ENABLED) void partnerLineOn(tripId).then(setPartnerLine);
     }, [load, tripId])
   );
+
+  // A backup that ends while the page is open may have brought other people's moments, or taken the journey away.
+  const shownSync = useRef(lastSyncAt);
+  useEffect(() => {
+    if (lastSyncAt === shownSync.current) return;
+    shownSync.current = lastSyncAt;
+    void load();
+  }, [lastSyncAt, load]);
 
   // A moment still being written (words, photos, voice notes or money not yet saved): leaving the
   // journey asks first, as Edit moment does. Switching tabs keeps it (the journal stays mounted).
@@ -233,6 +242,8 @@ export default function TripDetailScreen() {
   // Initials badges on moments, and whose moments the owner may take out (Trip Partners').
   const faces = PARTNERS_ENABLED && shared ? facesFor(crew) : undefined;
   const partnerIds = crew.filter(p => p.role === 'partner').map(p => p.user_id);
+  // Anyone's who isn't crew: also someone's who is no longer in the trip.
+  const canTakeOut = (authorId: string) => !crew.some(p => p.user_id === authorId && (p.role === 'admin' || p.role === 'member'));
   const takeOut = (entryId: string) =>
     Alert.alert('Take this moment out?', 'It moves to its writer\u2019s own journal. Only they can change it.', [
       { text: 'Cancel', style: 'cancel' },
@@ -293,7 +304,9 @@ export default function TripDetailScreen() {
 
   const remove = () =>
     Alert.alert('Delete journey?', shared
-      ? 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.'
+      ? partnerIds.length
+        ? 'This deletes it for your Trip Partners too: its journal, photos, plan, expenses and route. What they wrote moves to their own journal.'
+        : 'This deletes it for everyone in the crew too: its journal, photos, plan, expenses and route.'
       : user && cloudOn === false
         ? `This deletes its journal, photos, plan, expenses and route from this ${DEVICE}. Cloud backup is off: a copy you backed up earlier stays in your account until you turn backup on again.`
         : 'This deletes its journal, photos, plan, expenses and route on all your devices.', [
@@ -361,6 +374,23 @@ export default function TripDetailScreen() {
     );
   };
 
+  /** Partners read and write the cloud copy, so the owner's journey has to be there first. */
+  const openPartners = async () => {
+    if (role === 'owner') {
+      if (!(await ensureBackup({ title: 'Back up to add Trip Partners?', body: 'Partners see this journey through the cloud, so cloud backup needs to be on. Your journeys, moments, photos and routes are then saved privately to your account. You can turn backup off in Settings.', yes: 'Back up and go on' })) || !user) return;
+      if (trip.sync_status !== 'synced') {
+        try {
+          await pushTripNow(user.id, trip.id);
+        } catch (e) {
+          toast(userMessage(e, 'Could not reach the cloud. Try again when you have signal.'));
+          return;
+        }
+      }
+    }
+    // The sheet this was tapped in closes first.
+    setTimeout(() => setPartnersOpen(true), 250);
+  };
+
   const turnOffLink = () => {
     if (!user) return;
     Alert.alert('Turn off the trip link?', 'The link stops working for everyone who has it. You can make a new one later.', [
@@ -397,7 +427,7 @@ export default function TripDetailScreen() {
         ]
       : []),
     ...(PARTNERS_ENABLED && role === 'owner' && !everyday && user && !offlineMode
-      ? [{ icon: 'account-multiple-plus-outline', label: 'Trip Partners', hint: 'Partners add their moments from their own Wayfare', onPress: () => { setShareOpen(false); setTimeout(() => setPartnersOpen(true), 250); } }]
+      ? [{ icon: 'account-multiple-plus-outline', label: 'Trip Partners', hint: 'Partners add their moments from their own Wayfare', onPress: () => { setShareOpen(false); void openPartners(); } }]
       : []),
     { icon: 'image-outline', label: 'Recap picture', hint: 'Story-shaped, for Instagram or WhatsApp', onPress: () => { setShareOpen(false); router.push(`/trip/recap/${trip.id}` as never); } },
     ...(social
@@ -654,7 +684,8 @@ export default function TripDetailScreen() {
             faces={faces}
             myId={user?.id ?? null}
             partnerIds={role === 'owner' ? partnerIds : undefined}
-            onTakeOut={PARTNERS_ENABLED && role === 'owner' ? takeOut : undefined}
+            canTakeOut={PARTNERS_ENABLED && role === 'owner' && !everyday ? canTakeOut : undefined}
+            onTakeOut={takeOut}
             partnerLine={PARTNERS_ENABLED && role === 'owner' && partnerLine}
             registerLoadMore={registerLoadMore}
             onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8), animated: true })}

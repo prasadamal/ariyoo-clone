@@ -2,6 +2,14 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Trip Partners in Wayfare: live since 30 December 2026
+
+Friends add their own moments to a trip, from their own Wayfare. The live database has all three changes
+(`20261229120000_trip_partners.sql`, `20261229130000_trip_partners_on.sql`, `20261229140000_trip_partners_corrections.sql`). What a full test
+found and repaired: "Trip Partners: what a full test found" in `docs/state-machines/WAYFARE.md`.
+
+**Still to do:** two real phones with two real accounts: invite, accept, add a moment with a photo, take it out again.
+
 ## Wayfare and TwoTickets in the browser: live since 29 December 2026
 
 - **Wayfare at ariyoo.app/wayfare/app,** new, for iPhones and computers: journal, photos, clips, voice notes, plans, costs, packing, map

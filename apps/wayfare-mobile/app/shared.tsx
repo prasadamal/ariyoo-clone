@@ -6,7 +6,8 @@ import { Button, SegmentedButtons, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { useAuth } from '../src/context/AuthContext';
 import { useToast } from '../src/context/ToastContext';
-import { canEditTrip } from '../src/lib/crewRules';
+import { canAddMoments, canEditTrip, isPartnerTrip } from '../src/lib/crewRules';
+import { partnerCanAdd } from '../src/lib/tripPartners';
 import { ensureEverydayTrip } from '../src/lib/everyday';
 import { goBackOrHome } from '../src/lib/goBack';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
@@ -99,7 +100,10 @@ export default function SharedIntoWayfare() {
         await ensureEverydayTrip().catch(() => null);
         const [list, pins] = await Promise.all([listTrips(), loadPins(user?.id ?? 'guest')]);
         if (!live) return;
-        const ordered = shareTargets(list, new Date(), pins);
+        // Not a trip you only look at, nor one whose owner has closed adding: the cloud would refuse it.
+        const open = await Promise.all(list.map(async t => canAddMoments(t) && (!isPartnerTrip(t) || (await partnerCanAdd(t.id)))));
+        if (!live) return;
+        const ordered = shareTargets(list.filter((_, i) => open[i]), new Date(), pins);
         setTrips(ordered);
         setTripId(prev => prev ?? ordered[0]?.id ?? null);
       })();

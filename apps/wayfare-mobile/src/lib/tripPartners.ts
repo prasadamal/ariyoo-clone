@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { withJournalLock } from './journalGate';
 import { forgetTrip, moveMyPendingMoments } from './localDb';
 import { ENTRY_MEDIA_BUCKET } from './media';
 import { supabase } from './supabase';
@@ -120,8 +121,11 @@ export async function leaveAsPartner(tripId: string, deleteMoments: boolean) {
   for (let i = 0; i < paths.length; i += 100) {
     await cloud().storage.from(ENTRY_MEDIA_BUCKET).remove(paths.slice(i, i + 100)).catch(() => undefined);
   }
-  await moveMyPendingMoments(tripId).catch(() => 0);
-  await forgetTrip(tripId);
+  // In a turn of its own, so a backup that is running can't put half of the journey back.
+  await withJournalLock(async () => {
+    await moveMyPendingMoments(tripId, deleteMoments);
+    await forgetTrip(tripId);
+  });
   await forgetCanAdd(tripId);
 }
 

@@ -10,6 +10,9 @@ name: Moments - set when it happened, change it later, keep unsaved edits, add m
     visible: "When did it happen?"
     timeout: 10000
 # On a phone 360 wide the times take two lines. Until 27 December 2026 the second one lay under the panel's buttons.
+# "Noon" first: the time of day that fits the time now is chosen already, and a tap on that one keeps the exact time (run at
+# 20:15, "Evening" stayed 20:15).
+- tapOn: "Noon"
 - tapOn: "Evening"
 - assertVisible: "19:00"
 # A minute past midnight today: always in the past.
