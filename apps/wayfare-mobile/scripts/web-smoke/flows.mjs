@@ -620,6 +620,8 @@ export const flows = {
         // The profile photo, with none to remove yet.
         await w.go('/profile/edit/');
         await choose(w, () => w.press(w.page.getByRole('button', { name: 'Change profile photo' })), [file('photo.jpg')]);
+        // Copying the photo takes a moment: until it shows there is none to remove, and the button opens the menu again.
+        await w.page.getByRole('button', { name: 'Change profile photo' }).locator('img').first().waitFor({ timeout: 15_000 });
         await w.press(w.page.getByRole('button', { name: 'Change profile photo' }), 600);
         await w.sees('Remove photo');
         same(await w.page.getByText('Take a photo').count(), 0, 'no camera of ours next to the phone’s own');
