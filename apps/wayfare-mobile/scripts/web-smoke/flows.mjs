@@ -665,9 +665,13 @@ export const flows = {
       await w.sees('At the top.');
       await w.sees('3 moments');
       same(await words(w).inputValue(), '', 'the moment box is empty');
-      await pause(w, 1200);
-      const shown = await pictures(w);
-      expect(shown.length >= 3 && shown.every(Boolean), `the photos are in the journal: ${shown}`);
+      // Seven photos and the cover, one by one on a slow machine; one that never comes is a fault.
+      let shown = [];
+      for (let i = 0; i < 50 && !(shown.length >= 7 && shown.every(Boolean)); i++) {
+        await pause(w, 200);
+        shown = await pictures(w);
+      }
+      expect(shown.length >= 7 && shown.every(Boolean), `the photos are in the journal: ${shown}`);
       await w.picture('journal');
       await w.go(`/trip/${id}`);
       await w.sees('At the top.');
