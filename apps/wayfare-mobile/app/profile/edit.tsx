@@ -1,3 +1,4 @@
+import { goBackOrHome } from '../../src/lib/goBack';
 import { capitalizeWords } from '../../src/lib/names';
 import * as ImagePicker from 'expo-image-picker';
 import { holdLock } from '../../src/lib/lockHold';
@@ -145,7 +146,7 @@ export default function EditProfileScreen() {
       if (profile.avatar_path && profile.avatar_path !== avatar_path) await db().storage.from('avatars').remove([profile.avatar_path]).catch(() => undefined);
       await refreshProfile();
       toast('Profile updated');
-      router.back();
+      goBackOrHome();
     } catch (e) {
       toast(userMessage(e, 'Could not save profile'));
     } finally {

@@ -7,6 +7,7 @@ import { Button, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../src/context/AuthContext';
+import { goBackOrHome } from '../src/lib/goBack';
 import { formatKm } from '../src/lib/format';
 import { loadStatsInput } from '../src/lib/useTravelStats';
 import { wrappedYear } from '../src/lib/yearInTravel';
@@ -104,7 +105,7 @@ export default function WrappedScreen() {
     <LinearGradient colors={['#1c1917', '#2a0045', '#3f0263']} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-          <IconButton icon="close" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Close" />
+          <IconButton icon="close" iconColor="#fff" onPress={goBackOrHome} accessibilityLabel="Close" />
           <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
             {(lastYearHasStory || year === thisYear - 1 ? [thisYear - 1, thisYear] : [thisYear]).map(y => (
               <Pill key={y} label={String(y)} selected={y === year} onPress={() => setYear(y)} color="#fff" background="#ffffff22" />

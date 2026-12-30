@@ -39,9 +39,28 @@ const TYPES: Record<string, string> = {
 };
 const typeFor = (uri: string, blob: Blob) => blob.type || TYPES[/\.([a-z0-9]+)$/i.exec(uri)?.[1]?.toLowerCase() ?? ''] || 'application/octet-stream';
 
+/** Files that are still being made: their address is known already (readyPhotos.ts). */
+const coming = new Map<string, Promise<void>>();
+const failed = new Map<string, unknown>();
+export function comesLater(uri: string, work: Promise<void>) {
+  coming.set(uri, work);
+  work.then(
+    () => coming.delete(uri),
+    error => {
+      coming.delete(uri);
+      // Whoever asks for the file later hears why it isn't there.
+      failed.set(uri, error);
+    }
+  );
+}
+/** Settles once the file is there (or could not be made); undefined when it isn't being made. */
+export const whenHere = (uri: string): Promise<void> | undefined => coming.get(uri);
+
 /** The file behind an address: one of ours, one just picked (blob:), a picture in text (data:), or one on the web. */
 export async function readFile(uri: string): Promise<Blob> {
   if (isOurs(uri)) {
+    await coming.get(uri);
+    if (failed.has(uri)) throw failed.get(uri);
     const hit = await (await store()).match(uri);
     if (!hit) throw new Error('This file is no longer here.');
     return hit.blob();
@@ -81,6 +100,7 @@ export async function getInfoAsync(uri: string, _options?: object): Promise<File
     const inside = (await addresses()).some(a => a.startsWith(uri));
     return inside ? { exists: true, uri, size: 0, isDirectory: true, modificationTime: 0 } : none;
   }
+  if (coming.has(uri)) return { exists: true, uri, size: 0, isDirectory: false, modificationTime: Date.now() / 1000 };
   if (isOurs(uri)) {
     const hit = await (await store()).match(uri);
     if (!hit) return none;

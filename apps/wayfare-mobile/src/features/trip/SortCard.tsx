@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Button, Text } from 'react-native-paper';
+import { useStills } from '../../lib/clipStill';
 import type { SortMoment, SortPhoto } from '../../lib/momentSort';
 import { ON_COMPUTER } from '../../lib/onTheWeb';
 import { useAppTheme } from '../../theme';
@@ -21,9 +22,28 @@ export type DragHandlers = {
   end: (drop: boolean) => void;
 };
 
+/**
+ * The small picture of a photo or clip. It asks for its picture itself: when thirty of them come in one by one, the page
+ * around them isn't drawn again each time.
+ */
+export function PhotoStill({ photo }: { photo: SortPhoto }) {
+  const { colors } = useAppTheme();
+  const [broken, setBroken] = useState(false);
+  const still = useStills([photo])(photo);
+  return (
+    <>
+      {still ? (
+        <Image source={{ uri: still }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onLoad={() => setBroken(false)} onError={() => setBroken(true)} />
+      ) : (
+        <View style={styles.middle}><ActivityIndicator color={colors.primary} /></View>
+      )}
+      {broken && !photo.video ? <View style={styles.middle}><Icon name="image-broken-variant" size={24} color={colors.muted} /></View> : null}
+    </>
+  );
+}
+
 type ThumbProps = {
   photo: SortPhoto;
-  still: string | undefined;
   /** Its place in the moment, said to people who can't see it. */
   index: number;
   gone: boolean;
@@ -33,7 +53,7 @@ type ThumbProps = {
   drag: DragHandlers;
 };
 
-function Thumb({ photo, still, index, gone, open, canDrag, onTap, drag }: ThumbProps) {
+function Thumb({ photo, index, gone, open, canDrag, onTap, drag }: ThumbProps) {
   const { colors } = useAppTheme();
   // The gesture is made once: a new one in the middle of a drag would let the photo go.
   const now = useRef({ photo, drag });
@@ -64,8 +84,8 @@ function Thumb({ photo, still, index, gone, open, canDrag, onTap, drag }: ThumbP
         >
           {/* The picture itself takes no touch: a browser would drag it away or offer to save it. */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Image source={{ uri: still }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-            {photo.video ? <View style={styles.play}><Icon name="play-circle" size={24} color="#fff" /></View> : null}
+            <PhotoStill photo={photo} />
+            {photo.video ? <View style={[styles.middle, styles.play]}><Icon name="play-circle" size={24} color="#fff" /></View> : null}
             {photo.takenAt ? (
               <View style={styles.time}>
                 <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }} maxFontSizeMultiplier={1.1} numberOfLines={1}>
@@ -84,7 +104,6 @@ type Props = {
   moment: SortMoment;
   title: string;
   subtitle: string;
-  stills: (photo: { uri: string; video?: unknown }) => string | undefined;
   liftedId: string | null;
   /** The photo let go now lands here. */
   over: boolean;
@@ -104,7 +123,7 @@ type Props = {
 };
 
 /** One of several moments while photos are being sorted: its time, its photos, its words, and + for everything else. */
-export function SortCard({ moment, title, subtitle, stills, liftedId, over, selected, openPhotoId, canDrag, actions, pills, drag, onTapPhoto, onText, onMenu, menuDisabled }: Props) {
+export function SortCard({ moment, title, subtitle, liftedId, over, selected, openPhotoId, canDrag, actions, pills, drag, onTapPhoto, onText, onMenu, menuDisabled }: Props) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
   const rim = over ? colors.secondary : selected ? colors.primary : 'transparent';
@@ -117,7 +136,7 @@ export function SortCard({ moment, title, subtitle, stills, liftedId, over, sele
       {moment.photos.length ? (
         <View style={styles.strip}>
           {moment.photos.map((p, i) => (
-            <Thumb key={p.id} photo={p} still={stills(p)} index={i} gone={liftedId === p.id} open={openPhotoId === p.id} canDrag={canDrag} onTap={onTapPhoto} drag={drag} />
+            <Thumb key={p.id} photo={p} index={i} gone={liftedId === p.id} open={openPhotoId === p.id} canDrag={canDrag} onTap={onTapPhoto} drag={drag} />
           ))}
         </View>
       ) : (
@@ -172,7 +191,8 @@ const styles = StyleSheet.create({
   card: { borderRadius: 22, borderWidth: 2.5, padding: 12, gap: 10 },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   thumb: { width: 64, height: 64, borderRadius: 14, borderWidth: 2, overflow: 'hidden' },
-  play: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.18)' },
+  middle: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  play: { backgroundColor: 'rgba(0,0,0,0.18)' },
   time: { position: 'absolute', left: 3, bottom: 3, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 8, backgroundColor: 'rgba(20,10,28,0.72)' },
   words: { flex: 1, borderRadius: 16, borderWidth: 1.5, overflow: 'hidden' },
   plus: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },

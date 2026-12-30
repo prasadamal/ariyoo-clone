@@ -7,3 +7,6 @@ import { router } from 'expo-router';
  * stayed in memory.
  */
 export const goBackOrHome = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+
+/** The same for a page of a journey. On the web a page that was refreshed, or opened from its link, has nothing behind it. */
+export const goBackOrJourney = (tripId: string) => (router.canGoBack() ? router.back() : router.replace({ pathname: '/trip/[id]', params: { id: tripId } }));

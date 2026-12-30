@@ -11,6 +11,7 @@ import { MEETUP_SAFETY } from '../../src/content/safety';
 import { useAuth } from '../../src/context/AuthContext';
 import { useInbox } from '../../src/context/InboxContext';
 import { useToast } from '../../src/context/ToastContext';
+import { goBackOrHome } from '../../src/lib/goBack';
 import { displayName, formatDateRange, timeAgoPhrase } from '../../src/lib/format';
 import {
   boardKindMeta,
@@ -100,7 +101,7 @@ function BoardDetail({ id }: { id: string }) {
         onPress: () =>
           act(async () => {
             await block(post.user_id);
-            router.back();
+            goBackOrHome();
           }),
       },
     ]);
@@ -129,7 +130,7 @@ function BoardDetail({ id }: { id: string }) {
                       setMenu(false);
                       Alert.alert('Delete this post?', 'The crew chat stays for people already in it.', [
                         { text: 'Cancel', style: 'cancel' },
-                        { text: 'Delete', style: 'destructive', onPress: () => act(async () => { await deleteBoardPost(post.id); router.back(); }) },
+                        { text: 'Delete', style: 'destructive', onPress: () => act(async () => { await deleteBoardPost(post.id); goBackOrHome(); }) },
                       ]);
                     }}
                   />

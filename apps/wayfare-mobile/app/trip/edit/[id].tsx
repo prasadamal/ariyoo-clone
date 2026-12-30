@@ -1,17 +1,18 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert } from 'react-native';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useSync } from '../../../src/context/SyncContext';
 import { useToast } from '../../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../../src/features/trip/TripForm';
+import { goBackOrJourney } from '../../../src/lib/goBack';
 import { getTrip, listExpenses, updateTrip } from '../../../src/lib/localDb';
 import { galleryPhotoName, parseCoverLayout } from '../../../src/lib/coverLayout';
 import { getRates } from '../../../src/lib/currency';
 import { convert, formatMoney } from '../../../src/lib/currencyMath';
 import { matchDestination, placeKeyFor } from '../../../src/lib/places';
 import { pushTripNow } from '../../../src/lib/sync';
-import { saveGalleryCover } from '../../../src/lib/tripCover';
+import { ownCoverPictures, saveCoverPoints, saveGalleryCover, type CoverPictures } from '../../../src/lib/tripCover';
 import { Screen } from '../../../src/ui/Screen';
 import { userMessage } from '../../../src/lib/userMessage';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
@@ -33,12 +34,24 @@ export default function EditTripScreen() {
   const [dirty, setDirty] = useState(false);
   const leave = useDiscardGuard(dirty && !busy);
 
-  useEffect(() => {
-    getTrip(tripId).then(t => {
-      if (!t) return setInitial(null);
-      setSaved({ currency: t.currency || 'INR', budget: t.budget_total ?? null });
-      setInitial(
-        emptyTripForm({
+  /** The cover as it is saved now; its own photos are looked up. */
+  const [cover, setCover] = useState<{ key: string; own: CoverPictures | null } | null>(null);
+  const coverSeen = useRef<string | null>(null);
+  const load = useCallback(async () => {
+    const t = await getTrip(tripId);
+    if (!t) return setInitial(null);
+    const key = `${t.cover_uri ?? ''} ${t.cover_layout ?? ''}`;
+    if (coverSeen.current === key) return;
+    coverSeen.current = key;
+    const own = await ownCoverPictures(t);
+    const covers = { coverUri: t.cover_uri ?? null, coverPoint: (t.cover_uri && parseCoverLayout(t.cover_layout).focus?.[galleryPhotoName(t.cover_uri)]) || null, ownPoints: null };
+    setCover({ key, own });
+    setSaved(now => now ?? { currency: t.currency || 'INR', budget: t.budget_total ?? null });
+    // Back from the page where the cover is chosen: only the cover is new, what was typed here stays.
+    setInitial(now =>
+      now
+        ? { ...now, ...covers }
+        : emptyTripForm({
           title: t.title,
           destination: t.destination ?? '',
           destinationMatch: matchDestination(t.destination ?? '') ?? undefined,
@@ -50,12 +63,15 @@ export default function EditTripScreen() {
           budget: t.budget_total ? String(t.budget_total) : '',
           notes: t.notes ?? '',
           openToMeet: t.open_to_meet === 1,
-          coverUri: t.cover_uri ?? null,
-          coverPoint: (t.cover_uri && parseCoverLayout(t.cover_layout).focus?.[galleryPhotoName(t.cover_uri)]) || null,
+          ...covers,
         })
-      );
-    }).catch(() => setLoadFailed(true));
+    );
   }, [tripId]);
+  useFocusEffect(
+    useCallback(() => {
+      load().catch(() => setLoadFailed(true));
+    }, [load])
+  );
 
   /**
    * Changing the currency after a budget or expenses exist: say what happens and offer to convert the
@@ -114,10 +130,11 @@ export default function EditTripScreen() {
       });
       // Only when you changed or moved it: a cover made of the journey's own photos stays as it is.
       if (v.coverUri !== initial?.coverUri || v.coverPoint !== initial?.coverPoint) await saveGalleryCover(tripId, v.coverUri, v.coverPoint);
+      if (!v.coverUri && v.ownPoints) await saveCoverPoints(tripId, v.ownPoints);
       // Straight to the cloud only when backup is on; otherwise the change stays on this phone. It
       // is saved here already, so nobody waits for the connection.
       if (user && cloudOn) void pushTripNow(user.id, tripId).catch(() => undefined);
-      leave(() => router.back());
+      leave(() => goBackOrJourney(tripId));
     } catch (e) {
       toast(userMessage(e, 'Could not save'));
     } finally {
@@ -130,7 +147,7 @@ export default function EditTripScreen() {
   if (!initial) return <JourneyGone />;
   return (
     <Screen>
-      <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} coverSeed={id} onDirty={setDirty} />
+      <TripForm initial={initial} submitLabel="Save changes" busy={busy} onSubmit={save} coverSeed={id} onDirty={setDirty} cover={cover ? { ...cover, onChoose: () => router.push({ pathname: '/trip/cover/[id]', params: { id: tripId } }) } : undefined} />
     </Screen>
   );
 }

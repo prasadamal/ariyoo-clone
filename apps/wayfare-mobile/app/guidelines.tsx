@@ -10,6 +10,7 @@ import { updateMyProfile } from '../src/social/profiles';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Screen } from '../src/ui/Screen';
+import { goBackOrHome } from '../src/lib/goBack';
 import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
 
@@ -26,7 +27,7 @@ export default function GuidelinesScreen() {
       await updateMyProfile({ guidelines_accepted_at: new Date().toISOString() });
       await refreshProfile();
       toast('Welcome to the Wayfare community 🎒');
-      router.back();
+      goBackOrHome();
     } catch (e) {
       toast(userMessage(e, 'Could not save'));
     } finally {
@@ -59,7 +60,7 @@ export default function GuidelinesScreen() {
           I agree — let’s go
         </Button>
       ) : (
-        <Button mode="outlined" style={{ marginTop: 20 }} onPress={() => router.back()}>
+        <Button mode="outlined" style={{ marginTop: 20 }} onPress={goBackOrHome}>
           Close
         </Button>
       )}

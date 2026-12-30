@@ -29,7 +29,7 @@ import { useAppTheme } from '../../theme';
 import { EmptyState } from '../../ui/EmptyState';
 import { MomentTile } from './MomentTile';
 import { MomentComposer, type MomentMoney } from './MomentComposer';
-import { asksWhereFrom, CLIPS_STAY_HERE, goodClips, pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
+import { asksWhereFrom, CLIPS_STAY_HERE, goodClips, IPHONE_HANDS_OVER, pickPhotos, type PhotoSource, type PickedPhoto } from './photoPicker';
 import { goOnSorting, leaveDesk, sortPhotos, whenBoxSaved } from './sortDesk';
 import { attachFile, keepPhoto, momentExpense, pointOf, voiceFile, wordsFor } from './storeMoment';
 import { useVoiceNote } from './useVoiceNote';
@@ -157,6 +157,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   // The phone is handing over picked photos (a spinner tile shows in the moment box).
   const [picking, setPicking] = useState<PhotoSource | null>(null);
   const addingPhotos = picking != null;
+  // An iPhone's web page: its photo menu is open, or it is still handing over what was chosen there.
+  const [waiting, setWaiting] = useState(false);
   // While saving, how many of the moment's photos are stored so far.
   const [savedPhotos, setSavedPhotos] = useState<number | null>(null);
   // The moment takes its earliest photo's time (shown in the box); "Set when it happened" overrides it.
@@ -576,6 +578,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       const chosen = goodClips(
         await pickPhotos(true, setPicking, {
           videos: true,
+          forMoment: true,
+          onWaiting: IPHONE_HANDS_OVER ? setWaiting : undefined,
           limit: mayBeSeveral ? MAX_PHOTOS_AT_ONCE : MAX_PHOTOS_PER_MOMENT,
           onLeftBehind: n => toast(`Up to ${mayBeSeveral ? MAX_PHOTOS_AT_ONCE : MAX_PHOTOS_PER_MOMENT} photos at once: the last ${n} ${n === 1 ? 'is' : 'are'} not added.`),
         }),
@@ -603,7 +607,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const addPhotosToEntry = async (entryId: string) => {
     try {
-      let picked = fewClips(goodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true }), toast), 0);
+      let picked = fewClips(goodClips(await pickPhotos(true, () => toast('Adding…'), { videos: true, forMoment: true }), toast), 0);
       if (isPartnerTrip(trip)) {
         // The cloud takes 10 photos in a partner's moment (clips stay on this phone and don't count).
         let room = MAX_PHOTOS_PER_MOMENT - (await listEntryMedia(entryId)).filter(m => (m.mime_type ?? 'image/').startsWith('image/')).length;
@@ -834,6 +838,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         voiceFull={voices.length >= MAX_VOICE_PER_MOMENT}
         onToggleVoice={toggleVoice}
         addingPhotos={addingPhotos}
+        waitingForPhotos={waiting && !addingPhotos}
         savedPhotos={savedPhotos}
         photoTime={photoTime}
         onNoPhotoTime={() => setUsePhotoTime(false)}

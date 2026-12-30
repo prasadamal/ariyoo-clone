@@ -11,9 +11,10 @@
 export type CoverStyle = 'auto' | 'photo' | 'collage';
 /**
  * Which part of a photo shows when it doesn't fit its frame, in per cent, like CSS object-position:
- * x 0 is its left edge and 100 its right one, y 0 its top and 100 its bottom.
+ * x 0 is its left edge and 100 its right one, y 0 its top and 100 its bottom. `zoom`: drawn this much larger, once you cropped
+ * it (up to MAX_ZOOM; left out for 1, the whole photo as far as its frame lets it show).
  */
-export type CoverPoint = { x: number; y: number };
+export type CoverPoint = { x: number; y: number; zoom?: number };
 export type CoverLayout = {
   style: CoverStyle;
   media: string[];
@@ -28,6 +29,8 @@ export type CoverLayout = {
 export const PHOTO_POINT: CoverPoint = { x: 50, y: 15 };
 
 export const MAX_COLLAGE = 5;
+/** Further in, a photo of the journal's size gets too soft for a cover. */
+export const MAX_ZOOM = 3;
 
 const STYLES: CoverStyle[] = ['auto', 'photo', 'collage'];
 
@@ -50,17 +53,24 @@ export function parseCoverLayout(raw: unknown): CoverLayout {
   return { style, media, ...(focus ? { focus } : {}) };
 }
 
-const perCent = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(0, Math.min(100, n))) : null);
+/** To a tenth: zoomed in, a whole per cent is a visible jump. */
+const inPerCent = (n: number) => Math.round(Math.max(0, Math.min(100, n)) * 10) / 10;
+const perCent = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) ? inPerCent(n) : null);
+/** 1 to MAX_ZOOM, to a hundredth; 1 for anything that can't be read. */
+export const zoomIn = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(1, Math.min(MAX_ZOOM, n)) * 100) / 100 : 1);
+const withZoom = (at: { x: number; y: number }, zoom: number): CoverPoint => (zoom > 1 ? { x: at.x, y: at.y, zoom } : { x: at.x, y: at.y });
+/** As it is saved: [x, y], or [x, y, zoom]. An older Wayfare reads the first two. */
+const asNumbers = (p: CoverPoint): [number, number] | [number, number, number] => (p.zoom && p.zoom > 1 ? [p.x, p.y, p.zoom] : [p.x, p.y]);
 
-/** Saved as {"id": [x, y]}; what can't be read is left out. */
+/** Saved as {"id": [x, y]} or {"id": [x, y, zoom]}; what can't be read is left out. */
 function parseFocus(raw: unknown): Record<string, CoverPoint> | null {
   if (!raw || typeof raw !== 'object') return null;
   const out: Record<string, CoverPoint> = {};
   for (const [id, at] of Object.entries(raw as Record<string, unknown>)) {
-    const pair = Array.isArray(at) ? at : at && typeof at === 'object' ? [(at as CoverPoint).x, (at as CoverPoint).y] : [];
+    const pair = Array.isArray(at) ? at : at && typeof at === 'object' ? [(at as CoverPoint).x, (at as CoverPoint).y, (at as CoverPoint).zoom] : [];
     const x = perCent(pair[0]);
     const y = perCent(pair[1]);
-    if (id && x != null && y != null) out[id] = { x, y };
+    if (id && x != null && y != null) out[id] = withZoom({ x, y }, zoomIn(pair[2]));
   }
   return Object.keys(out).length ? out : null;
 }
@@ -76,23 +86,42 @@ export function pointOf(layout: CoverLayout, id: string | null | undefined): Cov
 type Size = { width: number; height: number };
 
 /** How much of the photo lies outside its frame, in points of the screen. */
-function hidden(frame: Size, picture: Size): Size {
+function hidden(frame: Size, picture: Size, zoom = 1): Size {
   if (!(frame.width > 0 && frame.height > 0 && picture.width > 0 && picture.height > 0)) return { width: 0, height: 0 };
-  const scale = Math.max(frame.width / picture.width, frame.height / picture.height);
+  const scale = Math.max(frame.width / picture.width, frame.height / picture.height) * zoom;
   return { width: picture.width * scale - frame.width, height: picture.height * scale - frame.height };
 }
 
 /** False while the photo fits its frame (or hasn't loaded): there is nothing to move. */
-export const canMovePhoto = (frame: Size, picture: Size) => {
-  const out = hidden(frame, picture);
+export const canMovePhoto = (frame: Size, picture: Size, zoom = 1) => {
+  const out = hidden(frame, picture, zoom);
   return out.width > 1 || out.height > 1;
 };
 
 /** The photo followed a finger by dx, dy: where it sits now. It stops at its edges. */
 export function movedPoint(from: CoverPoint, by: { dx: number; dy: number }, frame: Size, picture: Size): CoverPoint {
-  const out = hidden(frame, picture);
-  const along = (at: number, d: number, room: number) => (room > 1 ? Math.round(Math.max(0, Math.min(100, at - (d / room) * 100))) : at);
-  return { x: along(from.x, by.dx, out.width), y: along(from.y, by.dy, out.height) };
+  const out = hidden(frame, picture, from.zoom);
+  const along = (at: number, d: number, room: number) => (room > 1 ? inPerCent(at - (d / room) * 100) : at);
+  return { ...from, x: along(from.x, by.dx, out.width), y: along(from.y, by.dy, out.height) };
+}
+
+/** Zoomed in or out: what is in the middle of the frame stays there, as far as the photo's edges allow. */
+export function zoomedPoint(from: CoverPoint, to: number, frame: Size, picture: Size): CoverPoint {
+  const zoom = zoomIn(to);
+  const before = hidden(frame, picture, from.zoom);
+  const after = hidden(frame, picture, zoom);
+  const along = (at: number, side: number, was: number, is: number) => {
+    if (is <= 1) return at;
+    const middle = ((Math.max(0, was) * at) / 100 + side / 2) / (Math.max(0, was) + side);
+    return inPerCent(((middle * (is + side) - side / 2) / is) * 100);
+  };
+  return withZoom({ x: along(from.x, frame.width, before.width, after.width), y: along(from.y, frame.height, before.height, after.height) }, zoom);
+}
+
+/** Where the whole photo lies, seen from the corner of its frame, and how large it is drawn. */
+export function photoPlace(at: CoverPoint, frame: Size, picture: Size): Size & { left: number; top: number } {
+  const out = hidden(frame, picture, at.zoom);
+  return { left: (-out.width * at.x) / 100, top: (-out.height * at.y) / 100, width: out.width + frame.width, height: out.height + frame.height };
 }
 
 /** Text to keep on the phone. Always a full object, so a sync never mistakes "auto" for "not set". */
@@ -100,13 +129,22 @@ export function serializeCoverLayout(layout: CoverLayout): string {
   const clean = parseCoverLayout(layout);
   const media = clean.style === 'auto' ? [] : clean.media;
   // Only for the photos of this cover: its own ones, or the one from the gallery.
-  const places = Object.entries(clean.focus ?? {}).filter(([id, p]) => (clean.style === 'auto' || media.includes(id)) && (p.x !== PHOTO_POINT.x || p.y !== PHOTO_POINT.y));
-  const focus = Object.fromEntries(places.slice(0, clean.style === 'auto' ? 1 : MAX_COLLAGE).map(([id, p]) => [id, [p.x, p.y]]));
+  const places = Object.entries(clean.focus ?? {}).filter(([id, p]) => (clean.style === 'auto' || media.includes(id)) && (p.x !== PHOTO_POINT.x || p.y !== PHOTO_POINT.y || p.zoom));
+  const focus = Object.fromEntries(places.slice(0, clean.style === 'auto' ? 1 : MAX_COLLAGE).map(([id, p]) => [id, asNumbers(p)]));
   return JSON.stringify({ style: clean.style, media, ...(places.length ? { focus } : {}) });
 }
 
+/** The saved cover with these photos moved or cropped (by photo id), and nothing else changed. */
+export function withCoverPoints(raw: string | null | undefined, moved: Record<string, CoverPoint>): string {
+  const layout = parseCoverLayout(raw);
+  const others = Object.entries(layout.focus ?? {}).filter(([id]) => !moved[id]);
+  // A collage that lost its photos shows picked ones: those are written down, or their places would be left out.
+  const media = Object.keys(moved).every(id => layout.media.includes(id)) ? layout.media : Object.keys(moved);
+  return serializeCoverLayout({ ...layout, media, focus: { ...moved, ...Object.fromEntries(others) } });
+}
+
 /** What goes to the cloud: the object, or nothing when the phone has never set one. */
-export function coverLayoutToRemote(raw: string | null | undefined): { style: CoverStyle; media: string[]; focus?: Record<string, [number, number]> } | undefined {
+export function coverLayoutToRemote(raw: string | null | undefined): { style: CoverStyle; media: string[]; focus?: Record<string, [number, number] | [number, number, number]> } | undefined {
   if (raw == null || raw === '') return undefined;
   return JSON.parse(serializeCoverLayout(parseCoverLayout(raw)));
 }
@@ -174,10 +212,16 @@ export function collageGrid(n: number): CollageGrid {
   }
 }
 
+/** The shape of each picture's frame (width by height) in a cover of this shape, in order. */
+export function coverFrames(n: number, cover: Size): Size[] {
+  const grid = collageGrid(n);
+  return grid.cells.map(c => ({ width: (cover.width * c.colSpan) / grid.cols, height: (cover.height * c.rowSpan) / grid.rows }));
+}
+
 /**
  * What the wide link card shows, as one string: when it changes, the card is made again.
  * (Title, place, dates and the photos, in order, with where each sits in its frame.)
  */
 export function storyCardSignature(input: { title: string; place: string; ids: string[]; points: CoverPoint[]; style: string; total: number }): string {
-  return JSON.stringify([3, input.title, input.place, input.style, input.ids, input.points.map(p => [p.x, p.y]), input.total]);
+  return JSON.stringify([3, input.title, input.place, input.style, input.ids, input.points.map(asNumbers), input.total]);
 }

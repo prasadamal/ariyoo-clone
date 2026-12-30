@@ -5,10 +5,12 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, SegmentedButtons, Text } from 'react-native-paper';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useToast } from '../../../src/context/ToastContext';
+import { COVER_HEIGHT } from '../../../src/features/trip/CoverPicker';
 import { pickPhotos } from '../../../src/features/trip/photoPicker';
 import { useStoryCardMaker } from '../../../src/features/trip/useStoryCardMaker';
+import { goBackOrJourney } from '../../../src/lib/goBack';
 import { canEditTrip } from '../../../src/lib/crewRules';
-import { galleryPhotoName, MAX_COLLAGE, parseCoverLayout, PHOTO_POINT, resolveCover, serializeCoverLayout, type CoverPoint } from '../../../src/lib/coverLayout';
+import { coverFrames, galleryPhotoName, MAX_COLLAGE, parseCoverLayout, PHOTO_POINT, resolveCover, serializeCoverLayout, type CoverPoint } from '../../../src/lib/coverLayout';
 import { formatDateRange } from '../../../src/lib/format';
 import { getTrip, setTripCover, updateTrip, type LocalTrip } from '../../../src/lib/localDb';
 import { persistCoverPhoto } from '../../../src/lib/media';
@@ -19,6 +21,7 @@ import { useAppTheme } from '../../../src/theme';
 import { coverArtFor } from '../../../src/ui/coverArt';
 import { Icon } from '../../../src/ui/Icon';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
+import { PhotoCrop } from '../../../src/ui/PhotoCrop';
 import { Screen } from '../../../src/ui/Screen';
 import { StoryCard } from '../../../src/ui/StoryCard';
 import { TripCover } from '../../../src/ui/TripCover';
@@ -54,6 +57,7 @@ export default function TripCoverScreen() {
   const [points, setPoints] = useState<Record<string, CoverPoint>>({});
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const leave = useDiscardGuard(dirty && !saving);
 
   useEffect(() => {
@@ -162,7 +166,7 @@ export default function TripCoverScreen() {
         await makeCard(saved);
       }
       toast(saved?.visibility === 'link' ? 'Cover saved. The trip link shows it too.' : 'Cover saved');
-      leave(() => router.back());
+      leave(() => goBackOrJourney(tripId));
     } catch (e) {
       toast(userMessage(e, 'Could not save the cover'));
     } finally {
@@ -200,16 +204,29 @@ export default function TripCoverScreen() {
         </View>
       </TripCover>
       {shown.length ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Icon name="cursor-move" size={16} color={colors.primary} />
-          <Text style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>
+          <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>
             {shown.length >= 2 ? 'Drag a photo to move it, so faces show.' : 'Drag the photo to move it, so faces show.'}
           </Text>
+          <Button compact icon="crop" onPress={() => setCropping(true)} contentStyle={{ minHeight: 44 }} accessibilityLabel="Crop the cover photo">
+            Crop
+          </Button>
         </View>
       ) : null}
 
+      <PhotoCrop
+        visible={cropping}
+        pictures={coverFrames(shown.length, { width: width - 32, height: COVER_HEIGHT }).map((frame, i) => ({ uri: shown[i], point: shownPoints[i] ?? PHOTO_POINT, frame }))}
+        onClose={() => setCropping(false)}
+        onDone={next => {
+          setCropping(false);
+          next.forEach((point, i) => move(i, point));
+        }}
+      />
+
       <SegmentedButtons
-        style={{ marginTop: 16 }}
+        style={{ marginTop: 8 }}
         value={style}
         onValueChange={v => changeStyle(v as 'photo' | 'collage')}
         buttons={[
@@ -289,7 +306,7 @@ export default function TripCoverScreen() {
         Save cover
       </Button>
       {!canSave && style === 'collage' ? <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6, textAlign: 'center' }}>Pick at least 2 photos for a collage.</Text> : null}
-      <Button onPress={() => leave(() => router.back())} style={{ marginTop: 6 }}>
+      <Button onPress={() => leave(() => goBackOrJourney(tripId))} style={{ marginTop: 6 }}>
         Cancel
       </Button>
       {maker}

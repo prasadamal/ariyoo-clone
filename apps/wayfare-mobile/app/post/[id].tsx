@@ -8,6 +8,7 @@ import { PostCard } from '../../src/components/PostCard';
 import { ReportDialog } from '../../src/components/ReportDialog';
 import { useAuth } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
+import { goBackOrHome } from '../../src/lib/goBack';
 import { displayName, timeAgo } from '../../src/lib/format';
 import { addComment, deleteComment, getPost, listComments } from '../../src/social/feed';
 import type { FeedPost, PostComment } from '../../src/social/types';
@@ -94,7 +95,7 @@ export default function PostScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
         ListHeaderComponent={
           <View>
-            <PostCard post={post} onChanged={setPost} onDeleted={() => router.back()} onBlocked={() => router.back()} showCommentsLink={false} />
+            <PostCard post={post} onChanged={setPost} onDeleted={goBackOrHome} onBlocked={goBackOrHome} showCommentsLink={false} />
             <Text style={{ fontWeight: '800', marginBottom: 8 }}>
               {comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : 'No comments yet'}
             </Text>

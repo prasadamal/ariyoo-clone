@@ -14,6 +14,12 @@ One app, one source. `npm run build:web` exports it for the browser; there is no
 - **The diary** is the same SQLite database (`src/web/keptVfs.js` keeps it in the browser's own storage, all of a change or none).
 - **Photos, voice notes and clips** lie in the browser's file store and are answered by the offline helper (`public/sw.js`) under
   addresses that exist only on this device (`src/web/fileSystem.ts`).
+- **Photos for a moment** are not kept as the camera took them: 30 photos of 12 megapixels were read and copied in full before the page
+  could go on, and made smaller only at Save, one after the other. Now the page opens at once, two photos at a time are made smaller in the
+  background and written straight to where the journal keeps them, and Save has nothing left to copy (`src/web/readyPhotos.ts`,
+  `src/lib/readyPhoto.ts`). A worker beside the page does it (`public/photo-worker.js`, `src/web/besidePage.ts`), so the page never freezes;
+  where a browser has no such drawing, or doesn't turn photos upright there, the page does it as before. Covers, posts and chat still
+  get the photo itself.
 - **Backup, sign-in and links** use the same server, rules and accounts as the phone app. Nothing on the server is different.
 - **Google** sends people back over `ariyoo.app/wayfare/google/`, which is registered already (`store/GOOGLE_SIGN_IN.md`).
 

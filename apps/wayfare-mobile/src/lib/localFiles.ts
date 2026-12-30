@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { filesToDelete, sweepUnusedMedia } from './mediaTidy';
+import { filesToDelete, sweepOldCopies, sweepUnusedMedia } from './mediaTidy';
+import { ON_WEB } from './onTheWeb';
 
 /** Deletes the files of rows just removed that nothing else uses. Never throws. */
 export async function deleteUnusedFiles(removed: (string | null | undefined)[], stillUsed: () => Promise<string[]>) {
@@ -23,7 +24,8 @@ export async function sweepUnusedMediaOnce(inUse: () => Promise<string[]>) {
   try {
     // If the database can't be read, nothing is deleted.
     const uris = await inUse();
-    return await sweepUnusedMedia(FileSystem, FileSystem.documentDirectory, uris);
+    const removed = await sweepUnusedMedia(FileSystem, FileSystem.documentDirectory, uris);
+    return removed + (ON_WEB ? await sweepOldCopies(FileSystem, FileSystem.cacheDirectory, uris) : 0);
   } catch {
     return 0;
   }

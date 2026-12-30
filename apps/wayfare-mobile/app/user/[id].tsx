@@ -9,6 +9,7 @@ import { PostCard } from '../../src/components/PostCard';
 import { ProfileHeader } from '../../src/components/ProfileHeader';
 import { ReportDialog } from '../../src/components/ReportDialog';
 import { useToast } from '../../src/context/ToastContext';
+import { goBackOrHome } from '../../src/lib/goBack';
 import { displayName, timeAgoPhrase } from '../../src/lib/format';
 import { startDirect } from '../../src/social/chat';
 import { block, getProfile, removeFollower } from '../../src/social/profiles';
@@ -66,7 +67,7 @@ function ProfileBody({ idParam }: { idParam: string }) {
           try {
             await block(profile.id);
             toast(`${name} is blocked`);
-            router.back();
+            goBackOrHome();
           } catch (e) {
             toast(userMessage(e, 'Could not block'));
           }

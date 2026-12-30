@@ -9,7 +9,7 @@ export const MEDIA_FOLDERS = ['journal', 'covers', 'voice', 'video'] as const;
 /** Our own copies of photos that other apps share into Wayfare (see sharedFiles.ts). */
 export const SHARED_FOLDER = 'Shared';
 /** Temporary copies made by the photo picker, image resizer and voice recorder, and of shared photos. Best effort. */
-export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Audio', 'Print', SHARED_FOLDER] as const;
+export const CACHE_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Pictures', 'Audio', 'Print', SHARED_FOLDER] as const;
 
 export type WipeFs = {
   deleteAsync: (uri: string, opts: { idempotent: true }) => Promise<void>;

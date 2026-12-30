@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canMovePhoto, collageGrid, coverLayoutToRemote, movedPoint, parseCoverLayout, PHOTO_POINT, pickedForYou, pointOf, resolveCover, serializeCoverLayout } from '../coverLayout';
+import { canMovePhoto, collageGrid, coverFrames, coverLayoutToRemote, MAX_ZOOM, movedPoint, parseCoverLayout, PHOTO_POINT, photoPlace, pickedForYou, pointOf, resolveCover, serializeCoverLayout, withCoverPoints, zoomedPoint, type CoverPoint } from '../coverLayout';
 
 const photo = (id: string, recordedAt: string, addedAt = recordedAt) => ({ id, recordedAt, addedAt });
 const photos = [
@@ -61,6 +61,52 @@ test('a photo follows the finger and stops at its edges', () => {
   assert.ok(!canMovePhoto(frame, { width: 1500, height: 1000 }));
   assert.ok(!canMovePhoto(frame, { width: 0, height: 0 }) && !canMovePhoto({ width: 0, height: 0 }, tall));
   assert.deepEqual(movedPoint(PHOTO_POINT, { dx: 9, dy: 9 }, frame, { width: 0, height: 0 }), PHOTO_POINT);
+});
+
+test('a cropped photo is kept with its size, and an older Wayfare still reads where it sits', () => {
+  const saved = serializeCoverLayout({ style: 'photo', media: ['a1'], focus: { a1: { x: 20, y: 30.5, zoom: 1.5 } } });
+  assert.equal(saved, '{"style":"photo","media":["a1"],"focus":{"a1":[20,30.5,1.5]}}');
+  assert.deepEqual(parseCoverLayout(JSON.stringify(coverLayoutToRemote(saved))).focus, { a1: { x: 20, y: 30.5, zoom: 1.5 } });
+  // Only made larger, where it always was: that is kept too. Not larger, or nothing that can be read: as before.
+  assert.match(serializeCoverLayout({ style: 'photo', media: ['a1'], focus: { a1: { ...PHOTO_POINT, zoom: 2 } } }), /"a1":\[50,15,2\]/);
+  assert.deepEqual(parseCoverLayout({ style: 'photo', media: ['a'], focus: { a: [1, 2, 1], b: [1, 2, 'x'], c: [1, 2, 99] } }).focus, { a: { x: 1, y: 2 }, b: { x: 1, y: 2 }, c: { x: 1, y: 2, zoom: MAX_ZOOM } });
+  // The cloud takes at most 1024 bytes.
+  const ids = Array.from({ length: 5 }, (_, i) => `${i}0000000-0000-4000-8000-000000000000`);
+  assert.ok(serializeCoverLayout({ style: 'collage', media: ids, focus: Object.fromEntries(ids.map(id => [id, { x: 99.9, y: 99.9, zoom: 2.99 }])) }).length < 700);
+});
+
+test('cropping keeps the middle where it is and never shows an empty edge', () => {
+  const frame = { width: 300, height: 200 };
+  const tall = { width: 900, height: 1200 };
+  const middle = (p: CoverPoint) => {
+    const at = photoPlace(p, frame, tall);
+    return [(frame.width / 2 - at.left) / at.width, (frame.height / 2 - at.top) / at.height].map(n => Math.round(n * 100) / 100);
+  };
+  const start = { x: 50, y: 50 };
+  const closer = zoomedPoint(start, 2, frame, tall);
+  assert.deepEqual(closer, { x: 50, y: 50, zoom: 2 });
+  const aside = movedPoint(closer, { dx: 60, dy: -80 }, frame, tall);
+  assert.deepEqual(aside, { x: 30, y: 63.3, zoom: 2 }, 'larger, it also moves sideways');
+  assert.deepEqual(middle(zoomedPoint(aside, 2.5, frame, tall)), middle(aside));
+  // Out again, near an edge: it stops there. No larger than its frame lets it, no smaller.
+  assert.deepEqual(zoomedPoint({ x: 0, y: 0, zoom: 3 }, 1, frame, tall), { x: 0, y: 0 });
+  assert.equal(zoomedPoint(start, 40, frame, tall).zoom, MAX_ZOOM);
+  assert.equal(zoomedPoint(aside, 0.2, frame, tall).zoom, undefined);
+  for (const x of [0, 37, 100]) for (const zoom of [1, 1.7, 3]) {
+    const at = photoPlace({ x, y: x, zoom }, frame, tall);
+    assert.ok(at.left <= 0 && at.top <= 0 && at.left + at.width >= frame.width - 1e-9 && at.top + at.height >= frame.height - 1e-9, `covers its frame at ${x}, ${zoom}`);
+  }
+  assert.ok(canMovePhoto(frame, { width: 1500, height: 1000 }, 1.2), 'the same shape as its frame can be moved once it is larger');
+  assert.deepEqual(coverFrames(3, { width: 300, height: 200 }), [{ width: 200, height: 200 }, { width: 100, height: 100 }, { width: 100, height: 100 }]);
+});
+
+test('cropping in the form changes only where the photos sit', () => {
+  const at = { x: 10, y: 20, zoom: 2 };
+  assert.deepEqual(parseCoverLayout(withCoverPoints(null, { a1: at })), { style: 'auto', media: [], focus: { a1: at } }, 'a cover never chosen stays "auto"');
+  const collage = '{"style":"collage","media":["a1","b1"],"focus":{"b1":[1,2],"a1":[3,4]}}';
+  assert.deepEqual(parseCoverLayout(withCoverPoints(collage, { a1: at })), { style: 'collage', media: ['a1', 'b1'], focus: { a1: at, b1: { x: 1, y: 2 } } });
+  // Its photo is gone and another shows in its place: that one is written down.
+  assert.deepEqual(parseCoverLayout(withCoverPoints('{"style":"photo","media":["gone"]}', { a1: at })), { style: 'photo', media: ['a1'], focus: { a1: at } });
 });
 
 test('picked for you: the first photo of each day in date order, then the rest', () => {
