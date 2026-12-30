@@ -15,6 +15,13 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 - **For the owner to decide:** how much room one person may use in the cloud (needs a change of the live database); making clips smaller on Android
   (needs a new store build).
 
+## TwoTickets in the browser: a new copy (31 December 2026, ready, not live)
+
+One line says when there is a new version, a long chat opens at its newest message, film stamps are there, and the first opening downloads
+less code. The whole list: the first entries of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`.
+
+- **To go live:** first merge that repository's branch (its server updates itself), then this one.
+
 ## Wayfare: many photos faster, the cover in "Edit", and cropping (30 December 2026)
 
 - **In the browser, many photos at once** no longer hold everything up: they are prepared in the background, and Save has nothing left to copy.
