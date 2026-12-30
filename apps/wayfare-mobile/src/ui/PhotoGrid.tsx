@@ -83,6 +83,15 @@ export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: n
     <AppModal visible={index != null} transparent animationType="fade" onRequestClose={onClose} onShow={() => { setAt(index ?? 0); setZoomed(false); setChrome(true); }}>
       {/* Gestures inside a window of its own need their own root on Android. */}
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
+        {/* First, though it lies on top: a browser gives the focus to the first thing that takes it. That was the clip, wherever
+            it stood in the row, and Safari went there instead of to the photo that was tapped. */}
+        {chrome ? (
+          <View style={{ position: 'absolute', zIndex: 1, top: 40, left: 8, right: 8, flexDirection: 'row', alignItems: 'center' }} pointerEvents="box-none">
+            {uris.length > 1 ? <Text style={{ color: '#fff', marginLeft: 12, fontWeight: '600' }}>{`${Math.min(at, uris.length - 1) + 1} / ${uris.length}`}</Text> : null}
+            <View style={{ flex: 1 }} />
+            <IconButton icon="close" iconColor="#fff" size={28} onPress={onClose} accessibilityLabel="Close photo" />
+          </View>
+        ) : null}
         <FlatList
           ref={list}
           data={uris}
@@ -105,13 +114,6 @@ export function PhotoViewer({ uris, index, onClose }: { uris: string[]; index: n
             )
           }
         />
-        {chrome ? (
-          <View style={{ position: 'absolute', top: 40, left: 8, right: 8, flexDirection: 'row', alignItems: 'center' }} pointerEvents="box-none">
-            {uris.length > 1 ? <Text style={{ color: '#fff', marginLeft: 12, fontWeight: '600' }}>{`${Math.min(at, uris.length - 1) + 1} / ${uris.length}`}</Text> : null}
-            <View style={{ flex: 1 }} />
-            <IconButton icon="close" iconColor="#fff" size={28} onPress={onClose} accessibilityLabel="Close photo" />
-          </View>
-        ) : null}
         {ON_COMPUTER && chrome && uris.length > 1 ? (
           <View style={{ position: 'absolute', top: '50%', marginTop: -28, left: 4, right: 4, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
             {at > 0 ? <IconButton icon="chevron-left" iconColor="#fff" containerColor="rgba(0,0,0,0.45)" size={32} onPress={() => turnTo(at - 1)} accessibilityLabel="Previous photo" /> : <View />}

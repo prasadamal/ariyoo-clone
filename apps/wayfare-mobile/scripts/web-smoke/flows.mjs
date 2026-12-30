@@ -645,7 +645,7 @@ export const flows = {
       await pause(w, 500);
       const open = async n => {
         await w.press(w.page.getByRole('button', { name: new RegExp(`^(Photo|Video clip) ${n} of 3`) }).or(w.page.getByLabel(new RegExp(`^(Photo|Video clip) ${n} of 3`))).filter({ visible: true }).first(), 600);
-        await w.sees(`${n} / 3`);
+        await w.sees(`${n} / 3`).catch(async e => expect(false, `${e.message}; at ${await list()}, the focus is on ${await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName)}`));
       };
       const list = () => w.page.evaluate(() => {
         const wide = [...document.querySelectorAll('[role=dialog] *, [aria-modal] *')].filter(e => e.scrollWidth > innerWidth * 2 && /auto|scroll|hidden/.test(getComputedStyle(e).overflowX));
@@ -653,6 +653,7 @@ export const flows = {
       });
       await open(1);
       same(await list(), 0, 'the first photo');
+      same(await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Close photo', 'the focus is on what closes it, not on a clip further on');
       // Only Chromium lets a test move a finger; elsewhere at least the page lets the browser take a sideways one.
       if (engine === 'chromium') {
         await finger(w, 330, 70, 420);

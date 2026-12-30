@@ -59,7 +59,8 @@ The owner tried the web version on an iPhone. Tests: flows `photos`, `swipe`, `p
 
 - **Full-screen photos** (`PhotoViewer`, `ZoomableImage`): fit → swiped to the next or the one before; fit ↔ zoomed (double tap, pinch); zoomed → the finger
   moves the photo and the page stays. In a browser no photo could be swiped: the zoom gestures took every movement. The counter and a clip's start
-  waited for an event that browsers don't send; they follow the position now. A quick drag over a zoomed photo is no tap any more (also on Android).
+  waited for an event that browsers don't send; they follow the position now. The close button comes first in the window: the browser
+  gives it the focus, which used to land on a clip further on, and Safari went there instead of to the photo that was tapped. A quick drag over a zoomed photo is no tap any more (also on Android).
 - **Adding a photo:** where the browser asks "library, camera or files?" itself, its menu opens at once: idle → its menu → (closed: idle) → picked → adding.
   "Adding" starts when something was picked, because a closed menu isn't always reported.
 - **Trip Partners** stands in the journey's own ⋯ menu too, not only under Share, and without an account it asks to sign in instead of being absent.

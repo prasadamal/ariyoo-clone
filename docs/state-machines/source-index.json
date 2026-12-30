@@ -5417,7 +5417,7 @@
           "text": "const [at, setAt] = useState(index ?? 0);"
         },
         {
-          "line": 102,
+          "line": 111,
           "text": "<VideoClip uri={item} width={width} height={height} active={i === at} />"
         }
       ]
