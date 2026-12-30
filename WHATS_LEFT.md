@@ -8,6 +8,9 @@ Friends add their own moments to a trip, from their own Wayfare. The live databa
 (`20261229120000_trip_partners.sql`, `20261229130000_trip_partners_on.sql`, `20261229140000_trip_partners_corrections.sql`). What a full test
 found and repaired: "Trip Partners: what a full test found" in `docs/state-machines/WAYFARE.md`.
 
+Android phones (builds 8 to 11) and the web version have the app side since the same day. A phone has it when the last line of Settings
+begins with "Wayfare 1.0.0+01a2c502"; it takes two starts of the app.
+
 **Still to do:** two real phones with two real accounts: invite, accept, add a moment with a photo, take it out again.
 
 ## Wayfare and TwoTickets in the browser: live since 29 December 2026
