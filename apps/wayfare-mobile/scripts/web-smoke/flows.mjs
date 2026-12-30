@@ -468,7 +468,8 @@ export const flows = {
       expect((await loading.count()) >= 2, 'each photo has its place, and says that it is on its way');
       await w.picture('loading');
       await until('the photos came', async () => (await there(w)) >= 4, 20_000);
-      same(await loading.count(), 0, 'and no wheel is left');
+      // A picture counts as loaded a moment before the page is told so and draws it: Firefox's engine shows that moment.
+      await until('and no wheel is left', async () => !(await loading.count()), 3000);
       const names = photos();
       expect(new Set(names).size === names.length, `each photo is downloaded once, also the one on the cover: ${names}`);
 
