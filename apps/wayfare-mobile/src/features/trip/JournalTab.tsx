@@ -44,6 +44,8 @@ import { PhotoGrid } from './PhotoGrid';
 import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
 import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
+import { getAutoPinEnabled } from '../../lib/autoPin';
+import { autoPinApplies, momentHasContent } from '../../lib/autoPinRules';
 import { canAddMoments, canEditTrip, isPartnerTrip, isSharedTrip } from '../../lib/crew';
 import type { PersonFace } from '../../lib/partnerFaces';
 import { PersonBadge } from '../../components/PersonBadge';
@@ -136,6 +138,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setPlaceBusy(false);
     }
   };
+  // During a journey of your own, a moment takes the phone's location by itself once it has something
+  // in it (Settings › Journal › Pin moments during journeys). It shows in the box like a tapped pin, and
+  // taking it off there keeps this moment without one. It never asks for location: it reads only when
+  // location is already allowed, and stays quiet when there's no fix.
+  const [autoPinOn, setAutoPinOn] = useState(false);
+  useEffect(() => { void getAutoPinEnabled().then(setAutoPinOn); }, []);
+  const [autoPlace, setAutoPlace] = useState<HerePlace | null>(null);
+  const [autoOff, setAutoOff] = useState(false);
+  const autoFix = useRef<Promise<HerePlace | null> | null>(null);
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   // The phone is handing over picked photos (a spinner tile shows in the moment box).
@@ -327,13 +338,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     });
   };
 
-  const createEntry = async (body: string, withMoney = true, at: string | null = null) => {
+  const createEntry = async (body: string, withMoney = true, at: string | null = null, pin: FoundPlace | HerePlace | null = typedPlace) => {
     // The moment's time: now, or when its earliest photo was taken.
     const now = at ?? new Date().toISOString();
     let weather: string | null = null;
     let coords: Location.LocationObjectCoords | null = null;
     // A place typed or picked from the list (no GPS needed).
-    let place: FoundPlace | null = typedPlace;
+    let place: FoundPlace | null = pin;
     if (attachContext) {
       try {
         coords = await currentFix();
@@ -352,7 +363,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
     // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified,
     // but only on a moment dated around when it was read (not one put on an earlier day).
-    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, now) ? typedPlace : null;
+    const here = pin && 'verified' in pin && pin.verified && pinFitsMoment(pin.fixedAt, now) ? pin : null;
     if (!coords && here?.latitude != null && here.longitude != null) {
       coords = { latitude: here.latitude, longitude: here.longitude, altitude: here.altitude, accuracy: null, altitudeAccuracy: null, heading: null, speed: null };
     }
@@ -379,11 +390,38 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     return entry;
   };
 
+  const autoWanted =
+    !typedPlace && !autoPlace && !autoOff &&
+    autoPinApplies({ on: autoPinOn, everyday, canEdit: canEditTrip(trip), status: trip.status, startsOn: trip.starts_on, endsOn: trip.ends_on }) &&
+    momentHasContent({ text, photos: photos.length, voices: voices.length, money: Boolean(money) });
+  useEffect(() => {
+    if (!autoWanted || autoFix.current) return;
+    // One reading per moment: a failed one isn't tried again until the next moment.
+    const run = (async () => {
+      const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
+      if (!perm?.granted) return null;
+      return placeHere().catch(() => null);
+    })();
+    autoFix.current = run;
+    void run.then(here => {
+      // Saved, emptied or another moment started meanwhile: the reading belongs to none of them.
+      if (autoFix.current === run && here) setAutoPlace(here);
+    });
+  }, [autoWanted]);
+  const forgetAutoPin = () => {
+    autoFix.current = null;
+    setAutoPlace(null);
+    setAutoOff(false);
+  };
+
   const hasDraft = Boolean(text.trim() || photos.length || money || voices.length || typedPlace || recording);
   useEffect(() => {
     // An emptied box starts a new moment. Without this, a Save that failed earlier left its ids
     // behind, and the next moment written here replaced that half-saved one (and took its photos).
-    if (!hasDraft) saveAttempt.current = null;
+    if (!hasDraft) {
+      saveAttempt.current = null;
+      forgetAutoPin();
+    }
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
   useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
@@ -424,7 +462,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     setSaving(true);
     keepMoment();
     try {
-      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen);
+      // A pin still being read for this moment gets a few seconds; after that it saves without one.
+      let pin: FoundPlace | HerePlace | null = typedPlace ?? autoPlace;
+      if (!pin && !autoOff && autoFix.current) {
+        const reading = autoFix.current;
+        pin = await Promise.race([reading, new Promise<null>(resolve => setTimeout(() => resolve(null), 4_000))]);
+      }
+      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen, pin);
       if (photos.length) {
         setSavedPhotos(0);
         let stored = 0;
@@ -463,6 +507,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setVoices([]);
       setMoney(null);
       setTypedPlace(null);
+      forgetAutoPin();
       setUsePhotoTime(true);
       setChosenWhen(null);
       setUseNow(false);
@@ -711,6 +756,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const moneyByMoment = useMemo(() => totalsByMoment(expenses), [expenses]);
   const canEdit = canEditTrip(trip);
+  const shownPlace: FoundPlace | HerePlace | null = typedPlace ?? autoPlace;
+  const shownHere = shownPlace && 'fixedAt' in shownPlace ? (shownPlace as HerePlace) : null;
   // A Trip Partner writes moments too, while the owner hasn't paused adding (or closed the finished trip).
   const partner = isPartnerTrip(trip);
   const [partnerOpen, setPartnerOpen] = useState(true);
@@ -769,8 +816,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onAddPhotos={addPhotosToDraft}
         money={money}
         onMoney={setMoney}
-        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, chosenWhen ?? photoTime ?? defaultWhen ?? new Date().toISOString()) } : null}
-        onPlace={setTypedPlace}
+        place={shownPlace ? { ...shownPlace, verified: Boolean(shownHere?.verified && pinFitsMoment(shownHere.fixedAt, chosenWhen ?? photoTime ?? defaultWhen ?? new Date().toISOString())) } : null}
+        onPlace={p => {
+          setTypedPlace(p);
+          // Taking the place off also drops the one added by itself, for this moment.
+          if (!p) {
+            autoFix.current = null;
+            setAutoPlace(null);
+            setAutoOff(true);
+          }
+        }}
         onPlaceHere={addPlaceHere}
         placeBusy={placeBusy}
         currencySymbol={symbol}

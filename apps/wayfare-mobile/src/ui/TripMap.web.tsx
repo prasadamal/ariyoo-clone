@@ -11,14 +11,17 @@ import { loadMapLibre } from '../web/mapLibre';
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 export const mapAvailable = true;
 
-type Props = { route?: LatLng[]; pins?: MapPin[]; style?: StyleProp<ViewStyle>; onFail?: () => void; interactive?: boolean };
+type Props = { route?: LatLng[]; pins?: MapPin[]; style?: StyleProp<ViewStyle>; onFail?: () => void; interactive?: boolean; dashed?: boolean };
+
+/** A trail joined from moments, not a recorded route: dots, without the white casing. */
+const DASH = [0.2, 2];
 
 const ROUTE = 'wayfare-route';
 const PINS = 'wayfare-pins';
 /** No map after this long (a very weak signal): the drawn route is better than a grey box. */
 const PATIENCE_MS = 20_000;
 
-export function TripMap({ route = [], pins = [], style, onFail, interactive = true }: Props) {
+export function TripMap({ route = [], pins = [], style, onFail, interactive = true, dashed = false }: Props) {
   const { colors } = useAppTheme();
   const box = useRef<HTMLDivElement | null>(null);
   const map = useRef<MapView | null>(null);
@@ -27,8 +30,8 @@ export function TripMap({ route = [], pins = [], style, onFail, interactive = tr
   const camera = useMemo(() => cameraFor([...route, ...pins]), [route, pins]);
   const shown = camera != null;
   // What the map shows when it is ready, whenever that is.
-  const latest = useRef({ line, points, camera, onFail });
-  latest.current = { line, points, camera, onFail };
+  const latest = useRef({ line, points, camera, onFail, dashed });
+  latest.current = { line, points, camera, onFail, dashed };
 
   useEffect(() => {
     if (!shown || !box.current) return;
@@ -65,6 +68,10 @@ export function TripMap({ route = [], pins = [], style, onFail, interactive = tr
           const rounded = { 'line-join': 'round', 'line-cap': 'round' } as const;
           m.addLayer({ id: `${ROUTE}-casing`, type: 'line', source: ROUTE, layout: rounded, paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.9 } });
           m.addLayer({ id: `${ROUTE}-line`, type: 'line', source: ROUTE, layout: rounded, paint: { 'line-color': colors.primary, 'line-width': 4.5 } });
+          if (latest.current.dashed) {
+            m.setPaintProperty(`${ROUTE}-line`, 'line-dasharray', DASH);
+            m.setPaintProperty(`${ROUTE}-casing`, 'line-opacity', 0);
+          }
           m.addSource(PINS, { type: 'geojson', data: p });
           m.addLayer({
             id: `${PINS}-dots`,
@@ -100,6 +107,18 @@ export function TripMap({ route = [], pins = [], style, onFail, interactive = tr
     routeSource?.setData?.(line ?? { type: 'FeatureCollection', features: [] });
     pinSource?.setData?.(points);
   }, [line, points]);
+
+  // A recording that starts turns the trail into the route: solid again.
+  useEffect(() => {
+    const m = map.current;
+    try {
+      if (!m?.getLayer(`${ROUTE}-line`)) return;
+      m.setPaintProperty(`${ROUTE}-line`, 'line-dasharray', dashed ? DASH : undefined);
+      m.setPaintProperty(`${ROUTE}-casing`, 'line-opacity', dashed ? 0 : 0.9);
+    } catch {
+      // the map's style isn't ready yet: the load handler draws it as it should be
+    }
+  }, [dashed]);
 
   if (!shown) return null;
   return (

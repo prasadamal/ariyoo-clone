@@ -44,6 +44,7 @@ import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
 import { canKeepFiles, keepFiles } from '../src/lib/keepFiles';
 import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { getAutoPinEnabled, setAutoPinEnabled } from '../src/lib/autoPin';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -130,6 +131,15 @@ export default function SettingsScreen() {
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
+  // Pin moments during journeys (on unless turned off). A flip made before it loads wins.
+  const [autoPin, setAutoPin] = useState(true);
+  const autoPinTouched = useRef(false);
+  useEffect(() => { void getAutoPinEnabled().then(v => { if (!autoPinTouched.current) setAutoPin(v); }); }, []);
+  const toggleAutoPin = (v: boolean) => {
+    autoPinTouched.current = true;
+    setAutoPin(v);
+    setAutoPinEnabled(v).catch(() => { setAutoPin(!v); toast('Couldn\u2019t save that setting. Try again.'); });
+  };
   const [telemetryOn, setTelemetryOn] = useState(false);
   const [crashOn, setCrashOn] = useState(true);
   useEffect(() => {
@@ -513,6 +523,13 @@ export default function SettingsScreen() {
 
       <Group title="Privacy and security">
         <ToggleRow icon="fingerprint" title="App lock" body={ON_WEB ? `Fingerprint, face or your ${DEVICE}’s passcode to open your journal here.` : 'Fingerprint, face or phone PIN to open your journal.'} value={lockEnabled} onChange={toggleLock} />
+        <ToggleRow
+          icon="map-marker-check-outline"
+          title="Pin moments during journeys"
+          body="While a journey of yours is on, a new moment takes the place you're at, so the journey gets its GPS check. Tap × on the place in the moment box to take it off."
+          value={autoPin}
+          onChange={toggleAutoPin}
+        />
         {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
             crew and social updates, so the switch shows only when one of them is on. */}
         {CREW_ENABLED || SOCIAL_ENABLED ? (

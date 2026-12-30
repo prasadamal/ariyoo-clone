@@ -24,10 +24,12 @@ type Props = {
   onFail?: () => void;
   /** Pinch and drag (on by default). */
   interactive?: boolean;
+  /** A trail joined from moments, not a recorded route: drawn as dots, without the white casing. */
+  dashed?: boolean;
 };
 
 /** A MapLibre map with the journey's route and pins, framed to fit them. */
-export function TripMap({ route = [], pins = [], style, onFail, interactive = true }: Props) {
+export function TripMap({ route = [], pins = [], style, onFail, interactive = true, dashed = false }: Props) {
   const { colors } = useAppTheme();
   const line = useMemo(() => routeLine(route), [route]);
   const points = useMemo(() => pinPoints(pins), [pins]);
@@ -54,8 +56,13 @@ export function TripMap({ route = [], pins = [], style, onFail, interactive = tr
         <Camera initialViewState={'bounds' in camera ? { bounds: camera.bounds, padding } : { center: camera.center, zoom: camera.zoom }} maxZoom={17} />
         {line ? (
           <GeoJSONSource id="wayfare-route" data={line}>
-            <Layer id="wayfare-route-casing" type="line" layout={{ 'line-join': 'round', 'line-cap': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.9 }} />
-            <Layer id="wayfare-route-line" type="line" layout={{ 'line-join': 'round', 'line-cap': 'round' }} paint={{ 'line-color': colors.primary, 'line-width': 4.5 }} />
+            <Layer id="wayfare-route-casing" type="line" layout={{ 'line-join': 'round', 'line-cap': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': dashed ? 0 : 0.9 }} />
+            <Layer
+              id="wayfare-route-line"
+              type="line"
+              layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+              paint={dashed ? { 'line-color': colors.primary, 'line-width': 4.5, 'line-dasharray': [0.2, 2] } : { 'line-color': colors.primary, 'line-width': 4.5 }}
+            />
           </GeoJSONSource>
         ) : null}
         {points.features.length ? (

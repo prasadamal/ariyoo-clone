@@ -24,6 +24,8 @@ import { ON_COMPUTER, ON_WEB, ONLY_WHILE_OPEN, USE_YOUR_PHONE } from '../../lib/
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
 import { routeRecordingState } from '../../lib/routeRules';
+import { momentTrail } from '../../lib/momentTrail';
+import type { LatLng } from '../../lib/geo';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
 
@@ -61,6 +63,8 @@ export function RouteTab({ trip, onChanged }: Props) {
   const [width, setWidth] = useState(0);
   // Moments saved with a location, shown as small dots on the map.
   const [momentPins, setMomentPins] = useState<MapPin[]>([]);
+  // With no recorded route: a dotted trail joining the pinned moments, in the order they were written.
+  const [trail, setTrail] = useState<{ points: LatLng[]; km: number }>({ points: [], km: 0 });
   const [mapFailed, setMapFailed] = useState(false);
 
   const load = useCallback(async () => {
@@ -74,7 +78,8 @@ export function RouteTab({ trip, onChanged }: Props) {
         .filter(e => e.latitude != null && e.longitude != null)
         .map(e => ({ id: e.id, latitude: e.latitude as number, longitude: e.longitude as number, kind: 'moment' as const }))
     );
-  }, [trip.id]);
+    setTrail(momentTrail(entries, { starts_on: trip.starts_on, ends_on: trip.ends_on }));
+  }, [trip.id, trip.starts_on, trip.ends_on]);
 
   useEffect(() => {
     load();
@@ -86,7 +91,10 @@ export function RouteTab({ trip, onChanged }: Props) {
   const km = useMemo(() => trackDistanceKm(points), [points]);
   const elev = useMemo(() => elevationStats(points), [points]);
   const profile = useMemo(() => elevationProfile(points), [points]);
-  const sketch = useMemo(() => (width ? sketchPath(clean, width, SKETCH_H, 22) : null), [clean, width]);
+  // The trail stands in only while nothing is recorded; a recording replaces it at once.
+  const showTrail = loaded && clean.length < 2 && trail.points.length >= 2;
+  const drawn = showTrail ? trail.points : clean;
+  const sketch = useMemo(() => (width ? sketchPath(drawn, width, SKETCH_H, 22) : null), [drawn, width]);
   // A real map (MapLibre, free OpenStreetMap tiles); the drawn shape if the map can't load
   // (offline before it was ever opened).
   const pins = useMemo(() => [...momentPins, ...routeEnds(clean)], [momentPins, clean]);
@@ -167,16 +175,16 @@ export function RouteTab({ trip, onChanged }: Props) {
       {/* The route's shape on a soft brand background, start in green and the latest point in orange. */}
       <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ height: showMap ? MAP_H : SKETCH_H, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.surfaceVariant }}>
         {showMap ? (
-          <TripMap route={clean} pins={pins} style={StyleSheet.absoluteFill} onFail={() => setMapFailed(true)} />
+          <TripMap route={drawn} dashed={showTrail} pins={pins} style={StyleSheet.absoluteFill} onFail={() => setMapFailed(true)} />
         ) : (
         <>
         <LinearGradient colors={[colors.primaryContainer, colors.surfaceVariant]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {sketch ? (
           // Its own layer, so the background gradient never paints over the line.
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Svg width={width} height={SKETCH_H} accessibilityLabel={`Route of ${formatKm(km)}`}>
-            <Path d={sketch.d} stroke={colors.primary} strokeOpacity={0.25} strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={sketch.d} stroke={colors.primary} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Svg width={width} height={SKETCH_H} accessibilityLabel={showTrail ? `Trail from ${trail.points.length} moments, not a recorded route` : `Route of ${formatKm(km)}`}>
+            {showTrail ? null : <Path d={sketch.d} stroke={colors.primary} strokeOpacity={0.25} strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+            <Path d={sketch.d} stroke={colors.primary} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={showTrail ? '1 10' : undefined} />
             <Circle cx={sketch.start.x} cy={sketch.start.y} r={7} fill="#16a34a" stroke="#fff" strokeWidth={2.5} />
             <Circle cx={sketch.end.x} cy={sketch.end.y} r={8} fill={colors.secondary} stroke="#fff" strokeWidth={2.5} />
           </Svg>
@@ -192,9 +200,9 @@ export function RouteTab({ trip, onChanged }: Props) {
         ) : null}
         </>
         )}
-        {showMap && clean.length < 2 ? (
+        {(showMap && clean.length < 2) || showTrail ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.surface }}>
-            <Text style={{ fontSize: 12, fontWeight: '600' }}>No route yet · dots are your moments</Text>
+            <Text style={{ fontSize: 12, fontWeight: '600' }}>{showTrail ? `Trail from ${trail.points.length} moments · not recorded` : 'No route yet · dots are your moments'}</Text>
           </View>
         ) : null}
         {clean.length >= 2 ? (
@@ -209,7 +217,11 @@ export function RouteTab({ trip, onChanged }: Props) {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Stat icon="map-marker-distance" value={loaded ? formatKm(km) : '—'} label="Distance" />
+        {showTrail ? (
+          <Stat icon="map-marker-distance" value={`~${formatKm(trail.km)}`} label="Between moments" />
+        ) : (
+          <Stat icon="map-marker-distance" value={loaded ? formatKm(km) : '—'} label="Distance" />
+        )}
         <Stat icon="stairs-up" value={loaded ? `${elev.gainM.toLocaleString('en-IN')} m` : '—'} label="Climbed" />
         <Stat icon="image-filter-hdr" value={formatAltitude(elev.maxM)} label="High point" />
       </View>
