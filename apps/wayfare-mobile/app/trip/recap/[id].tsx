@@ -1,3 +1,4 @@
+import { goBackOrJourney } from '../../../src/lib/goBack';
 import { maybeAskForReview } from '../../../src/lib/askForReview';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
 import * as Clipboard from 'expo-clipboard';
@@ -266,7 +267,7 @@ export default function TripRecapScreen() {
             Share
           </Button>
         )}
-        <Button onPress={() => router.back()} style={{ marginTop: 6 }}>
+        <Button onPress={() => goBackOrJourney(id)} style={{ marginTop: 6 }}>
           Done
         </Button>
       </ScrollView>

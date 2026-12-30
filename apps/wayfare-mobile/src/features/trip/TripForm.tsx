@@ -13,9 +13,11 @@ import { readPlace, type Place } from '../../lib/places';
 import { useAppTheme } from '../../theme';
 import { ChipSelect } from '../../ui/ChipSelect';
 import { DateRangeField } from '../../ui/DateRangeField';
-import { CoverPicker } from './CoverPicker';
+import { COVER_HEIGHT, CoverPicker } from './CoverPicker';
 import { pickPhotos } from './photoPicker';
-import type { CoverPoint } from '../../lib/coverLayout';
+import { PHOTO_POINT, type CoverPoint } from '../../lib/coverLayout';
+import { usePageDimensions } from '../../lib/pageWidth';
+import { PhotoCrop } from '../../ui/PhotoCrop';
 import { persistCoverPhoto } from '../../lib/media';
 import { useToast } from '../../context/ToastContext';
 import { TripCover } from '../../ui/TripCover';
@@ -41,6 +43,8 @@ export type TripFormValues = {
   coverUri: string | null;
   /** Where that photo sits in its frame, once you moved it. */
   coverPoint: CoverPoint | null;
+  /** The journey's own photos on the cover, moved or cropped here: where each sits, by photo id. */
+  ownPoints: Record<string, CoverPoint> | null;
 };
 
 export function emptyTripForm(partial: Partial<TripFormValues> = {}): TripFormValues {
@@ -58,6 +62,7 @@ export function emptyTripForm(partial: Partial<TripFormValues> = {}): TripFormVa
     openToMeet: false,
     coverUri: null,
     coverPoint: null,
+    ownPoints: null,
     ...partial,
   };
 }
@@ -76,6 +81,11 @@ type Props = {
   onClose?: () => void;
   /** The journey's id: picks the same default cover the journey will show. */
   coverSeed?: string;
+  /**
+   * Editing a journey: the photos of its own that its cover shows, and the page to choose others (`onChoose`). `key` changes
+   * when the saved cover did, on that page: the form then takes it over from `initial` and keeps everything else as typed.
+   */
+  cover?: { key: string; own: { ids: string[]; uris: string[]; points: CoverPoint[] } | null; onChoose: () => void };
   /** Told whether anything differs from `initial` (for "Discard changes?"). */
   onDirty?: (dirty: boolean) => void;
 };
@@ -85,7 +95,7 @@ const CUSTOM = '__custom__';
 /** The form's values as they are saved, to tell whether anything was changed. */
 const formKey = (v: TripFormValues) => JSON.stringify({ ...v, destinationMatch: v.destinationMatch?.key ?? null });
 
-export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'classic', onClose, coverSeed, onDirty }: Props) {
+export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'classic', onClose, coverSeed, onDirty, cover }: Props) {
   const { colors } = useAppTheme();
   const canConnect = useCanConnect();
   const [v, setV] = useState<TripFormValues>(initial);
@@ -110,6 +120,11 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
     setTypeTouched(!!initial.title);
     setCustomType(initial.tripType && !TRIP_TYPES.some(t => t.value === initial.tripType) ? (initial.tripType === 'custom' ? '' : initial.tripType) : null);
   }, [initial.title, initial.destination]);
+
+  useEffect(() => {
+    if (cover?.key != null) set({ coverUri: initial.coverUri, coverPoint: initial.coverPoint, ownPoints: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cover?.key]);
 
   const onDestination = (text: string, match: Place | undefined) => {
     const read = readPlace(text);
@@ -338,7 +353,16 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
       />
       {showTitleError ? <HelperText type="error" visible style={{ marginTop: -10 }}>Add a name for your journey.</HelperText> : null}
       <PlaceField value={v.destination} onChange={onDestination} label="Going to" ideas />
-      <CoverPicker value={v.coverUri} onChange={uri => set({ coverUri: uri, coverPoint: null })} point={v.coverPoint} onMove={point => set({ coverPoint: point })} fallback={coverArtFor(v.tripType, coverSeed)} />
+      <CoverPicker
+        value={v.coverUri}
+        onChange={uri => set({ coverUri: uri, coverPoint: null })}
+        point={v.coverPoint}
+        onMove={point => set({ coverPoint: point })}
+        own={cover?.own ? { uris: cover.own.uris, points: cover.own.ids.map((id, i) => v.ownPoints?.[id] ?? cover.own!.points[i]) } : null}
+        onMoveOwn={points => set({ ownPoints: Object.fromEntries((cover?.own?.ids ?? []).map((id, i) => [id, points[i]])) })}
+        onChooseOwn={cover?.onChoose}
+        fallback={coverArtFor(v.tripType, coverSeed)}
+      />
       <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
       {/* The last chip is your own type of journey (Wedding, Work trip…). */}
       <ChipSelect
@@ -478,7 +502,9 @@ function CoverHero({
   const { colors } = useAppTheme();
   const toast = useToast();
   const insets = useSafeAreaInsets();
+  const { width } = usePageDimensions();
   const [busy, setBusy] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const choose = async () => {
     if (busy) return;
     setBusy(true);
@@ -532,6 +558,16 @@ function CoverHero({
           </Pressable>
         ) : null}
         <View pointerEvents="none" style={{ flex: 1 }} />
+        {uri ? (
+          <Pressable
+            onPress={() => setCropping(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Crop the cover photo"
+            style={[glass, { width: 36, paddingHorizontal: 0, justifyContent: 'center' }]}
+          >
+            <Icon name="crop" size={18} color="#fff" />
+          </Pressable>
+        ) : null}
         {uri ? (
           <Pressable
             onPress={() => onCover(null)}
@@ -601,6 +637,15 @@ function CoverHero({
           }}
         />
       </View>
+      <PhotoCrop
+        visible={cropping && Boolean(uri)}
+        pictures={uri ? [{ uri, point: point ?? PHOTO_POINT, frame: { width: width - 32, height: COVER_HEIGHT } }] : []}
+        onClose={() => setCropping(false)}
+        onDone={([next]) => {
+          setCropping(false);
+          onMove(next);
+        }}
+      />
     </TripCover>
   );
 }

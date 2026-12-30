@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
@@ -12,7 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '../../context/ToastContext';
 import { autoPinTold, getAutoPinEnabled } from '../../lib/autoPin';
 import { autoPinApplies, autoPlaceFits } from '../../lib/autoPinRules';
-import { useStills } from '../../lib/clipStill';
 import { canAddMoments, canEditTrip, isPartnerTrip } from '../../lib/crew';
 import { currencySymbol } from '../../lib/currencyMath';
 import { isEverydayTrip } from '../../lib/everydayMemories';
@@ -40,7 +38,7 @@ import { MomentMenuBar, type MenuTool } from './MomentMenuBar';
 import { MoneySheet } from './MoneySheet';
 import { goodClips, latePhotos, pickPhotos } from './photoPicker';
 import { PlaceSheet } from './PlaceSheet';
-import { SortCard, shortTime } from './SortCard';
+import { PhotoStill, SortCard, shortTime } from './SortCard';
 import { keepOnDesk, leaveDesk, onDesk, savedFromDesk } from './sortDesk';
 import { storeMoment } from './storeMoment';
 import { useSortDrag } from './useSortDrag';
@@ -66,6 +64,13 @@ function pauseBetween(before: SortMoment, next: SortMoment, fallback: string | n
   return `${[hours ? many(hours, 'hour') : '', minutes % 60 || !hours ? many(minutes % 60, 'minute') : ''].filter(Boolean).join(' ')} later`;
 }
 
+/** On the button while it saves. It counts by itself, so the page with all its photos isn't drawn again for each of them. */
+function SavingCount({ of, count }: { of: number; count: { current: (stored: number) => void } }) {
+  const [stored, setStored] = useState(0);
+  count.current = setStored;
+  return <>{`Saving ${Math.min(stored + 1, of)} of ${many(of, 'photo')}…`}</>;
+}
+
 /**
  * Several photos from more than one time, sorted into moments: 10:30, 11:30, 12:00. Each can have its own words, mood, place,
  * money and voice notes; a photo held and dragged goes to another moment, or between two of them to one of its own. Or all of
@@ -85,7 +90,9 @@ export function SortMoments({ tripId }: { tripId: string }) {
   const [sheet, setSheet] = useState<'mood' | 'place' | 'money' | 'when' | null>(null);
   const [picking, setPicking] = useState(false);
   const [placeBusy, setPlaceBusy] = useState(false);
-  const [saving, setSaving] = useState<{ moment: number; of: number } | null>(null);
+  /** While saving: how many photos there are to save. */
+  const [saving, setSaving] = useState<{ of: number } | null>(null);
+  const countStored = useRef<(stored: number) => void>(() => undefined);
   const saveLock = useRef(false);
   const [footer, setFooter] = useState(84);
   const [menuHeight, setMenuHeight] = useState(72);
@@ -165,7 +172,6 @@ export function SortMoments({ tripId }: { tripId: string }) {
 
   const everyday = trip ? isEverydayTrip(trip) : false;
   const moments = useMemo(() => (sort ? shownMoments(sort) : []), [sort]);
-  const stills = useStills(useMemo(() => moments.flatMap(m => m.photos), [moments]));
   const chosen = moments.find(m => m.id === selected) ?? null;
   const fallback = sort?.fallback ?? null;
 
@@ -259,7 +265,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
           // Android may close Wayfare while its camera is open: then the photo still finds its moment.
           change(s => ({ ...s, picking: { source, momentId: m.id } }));
           void keep();
-        }, { videos: true }),
+        }, { videos: true, forMoment: true }),
         toast
       );
       const now = latest.current;
@@ -324,12 +330,14 @@ export function SortMoments({ tripId }: { tripId: string }) {
     setOpenPhoto(null);
     closeMenu();
     let done = 0;
+    let stored = 0;
+    const of = photoCount({ ...all, moments: all.moments.filter(m => list.includes(m.id)) });
+    setSaving({ of });
     try {
       for (const id of list) {
-        setSaving({ moment: done + 1, of: list.length });
         // As it is now: words typed a moment ago belong to it.
         const m = shownMoments(latest.current!).find(x => x.id === id)!;
-        await storeMoment(trip, m, timeOf(m, all.fallback) ?? new Date().toISOString());
+        await storeMoment(trip, m, timeOf(m, all.fallback) ?? new Date().toISOString(), () => countStored.current(++stored));
         await savedFromDesk(tripId, m);
         void saveCameraPhotos(m.photos);
         done += 1;
@@ -392,7 +400,8 @@ export function SortMoments({ tripId }: { tripId: string }) {
     return [
       ...moments.filter(x => canMove(sort, photo.id, x.id)).map(x => ({ label: `Move to ${titleOf(x)}`, onPress: () => moveTo(photo.id, x.id) })),
       ...(canMove(sort, photo.id, 'new') ? [{ label: 'A moment of its own', onPress: () => moveTo(photo.id, 'new') }] : []),
-      ...(count > 1 ? [{ label: 'Leave it out', onPress: () => step(s => leaveOut(s, photo.id), () => `${photo.video ? 'Clip' : 'Photo'} left out`) }] : []),
+      // The last one: nothing is left to sort, so back to the journey (asked first, if something was typed).
+      { label: 'Leave it out', onPress: count > 1 ? () => step(s => leaveOut(s, photo.id), () => `${photo.video ? 'Clip' : 'Photo'} left out`) : cancel },
     ];
   };
   const hold = ON_COMPUTER ? 'Drag a photo to move it.' : 'Hold a photo to move it.';
@@ -492,7 +501,6 @@ export function SortMoments({ tripId }: { tripId: string }) {
                       moment={m}
                       title={title}
                       subtitle={`${day}${what}${m.when || m.at || !what ? '' : ' without a time'}`}
-                      stills={stills}
                       liftedId={drag.lifted?.id ?? null}
                       over={drag.over === momentRow(m.id)}
                       selected={selected === m.id}
@@ -517,7 +525,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
           </KeyboardAwareScrollView>
           {drag.lifted ? (
             <Animated.View pointerEvents="none" style={[styles.ghost, ghost]}>
-              <Image source={{ uri: stills(drag.lifted) }} style={{ flex: 1, borderRadius: 14 }} contentFit="cover" />
+              <View style={{ flex: 1, borderRadius: 14, overflow: 'hidden' }}><PhotoStill photo={drag.lifted} /></View>
             </Animated.View>
           ) : null}
         </View>
@@ -525,7 +533,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
         <View onLayout={e => setFooter(e.nativeEvent.layout.height)} style={[styles.footer, { borderColor: colors.border, backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Button onPress={cancel} disabled={locked} contentStyle={{ minHeight: 48, paddingHorizontal: 4 }}>Cancel</Button>
           <Button mode="contained" onPress={() => void save()} loading={locked} disabled={locked || voice.recording || picking || !worth.length} style={{ flex: 1, borderRadius: 26 }} contentStyle={{ minHeight: 50 }} labelStyle={{ fontSize: 16, fontWeight: '700' }}>
-            {saving ? (saving.of > 1 ? `Saving ${saving.moment} of ${saving.of}…` : 'Saving…') : `Save ${many(worth.length, 'moment')}`}
+            {saving ? (saving.of > 1 ? <SavingCount of={saving.of} count={countStored} /> : 'Saving…') : `Save ${many(worth.length, 'moment')}`}
           </Button>
         </View>
 

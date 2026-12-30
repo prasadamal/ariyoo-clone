@@ -58,6 +58,8 @@ type Props = {
   onToggleVoice: () => void;
   /** The phone is handing over photos you picked: a spinner tile shows in the tray. */
   addingPhotos?: boolean;
+  /** An iPhone's web page is waiting for the photos: its photo menu is open, or the phone is getting them ready. */
+  waitingForPhotos?: boolean;
   /** While saving: how many photos are stored so far (the rest show a spinner). Null when not saving. */
   savedPhotos?: number | null;
   /** The moment's time, taken from its earliest photo. Shown like one you set; its × calls onNoPhotoTime. */
@@ -140,7 +142,7 @@ export function MomentComposer(p: Props) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
   // Thumbnails that have finished drawing (big photos take a moment): the others show a ring.
-  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const [loaded, setLoaded] = useState<Record<string, true | 'broken'>>({});
   const still = useStills(p.photos);
   const [moodOpen, setMoodOpen] = useState(false);
   const [moneyOpen, setMoneyOpen] = useState(false);
@@ -205,9 +207,14 @@ export function MomentComposer(p: Props) {
                   style={[thumb, { backgroundColor: colors.surfaceVariant }]}
                   contentFit="cover"
                   accessibilityLabel={`${photo.video ? 'Video clip' : 'Photo'} ${i + 1}${busy ? ', loading' : ''}`}
-                  onLoad={() => setLoaded(prev => (prev[photo.uri] ? prev : { ...prev, [photo.uri]: true }))}
-                  onError={() => setLoaded(prev => ({ ...prev, [photo.uri]: true }))}
+                  onLoad={() => setLoaded(prev => (prev[photo.uri] === true ? prev : { ...prev, [photo.uri]: true }))}
+                  onError={() => setLoaded(prev => ({ ...prev, [photo.uri]: 'broken' }))}
                 />
+                {loaded[photo.uri] === 'broken' && !photo.video ? (
+                  <View style={[thumb, styles.broken]} pointerEvents="none">
+                    <Icon name="image-broken-variant" size={24} color={colors.muted} />
+                  </View>
+                ) : null}
                 {photo.video && !busy ? (
                   <View style={[thumb, styles.playBadge]} pointerEvents="none">
                     <Icon name="play-circle" size={26} color="#fff" />
@@ -271,6 +278,12 @@ export function MomentComposer(p: Props) {
           ))}
           {/* Recording: tap anywhere on the pill to stop. */}
           {p.recording ? <TrayPill icon="record-circle" label="Recording · tap to stop" onPress={p.voiceBusy ? undefined : p.onToggleVoice} danger /> : null}
+        </View>
+      ) : null}
+      {p.waitingForPhotos ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 6 }} accessibilityLiveRegion="polite">
+          <ActivityIndicator size={16} color={colors.primary} />
+          <Text style={{ flex: 1, fontSize: 13, color: colors.muted }}>Waiting for your photos. Many at once, or photos kept in iCloud, take the phone a little longer.</Text>
         </View>
       ) : null}
 
@@ -405,6 +418,7 @@ const styles = StyleSheet.create({
   box: { borderRadius: 20, borderWidth: 1, padding: 8, marginBottom: 16 },
   tray: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 2 },
   playBadge: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.18)' },
+  broken: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   busy: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   remove: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   input: { backgroundColor: 'transparent', minHeight: 64, maxHeight: 180 },

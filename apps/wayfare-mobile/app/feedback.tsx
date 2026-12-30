@@ -4,6 +4,7 @@ import { Button, HelperText, Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { useAuth } from '../src/context/AuthContext';
 import { useToast } from '../src/context/ToastContext';
+import { goBackOrHome } from '../src/lib/goBack';
 import { sendFeedback } from '../src/lib/telemetry';
 import { useAppTheme } from '../src/theme';
 import { Screen } from '../src/ui/Screen';
@@ -29,7 +30,7 @@ export default function FeedbackScreen() {
     try {
       await sendFeedback(message, contact);
       toast('Thanks! We read every message.');
-      router.back();
+      goBackOrHome();
     } catch (e) {
       // The text stays so nothing is lost.
       setError(userMessage(e, 'Could not send. Try again.'));

@@ -5,6 +5,7 @@ import { ActivityIndicator, Button, HelperText, IconButton, Text } from 'react-n
 import { TextInput } from '../../src/ui/TextInput';
 import { MoodChips } from '../../src/components/MoodChips';
 import { useSafeAction, useToast } from '../../src/context/ToastContext';
+import { goBackOrJourney } from '../../src/lib/goBack';
 import { deleteEntry, deleteExpense, getEntry, getTrip, listEntryMedia, listExpenses, upsertEntry, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../src/lib/localDb';
 import { MoneySheet, type MomentMoney } from '../../src/features/trip/MoneySheet';
 import { moneyIcon } from '../../src/features/trip/MomentComposer';
@@ -135,7 +136,7 @@ export default function EditEntryScreen() {
           await deleteExpense(linked.id);
         }
       }
-      leave(() => router.back());
+      leave(() => goBackOrJourney(entry.trip_id));
     } catch (e) {
       toast(userMessage(e, 'Could not save'));
     } finally {
@@ -152,7 +153,7 @@ export default function EditEntryScreen() {
         onPress: () =>
           tryTo(async () => {
             await deleteEntry(entry.id);
-            leave(() => router.back());
+            leave(() => goBackOrJourney(entry.trip_id));
           }, undefined, 'Could not delete the moment. Try again.'),
       },
     ]);

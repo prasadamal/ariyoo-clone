@@ -1,5 +1,7 @@
 import { isSupabaseConfigured } from '../config';
 import { uuid } from './id';
+import { readyFile } from './readyFile';
+import { isReadyPhoto, JOURNAL_PHOTO } from './readyPhoto';
 import { persistFile, prepareImage, signedUrl, uploadFile } from './upload';
 import { isVideoUri } from './videoRules';
 
@@ -47,14 +49,16 @@ export function videoThumbUri(localUri: string) {
 
 /** Compresses a picked photo and stores it durably for the journal. */
 export async function persistJournalPhoto(uri: string, mediaId: string, size?: { width?: number; height?: number }) {
-  const prepared = await prepareImage(uri, 1600, 0.72, size);
-  const stored = await persistFile(prepared.uri, 'journal', `${mediaId}.jpg`);
-  return { uri: stored, mimeType: prepared.mimeType, width: prepared.width, height: prepared.height };
+  // Picked in a browser, it is in its place already, in this size (src/web/readyPhotos.ts).
+  if (isReadyPhoto(uri)) return { uri: await readyFile(uri), mimeType: 'image/jpeg' as const };
+  const prepared = await prepareImage(uri, JOURNAL_PHOTO.edge, JOURNAL_PHOTO.quality, size);
+  return { uri: await persistFile(prepared.uri, 'journal', `${mediaId}.jpg`), mimeType: prepared.mimeType };
 }
 
 /** A journey's cover photo, resized and kept in the app's own storage (on this phone only). */
 export async function persistCoverPhoto(uri: string, size?: { width?: number; height?: number }) {
-  const prepared = await prepareImage(uri, 1400, 0.75, size);
+  // Large enough to be cropped (PhotoCrop) and still be sharp.
+  const prepared = await prepareImage(uri, 2048, 0.78, size);
   return persistFile(prepared.uri, 'covers', `${uuid()}.jpg`);
 }
 

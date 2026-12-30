@@ -29,8 +29,8 @@ export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transit
     () =>
       PanResponder.create({
         // Taken at the first touch, or the page would scroll along with the photo.
-        onStartShouldSetPanResponder: () => canMovePhoto(frame.current, picture.current),
-        onMoveShouldSetPanResponder: () => canMovePhoto(frame.current, picture.current),
+        onStartShouldSetPanResponder: () => canMovePhoto(frame.current, picture.current, latest.current.point.zoom),
+        onMoveShouldSetPanResponder: () => canMovePhoto(frame.current, picture.current, latest.current.point.zoom),
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           from.current = latest.current.point;
@@ -40,12 +40,15 @@ export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transit
     []
   );
   const step = (by: number) => onMove?.({ ...point, y: Math.max(0, Math.min(100, point.y + by)) });
-  const photo = (
+  // Cropped: a larger box, moved so that the same part stays in sight; what hangs over the frame is cut off.
+  const over = (point.zoom ?? 1) - 1;
+  const box = over > 0 ? ({ position: 'absolute', width: `${(1 + over) * 100}%`, height: `${(1 + over) * 100}%`, left: `${-over * point.x}%`, top: `${-over * point.y}%` } as const) : StyleSheet.absoluteFill;
+  const image = (
     <Image
       key={imageKey}
       source={{ uri }}
       recyclingKey={uri}
-      style={StyleSheet.absoluteFill}
+      style={box}
       contentFit="cover"
       contentPosition={{ left: `${point.x}%`, top: `${point.y}%` }}
       transition={transition}
@@ -58,6 +61,7 @@ export function CoverPhoto({ uri, point = PHOTO_POINT, onMove, imageKey, transit
       importantForAccessibility="no-hide-descendants"
     />
   );
+  const photo = over > 0 ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>{image}</View> : image;
   if (!onMove) return photo;
   return (
     <View

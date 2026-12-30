@@ -30,23 +30,52 @@ export async function canvasToBlob(canvas: HTMLCanvasElement, type: string, qual
   return blob;
 }
 
+function drawn(image: CanvasImageSource, width: number, height: number, white: boolean): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const draw = canvas.getContext('2d');
+  if (!draw) throw new Error(CANT_OPEN);
+  if (white) {
+    // White behind see-through pictures, which would turn black in a JPEG.
+    draw.fillStyle = '#fff';
+    draw.fillRect(0, 0, width, height);
+  }
+  draw.imageSmoothingQuality = 'high';
+  draw.drawImage(image, 0, 0, width, height);
+  return canvas;
+}
+
+/** On a canvas of the size `fit` gives for it, on white. */
+export const drawnAt = (source: Blob, fit: (width: number, height: number) => { width: number; height: number }) =>
+  opened(source, image => {
+    const { width, height } = fit(image.naturalWidth, image.naturalHeight);
+    return drawn(image, width, height, true);
+  });
+
+/** Width and height with the long side at most `edge`; never larger than it was. */
+export function fitted(width: number, height: number, edge: number): { width: number; height: number } {
+  const scale = Math.min(1, edge / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/**
+ * A photo in the size it is kept, and a very small one for its tile, as JPEGs. Opened only once: that is what takes the time.
+ * Only the picture is left: the place and phone written inside a photo are not copied.
+ */
+export const shrink = (source: Blob, edge: number, quality: number, tile: number) =>
+  opened(source, async image => {
+    const size = fitted(image.naturalWidth, image.naturalHeight, edge);
+    const large = drawn(image, size.width, size.height, true);
+    // From the smaller one, by its short side: a tile is square.
+    const small = fitted(size.width, size.height, (tile * Math.max(size.width, size.height)) / Math.min(size.width, size.height));
+    const tileCanvas = drawn(large, small.width, small.height, true);
+    return { photo: await canvasToBlob(large, 'image/jpeg', quality), tile: await canvasToBlob(tileCanvas, 'image/jpeg', 0.7) };
+  });
+
 /** Drawn again at this size. Only the picture is left: the place and phone written inside a photo are not copied. */
 export const redraw = (source: Blob, width: number, height: number, type: string, quality: number) =>
-  opened(source, async image => {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const draw = canvas.getContext('2d');
-    if (!draw) throw new Error(CANT_OPEN);
-    if (type === 'image/jpeg') {
-      // White behind see-through pictures, which would turn black in a JPEG.
-      draw.fillStyle = '#fff';
-      draw.fillRect(0, 0, width, height);
-    }
-    draw.imageSmoothingQuality = 'high';
-    draw.drawImage(image, 0, 0, width, height);
-    return canvasToBlob(canvas, type, quality);
-  });
+  opened(source, image => canvasToBlob(drawn(image, width, height, type === 'image/jpeg'), type, quality));
 
 async function openedVideo<T>(source: Blob, use: (video: HTMLVideoElement) => Promise<T>, otherwise: T): Promise<T> {
   const address = URL.createObjectURL(source);

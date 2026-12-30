@@ -598,6 +598,13 @@ export const flows = {
       await addToMoment(w, day.slice(2));
       await w.sees('7 photos, sorted by time', 20_000);
       await are(['10:30 am 3', '11:30 am 3', '12:00 pm 1'], 'three moments');
+      // The tiles are small pictures: thirty photos as the camera took them fill an iPhone's memory.
+      const tiles = () => w.page.evaluate(() => [...document.querySelectorAll('[aria-label^="Photo "] img')].filter(i => i.getClientRects().length).map(i => (i.complete ? Math.min(i.naturalWidth, i.naturalHeight) : 0)));
+      for (let i = 0; i < 100 && !((await tiles()).length === 7 && (await tiles()).every(Boolean)); i++) await pause(w, 100);
+      same(await tiles(), Array(7).fill(240), 'seven small pictures');
+      // Made smaller in the background, straight to where the journal keeps them: Save copies nothing.
+      const stored = () => w.page.evaluate(async () => (await (await caches.open('wayfare-files')).keys()).map(r => r.url.split('/_files/')[1].replace(/ready-.*/, 'ready')));
+      same(await stored(), Array(7).fill('documents/journal/ready'), 'each photo is kept once');
       same(await w.page.getByLabel('What happened, 10:30 am').inputValue(), 'Chai on the way.', 'the words went with their photos');
       await pause(w, 500);
       await w.picture('moments');
@@ -664,6 +671,7 @@ export const flows = {
       await w.sees('Chai on the way.');
       await w.sees('At the top.');
       await w.sees('3 moments');
+      same(await stored(), Array(7).fill('documents/journal/ready'), 'and still once');
       same(await words(w).inputValue(), '', 'the moment box is empty');
       // Seven photos and the cover. Those below the screen load when they are scrolled to (Safari and Firefox wait longer than
       // Chrome), so this goes down to each one that is not drawn yet; one that never comes is a fault.
@@ -692,6 +700,118 @@ export const flows = {
       same(kept.map(e => [clock(e.recorded_at), e.body, files.filter(m => m.entry_id === e.id).length]), [['10:30', 'Chai on the way.', 3], ['11:30', '📷', 3], ['12:00', 'At the top.', 1]], 'in the account');
       same([kept[2].mood, kept[2].place_name], ['😮 Wow', 'Triund'], 'with mood and place');
       same(cloud.rows('expenses').filter(e => !e.deleted_at).map(e => [Number(e.amount), e.entry_id === kept[2].id]), [[240, true]], 'and the money');
+    },
+  },
+
+  cover: {
+    what: 'editing a journey shows the cover it has now; it is cropped, kept, and changed to a collage without losing what was typed',
+    run: async ({ device, engine, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud });
+      const id = await newJourney(w);
+      await addToMoment(w, ['10:30', '10:32', '10:34'].map(clock => photoTakenAt(jpeg, clock)));
+      await w.page.getByRole('button', { name: 'Remove photo 3' }).waitFor({ timeout: 15_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      /** The pictures of the cover on this page, and how much larger than its frame each is drawn. */
+      const covers = () => w.page.evaluate(() => [...document.images].filter(i => /\/_files\//.test(i.src) && i.getClientRects().length).map(i => {
+        // The narrowest thing around it that cuts it off.
+        let seen = Infinity;
+        for (let at = i.parentElement; at; at = at.parentElement) if (getComputedStyle(at).overflow === 'hidden') seen = Math.min(seen, at.getBoundingClientRect().width);
+        return { src: i.src.split('/').pop(), larger: Math.round((i.getBoundingClientRect().width / seen) * 100) / 100, drawn: i.complete && i.naturalWidth > 0 };
+      }));
+      const until = async (ok, what) => {
+        for (let i = 0; i < 60 && !(await ok()); i++) await pause(w, 100);
+        expect(await ok(), `${what}: ${JSON.stringify(await covers())}`);
+      };
+
+      await w.go(`/trip/edit/${id}`);
+      await until(async () => (await covers()).length === 1 && (await covers())[0].drawn, 'the picture the journey shows is here');
+      same(await w.page.getByText(/Default photo/).count(), 0, 'and not the drawing');
+      const first = (await covers())[0].src;
+      await pause(w, 300);
+      await w.picture('edit');
+
+      await w.button('Crop the cover photo', 400);
+      const crop = w.page.getByRole('dialog').or(w.page.locator('[aria-modal=true]')).first();
+      await crop.getByText('Crop', { exact: true }).waitFor();
+      await w.button('Larger');
+      await w.button('Larger');
+      // Dragged to its left edge: a cropped photo also moves sideways.
+      const stage = await w.page.getByLabel('The photo and its frame').boundingBox();
+      const middle = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+      await w.page.mouse.move(middle.x, middle.y);
+      await w.page.mouse.down();
+      await w.page.mouse.move(middle.x + 80, middle.y, { steps: 4 });
+      await w.page.mouse.move(middle.x + 400, middle.y, { steps: 4 });
+      await w.page.mouse.up();
+      await pause(w, 200);
+      await w.picture('crop');
+      // Two fingers. Only Chromium lets a test do that.
+      if (engine === 'chromium') {
+        const tools = await w.context.newCDPSession(w.page);
+        const two = (type, apart) => tools.send('Input.dispatchTouchEvent', { type, touchPoints: apart ? [{ x: middle.x - apart, y: middle.y }, { x: middle.x + apart, y: middle.y }] : [] });
+        const larger = () => w.page.getByRole('slider', { name: 'Size of the photo' }).getAttribute('aria-valuenow').then(Number);
+        same(await larger(), 150, 'two taps on +');
+        await two('touchStart', 40);
+        for (const apart of [50, 60, 70, 80]) await two('touchMove', apart);
+        await two('touchEnd');
+        expect(Math.abs((await larger()) - 300) < 6, `twice as far apart is twice as large: ${await larger()}`);
+        for (let i = 0; i < 6; i++) await w.button('Smaller');
+        same(await larger(), 150, 'and back');
+      }
+      await w.button('Done', 300);
+      await until(async () => (await covers())[0]?.larger === 1.5, 'the form shows it cropped');
+      await w.button('Save changes');
+      await w.sees('Your journey').catch(() => undefined);
+      await until(async () => /\/trip\/[0-9a-f-]+\/?$/.test(new URL(w.page.url()).pathname) || !/edit/.test(w.page.url()), 'saved');
+      await w.go(`/trip/${id}`);
+      await until(async () => (await covers())[0]?.larger === 1.5 && (await covers())[0].src === first, 'the journey’s page shows it cropped');
+      await w.picture('cropped');
+
+      // Another cover, chosen while something else was typed.
+      await w.go(`/trip/edit/${id}`);
+      await until(async () => (await covers())[0]?.larger === 1.5, 'still cropped');
+      await w.page.getByLabel('Journey title').fill('Manali, again');
+      await w.button('Change the cover photo', 500);
+      await w.text('From this journey’s photos');
+      await w.text('Collage');
+      await w.button('Save cover');
+      await w.sees('Cover saved');
+      await until(async () => (await covers()).length === 3, 'back in the form: the collage');
+      same(await w.page.getByLabel('Journey title').filter({ visible: true }).inputValue(), 'Manali, again', 'with what was typed');
+      await w.button('Crop the cover photo', 400);
+      await w.press(w.page.getByRole('tab', { name: 'Photo 2 of the collage' }));
+      await w.button('Larger');
+      await pause(w, 200);
+      await w.picture('crop-collage');
+      await w.button('Done', 300);
+      await w.button('Save changes', 800);
+      await w.go(`/trip/${id}`);
+      await until(async () => (await covers()).length >= 3 && (await covers())[1].larger === 1.25, 'one photo of the collage is cropped');
+      await w.sees('Manali, again');
+    },
+  },
+
+  'photos-broken': {
+    what: 'a photo that is damaged says so, the others are saved, and nothing hangs',
+    run: async ({ device, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const w = await device({ cloud: makeCloud(makePerson()) });
+      await newJourney(w);
+      const good = photoTakenAt(jpeg, '10:30');
+      const bad = { ...photoTakenAt(jpeg, '11:30'), buffer: photoTakenAt(jpeg, '11:30').buffer.subarray(0, 120) };
+      await addToMoment(w, [good, bad]);
+      await w.sees('2 photos, sorted by time', 20_000);
+      await w.button('Save 2 moments');
+      await w.sees(/1 moment saved, 1 not yet\. This photo could not be opened here\. Tap it to leave it out/, 20_000);
+      await w.press(w.page.getByRole('button', { name: /^Photo \d+, 11:30/ }));
+      await w.picture();
+      // The other is in the journal; this page still holds the damaged one, until it is left out as it says.
+      await w.press(w.page.getByText('Leave it out', { exact: true }));
+      await w.sees('1 moment');
+      same(await w.page.getByRole('button', { name: /^Remove photo/ }).count(), 0, 'nothing stays behind in the moment box');
     },
   },
 

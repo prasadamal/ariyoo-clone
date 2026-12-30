@@ -46,6 +46,14 @@ test('only pages that have nothing under them, or can’t tell, are replaced wit
   ].sort());
 });
 
+test('a page closes with something to show, also when it was refreshed or opened from its link', () => {
+  const files = (dir: string): string[] => fs.readdirSync(path.join(APP, dir), { withFileTypes: true }).flatMap(f =>
+    f.isDirectory() ? (f.name === '__tests__' ? [] : files(`${dir}/${f.name}`)) : /\.tsx?$/.test(f.name) ? [`${dir}/${f.name}`] : []);
+  // Back alone does nothing there: Save saved, and the page stayed as if it hadn't.
+  const alone = [...files('app'), ...files('src')].filter(f => read(f).split('\n').some(line => line.includes('router.back()') && !line.includes('router.canGoBack()')));
+  assert.deepEqual(alone, []);
+});
+
 test('the search reads the journal again when it comes back from what it found', () => {
   const page = read('app/find.tsx');
   assert.match(page, /useFocusEffect\(\s*useCallback\(\(\) => \{\s*Promise\.all\(\[listAllEntries\(\), listTrips\(\)\]\)/);

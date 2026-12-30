@@ -1,5 +1,5 @@
-import { galleryPhotoName, parseCoverLayout, pointOf, resolveCover, serializeCoverLayout, type CoverPhoto, type CoverPoint } from './coverLayout';
-import { getDb, setTripCover, updateTrip, type LocalEntryMedia, type LocalTrip } from './localDb';
+import { galleryPhotoName, parseCoverLayout, pointOf, resolveCover, serializeCoverLayout, withCoverPoints, type CoverPhoto, type CoverPoint } from './coverLayout';
+import { getDb, getTrip, setTripCover, updateTrip, type LocalEntryMedia, type LocalTrip } from './localDb';
 import { resolveMediaUri } from './media';
 
 /**
@@ -7,15 +7,19 @@ import { resolveMediaUri } from './media';
  * of its moments (usually the arrival view). Null when the journey has no photos yet (the brand colour is used instead).
  */
 export async function tripCoverUri(trip: Pick<LocalTrip, 'id' | 'cover_uri'>): Promise<string | null> {
-  if (trip.cover_uri) return trip.cover_uri;
+  return trip.cover_uri || (await firstPhoto(trip.id))?.uri || null;
+}
+
+/** The first photo added to one of its moments. */
+async function firstPhoto(tripId: string): Promise<{ id: string; uri: string } | null> {
   const db = await getDb();
   const photos = await db.getAllAsync<LocalEntryMedia>(
     "SELECT * FROM entry_media WHERE trip_id = ? AND (mime_type IS NULL OR (mime_type NOT LIKE 'audio%' AND mime_type NOT LIKE 'video%')) ORDER BY updated_at ASC LIMIT 3",
-    [trip.id]
+    [tripId]
   );
   for (const photo of photos) {
     const uri = await resolveMediaUri(photo).catch(() => null);
-    if (uri) return uri;
+    if (uri) return { id: photo.id, uri };
   }
   return null;
 }
@@ -76,9 +80,10 @@ export async function tripCoverPictures(
 ): Promise<CoverPictures> {
   const layout = parseCoverLayout(trip.cover_layout);
   if (layout.style === 'auto' && (use === 'app' || trip.cover_uri)) {
-    const uri = await tripCoverUri(trip).catch(() => null);
+    const own = trip.cover_uri ? null : await firstPhoto(trip.id).catch(() => null);
+    const uri = trip.cover_uri || own?.uri;
     const total = use === 'share' ? (await listTripPhotos(trip.id)).length : 0;
-    return { style: 'photo', uris: uri ? [uri] : [], points: uri ? [pointOf(layout, trip.cover_uri ? galleryPhotoName(uri) : null)] : [], ids: [], total };
+    return { style: 'photo', uris: uri ? [uri] : [], points: uri ? [pointOf(layout, own ? own.id : galleryPhotoName(uri))] : [], ids: own ? [own.id] : [], total };
   }
   const photos = await listTripPhotos(trip.id);
   const resolved = resolveCover(layout, asCoverPhotos(photos));
@@ -93,6 +98,22 @@ export async function tripCoverPictures(
 export async function saveGalleryCover(tripId: string, uri: string | null, point?: CoverPoint | null) {
   await setTripCover(tripId, uri);
   await updateTrip(tripId, { cover_layout: galleryCoverLayout(uri, point) });
+}
+
+/** The cover made of the journey's own photos, also while one from the gallery takes its place. Null without any photo. */
+export async function ownCoverPictures(trip: Pick<LocalTrip, 'id' | 'cover_layout'>): Promise<CoverPictures | null> {
+  const pictures = await tripCoverPictures({ id: trip.id, cover_uri: null, cover_layout: trip.cover_layout }).catch(() => null);
+  return pictures?.uris.length ? pictures : null;
+}
+
+/**
+ * Photos of the cover moved or cropped, by photo id. Which photos it shows stays as it is: a journey whose cover was never
+ * chosen keeps its first photo in the app and the collage on its shared page.
+ */
+export async function saveCoverPoints(tripId: string, moved: Record<string, CoverPoint>) {
+  const trip = await getTrip(tripId);
+  if (!trip) return;
+  await updateTrip(tripId, { cover_layout: withCoverPoints(trip.cover_layout, moved) });
 }
 
 /** What is kept of it beside the photo itself. */

@@ -8,6 +8,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { Menu } from '../../src/ui/Menu';
 import { TextInput } from '../../src/ui/TextInput';
+import { goBackOrHome } from '../../src/lib/goBack';
 import { uuid } from '../../src/lib/id';
 import { conversationTitle } from '../../src/components/ConversationRow';
 import { GuidelinesGate } from '../../src/components/GuidelinesGate';
@@ -271,7 +272,7 @@ function Chat({ id }: { id: string }) {
         onPress: async () => {
           await leaveConversation(id).catch(() => undefined);
           refreshInbox();
-          router.back();
+          goBackOrHome();
         },
       },
     ]);

@@ -9,6 +9,7 @@ import { VIDEO_ENABLED } from '../../lib/features';
 import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
 import { isVideoUri, MAX_VIDEO_SECONDS, videoProblem } from '../../lib/videoRules';
 import { BROWSER_ASKS_FOR_PHOTOS, DEVICE } from '../../lib/device';
+import { JOURNAL_PHOTO } from '../../lib/readyPhoto';
 
 /**
  * takenAt: when the photo or clip was taken (from the file itself), when it says. video: set for a
@@ -35,6 +36,9 @@ export const canOpenCamera = () => Platform.OS !== 'android' || Number(Platform.
 /** Whether Wayfare asks "camera or library?" itself: not where the camera can't open, nor where the browser asks anyway. */
 export const asksWhereFrom = () => canOpenCamera() && !BROWSER_ASKS_FOR_PHOTOS;
 
+/** An iPhone's web page: its photo menu closes at once, and only then the phone gets the photos ready, which can take a while. */
+export const IPHONE_HANDS_OVER = BROWSER_ASKS_FOR_PHOTOS && DEVICE === 'phone';
+
 /** Said in the question, and without the question once a clip was picked. */
 export const CLIPS_STAY_HERE = `Video clips stay on this ${DEVICE} (they are not backed up).`;
 
@@ -56,16 +60,23 @@ async function recordVideo(): Promise<PickedPhoto[]> {
   return Promise.all(res.assets.map(async a => ({ ...(await toPicked(a)), fromCamera: true })));
 }
 
-async function fromCamera(): Promise<PickedPhoto[]> {
+/**
+ * What only the browser's picker (src/web/imagePicker.ts) knows. `forMoment`: the photos go into the journal, so they are made
+ * smaller in the background from the start.
+ */
+type BrowserOnly = { forMoment?: boolean; onWaiting?: (waiting: boolean) => void };
+const forTheBrowser = ({ forMoment, onWaiting }: BrowserOnly) => ({ ...(forMoment ? { readyAs: JOURNAL_PHOTO } : {}), ...(onWaiting ? { onWaiting } : {}) });
+
+async function fromCamera(browser: BrowserOnly): Promise<PickedPhoto[]> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (!perm.granted) throw new Error('Camera permission is needed to take photos.');
-  const res = await holdLock(() => ImagePicker.launchCameraAsync({ quality: 0.9, exif: true }));
+  const res = await holdLock(() => ImagePicker.launchCameraAsync({ quality: 0.9, exif: true, ...forTheBrowser(browser) }));
   if (res.canceled) return [];
   return Promise.all(res.assets.map(async a => ({ ...(await toPicked(a)), fromCamera: true })));
 }
 
 // The system photo picker needs no library permission (Android Photo Picker / iOS PHPicker).
-async function fromLibrary(limit: number, videos = false, onChosen?: () => void, onLeftBehind?: (count: number) => void): Promise<PickedPhoto[]> {
+async function fromLibrary(limit: number, browser: BrowserOnly, videos = false, onChosen?: () => void, onLeftBehind?: (count: number) => void): Promise<PickedPhoto[]> {
   const res = await holdLock(() =>
     ImagePicker.launchImageLibraryAsync({
       mediaTypes: videos ? ['images', 'videos'] : ['images'],
@@ -73,8 +84,8 @@ async function fromLibrary(limit: number, videos = false, onChosen?: () => void,
       allowsMultipleSelection: limit > 1,
       selectionLimit: limit,
       exif: true,
-      // Only the browser's picker (src/web/imagePicker.ts) knows this one.
       ...(onChosen ? { onChosen } : {}),
+      ...forTheBrowser(browser),
     })
   );
   if (res.canceled) return [];
@@ -88,22 +99,23 @@ async function fromLibrary(limit: number, videos = false, onChosen?: () => void,
  * soon as a source is chosen, so the screen can show it's busy while the phone hands the photos over.
  * Where the browser asks by itself, its menu opens at once and onPicking waits until something was picked there.
  * `limit`: how many may be chosen at once. A phone's own picker stops there; of more chosen in a browser the first are taken,
- * and onLeftBehind hears how many were not.
+ * and onLeftBehind hears how many were not. `onWaiting`: on an iPhone's web page, while its menu is open and while it hands the
+ * photos over.
  */
-export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean; limit?: number; onLeftBehind?: (count: number) => void } = {}): Promise<PickedPhoto[]> {
+export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean; limit?: number; onLeftBehind?: (count: number) => void } & BrowserOnly = {}): Promise<PickedPhoto[]> {
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
   const limit = multiple ? opts.limit ?? MAX_PHOTOS_PER_MOMENT : 1;
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
-    const library = go(() => fromLibrary(limit, opts.videos, undefined, opts.onLeftBehind), 'library');
+    const library = go(() => fromLibrary(limit, opts, opts.videos, undefined, opts.onLeftBehind), 'library');
     if (!canOpenCamera()) return library();
-    if (!asksWhereFrom()) return void fromLibrary(limit, opts.videos, () => onPicking?.('library'), opts.onLeftBehind).then(resolve, reject);
+    if (!asksWhereFrom()) return void fromLibrary(limit, opts, opts.videos, () => onPicking?.('library'), opts.onLeftBehind).then(resolve, reject);
     const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
     // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
     // asks "photo or clip" in a second step.
     const camera = opts.videos
-      ? () => Alert.alert('Camera', undefined, [{ text: 'Take photo', onPress: go(fromCamera) }, { text: 'Record a clip', onPress: go(recordVideo) }, cancel], { cancelable: true, onDismiss: () => resolve([]) })
-      : go(fromCamera);
+      ? () => Alert.alert('Camera', undefined, [{ text: 'Take photo', onPress: go(() => fromCamera(opts)) }, { text: 'Record a clip', onPress: go(recordVideo) }, cancel], { cancelable: true, onDismiss: () => resolve([]) })
+      : go(() => fromCamera(opts));
     Alert.alert(opts.videos ? 'Add photos or a clip' : 'Add photos', opts.videos ? CLIPS_STAY_HERE : undefined, [
       { text: opts.videos ? 'Camera' : 'Take photo', onPress: camera },
       { text: 'Choose from library', onPress: library },

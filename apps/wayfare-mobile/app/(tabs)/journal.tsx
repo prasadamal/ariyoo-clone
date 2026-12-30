@@ -385,7 +385,7 @@ export default function DiaryScreen() {
     const key = activeKey;
     const at = cursorKnown.current ? selection.current.end : null;
     try {
-      const picked = await pickPhotos(true);
+      const picked = await pickPhotos(true, undefined, { forMoment: true });
       if (!picked.length) return;
       // A save that is creating this page's entry finishes first (never two entries for one page).
       await chains.current[key];

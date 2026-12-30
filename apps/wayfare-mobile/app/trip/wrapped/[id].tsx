@@ -1,3 +1,4 @@
+import { goBackOrJourney } from '../../../src/lib/goBack';
 import { maybeAskForReview } from '../../../src/lib/askForReview';
 import { JourneyGone } from '../../../src/ui/JourneyGone';
 import { Image } from 'expo-image';
@@ -163,7 +164,7 @@ export default function JourneyWrappedScreen() {
     <LinearGradient colors={['#1c1917', '#2a0045', '#3f0263']} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-          <IconButton icon="close" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Close" />
+          <IconButton icon="close" iconColor="#fff" onPress={() => goBackOrJourney(id)} accessibilityLabel="Close" />
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 40 }}>
           {/* What gets shared as a picture: the card, with the Wayfare mark. */}

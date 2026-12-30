@@ -837,6 +837,23 @@ JavaScript; the native fingerprint is unchanged.
   photos were sorted. A second try, also after Android closed the app halfway, writes the same moment and not another one.
 - **Checks:** `moment-sort` and `sort-moments-page` tests; browser flows `sorting` and `sorting-computer`; on a phone `CHECKS=sorting`.
 
+## The cover in "Edit", and cropping (30 December 2026)
+
+Asked for by the owner. Android and web alike; all of it is JavaScript, and the native fingerprint is unchanged.
+
+- **"Edit" shows the cover as it is** (`CoverPicker.tsx`, `ownCoverPictures`): the photo from the gallery, or the journey's own photo or collage. It
+  showed the drawing with "tap to use your own" unless the cover came from the gallery. Now the drawing is only there while the journey has no photo.
+- **Change** asks "From this journey's photos" (the cover page, which saves by itself) or "From your gallery" (saved with the form). Coming back from
+  the cover page the form takes over the new cover and keeps everything else as typed (`cover.key`). Without own photos it goes straight to the gallery.
+- **Crop** (`PhotoCrop.tsx`) in "Edit", on the cover page and on "New journey": the whole photo, dark outside a frame with the cover's shape. One finger
+  moves it, two fingers or the bar make it up to three times as large; a collage one photo after the other. Open → moved / larger → Done
+  (the form has it; saved with Save) / Cancel (nothing changed) / Start over. The photo itself is never cut.
+- **Kept** as a third number in `cover_layout.focus` (`[x, y, zoom]`, only when larger; tenths of a per cent): it holds for every shape, like the place
+  (`zoomedPoint`, `photoPlace`, `CoverPhoto.tsx`). No change to the database (its limit of 1,024 bytes still fits five photos). Older versions read the first two
+  numbers. A cover that was never chosen stays "auto" when it is cropped (`saveCoverPoints`): its shared page still shows the collage.
+- **A cover from the gallery** is kept up to 2,048 px wide or high (1,400 before), so it is sharp when cropped.
+- **Checks:** `cover-layout`, `go-back` and `ready-photo` tests; browser flows `cover`, `photos-broken` and `sorting`. Not tried on a phone yet.
+
 ## Wayfare in the browser (29 December 2026)
 
 `ariyoo.app/wayfare/app`: the same app, exported for the web (`apps/wayfare-mobile/WEB.md`). Flows, storage keys, tables and server
@@ -845,6 +862,16 @@ rules are the phone's; only what stands under them differs. The native fingerpri
 - **The diary's database** (`src/web/keptVfs.js`, `journalWorker.js`): call → changed in memory → the changed pages written to IndexedDB in one
   piece → answered. Nothing is "saved" before it is kept. A save that fails (storage full) → error to the caller, and the
   change waits for the next save.
+- **Photos for a moment** (`readyPhotos.ts`, `readyFile.web.ts`; 30 December 2026): chosen → on the page at once, with the time each was taken →
+  made smaller in the background, two at a time (`comesLater` in `fileSystem.ts`) → ready, or broken. The tile shows a wheel, the small picture or
+  a broken picture; Save waits for the photos of the moment it is storing. A broken one stops only its own moment: the message says to tap it
+  and leave it out, also when it is the last one. A page reloaded halfway loses what was not made yet, and shows those as broken.
+  Measured with 30 photos of 12 megapixels in 6 moments, in Chrome slowed down four times: the sorted page after 1.7 s (4.3 before), Save 1.8 s
+  (21.7 before), 5.6 MB kept (62 before). While the phone itself still hands the photos over (many, or from iCloud), the moment box says so.
+- **Copies that nobody needs** (`sweepOldCopies` in `mediaTidy.ts`): full-size originals in the browser's cache, older than a day and not part
+  of an unsaved moment, are removed at the start. Before, they stayed for good.
+- **Closing a page** (`goBackOrHome`, `goBackOrJourney` in `goBack.ts`): a page that was refreshed or opened from its link has nothing behind it.
+  Save saved there, and the page stayed as if it hadn't; now the journey (or Journeys) opens.
 - **Two windows** (`openWindows.ts`): only / newer window opened → this one stops and says so → "Use Wayfare here" → the other one stops. The
   worker refuses writes from an older window, so neither can overwrite the other.
 - **Files** (`fileSystem.ts`, `public/sw.js`): picked → copied into the browser's store at once → used by address → removed with its moment. The
@@ -861,5 +888,5 @@ rules are the phone's; only what stands under them differs. The native fingerpri
   a quarter of a second after its page opened, from whoever was typing already. Found by the flow `early`.
 - **Before journals are removed** (`keepFiles.web.ts`): clips and covers that are only here → share sheet, or downloads on a computer → counted. Put away →
   0 saved, and nothing is removed.
-- **Checks:** `scripts/web-smoke.mjs`, seventeen flows against a made-up server, in the engines of Safari, Chrome and Firefox
+- **Checks:** `scripts/web-smoke.mjs`, its flows against a made-up server, in the engines of Safari, Chrome and Firefox
   (`.github/workflows/wayfare-web.yml`), and the unit tests in `src/web/__tests__`. **Not tried on a real iPhone.**
