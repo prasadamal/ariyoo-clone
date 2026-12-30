@@ -1,7 +1,13 @@
 appId: app.ariyoo.wayfare
 name: Android closed the app while photos were being sorted - they are still there, and all are saved
 ---
-- runFlow: sub/open-open-trip.yaml
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Open end trip"
+    timeout: 60000
+- tapOn: "Open end trip"
+# The journey opens the page with the photos by itself, over its journal.
 - extendedWaitUntil:
     visible: "4 photos, sorted by time"
     timeout: 30000
@@ -17,3 +23,4 @@ name: Android closed the app while photos were being sorted - they are still the
     visible: "4 moments added."
     timeout: 60000
 - takeScreenshot: 109-saved
+- assertVisible: "Journey options"

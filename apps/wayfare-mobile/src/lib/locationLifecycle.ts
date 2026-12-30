@@ -23,6 +23,19 @@ export const onlyApproximate = (answer: LocationAnswer) =>
   answer.granted && (answer.android?.accuracy === 'coarse' || answer.ios?.accuracy === 'reduced');
 
 /**
+ * Whether a position may be read, asking the phone only where the answer can still change. Android opens a window of its
+ * own for every request, also when location is allowed already: nothing is seen of it, but it takes the keyboard away from
+ * whoever is typing. So the answer the phone holds is looked at first.
+ * `quiet`: something that comes by itself never asks. A tap asks again where only the approximate location is allowed.
+ */
+export async function mayReadPosition<T extends LocationAnswer>(io: { now: () => Promise<T>; request: () => Promise<T> }, quiet: boolean): Promise<boolean> {
+  const now = await io.now().catch(() => null);
+  if (quiet) return Boolean(now?.granted);
+  if (now?.granted && !onlyApproximate(now)) return true;
+  return (await io.request()).granted;
+}
+
+/**
  * Why a route or live location can't start with this answer, in words for the traveller; null when it can.
  *
  * A live link may be approximate: its page draws how exact it is. A route may not. It leaves out every position that is

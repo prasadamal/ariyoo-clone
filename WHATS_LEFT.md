@@ -8,7 +8,8 @@ Choose photos of a whole day at once, and Wayfare sorts them into moments (a new
 from one moment to another, each moment has its own mood, place, money and voice notes, or all of it stays one moment. The moment box
 has the look the owner chose. How it works: "Photos of several times become several moments" in `docs/state-machines/WAYFARE.md`.
 
-- **In the browser** from the merge into `main` on. **Android phones** get it over the air right after it; it takes two starts of the app.
+- **In the browser** since 30 December 2026. **Android phones** get it with the next over-the-air update, not sent yet: it waits for the
+  keyboard fix below, the full phone checks and the owner's yes.
 - **Still to do:** try it on a real phone with real photos.
 
 ## Automatic places, and many more places for a journey
@@ -19,6 +20,10 @@ has the look the owner chose. How it works: "Photos of several times become seve
   with a guide. The place's currency comes with it, and "Places visited" and the passport count it. Live in the
   browser and on Android phones since 30 December 2026. A phone has both when the last line of Settings begins with
   "Wayfare 1.0.0+01a2c5f2"; it takes two starts of the app.
+- **Found on 30 December 2026, repaired, not on phones yet:** on Android the keyboard closed by itself while a moment was being typed (9 of
+  10 times in a check made for it), and Back then left Wayfare. A place that comes by itself asked Android for permission each time, also when
+  it was allowed. With the repair: 0 of 15 times, and the place still comes. Until the update, "Pin moments during journeys" in Settings can
+  be switched off.
 - **Still to do:** try both on a real phone.
 
 ## Trip Partners in Wayfare: live since 30 December 2026

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { movedSince } from '../liveShareLifecycle';
-import { onlyApproximate, resumeLocationOnLaunch, settleLocation, stopAllLocation, wantsLocationUpdates, whyNotLocation } from '../locationLifecycle';
+import { mayReadPosition, onlyApproximate, resumeLocationOnLaunch, settleLocation, stopAllLocation, wantsLocationUpdates, whyNotLocation, type LocationAnswer } from '../locationLifecycle';
 import { userMessage } from '../userMessage';
 
 test('route or live link wants location updates', () => {
@@ -169,4 +169,45 @@ test('a phone lying still sends its position once, then only after moving 25 m',
   assert.equal(movedSince(here, { ...here, latitude: here.latitude + 0.0001 }, 25), false); // about 11 m
   assert.equal(movedSince(here, { ...here, latitude: here.latitude + 0.0003 }, 25), true); // about 33 m
   assert.equal(movedSince(here, here, 0), true);
+});
+
+function askIO(now: LocationAnswer | 'fails', then: LocationAnswer = now === 'fails' ? { granted: false } : now) {
+  const asked = { times: 0 };
+  return {
+    asked,
+    io: {
+      now: async () => { if (now === 'fails') throw new Error('no answer'); return now; },
+      request: async () => { asked.times += 1; return then; },
+    },
+  };
+}
+const PRECISE = { granted: true, android: { accuracy: 'fine' } };
+const APPROXIMATE = { granted: true, android: { accuracy: 'coarse' } };
+
+test('location that is allowed already is read without asking the phone, which would close the keyboard', async () => {
+  for (const quiet of [true, false]) {
+    const { io, asked } = askIO(PRECISE);
+    assert.equal(await mayReadPosition(io, quiet), true);
+    assert.equal(asked.times, 0);
+  }
+});
+
+test('a place that comes by itself never asks, whatever the phone answers', async () => {
+  for (const [now, may] of [[APPROXIMATE, true], [{ granted: false }, false], [{ granted: false, canAskAgain: false }, false], ['fails', false]] as const) {
+    const { io, asked } = askIO(now, PRECISE);
+    assert.equal(await mayReadPosition(io, true), may);
+    assert.equal(asked.times, 0);
+  }
+});
+
+test('a tap asks where the answer can still change: not allowed yet, or only the approximate location', async () => {
+  for (const now of [{ granted: false }, APPROXIMATE, 'fails'] as const) {
+    const { io, asked } = askIO(now, PRECISE);
+    assert.equal(await mayReadPosition(io, false), true);
+    assert.equal(asked.times, 1);
+  }
+  const no = askIO({ granted: false });
+  assert.equal(await mayReadPosition(no.io, false), false, 'a no stays a no');
+  const rough = askIO(APPROXIMATE);
+  assert.equal(await mayReadPosition(rough.io, false), true, 'kept approximate: the place still gets its name');
 });

@@ -384,7 +384,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
           return null;
         }
       }
-      return placeHere().catch(() => null);
+      // Allowed already: read without a window of the phone's, which would close the keyboard. Otherwise its question comes now.
+      return placeHere({ quiet: Boolean(perm?.granted) }).catch(() => null);
     })();
     autoFix.current = run;
     void run.then(async here => {

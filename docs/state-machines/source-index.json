@@ -3453,27 +3453,27 @@
           "text": "autoPinApplies({ on: true, everyday, canEdit: canEditTrip(trip), status: trip.status, startsOn: trip.starts_on, endsOn: trip.ends_on }) &&"
         },
         {
-          "line": 403,
+          "line": 404,
           "text": "const t = setTimeout(() => { if (!autoFix.current) readAutoPlace(); }, onlyWords ? 1_200 : 0);"
         },
         {
-          "line": 494,
+          "line": 495,
           "text": "const here = await Promise.race([autoFix.current, new Promise<null>(resolve => setTimeout(() => resolve(null), 2_500))]);"
         },
         {
-          "line": 697,
+          "line": 698,
           "text": "const pills = useMemo(() => (everyday ? [] : datePills(trip.starts_on, trip.ends_on, allDays, trip.status === 'completed' ? null : toDayString(new Date()))), [everyday, trip.starts_on, trip.ends_on, trip.status, allDays]);"
         },
         {
-          "line": 747,
+          "line": 748,
           "text": "const [partnerOpen, setPartnerOpen] = useState(true);"
         },
         {
-          "line": 759,
+          "line": 760,
           "text": "const unsent = partner && !partnerOpen ? entries.filter(e => !e.author_id && e.sync_status === 'pending').length : 0;"
         },
         {
-          "line": 826,
+          "line": 827,
           "text": "autoPlace={autoLine === 'ask' ? { ask: true, onAllow: () => void allowAutoPlace(), onDecline: declineAutoPlace } : autoLine === 'told' && autoHere ? { ask: false, onLink: trip.visibility === 'link' } : null}"
         }
       ]
@@ -4458,7 +4458,7 @@
       "path": "apps/wayfare-mobile/src/lib/herePlace.ts",
       "evidence": [
         {
-          "line": 29,
+          "line": 36,
           "text": "new Promise<null>(resolve => setTimeout(() => resolve(null), 15_000)),"
         }
       ]

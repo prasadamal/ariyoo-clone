@@ -875,6 +875,35 @@ except sqlite3.Error as e: print('no answer:', e)
 PY
   rm -rf "$at"
 }
+keyboard_stays() {  # typing the first words of a new journey, again and again: the keyboard stays open until Back closes it
+  local rounds=${DEAD_WAIT:-$1} n today watch from since bad=0 left=0 placed=0 changes gps; today=$(adb shell date +%F | tr -d '\r')
+  # The phone needs to know where it is. (In the full set a slow walk is fed already.)
+  if [ -z "${GPS_PID:-}" ]; then ( while :; do adb emu geo fix 77.5946 12.9716 12 > /dev/null 2>&1; sleep 4; done ) & gps=$!; fi
+  for n in $(seq "$rounds"); do
+    adb shell am force-stop $PKG; since=$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')
+    adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Typing%20$n&startsOn=$today&endsOn=$today' $PKG" > /dev/null 2>&1
+    from=$(date +%s)
+    adb shell 'while :; do echo "$(date +%s.%N | cut -c1-12) $(dumpsys input_method | grep -oE "mInputShown=[a-z]+" | head -1)"; sleep 0.3; done' > "$OUT/keyboard-$n.txt" 2>/dev/null & watch=$!
+    run_flow "typing-$n" 110-typing-a-first-moment.yaml || say "    round $n: the words could not be typed: $(grep -E '\[Failed\]' "$OUT/typing-$n.log" | head -1 | cut -c1-200)"
+    sleep 4; kill $watch 2>/dev/null; wait $watch 2>/dev/null
+    changes=$(tr -d '\r' < "$OUT/keyboard-$n.txt" | awk -v from="$from" 'NF > 1 { sub("mInputShown=", "", $2); if ($2 != was) printf "%s%s at %.1f s", (n++ ? ", " : ""), ($2 == "true" ? "open" : "closed"), $1 - from; was = $2 }')
+    # What a person sees: is it open now, a few seconds after the last letter?
+    picture "110-typing-$n"
+    case "$changes" in *open*closed*) bad=$((bad + 1)) ;; *open*) ;; *) bad=$((bad + 1)) ;; esac
+    # Meanwhile the place came by itself: that is what used to close the keyboard, so a round without it says nothing.
+    if somewhere "Remove place"; then placed=$((placed + 1)); else changes="$changes; no place came by itself"; fi
+    picture "110-placed-$n"
+    adb logcat -d -v time -T "$since" 2>/dev/null | tr -d '\r' | grep -E "ImeTracker|InputMethodManager_LC" > "$OUT/keyboard-$n-why.txt"
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    if adb shell dumpsys activity activities 2>/dev/null | grep ResumedActivity | grep -q "$PKG"; then changes="$changes; Back stayed in Wayfare"; else changes="$changes; Back LEFT Wayfare"; left=$((left + 1)); fi
+    say "    round $n: keyboard $changes"
+    grep -iE "hide|cancel|fail" "$OUT/keyboard-$n-why.txt" | cut -c1-200 | head -6 | sed 's/^/      /' | tee -a "$SUM"
+  done
+  if [ $bad = 0 ] && [ $left = 0 ]; then say "- The keyboard stays open while the first words of a journey are typed: PASS ($rounds times)"
+  else say "- The keyboard stays open while the first words of a journey are typed: FAIL ($bad of $rounds times it closed or never opened; $left times Back left Wayfare)"; fi
+  if [ $placed = "$rounds" ]; then say "- ... and the place came by itself all the same: PASS ($rounds times)"; else say "- ... and the place came by itself all the same: FAIL ($placed of $rounds times)"; fi
+  if [ -n "${gps:-}" ]; then kill "$gps" 2>/dev/null; wait "$gps" 2>/dev/null; fi
+}
 sorting() {  # photos of three times become three moments: by a tap, dragged with a finger, added to, and kept when Android closes the app
   local today day zone i=0 at from
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -951,6 +980,7 @@ fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
 if [ "$CHECKS" = moment-box ]; then moment_box; short_run_ends; fi
 if [ "$CHECKS" = sorting ]; then sorting; short_run_ends; fi
+if [ "$CHECKS" = keyboard-stays ]; then keyboard_stays 10; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -1922,6 +1952,7 @@ adb shell am send-trim-memory $PKG RUNNING_CRITICAL > /dev/null 2>&1; sleep 3
 if [ "$(alive)" = yes ]; then say "- Dark mode + 130% text + low-memory signal: PASS (still running)"; else say "- Dark mode + 130% text + low-memory signal: FAIL (app closed)"; fi
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
+keyboard_stays 3  # so late because it leaves three more journeys on Journeys
 adb logcat -d > "$OUT/logcat-robust.txt"
 rc=$(grep -cE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat-robust.txt" || true)
 say "- Crashes or freezes during these checks: $rc"
