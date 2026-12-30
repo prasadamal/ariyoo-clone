@@ -1,4 +1,5 @@
 /** Opens pictures and clips in the browser: their size, a smaller JPEG, a still frame. */
+import { shrinkBesidePage } from './besidePage';
 
 const CANT_OPEN = 'This photo can’t be opened here. Choose a JPEG or PNG photo.';
 
@@ -63,7 +64,9 @@ export function fitted(width: number, height: number, edge: number): { width: nu
  * A photo in the size it is kept, and a very small one for its tile, as JPEGs. Opened only once: that is what takes the time.
  * Only the picture is left: the place and phone written inside a photo are not copied.
  */
-export const shrink = (source: Blob, edge: number, quality: number, tile: number) =>
+export const shrink = async (source: Blob, edge: number, quality: number, tile: number) => (await shrinkBesidePage(source, edge, quality, tile)) ?? shrinkHere(source, edge, quality, tile);
+
+const shrinkHere = (source: Blob, edge: number, quality: number, tile: number) =>
   opened(source, async image => {
     const size = fitted(image.naturalWidth, image.naturalHeight, edge);
     const large = drawn(image, size.width, size.height, true);

@@ -171,7 +171,7 @@ for (const screen of screens) {
       f =>
         f.startsWith('_expo/static/') ||
         (f.startsWith('assets/') && !(f.endsWith('.woff2') && !/MaterialCommunityIcons|Kalam/.test(f))) ||
-        ['manifest.json', 'open-link.js', 'register-sw.js', 'data/towns.json'].includes(f) ||
+        ['manifest.json', 'open-link.js', 'register-sw.js', 'photo-worker.js', 'data/towns.json'].includes(f) ||
         (f.startsWith('icons/') && !LATER.includes(f) && !f.includes('shortcut-'))
     )
     .sort();
@@ -189,7 +189,7 @@ for (const screen of screens) {
   console.log(`Offline helper: ${offline.length} files, ${(size / 1024 / 1024).toFixed(1)} MB, version ${version}`);
 }
 
-const must = ['index.html', 'manifest.json', 'sw.js', 'open-link.js', 'register-sw.js', 'settings/index.html', 'journal/index.html', 'auth-callback/index.html', 'icons/icon-512.png', 'icons/splash.png', 'icons/apple-touch-icon.png', 'map/start.js', 'map/maplibre-gl.js', 'data/towns.json'];
+const must = ['index.html', 'manifest.json', 'sw.js', 'open-link.js', 'register-sw.js', 'photo-worker.js', 'settings/index.html', 'journal/index.html', 'auth-callback/index.html', 'icons/icon-512.png', 'icons/splash.png', 'icons/apple-touch-icon.png', 'map/start.js', 'map/maplibre-gl.js', 'data/towns.json'];
 const missing = must.filter(f => !existsSync(join(out, f)));
 if (missing.length) fail(`Missing from the web build: ${missing.join(', ')}`);
 const entry = text(join(out, 'index.html')).match(new RegExp(`src="${base}/(_expo/static/js/web/[^"]+)"`))?.[1];

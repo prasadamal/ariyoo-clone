@@ -852,7 +852,7 @@ Asked for by the owner. Android and web alike; all of it is JavaScript, and the 
   (`zoomedPoint`, `photoPlace`, `CoverPhoto.tsx`). No change to the database (its limit of 1,024 bytes still fits five photos). Older versions read the first two
   numbers. A cover that was never chosen stays "auto" when it is cropped (`saveCoverPoints`): its shared page still shows the collage.
 - **A cover from the gallery** is kept up to 2,048 px wide or high (1,400 before), so it is sharp when cropped.
-- **Checks:** `cover-layout`, `go-back` and `ready-photo` tests; browser flows `cover`, `photos-broken` and `sorting`. Not tried on a phone yet.
+- **Checks:** `cover-layout`, `go-back` and `ready-photo` tests; browser flows `cover`, `photos-broken`, `photos-upright` and `sorting`. Not tried on a phone yet.
 
 ## Wayfare in the browser (29 December 2026)
 
@@ -866,8 +866,10 @@ rules are the phone's; only what stands under them differs. The native fingerpri
   made smaller in the background, two at a time (`comesLater` in `fileSystem.ts`) → ready, or broken. The tile shows a wheel, the small picture or
   a broken picture; Save waits for the photos of the moment it is storing. A broken one stops only its own moment: the message says to tap it
   and leave it out, also when it is the last one. A page reloaded halfway loses what was not made yet, and shows those as broken.
-  Measured with 30 photos of 12 megapixels in 6 moments, in Chrome slowed down four times: the sorted page after 1.7 s (4.3 before), Save 1.8 s
-  (21.7 before), 5.6 MB kept (62 before). While the phone itself still hands the photos over (many, or from iCloud), the moment box says so.
+  Each is made in a worker beside the page (`besidePage.ts`, `public/photo-worker.js`): asked → photo and tile / this photo not → done on the page /
+  never here (no worker, no turning upright, no answer in 30 s) → all on the page. Idle for 10 s: the worker goes.
+  Measured with 30 photos of 12 megapixels in 6 moments, in Chrome with the page slowed down four times: the sorted page after 1.1 s (4.3 before),
+  Save 1.6 s, or 3.7 s when tapped at once (21.7 before), 5.7 MB kept (62 before). A real phone's worker is slower than that computer's. While the phone itself still hands the photos over (many, or from iCloud), the moment box says so.
 - **Copies that nobody needs** (`sweepOldCopies` in `mediaTidy.ts`): full-size originals in the browser's cache, older than a day and not part
   of an unsaved moment, are removed at the start. Before, they stayed for good.
 - **Closing a page** (`goBackOrHome`, `goBackOrJourney` in `goBack.ts`): a page that was refreshed or opened from its link has nothing behind it.

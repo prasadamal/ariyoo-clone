@@ -794,6 +794,55 @@ export const flows = {
     },
   },
 
+  'photos-upright': {
+    what: 'photos taken with the phone held upright are kept upright, made smaller beside the page or, where that fails, on it',
+    run: async ({ device, engine, file, bytes }) => {
+      // Lying on its side in the file, with the word "turn me" in front, as a phone writes it.
+      const lying = bytes(file('photo.jpg'));
+      const exif = Buffer.from('4578696600004d4d002a00000008000101120003000000010006000000000000', 'hex');
+      const upright = Buffer.concat([lying.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif, lying.subarray(2)]);
+      const photos = [1, 2, 3].map(n => ({ name: `IMG_${n}.jpg`, mimeType: 'image/jpeg', buffer: upright }));
+      for (const blocked of [false, true]) {
+        const w = await device({ cloud: makeCloud(makePerson()) });
+        let beside = 0;
+        w.page.on('worker', worker => (beside += /photo-worker/.test(worker.url()) ? 1 : 0));
+        if (blocked) await w.page.addInitScript(() => {
+          const Real = window.Worker;
+          window.Worker = class extends Real { constructor(url, options) { super(/photo-worker/.test(String(url)) ? '/no-such-file.js' : url, options); } };
+        });
+        await newJourney(w);
+        await addToMoment(w, photos);
+        await w.page.getByRole('button', { name: 'Remove photo 3' }).waitFor({ timeout: 20_000 });
+        await w.button('Save moment');
+        await w.sees('1 moment');
+        // Beside the picture as this browser shows it itself.
+        const seen = await w.page.evaluate(async original => {
+          const look = async address => {
+            const image = new Image();
+            image.src = address;
+            await image.decode();
+            const canvas = Object.assign(document.createElement('canvas'), { width: 24, height: 36 });
+            const draw = canvas.getContext('2d');
+            draw.drawImage(image, 0, 0, 24, 36);
+            return { size: [image.naturalWidth, image.naturalHeight], points: [...draw.getImageData(0, 0, 24, 36).data] };
+          };
+          const cache = await caches.open('wayfare-files');
+          const kept = (await cache.keys()).filter(r => /ready-/.test(r.url));
+          const own = await look(original);
+          return Promise.all(kept.map(async r => {
+            const blob = await (await cache.match(r)).blob();
+            const it = await look(URL.createObjectURL(blob));
+            return { size: it.size, off: it.points.reduce((sum, p, i) => sum + Math.abs(p - own.points[i]), 0) / it.points.length, exif: new TextDecoder('latin1').decode(await blob.slice(0, 4000).arrayBuffer()).includes('Exif') };
+          }));
+        }, `data:image/jpeg;base64,${upright.toString('base64')}`);
+        same(seen.map(s => s.size), [[1067, 1600], [1067, 1600], [1067, 1600]], `kept upright${blocked ? ', on the page' : ''}`);
+        expect(seen.every(s => s.off < 6), `and the right way round: ${seen.map(s => s.off.toFixed(1))}`);
+        same(seen.some(s => s.exif), false, 'without what the phone wrote in it');
+        if (engine === 'chromium' && !blocked) expect(beside > 0, 'made smaller beside the page');
+      }
+    },
+  },
+
   'photos-broken': {
     what: 'a photo that is damaged says so, the others are saved, and nothing hangs',
     run: async ({ device, file, bytes }) => {

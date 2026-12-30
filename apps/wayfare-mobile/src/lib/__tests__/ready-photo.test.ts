@@ -49,3 +49,46 @@ test('photos for a moment are made ready from the start, others are not touched'
   assert.match(read('app/(tabs)/journal.tsx'), /forMoment: true/);
   for (const other of ['src/features/trip/CoverPicker.tsx', 'app/post/new.tsx', 'app/chat/[id].tsx']) assert.doesNotMatch(read(other), /forMoment/, `${other} needs the photo itself`);
 });
+
+test('made smaller beside the page; a browser or a photo that can’t is done on the page', async () => {
+  type Asked = { id: number };
+  const sent: { url: string; ended: boolean }[] = [];
+  let answers: ((asked: Asked) => object | 'error')[] = [];
+  class FakeWorker {
+    onmessage: ((e: { data: object }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    me = { url: '', ended: false };
+    constructor(url: string) {
+      this.me.url = url;
+      sent.push(this.me);
+    }
+    postMessage(asked: Asked) {
+      const answer = answers.shift()!(asked);
+      setTimeout(() => (answer === 'error' ? this.onerror?.() : this.onmessage?.({ data: answer })), 0);
+    }
+    terminate() {
+      this.me.ended = true;
+    }
+  }
+  const g = globalThis as { Worker?: unknown };
+  const before = g.Worker;
+  g.Worker = FakeWorker;
+  try {
+    const { shrinkBesidePage } = require('../../web/besidePage') as typeof import('../../web/besidePage');
+    const ask = () => shrinkBesidePage(new Blob(['x']), 1600, 0.72, 240);
+    const good = (a: Asked) => ({ id: a.id, photo: new Blob(['p']), tile: new Blob(['t']) });
+    answers = [good, good, a => ({ id: a.id, never: false }), good];
+    assert.ok((await Promise.all([ask(), ask()])).every(Boolean));
+    assert.equal(sent.length, 2, 'two at a time');
+    assert.equal(await ask(), null, 'this one photo is done on the page');
+    assert.ok(await ask(), 'the next one beside it again');
+    assert.equal(sent.length, 2, 'by the same two');
+    answers = ['error'].map(e => () => e as 'error');
+    assert.equal(await ask(), null);
+    assert.equal(sent.filter(s => s.ended).length, 1);
+    assert.equal(await ask(), null, 'never asked again');
+    assert.deepEqual(answers, []);
+  } finally {
+    g.Worker = before;
+  }
+});

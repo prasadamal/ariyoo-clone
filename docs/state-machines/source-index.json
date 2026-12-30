@@ -5831,6 +5831,19 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/web/besidePage.ts",
+      "evidence": [
+        {
+          "line": 42,
+          "text": "const late = setTimeout(() => resolve(null), PATIENCE);"
+        },
+        {
+          "line": 58,
+          "text": "mine.rest = setTimeout(() => dismiss(mine), IDLE);"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/web/fileSystem.ts",
       "evidence": [
         {
@@ -5895,11 +5908,11 @@
       "path": "apps/wayfare-mobile/src/web/pictures.ts",
       "evidence": [
         {
-          "line": 90,
+          "line": 93,
           "text": "setTimeout(() => resolve(video.readyState >= 1), 8000);"
         },
         {
-          "line": 119,
+          "line": 122,
           "text": "setTimeout(resolve, 4000);"
         }
       ]
