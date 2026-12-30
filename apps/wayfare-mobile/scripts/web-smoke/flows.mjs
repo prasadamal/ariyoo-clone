@@ -590,8 +590,14 @@ export const flows = {
       await w.press(row1[1]);
       await pick(w, /Oldest first/);
       await button('Order: oldest first').waitFor({ timeout: 5000 });
-      const [first, last] = await Promise.all(['Words of day 1', 'Words of day 2'].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
-      expect(first.y < last.y, 'oldest first: day 1 stands above day 2');
+      // The button says it at once; the list turns around a moment later.
+      let inOrder = false;
+      for (let i = 0; i < 25 && !inOrder; i++) {
+        const [first, last] = await Promise.all(['Words of day 1', 'Words of day 2'].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
+        inOrder = !!first && !!last && first.y < last.y;
+        if (!inOrder) await pause(w, 200);
+      }
+      expect(inOrder, 'oldest first: day 1 stands above day 2');
       await w.press(button('Day 2'));
       await w.gone('Words of day 1').catch(() => expect(false, 'one day alone'));
       await w.sees('Words of day 2');
