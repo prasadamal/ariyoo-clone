@@ -1,27 +1,22 @@
 import { Image } from 'expo-image';
-import { typedAmount } from '../../lib/amountInput';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
 import { Button, Chip, IconButton, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
 import { TextInput } from '../../ui/TextInput';
 import { MOODS } from '../../components/MoodChips';
-import { amountProblem, parseAmount, formatMoney } from '../../lib/momentMoney';
+import { formatMoney } from '../../lib/momentMoney';
 import { typingMention } from '../../lib/mentions';
 import { useAppTheme } from '../../theme';
-import { ChipSelect } from '../../ui/ChipSelect';
 import { Icon } from '../../ui/Icon';
-import { PlaceField } from '../../ui/PlaceField';
-import { Sheet, SheetTextInput } from '../../ui/Sheet';
-import type { Place } from '../../lib/places';
-import { categoryLabel, EXPENSE_CATEGORIES } from '../../lib/expenseCategories';
+import { categoryLabel } from '../../lib/expenseCategories';
 import type { PickedPhoto } from './photoPicker';
-import { WhenPicker } from '../../ui/WhenPicker';
-import { toDayString } from '../../lib/format';
 import { useStills } from '../../lib/clipStill';
-import { clockOf, momentAt, whenLabel, whenProblem } from '../../lib/whenRules';
+import { whenLabel } from '../../lib/whenRules';
 
 import { MoneySheet, type MomentMoney } from './MoneySheet';
+import { PlaceSheet } from './PlaceSheet';
+import { WhenSheet } from './WhenSheet';
 
 export type { MomentMoney };
 
@@ -88,11 +83,11 @@ type Props = {
  * and thumbnails above the text, like attachments in a chat box. The icons below add them.
  */
 /** An attachment in the moment box: icon, words, and a remove button centred on the right. */
-function TrayPill({ icon, label, onPress, onRemove, removeLabel, danger }: { icon?: string; label: string; onPress?: () => void; onRemove?: () => void; removeLabel?: string; danger?: boolean }) {
+export function TrayPill({ icon, label, onPress, onRemove, removeLabel, danger, light }: { icon?: string; label: string; onPress?: () => void; onRemove?: () => void; removeLabel?: string; danger?: boolean; /** On a coloured card. */ light?: boolean }) {
   const { colors } = useAppTheme();
   const fg = danger ? colors.danger : colors.onSurfaceVariant;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, maxWidth: '100%', borderRadius: 17, paddingLeft: 12, paddingRight: onRemove ? 4 : 12, gap: 6, backgroundColor: colors.surfaceVariant }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, maxWidth: '100%', borderRadius: 17, paddingLeft: 12, paddingRight: onRemove ? 4 : 12, gap: 6, backgroundColor: light ? colors.surface : colors.surfaceVariant }}>
       <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }} accessibilityRole={onPress ? 'button' : undefined}>
         {icon ? <Icon name={icon} size={16} color={danger ? fg : colors.primary} /> : null}
         <Text style={{ color: fg, fontWeight: '600', fontSize: 13, flexShrink: 1 }} maxFontSizeMultiplier={1.4} numberOfLines={1}>{label}</Text>
@@ -150,48 +145,24 @@ export function MomentComposer(p: Props) {
   const [moodOpen, setMoodOpen] = useState(false);
   const [moneyOpen, setMoneyOpen] = useState(false);
   const [placeOpen, setPlaceOpen] = useState(false);
-  const [placeText, setPlaceText] = useState('');
-  const [placeMatch, setPlaceMatch] = useState<Place | undefined>(undefined);
-  // "When did it happen?": a day of the journey and a time, for moments written up afterwards.
   const [whenOpen, setWhenOpen] = useState(false);
-  const [whenDay, setWhenDay] = useState('');
-  const [whenTime, setWhenTime] = useState('');
-  const [whenError, setWhenError] = useState<string | null>(null);
-  const openWhen = () => {
-    const base = p.when ?? p.photoTime ?? new Date().toISOString();
-    setWhenDay(toDayString(new Date(base)));
-    setWhenTime(clockOf(base));
-    setWhenError(null);
-    setWhenOpen(true);
-  };
-  const applyWhen = () => {
-    const iso = momentAt(whenDay, whenTime);
-    const problem = whenProblem(iso);
-    if (problem) return setWhenError(problem);
-    p.onWhen?.(iso);
-    setWhenOpen(false);
-  };
+  const openWhen = () => setWhenOpen(true);
   const voiceCount = p.voiceCount ?? 0;
   // The time the moment gets when it isn't "now": the one you set, else its earliest photo's.
   const at = p.when ?? p.photoTime ?? null;
   // Everything added is in sight at once, on as many lines as it takes. (It used to be one row to swipe
   // sideways: with two photos, a place and money in it, nobody saw that the voice note was there too.)
   const hasPictures = p.photos.length > 0 || Boolean(p.addingPhotos);
-  const hasPills = Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(at) || Boolean(p.place);
+  const hasPills = Boolean(p.mood) || Boolean(p.money) || p.recording || voiceCount > 0 || Boolean(at) || Boolean(p.place);
   // Up to ten pictures: from the fifth on they are a little smaller, so ten are two lines of five.
   const side = p.photos.length + (p.addingPhotos ? 1 : 0) > 4 ? 52 : 60;
   const thumb = { width: side, height: side, borderRadius: 12 };
-  const openPlaceSheet = () => {
-    setPlaceText(p.place?.name ?? '');
-    setPlaceOpen(true);
-  };
-  // The chosen mood's emoji replaces the smiley button itself (no extra chip).
-  const moodEmoji = p.mood ? p.mood.split(' ')[0] : '';
+  const openPlaceSheet = () => setPlaceOpen(true);
 
   const openMoney = () => setMoneyOpen(true);
 
   // Each tool has a one-word name under its icon, so ₹ (money spent) and the clock are easy to find.
-  // The icon and name of what the moment already has are in the brand colour. A tap on the word does what the icon does.
+  // The icon and name of what the moment already has are in the brand colour, with nothing behind them. A tap on the word does what the icon does.
   const named = (name: string, button: ReactNode, active: boolean, onPress: (() => void) | undefined) => (
     <View style={styles.toolCol}>
       {button}
@@ -211,7 +182,7 @@ export function MomentComposer(p: Props) {
         disabled={disabled}
         accessibilityLabel={label}
         iconColor={active ? colors.primary : colors.onSurfaceVariant}
-        style={{ margin: 0, backgroundColor: active ? colors.primaryContainer : 'transparent' }}
+        style={{ margin: 0 }}
         accessibilityState={{ selected: active, disabled }}
       />,
       active,
@@ -221,7 +192,8 @@ export function MomentComposer(p: Props) {
   return (
     // While you type, the box outline turns the brand colour so it's clear where the words go.
     <View style={[styles.box, { backgroundColor: colors.surface, borderColor: focused ? colors.primary : colors.border, borderWidth: focused ? 2 : 1, padding: focused ? 7 : 8 }]}>
-      {hasPictures ? (
+      {/* Photos first, and right beside them everything else that was added. */}
+      {hasPictures || hasPills ? (
         <View style={styles.tray}>
           {p.photos.map((photo, i) => {
             // A ring while the thumbnail draws, and while saving until this photo is stored.
@@ -265,10 +237,7 @@ export function MomentComposer(p: Props) {
               <ActivityIndicator color={colors.primary} />
             </View>
           ) : null}
-        </View>
-      ) : null}
-      {hasPills ? (
-        <View style={styles.tray}>
+          {p.mood ? <TrayPill label={p.mood} onPress={p.recording ? undefined : () => setMoodOpen(true)} onRemove={() => p.onMood('')} removeLabel="Remove mood" /> : null}
           {/* The time you set, or the one the photo brought along (tap it to change it, × for now). */}
           {at ? (
             <TrayPill
@@ -346,28 +315,17 @@ export function MomentComposer(p: Props) {
           onDismiss={() => setMoodOpen(false)}
           anchor={named(
             'Mood',
-            moodEmoji ? (
-              <Pressable
-                onPress={() => setMoodOpen(true)}
-                disabled={p.recording}
-                accessibilityRole="button"
-                accessibilityLabel={`Mood: ${p.mood}. Tap to change`}
-                style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryContainer }}
-              >
-                <Text style={{ fontSize: 22 }}>{moodEmoji}</Text>
-              </Pressable>
-            ) : (
-              <IconButton
-                icon="emoticon-happy-outline"
-                size={22}
-                onPress={() => setMoodOpen(true)}
-                disabled={p.recording}
-                accessibilityLabel="Add a mood"
-                iconColor={colors.onSurfaceVariant}
-                style={{ margin: 0 }}
-              />
-            ),
-            Boolean(moodEmoji),
+            <IconButton
+              icon="emoticon-happy-outline"
+              size={22}
+              onPress={() => setMoodOpen(true)}
+              disabled={p.recording}
+              accessibilityLabel={p.mood ? 'Change the mood' : 'Add a mood'}
+              iconColor={p.mood ? colors.primary : colors.onSurfaceVariant}
+              style={{ margin: 0 }}
+              accessibilityState={{ selected: Boolean(p.mood), disabled: p.recording }}
+            />,
+            Boolean(p.mood),
             p.recording ? undefined : () => setMoodOpen(true)
           )}
         >
@@ -405,7 +363,7 @@ export function MomentComposer(p: Props) {
             accessibilityLabel={p.onPlaceHere ? 'Add where you are now' : 'Add a place'}
             accessibilityHint={p.onPlaceHere ? 'Long-press to type a place instead' : undefined}
             iconColor={p.place ? colors.primary : colors.onSurfaceVariant}
-            style={{ margin: 0, backgroundColor: p.place ? colors.primaryContainer : 'transparent' }}
+            style={{ margin: 0 }}
             accessibilityState={{ selected: Boolean(p.place), disabled: p.recording || Boolean(p.placeBusy) }}
           />,
           Boolean(p.place),
@@ -430,73 +388,14 @@ export function MomentComposer(p: Props) {
       </View>
 
       {/* Place and money slide up from the bottom; typing lifts them above the keyboard. */}
-      <Sheet visible={placeOpen} onDismiss={() => setPlaceOpen(false)} title="Where was this?" subtitle="Type the place and pick it from the list to add it to Places visited. Tap the pin instead to use where you are.">
-        <PlaceField
-          label="Place"
-          inSheet
-          value={placeText}
-          onChange={(t, d) => {
-            setPlaceText(t);
-            setPlaceMatch(d);
-          }}
-        />
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          {p.place ? (
-            <Button
-              textColor={colors.danger}
-              onPress={() => {
-                p.onPlace?.(null);
-                setPlaceOpen(false);
-              }}
-            >
-              Remove place
-            </Button>
-          ) : null}
-          <View style={{ flex: 1 }} />
-          <Button
-            mode="contained"
-            disabled={!placeText.trim()}
-            contentStyle={{ paddingHorizontal: 12 }}
-            onPress={() => {
-              p.onPlace?.({ name: placeText.trim(), region: placeMatch?.region || null, countryCode: placeMatch?.countryCode ?? null });
-              setPlaceOpen(false);
-            }}
-          >
-            Add place
-          </Button>
-        </View>
-      </Sheet>
-      <Sheet visible={whenOpen} onDismiss={() => setWhenOpen(false)} title="When did it happen?" subtitle="Writing it up later? Put it on the day it happened.">
-        <WhenPicker
-          startsOn={p.startsOn}
-          endsOn={p.endsOn}
-          day={whenDay}
-          onDay={d => {
-            setWhenDay(d);
-            setWhenError(null);
-          }}
-          time={whenTime}
-          onTime={t => {
-            setWhenTime(t);
-            setWhenError(null);
-          }}
-          timeError={whenError}
-        />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 }}>
-          <Button
-            onPress={() => {
-              p.onWhen?.(null);
-              setWhenOpen(false);
-            }}
-          >
-            Use now
-          </Button>
-          <View style={{ flex: 1 }} />
-          <Button mode="contained" onPress={applyWhen} contentStyle={{ paddingHorizontal: 12, minHeight: 44 }}>
-            Set time
-          </Button>
-        </View>
-      </Sheet>
+      <PlaceSheet
+        visible={placeOpen}
+        onDismiss={() => setPlaceOpen(false)}
+        initial={p.place?.name ?? null}
+        subtitle="Type the place and pick it from the list to add it to Places visited. Tap the pin instead to use where you are."
+        onDone={place => p.onPlace?.(place)}
+      />
+      <WhenSheet visible={whenOpen} onDismiss={() => setWhenOpen(false)} initial={at} startsOn={p.startsOn} endsOn={p.endsOn} onDone={iso => p.onWhen?.(iso)} onReset={() => p.onWhen?.(null)} />
       <MoneySheet visible={moneyOpen} onDismiss={() => setMoneyOpen(false)} currencySymbol={p.currencySymbol} initial={p.money} onDone={p.onMoney} />
     </View>
   );

@@ -62,6 +62,38 @@ async function finger(w, from, to, y, steps = 10) {
   await w.tools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await pause(w, 900);
 }
+/** A finger that holds `from` until it is lifted, goes to `to`, and lets go there. `seen`: a look at the page before that. */
+async function holdAndDrag(w, from, to, seen, steps = 14) {
+  w.tools ??= await w.context.newCDPSession(w.page);
+  const touch = (type, at) => w.tools.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  await touch('touchStart', from);
+  await pause(w, 420);
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps });
+    await pause(w, 24);
+  }
+  await pause(w, 120);
+  await seen?.();
+  await touch('touchEnd');
+  await pause(w, 400);
+}
+/** The test photo as a camera would have written it yesterday at `clock` ("10:30"). */
+function photoTakenAt(jpeg, clock) {
+  const day = new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).replaceAll('-', ':');
+  const tiff = Buffer.alloc(64);
+  tiff.write('II', 0, 'latin1');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  const entry = (at, tag, type, count, value) => { tiff.writeUInt16LE(tag, at); tiff.writeUInt16LE(type, at + 2); tiff.writeUInt32LE(count, at + 4); tiff.writeUInt32LE(value, at + 8); };
+  tiff.writeUInt16LE(1, 8);
+  entry(10, 0x8769, 4, 1, 26);
+  tiff.writeUInt16LE(1, 26);
+  entry(28, 0x9003, 2, 20, 44);
+  tiff.write(`${day} ${clock}:00\0`, 44, 'latin1');
+  const head = Buffer.from([0xff, 0xe1, 0, 0, ...Buffer.from('Exif\0\0', 'latin1')]);
+  head.writeUInt16BE(head.length - 2 + tiff.length, 2);
+  return { name: `${clock.replace(':', '')}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.concat([jpeg.subarray(0, 2), head, tiff, jpeg.subarray(2)]) };
+}
 /** Every one of the person's own pictures on the page is really there (from the phone, or from the account). */
 const pictures = w => w.page.evaluate(() => [...document.images].filter(i => /\/_files\/|^blob:|entry-media/.test(i.src)).map(i => i.complete && i.naturalWidth > 0));
 
@@ -538,6 +570,173 @@ export const flows = {
     },
   },
 
+  sorting: {
+    what: 'photos of three times become three moments: moved, joined, added to, kept through a reload, or just one moment',
+    run: async ({ device, engine, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const day = ['10:30', '10:32', '10:34', '11:30', '11:32', '11:34', '12:00'].map(clock => photoTakenAt(jpeg, clock));
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud });
+      const id = await newJourney(w);
+      const photo = clock => w.page.getByRole('button', { name: new RegExp(`^Photo \\d+, ${clock}`) }).filter({ visible: true });
+      const middle = async l => { const b = await l.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+      /** How many photos each moment has, top to bottom. */
+      const cards = () => w.page.evaluate(() => [...document.querySelectorAll('textarea')].filter(t => /^What happened, /.test(t.getAttribute('aria-label') ?? '') && t.getClientRects().length).map(t => {
+        let card = t.parentElement;
+        while (!card.querySelector('[role=heading],h1,h2')) card = card.parentElement;
+        return `${card.querySelector('[role=heading],h1,h2').textContent} ${card.querySelectorAll('[aria-label^="Photo "]').length}`;
+      }));
+      const are = async (wanted, what) => {
+        for (let i = 0; i < 40 && JSON.stringify(await cards()) !== JSON.stringify(wanted); i++) await pause(w, 100);
+        same(await cards(), wanted, what);
+      };
+
+      // One stop: no question about it.
+      await words(w).fill('Chai on the way.');
+      await addToMoment(w, day.slice(0, 2));
+      await w.page.getByRole('button', { name: 'Remove photo 2' }).waitFor({ timeout: 15_000 });
+      await addToMoment(w, day.slice(2));
+      await w.sees('7 photos, sorted by time', 20_000);
+      await are(['10:30 am 3', '11:30 am 3', '12:00 pm 1'], 'three moments');
+      same(await w.page.getByLabel('What happened, 10:30 am').inputValue(), 'Chai on the way.', 'the words went with their photos');
+      await pause(w, 500);
+      await w.picture('moments');
+
+      // By a tap, which every phone and every reader can do.
+      await w.press(photo('10:34'));
+      await w.button('Move to 11:30 am');
+      await w.sees('Moved to 11:30 am');
+      await are(['10:30 am 2', '11:30 am 4', '12:00 pm 1'], 'moved by a tap');
+      await w.button('Undo');
+      await are(['10:30 am 3', '11:30 am 3', '12:00 pm 1'], 'and back');
+      await w.button('Join 12:00 pm with 11:30 am');
+      await are(['10:30 am 3', '11:30 am 4'], 'joined');
+      await w.button('Undo');
+
+      // Held and dragged. Only Chromium lets a test do that with a finger.
+      if (engine === 'chromium') {
+        await holdAndDrag(w, await middle(photo('10:32')), await middle(photo('11:32')), () => w.picture('dragging'));
+        await w.sees('Moved to 11:30 am');
+        await are(['10:30 am 2', '11:30 am 4', '12:00 pm 1'], 'dragged to another moment');
+        const between = await middle(w.page.getByRole('button', { name: 'Join 11:30 am with 10:30 am' }));
+        await holdAndDrag(w, await middle(photo('10:34')), { x: 200, y: between.y }, () => w.sees('New moment at 10:34 am'));
+        await are(['10:30 am 1', '10:34 am 1', '11:30 am 4', '12:00 pm 1'], 'dragged between two moments');
+        await w.button('Undo');
+        await w.press(photo('10:32'));
+        await w.button('Move to 10:30 am');
+        await are(['10:30 am 3', '11:30 am 3', '12:00 pm 1'], 'as at first');
+      }
+
+      // The floating menu of the last moment.
+      await w.button(/^Add mood, photo.*12:00 pm$/);
+      await w.button('Add a mood, 12:00 pm', 300);
+      await w.picture('menu');
+      await w.press(w.page.getByText(/Wow/));
+      await w.button('Add money spent, 12:00 pm', 500);
+      await w.dialog.or(w.page.locator('body')).getByLabel(/^Amount/).filter({ visible: true }).first().fill('240');
+      await w.button('Add to moment', 600);
+      await w.button('Add a place, 12:00 pm', 500);
+      await w.page.getByRole('textbox', { name: 'Place' }).filter({ visible: true }).first().fill('Triund');
+      await w.button('Add place', 600);
+      await w.sees('Triund');
+      await w.picture('added');
+      await w.button('Close the menu, 12:00 pm');
+      await w.page.getByLabel('What happened, 12:00 pm').fill('At the top.');
+
+      // All in one, and back: nothing is lost.
+      await w.press(w.page.getByRole('tab', { name: 'Just 1 moment' }));
+      await w.sees('7 photos, one moment');
+      await are(['10:30 am 7'], 'just one moment');
+      same(await w.page.getByLabel('What happened, 10:30 am').inputValue(), 'Chai on the way.\nAt the top.', 'with all its words');
+      await w.press(w.page.getByRole('tab', { name: '3 moments' }));
+      await are(['10:30 am 3', '11:30 am 3', '12:00 pm 1'], 'and three again');
+
+      // The page is closed by the phone and opened again.
+      await pause(w, 900);
+      await w.go(`/trip/${id}`);
+      await w.sees('7 photos, sorted by time', 20_000);
+      await are(['10:30 am 3', '11:30 am 3', '12:00 pm 1'], 'still there');
+      same(await w.page.getByLabel('What happened, 12:00 pm').inputValue(), 'At the top.', 'with what was written');
+      await w.sees('Triund');
+
+      await w.button('Save 3 moments');
+      await w.sees('3 moments added', 30_000);
+      await w.sees('Chai on the way.');
+      await w.sees('At the top.');
+      await w.sees('3 moments');
+      same(await words(w).inputValue(), '', 'the moment box is empty');
+      // Seven photos and the cover. Those below the screen load when they are scrolled to (Safari and Firefox wait longer than
+      // Chrome), so this goes down to each one that is not drawn yet; one that never comes is a fault.
+      let shown = [];
+      for (let i = 0; i < 50 && !(shown.length >= 7 && shown.every(Boolean)); i++) {
+        const next = shown.indexOf(false);
+        if (next >= 0) await w.page.evaluate(n => [...document.images].filter(i => /\/_files\/|^blob:|entry-media/.test(i.src))[n]?.scrollIntoView({ block: 'center' }), next);
+        await pause(w, 200);
+        shown = await pictures(w);
+      }
+      expect(shown.length >= 7 && shown.every(Boolean), `the photos are in the journal: ${shown}`);
+      await w.picture('journal');
+      await w.go(`/trip/${id}`);
+      await w.sees('At the top.');
+      await pause(w, 1200);
+      expect(!(await w.page.getByText('sorted by time').count()), 'nothing is offered twice');
+
+      // What the account gets: three moments at their times, each with its photos in the order taken.
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      const clock = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+      const kept = [...cloud.rows('entries')].filter(e => !e.deleted_at).sort((a, b) => a.recorded_at.localeCompare(b.recorded_at));
+      const files = cloud.rows('entry_media').filter(m => !m.deleted_at);
+      same(kept.map(e => [clock(e.recorded_at), e.body, files.filter(m => m.entry_id === e.id).length]), [['10:30', 'Chai on the way.', 3], ['11:30', '📷', 3], ['12:00', 'At the top.', 1]], 'in the account');
+      same([kept[2].mood, kept[2].place_name], ['😮 Wow', 'Triund'], 'with mood and place');
+      same(cloud.rows('expenses').filter(e => !e.deleted_at).map(e => [Number(e.amount), e.entry_id === kept[2].id]), [[240, true]], 'and the money');
+    },
+  },
+
+  'sorting-computer': {
+    what: 'photos sorted into moments with a mouse; just one moment saved; Cancel leads back to the moment box',
+    run: async ({ device, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const w = await device({ computer: true });
+      await newJourney(w);
+      const day = ['10:30', '11:30', '12:00'].map(clock => photoTakenAt(jpeg, clock));
+      const photo = clock => w.page.getByRole('button', { name: new RegExp(`^Photo \\d+, ${clock}`) }).filter({ visible: true });
+      const middle = async l => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+      await words(w).fill('A day out.');
+      await addToMoment(w, day);
+      await w.sees('3 photos, sorted by time', 20_000);
+      await w.button('Cancel');
+      await w.sees('Your first moment');
+      same(await words(w).inputValue(), 'A day out.', 'the box is as it was');
+      await addToMoment(w, day);
+      await w.sees('3 photos, sorted by time', 20_000);
+      await pause(w, 500);
+      const drag = async (from, to, end) => {
+        await w.page.mouse.move(...from);
+        await w.page.mouse.down();
+        await w.page.mouse.move(from[0] + 12, from[1] + 12, { steps: 3 });
+        await w.page.mouse.move(...to, { steps: 10 });
+        await pause(w, 150);
+        await end();
+        await w.page.mouse.up();
+        await pause(w, 300);
+      };
+      const target = await middle(photo('11:30'));
+      await drag(await middle(photo('12:00')), target, () => w.page.keyboard.press('Escape'));
+      await w.sees('3 moments');
+      await drag(await middle(photo('12:00')), target, () => w.picture('dragging'));
+      await w.sees('Moved to 11:30 am');
+      await w.sees('Save 2 moments');
+      await w.press(w.page.getByRole('tab', { name: 'Just 1 moment' }));
+      await w.button('Save 1 moment');
+      await w.sees('1 moment added', 30_000);
+      await w.sees('A day out.');
+      same(await words(w).inputValue(), '', 'the moment box is empty');
+    },
+  },
+
   sharing: {
     what: 'the recap picture, and a trip added to the calendar',
     run: async ({ device, file, read }) => {
@@ -620,6 +819,8 @@ export const flows = {
         // The profile photo, with none to remove yet.
         await w.go('/profile/edit/');
         await choose(w, () => w.press(w.page.getByRole('button', { name: 'Change profile photo' })), [file('photo.jpg')]);
+        // Copying the photo takes a moment: until it shows there is none to remove, and the button opens the menu again.
+        await w.page.getByRole('button', { name: 'Change profile photo' }).locator('img').first().waitFor({ timeout: 15_000 });
         await w.press(w.page.getByRole('button', { name: 'Change profile photo' }), 600);
         await w.sees('Remove photo');
         same(await w.page.getByText('Take a photo').count(), 0, 'no camera of ours next to the phone’s own');

@@ -1,0 +1,19 @@
+appId: app.ariyoo.wayfare
+name: Android closed the app while photos were being sorted - they are still there, and all are saved
+---
+- runFlow: sub/open-open-trip.yaml
+- extendedWaitUntil:
+    visible: "4 photos, sorted by time"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 109-back-to-sorting
+- assertVisible: "Save 4 moments"
+- scrollUntilVisible:
+    element: "Top of the hill"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Save 4 moments"
+- extendedWaitUntil:
+    visible: "4 moments added."
+    timeout: 60000
+- takeScreenshot: 109-saved

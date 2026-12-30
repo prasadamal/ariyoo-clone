@@ -5,7 +5,7 @@ import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { uuid } from './id';
 import { deleteUnusedFiles, sweepUnusedMediaOnce } from './localFiles';
-import { clearMomentDraft, momentDraftFiles } from './momentDraftStore';
+import { clearMomentDraft, clearMomentSort, momentDraftFiles } from './momentDraftStore';
 import { addressAfterMove } from './movedFolder';
 import { openAskingAgain } from './refusedCall';
 
@@ -438,6 +438,7 @@ export async function deleteTrip(id: string) {
   });
   // Its photos, voice notes, clips and cover go from the phone too, and a moment not saved yet.
   await clearMomentDraft(id).catch(() => undefined);
+  await clearMomentSort(id).catch(() => undefined);
   await deleteUnusedFiles([...media.map(m => m.local_uri), trip?.cover_uri], mediaUrisInUse);
 }
 

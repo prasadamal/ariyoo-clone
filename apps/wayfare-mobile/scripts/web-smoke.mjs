@@ -113,7 +113,7 @@ if (engineName) {
     }, file);
   let failed = null;
   try {
-    await flow.run({ device, engine: engineName, browser, OUT, file: name => new URL(`./web-smoke/${name}`, import.meta.url).pathname, read: path => readFileSync(path, 'utf8'), ORIGIN, BASE });
+    await flow.run({ device, engine: engineName, browser, OUT, file: name => new URL(`./web-smoke/${name}`, import.meta.url).pathname, read: path => readFileSync(path, 'utf8'), bytes: path => readFileSync(path), ORIGIN, BASE });
   } catch (error) {
     failed = error;
   }

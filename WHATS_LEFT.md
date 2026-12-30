@@ -2,13 +2,24 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Photos of several times become several moments (30 December 2026)
+
+Choose photos of a whole day at once, and Wayfare sorts them into moments (a new one after 20 minutes without a photo). Photos can be dragged
+from one moment to another, each moment has its own mood, place, money and voice notes, or all of it stays one moment. The moment box
+has the look the owner chose. How it works: "Photos of several times become several moments" in `docs/state-machines/WAYFARE.md`.
+
+- **In the browser** from the merge into `main` on. **Android phones** get it over the air right after it; it takes two starts of the app.
+- **Still to do:** try it on a real phone with real photos.
+
 ## Automatic places, and many more places for a journey
 
 - **Automatic places: live in the browser since 30 December 2026.** During a journey a moment gets its place by itself (Settings has the
-  switch). Android phones get it with the next over-the-air update.
+  switch). Android phones have it since the same day, over the air.
 - **Places to go to:** "Going to" now knows every country, India's states and about 1,900 places around the world, not only the 48
   with a guide. The place's currency comes with it, and "Places visited" and the passport count it. Live in the
-  browser since 30 December 2026; Android phones get it with the next over-the-air update too.
+  browser and on Android phones since 30 December 2026. A phone has both when the last line of Settings begins with
+  "Wayfare 1.0.0+01a2c5f2"; it takes two starts of the app.
+- **Still to do:** try both on a real phone.
 
 ## Trip Partners in Wayfare: live since 30 December 2026
 

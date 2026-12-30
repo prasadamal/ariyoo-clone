@@ -72,7 +72,8 @@ async function pick(files: File[], limit?: number, onChosen?: () => void) {
   const assets = [];
   // One after the other: ten large photos at once are too much for an older iPhone's memory.
   for (const file of chosen) assets.push(await toAsset(file));
-  return { canceled: false as const, assets };
+  // The browser's chooser knows no limit: the caller says how many stayed behind.
+  return { canceled: false as const, assets, leftBehind: files.length - chosen.length };
 }
 
 const wants = (options: Options, kind: 'images' | 'videos') => (options.mediaTypes ?? ['images']).includes(kind);

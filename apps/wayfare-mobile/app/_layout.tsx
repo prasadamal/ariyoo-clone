@@ -29,7 +29,7 @@ import { putOutShortcuts } from '../src/lib/appShortcuts';
 import { canEditTrip } from '../src/lib/crew';
 import { countNotBackedUp, getTrip, tidyMediaFilesSoon } from '../src/lib/localDb';
 import { cameBackFromPicking } from '../src/lib/momentDraft';
-import { listMomentDrafts } from '../src/lib/momentDraftStore';
+import { listMomentDrafts, listMomentSorts } from '../src/lib/momentDraftStore';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
 import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
@@ -120,12 +120,15 @@ function UnsavedMoment() {
     if (looked.current || !onJourneys || !signedIn || loading || !journalReady || ownerConflict || locked || hasShareIntent) return;
     const t = setTimeout(async () => {
       looked.current = true;
-      for (const { tripId, draft } of await listMomentDrafts().catch(() => [])) {
+      const [drafts, sorts] = await Promise.all([listMomentDrafts().catch(() => []), listMomentSorts().catch(() => [])]);
+      // Photos being sorted were chosen in a moment box: with both left behind, they are what was open last.
+      const waiting = [...sorts.map(s => ({ tripId: s.tripId, draft: s.sort, what: 'photos waiting to become moments' })), ...drafts.map(d => ({ ...d, what: 'an unsaved moment' }))].sort((a, b) => b.draft.savedAt - a.draft.savedAt);
+      for (const { tripId, draft, what } of waiting) {
         const trip = await getTrip(tripId).catch(() => null);
         if (!trip || !canEditTrip(trip)) continue;
         const open = () => router.push({ pathname: '/trip/[id]', params: { id: tripId } });
         if (cameBackFromPicking(draft)) open();
-        else toast(`You have an unsaved moment in ${trip.title}.`, { label: 'Open', onPress: open });
+        else toast(`You have ${what} in ${trip.title}.`, { label: 'Open', onPress: open });
         return;
       }
     }, 500);
@@ -290,6 +293,7 @@ function RootStack() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="trip/new" options={{ headerShown: false, presentation: 'modal' }} />
       <Stack.Screen name="trip/[id]" options={{ title: 'Journey' }} />
+      <Stack.Screen name="trip/sort/[id]" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
       <Stack.Screen name="trip/edit/[id]" options={{ title: 'Edit journey', presentation: 'modal' }} />
       <Stack.Screen name="entry/[id]" options={{ title: 'Edit moment', presentation: 'modal' }} />
       <Stack.Screen name="share/[shareId]" options={{ title: 'Shared journey' }} />
