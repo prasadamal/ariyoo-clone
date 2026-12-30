@@ -1945,11 +1945,10 @@ adb shell am send-trim-memory $PKG RUNNING_CRITICAL > /dev/null 2>&1; sleep 3
 if [ "$(alive)" = yes ]; then say "- Dark mode + 130% text + low-memory signal: PASS (still running)"; else say "- Dark mode + 130% text + low-memory signal: FAIL (app closed)"; fi
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
+keyboard_stays 3  # so late because it leaves three more journeys on Journeys
 adb logcat -d > "$OUT/logcat-robust.txt"
 rc=$(grep -cE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat-robust.txt" || true)
 say "- Crashes or freezes during these checks: $rc"
-
-keyboard_stays 3  # so late because it leaves three more journeys on Journeys
 
 # Google's UI Exerciser Monkey: random taps, swipes and keys inside the app only.
 adb shell am force-stop $PKG
