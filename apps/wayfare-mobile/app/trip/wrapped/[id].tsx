@@ -27,17 +27,19 @@ import { sharedMessage } from '../../../src/lib/storyLink';
 import { track } from '../../../src/lib/telemetry';
 import { userMessage } from '../../../src/lib/userMessage';
 import { usePageDimensions } from '../../../src/lib/pageWidth';
+import { sizeForWords } from '../../../src/lib/fitWords';
 import { Confetti } from '../../../src/ui/Confetti';
 import { Icon } from '../../../src/ui/Icon';
+import { FitText } from '../../../src/ui/FitText';
 
 const LOGO = require('../../../assets/logo-mark.png');
 
 function BigStat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ width: '50%', paddingVertical: 10 }}>
-      <Text style={{ color: '#fff', fontSize: 30, fontWeight: '900' }} numberOfLines={1} adjustsFontSizeToFit>
+      <FitText style={{ color: '#fff', fontSize: 30, fontWeight: '900' }} numberOfLines={1}>
         {value}
-      </Text>
+      </FitText>
       <Text style={{ color: '#ffffffcc', fontSize: 13 }}>{label}</Text>
     </View>
   );
@@ -55,11 +57,13 @@ function Kicker({ children }: { children: string }) {
 export default function JourneyWrappedScreen() {
   // celebrate=1: opened as the journey was completed.
   const { id, celebrate } = useLocalSearchParams<{ id: string; celebrate?: string }>();
-  const { width } = usePageDimensions();
+  const { width, fontScale } = usePageDimensions();
   const { user, offlineMode } = useAuth();
   const { ensureBackup } = useCloudBackup();
   const toast = useToast();
   const [trip, setTrip] = useState<LocalTrip | null>(null);
+  // The page's edges and the card's.
+  const headline = sizeForWords(trip?.title ?? '', 34, width - 76, { fontScale });
   const [w, setW] = useState<JourneyWrapped | null>(null);
   const [sharing, setSharing] = useState(false);
   // The wide card chats show for the trip link.
@@ -171,7 +175,7 @@ export default function JourneyWrappedScreen() {
           <View ref={cardRef} collapsable={false} style={{ borderRadius: 28, overflow: 'hidden' }}>
             <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
               <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 2 }}>WAYFARE · JOURNEY WRAPPED</Text>
-              <Text style={{ color: '#fff', fontSize: 34, fontWeight: '900', marginTop: 8, lineHeight: 38 }} numberOfLines={3}>
+              <Text style={{ color: '#fff', fontSize: headline, fontWeight: '900', marginTop: 8, lineHeight: headline + 4 }} numberOfLines={3}>
                 {trip.title}
               </Text>
               <Text style={{ color: '#ffffffd9', marginTop: 4 }}>{[trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ')}</Text>
@@ -220,9 +224,9 @@ export default function JourneyWrappedScreen() {
                   {highlights.tiles.map(t => (
                     <View key={t.label} style={{ width: '48.5%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
                       <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
-                      <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>
+                      <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
                         {t.value}
-                      </Text>
+                      </FitText>
                       {t.note ? <Text style={{ color: '#ffffffcc', fontSize: 12, marginTop: 1 }}>{t.note}</Text> : null}
                     </View>
                   ))}

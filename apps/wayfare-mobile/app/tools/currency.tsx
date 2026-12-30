@@ -12,6 +12,7 @@ import { DataCredit } from '../../src/ui/DataCredit';
 import { Notice } from '../../src/ui/Notice';
 import { Screen } from '../../src/ui/Screen';
 import { SectionHeader } from '../../src/ui/SectionHeader';
+import { FitText } from '../../src/ui/FitText';
 
 const QUICK = [100, 500, 1000, 5000];
 
@@ -62,9 +63,9 @@ export default function CurrencyScreen() {
 
       <View style={{ marginTop: 18, padding: 18, borderRadius: 20, backgroundColor: colors.secondaryContainer }}>
         <Text style={{ color: colors.onSecondaryContainer }}>{formatMoney(value, from)} is about</Text>
-        <Text style={{ color: colors.onSecondaryContainer, fontSize: 34, fontWeight: '900' }} adjustsFontSizeToFit numberOfLines={1}>
+        <FitText style={{ color: colors.onSecondaryContainer, fontSize: 34, fontWeight: '900' }} numberOfLines={1}>
           {result == null ? '—' : formatMoney(result, to)}
-        </Text>
+        </FitText>
         {result == null ? (
           <Text style={{ color: colors.onSecondaryContainer, fontSize: 12 }}>Go online once to download exchange rates; they're then saved for offline use.</Text>
         ) : null}

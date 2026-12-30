@@ -30,6 +30,7 @@ const onTheWeb = {
   'react-native-view-shot': 'viewShot',
 };
 const standIn = name => ({ type: 'sourceFile', filePath: path.join(__dirname, 'src', 'web', name) });
+const pressable = path.join('react-native-web', 'dist', 'exports', 'Pressable', 'index.js');
 const sqlite = `${path.sep}${path.join('node_modules', 'expo-sqlite', 'web')}`;
 
 config.resolver.resolveRequest = (context, name, platform) => {
@@ -41,7 +42,10 @@ config.resolver.resolveRequest = (context, name, platform) => {
     if (name === './worker') return standIn('journalWorker.js');
     if (name.endsWith('/AccessHandlePoolVFS')) return standIn('keptVfs.js');
   }
-  return resolve(context, name, platform);
+  const found = resolve(context, name, platform);
+  // Every button in the browser: with the touch area it has on a phone (src/web/pressable.tsx).
+  if (found.type === 'sourceFile' && found.filePath.endsWith(pressable) && !context.originModulePath.endsWith(path.join('src', 'web', 'pressable.tsx'))) return standIn('pressable.tsx');
+  return found;
 };
 
 module.exports = config;

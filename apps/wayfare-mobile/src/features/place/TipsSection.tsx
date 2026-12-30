@@ -131,7 +131,7 @@ export function TipsSection({ placeKey, placeName }: { placeKey: string; placeNa
                 <Text style={{ fontWeight: '800', color: t.voted_by_me ? colors.primary : colors.onSurfaceVariant }}>{t.upvotes}</Text>
               </Pressable>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, color: colors.secondary, fontWeight: '700' }}>
+                <Text style={{ fontSize: 12, color: colors.secondaryText, fontWeight: '700' }}>
                   <Icon name={meta.icon} size={12} color={colors.secondary} /> {meta.label}
                 </Text>
                 <Text style={{ marginTop: 2, lineHeight: 20 }}>{t.body}</Text>

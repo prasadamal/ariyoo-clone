@@ -114,25 +114,34 @@ async function atMost(cache, most) {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - most)).map(k => cache.delete(k)));
 }
 
+// Photos being downloaded now. The same one is often wanted twice at once: on the cover and in its moment.
+const onTheWay = new Map();
 /** A photo from the account: the kept one, or fetched and kept. Its content never changes. */
 async function seenPhoto(event) {
   const address = event.request.url;
   const own = address.split('?')[0];
   const cache = await caches.open(SEEN).catch(() => null);
-  const hit = await cache?.match(own);
+  const kept = async () => cache?.match(own);
+  const hit = await kept();
   if (hit) return hit;
-  // Asked for in the open way: of what a picture asks for by itself, nobody could tell here whether it is one.
-  const res = await fetch(address, { mode: 'cors', credentials: 'omit' });
-  if (cache && res.ok && /^image\//.test(res.headers.get('content-type') || '')) {
-    const copy = res.clone();
-    event.waitUntil(
-      cache
-        .put(own, copy)
-        .then(() => atMost(cache, SEEN_PHOTOS))
-        .catch(() => undefined), // no room: it still shows, it just isn't kept
-    );
+  if (onTheWay.has(own)) {
+    await onTheWay.get(own);
+    const now = await kept();
+    if (now) return now;
   }
-  return res;
+  // Asked for in the open way: of what a picture asks for by itself, nobody could tell here whether it is one.
+  const coming = fetch(address, { mode: 'cors', credentials: 'omit' });
+  const stored = coming
+    .then(async res => {
+      if (!cache || !res.ok || !/^image\//.test(res.headers.get('content-type') || '')) return;
+      await cache.put(own, res.clone());
+      await atMost(cache, SEEN_PHOTOS);
+    })
+    .catch(() => undefined) // no room: it still shows, it just isn't kept
+    .finally(() => onTheWay.get(own) === stored && onTheWay.delete(own));
+  onTheWay.set(own, stored);
+  event.waitUntil(stored);
+  return coming;
 }
 
 self.addEventListener('fetch', event => {

@@ -876,7 +876,12 @@ A look through everything built in the last days. The native fingerprint is unch
 - **Speed on Android:** the phone hands photos over as they are, instead of saving each anew first; Wayfare opens each at the size it needs
   (`openedSmall` in `upload.ts`) and falls back to the way before. Two at a time, stored in their order (`inOrder.ts`).
 - **Copies that nobody needs** are swept on phones too, not only in a browser.
-- **Checks:** `cloud-picture`, `moment-limits`, `picked-clips` and `ready-photo` tests; browser flows `cloud-photos` and `limits`.
+- **What every screen looks like** at 320, 360, 390 and 480 points, light, dark and on a computer. Found and repaired:
+  in a browser no button had the touch area beside it that a phone gives it (`hitSlop` is left out there; `src/web/pressable.tsx`); text that gets smaller
+  until it fits was cut off instead, also sums of money (`FitText`); on a computer a menu opened beside the page (`Menu.web.tsx`); an emergency number was
+  cut off on a narrow phone; the open tab could be out of sight (`TabStrip`); long names were broken in the middle (`fitWords.ts`); stamps on the dark
+  passport and orange words on white could hardly be read (`secondaryText`); switches in Settings were read out twice.
+- **Checks:** `cloud-picture`, `moment-limits`, `picked-clips`, `fits-the-page` and `ready-photo` tests; browser flows `cloud-photos`, `limits` and `narrow`.
 
 ## Wayfare in the browser (29 December 2026)
 

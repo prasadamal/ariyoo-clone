@@ -40,6 +40,7 @@ const lightColors = {
     level5: '#f4ece5',
   },
   // Semantic extras
+  secondaryText: '#b45309', // words in the brand's orange: on white the orange itself reads at 2:1
   success: '#15803d',
   warning: '#b45309',
   info: '#0369a1',
@@ -104,6 +105,7 @@ const darkColors: typeof lightColors = {
     level4: '#2b2521',
     level5: '#2f2823',
   },
+  secondaryText: '#ffb366',
   success: '#4ade80',
   warning: '#fbbf24',
   info: '#38bdf8',

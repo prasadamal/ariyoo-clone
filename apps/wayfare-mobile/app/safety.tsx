@@ -266,18 +266,18 @@ export default function SafetyScreen() {
         </Text>
       </Pressable>
 
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        {/* Numbers only, so all three fit on a small phone; the icons and the line below say which is which. */}
-        <Button mode="contained-tonal" icon="phone" style={{ flex: 1 }} onPress={() => callNumber(numbers.general)} accessibilityLabel={`Call ${numbers.general}, emergency`}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+        {/* Numbers only, so all three fit on a small phone (with large text they go onto a second line: a number is never cut off); the icons and the line below say which is which. */}
+        <Button mode="contained-tonal" icon="phone" style={{ flexGrow: 1 }} labelStyle={{ marginLeft: 22, marginRight: 14 }} onPress={() => callNumber(numbers.general)} accessibilityLabel={`Call ${numbers.general}, emergency`}>
           {numbers.general}
         </Button>
         {numbers.ambulance && numbers.ambulance !== numbers.general ? (
-          <Button mode="contained-tonal" icon="ambulance" style={{ flex: 1 }} onPress={() => callNumber(numbers.ambulance as string)} accessibilityLabel={`Call ${numbers.ambulance}, ambulance`}>
+          <Button mode="contained-tonal" icon="ambulance" style={{ flexGrow: 1 }} labelStyle={{ marginLeft: 22, marginRight: 14 }} onPress={() => callNumber(numbers.ambulance as string)} accessibilityLabel={`Call ${numbers.ambulance}, ambulance`}>
             {numbers.ambulance}
           </Button>
         ) : null}
         {numbers.tourist ? (
-          <Button mode="contained-tonal" icon="account-tie-hat-outline" style={{ flex: 1 }} onPress={() => callNumber(numbers.tourist as string)} accessibilityLabel={`Call ${numbers.tourist}, tourist helpline`}>
+          <Button mode="contained-tonal" icon="account-tie-hat-outline" style={{ flexGrow: 1 }} labelStyle={{ marginLeft: 22, marginRight: 14 }} onPress={() => callNumber(numbers.tourist as string)} accessibilityLabel={`Call ${numbers.tourist}, tourist helpline`}>
             {numbers.tourist}
           </Button>
         ) : null}

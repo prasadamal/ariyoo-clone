@@ -23,6 +23,7 @@ import { VerifiedLegend, VerifiedMark } from '../../src/ui/Verified';
 import { Screen } from '../../src/ui/Screen';
 import { TAB_BAR_SPACE } from '../../src/ui/GlassTabBar';
 import { featuredYear } from '../../src/lib/yearInTravel';
+import { FitText } from '../../src/ui/FitText';
 
 const BADGES_SEEN_KEY = 'wayfare_badge_levels_seen_v1';
 
@@ -49,9 +50,9 @@ function Stat({ value, label }: { value: string; label: string }) {
   const { colors } = useAppTheme();
   return (
     <View style={{ flex: 1, paddingVertical: 14, borderRadius: 18, backgroundColor: colors.surfaceVariant, alignItems: 'center' }} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={{ fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>
+      <FitText style={{ fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }} numberOfLines={1}>
         {value}
-      </Text>
+      </FitText>
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{label}</Text>
     </View>
   );

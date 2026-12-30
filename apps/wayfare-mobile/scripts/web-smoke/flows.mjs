@@ -361,12 +361,68 @@ export const flows = {
       } else await choose(w, addToPage, twelve);
       await w.sees('Up to 10 photos at once: the last 2 are not added.');
       await w.page.getByRole('button', { name: 'Add a photo where you are writing' }).filter({ visible: true }).waitFor({ timeout: 20_000 });
-      const there = async () => (await pictures(w)).filter(Boolean).length;
-      for (let i = 0; (await there()) < 10; i++) {
-        expect(i < 80, `ten photos on the page, not ${await there()}`);
+      const shown = w.visible(w.page.locator('img[src*="/_files/"]'));
+      for (let i = 0; (await shown.count()) < 10; i++) {
+        expect(i < 80, `ten photos on the page, not ${await shown.count()}`);
         await pause(w, 100);
       }
+      // Further down the page a picture is loaded when it comes near.
+      for (let i = 0; i < 10; i++) {
+        await shown.nth(i).scrollIntoViewIfNeeded();
+        await w.page.waitForFunction(n => { const img = [...document.querySelectorAll('img[src*="/_files/"]')].filter(e => e.getBoundingClientRect().width)[n]; return img?.complete && img.naturalWidth > 0; }, i, { timeout: 10_000 });
+      }
       await w.picture('page');
+    },
+  },
+
+  narrow: {
+    what: 'the narrowest phone: no number or name is cut off, small buttons can be hit beside them; on a computer a menu opens at its button',
+    run: async ({ device, file }) => {
+      const w = await device({ cloud: makeCloud(makePerson('Annapoorneshwari Venkataraghavan')), options: { viewport: { width: 320, height: 640 }, screen: { width: 320, height: 640 } } });
+      const whole = async (what, where) => {
+        const [has, needs] = await w.visible(w.page.getByText(what)).first().evaluate(e => [e.clientWidth, e.scrollWidth]);
+        expect(needs <= has, `${where} is cut off: ${what}, ${has} of ${needs}`);
+      };
+      await w.go('/');
+      await w.sees('Annapoorneshwari');
+      await whole('Annapoorneshwari', 'the name on Journeys');
+      await w.go('/safety/');
+      await w.sees('1363');
+      for (const number of ['112', '108', '1363']) await whole(number, 'an emergency number');
+      await w.go('/tools/currency/');
+      await w.page.locator('input').first().fill('123456789012');
+      await w.sees(/is about/);
+      await pause(w, 300);
+      await whole(/^[^0-9]*[0-9][0-9,.]{12,}$/, 'a large sum');
+      await w.picture('sum');
+      const id = await newJourney(w);
+      await w.go(`/trip/${id}?tab=plan`);
+      await w.sees('Add a day');
+      await pause(w, 400);
+      const tab = await w.visible(w.page.getByRole('button', { name: 'Plan', exact: true })).first().boundingBox();
+      expect(tab.x >= 0 && tab.x + tab.width <= 305, `the open tab is in sight: ${tab.x} to ${tab.x + tab.width}`);
+
+      await w.go(`/trip/${id}`);
+      await addToMoment(w, [file('photo.jpg'), file('photo.jpg')]);
+      const remove = w.visible(w.page.getByRole('button', { name: /^Remove photo/ }));
+      await remove.nth(1).waitFor({ timeout: 15_000 });
+      const at = await remove.first().boundingBox();
+      if (w.computer) await w.page.mouse.click(at.x - 6, at.y + at.height + 6);
+      else await w.page.touchscreen.tap(at.x - 6, at.y + at.height + 6);
+      await w.page.waitForFunction(() => document.querySelectorAll('[aria-label^="Remove photo"]').length === 1, null, { timeout: 5000 });
+
+      const c = await device({ computer: true });
+      await newJourney(c);
+      const button = await c.visible(c.page.getByRole('button', { name: 'Add a mood' })).first().boundingBox();
+      await c.button('Add a mood');
+      const item = c.visible(c.page.getByRole('menuitem', { name: /Calm/ })).first();
+      await item.waitFor();
+      await pause(c, 500);
+      const menu = await item.boundingBox();
+      expect(Math.abs(menu.x - button.x) < 24, `the menu opens at its button: ${menu.x}, not ${button.x}`);
+      await c.picture('menu');
+      await c.press(item, 400);
+      await c.sees('Calm');
     },
   },
 

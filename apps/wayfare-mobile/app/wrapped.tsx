@@ -9,12 +9,15 @@ import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../src/context/AuthContext';
 import { goBackOrHome } from '../src/lib/goBack';
 import { formatKm } from '../src/lib/format';
+import { sizeForWords } from '../src/lib/fitWords';
+import { usePageDimensions } from '../src/lib/pageWidth';
 import { loadStatsInput } from '../src/lib/useTravelStats';
 import { wrappedYear } from '../src/lib/yearInTravel';
 import { buildWrapped, whereYouWent, type WrappedSummary } from '../src/lib/wrapped';
 import { Icon } from '../src/ui/Icon';
 import { countryName, flagEmoji } from '../src/lib/travelStats';
 import { Image } from 'expo-image';
+import { FitText } from '../src/ui/FitText';
 
 const LOGO = require('../assets/logo-mark.png');
 import { Pill } from '../src/ui/Pill';
@@ -22,9 +25,9 @@ import { Pill } from '../src/ui/Pill';
 function BigStat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ width: '50%', paddingVertical: 10 }}>
-      <Text style={{ color: '#fff', fontSize: 30, fontWeight: '900' }} numberOfLines={1} adjustsFontSizeToFit>
+      <FitText style={{ color: '#fff', fontSize: 30, fontWeight: '900' }} numberOfLines={1}>
         {value}
-      </Text>
+      </FitText>
       <Text style={{ color: '#ffffffcc', fontSize: 13 }}>{label}</Text>
     </View>
   );
@@ -32,6 +35,10 @@ function BigStat({ value, label }: { value: string; label: string }) {
 
 export default function WrappedScreen() {
   const { profile } = useAuth();
+  const { width, fontScale } = usePageDimensions();
+  const whose = profile?.display_name ? `${profile.display_name.split(' ')[0]}’s` : 'My';
+  // The page's edges and the card's: a long name in one piece.
+  const headline = sizeForWords(whose, 34, width - 76, { fontScale });
   const thisYear = new Date().getFullYear();
   // The pill on Journeys opens last year's story through January (see featuredYear).
   const params = useLocalSearchParams<{ year?: string }>();
@@ -127,8 +134,8 @@ export default function WrappedScreen() {
             <View ref={cardRef} collapsable={false} style={{ borderRadius: 28, overflow: 'hidden' }}>
               <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
                 <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 2 }}>WAYFARE · {summary.year}</Text>
-                <Text style={{ color: '#fff', fontSize: 34, fontWeight: '900', marginTop: 8, lineHeight: 38 }}>
-                  {profile?.display_name ? `${profile.display_name.split(' ')[0]}’s` : 'My'} year in travel
+                <Text style={{ color: '#fff', fontSize: headline, fontWeight: '900', marginTop: 8, lineHeight: headline + 4 }}>
+                  {whose} year in travel
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: '#ffffff1f' }}>
                   <Icon name={summary.persona.icon} size={34} color="#fff" />
@@ -169,9 +176,9 @@ export default function WrappedScreen() {
                     {tiles.map(t => (
                       <View key={t.label} style={{ width: '48.5%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
                         <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
-                        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>
+                        <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
                           {t.value}
-                        </Text>
+                        </FitText>
                       </View>
                     ))}
                   </View>

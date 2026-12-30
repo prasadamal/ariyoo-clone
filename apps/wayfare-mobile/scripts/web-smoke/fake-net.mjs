@@ -1,4 +1,4 @@
-// A network of its own for Safari's engine. Once Wayfare's offline helper is at work, that engine sends a page's calls past
+// A network of its own for Safari's and Firefox's engines. Once Wayfare's offline helper is at work, that engine sends a page's calls past
 // Playwright's own stand-ins and out to the real servers. Here everything outside this computer goes through this proxy,
 // which answers with the same stand-ins and lets nothing else out.
 import { execFileSync } from 'node:child_process';

@@ -55,7 +55,7 @@ export function PlaceField({ label = 'Destination', value, onChange, inSheet, id
         maxLength={80}
       />
       {matched ? (
-        <Text style={{ color: colors.secondary, fontSize: 12, marginTop: 4 }}>
+        <Text style={{ color: colors.secondaryText, fontSize: 12, marginTop: 4 }}>
           {[matched.name, [matched.region, matched.country].filter((x, i, all) => x && x !== matched.name && all.indexOf(x) === i).join(', ')].filter(Boolean).join(' · ')}
           {SOCIAL_ENABLED ? ' — travellers heading here can find you' : ''}
         </Text>

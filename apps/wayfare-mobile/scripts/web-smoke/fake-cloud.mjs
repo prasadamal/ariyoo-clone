@@ -158,7 +158,7 @@ export function makeCloud(person, { with: other } = {}) {
       }
       if (method === 'GET') {
         if (pictures.wait) await new Promise(resolve => setTimeout(resolve, pictures.wait));
-        if (pictures.refuse) return route.abort('failed');
+        if (pictures.refuse) return json({ message: 'not now' }, 503);
         const kept = files.get(file) ?? files.get(file.replace(/^(public|authenticated)\//, ''));
         return kept ? route.fulfill({ status: 200, headers: { ...cors, 'content-type': kept.type }, body: kept.body }) : json({ message: 'Object not found' }, 404);
       }

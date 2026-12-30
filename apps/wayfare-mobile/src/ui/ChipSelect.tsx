@@ -15,7 +15,7 @@ type Props<T extends string> = { options: ChipOption<T>[]; scroll?: boolean; who
  * `scroll`: one row to swipe sideways. It opens with the chosen chip in sight, however far along it is. A chip tapped while
  * the keyboard is open is chosen by that tap ("handled"): without it, the first tap only closed the keyboard.
  * `whole`: in sight means all of its label (a day: "Day 3 · Sat, 26" looked cut off). Without it, a chosen chip of which
- * something shows leaves the row at its start (the kinds of an expense begin with "Food").
+ * more than its icon shows leaves the row at its start (the kinds of an expense begin with "Food").
  */
 export function ChipSelect<T extends string>(props: Props<T>) {
   const { colors } = useAppTheme();
@@ -29,7 +29,7 @@ export function ChipSelect<T extends string>(props: Props<T>) {
     if (placed.current || !chosen || !rowWidth.current) return;
     placed.current = true;
     // It shows already: the row stays at its start.
-    if (chosen.x + (props.whole ? chosen.width : 24) <= rowWidth.current) return;
+    if (chosen.x + (props.whole ? chosen.width : Math.min(chosen.width, 64)) <= rowWidth.current) return;
     // Else it comes to the front, with a little of the one before it, so the row looks like one that moves.
     row.current?.scrollTo({ x: chosen.x - 32, animated: false });
   };

@@ -45,8 +45,8 @@ if (engineName) {
   const opened = [];
   /** A phone (or `computer: true`) with a Wayfare of its own. `cloud`: the server it talks to. */
   const device = async ({ cloud = makeCloud(makePerson()), signedIn = true, computer = false, options = {} } = {}) => {
-    // WEB_SMOKE_NET=1 tries this in another engine.
-    const net = engineName === 'webkit' || process.env.WEB_SMOKE_NET ? await makeNet() : null;
+    // Safari's and Firefox's engines: what the offline helper asks for goes past Playwright there. WEB_SMOKE_NET=1 tries it in Chrome's.
+    const net = engineName !== 'chromium' || process.env.WEB_SMOKE_NET ? await makeNet() : null;
     const { defaultBrowserType: _b, ...phone } = engineName === 'firefox' ? FIREFOX_PHONE : playwright.devices[DEVICES[engineName].phone];
     const context = await browser.newContext({ ...(computer ? { viewport: { width: 1280, height: 860 } } : phone), timezoneId: 'Asia/Kolkata', locale: 'en-IN', acceptDownloads: true, ...net?.options, ...options });
     if (engineName === 'chromium') await context.grantPermissions(['geolocation', 'microphone', 'notifications']);

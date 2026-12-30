@@ -33,6 +33,7 @@ import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
 import { featuredYear } from '../../src/lib/yearInTravel';
 import { DEVICE } from '../../src/lib/device';
+import { FitText } from '../../src/ui/FitText';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -318,9 +319,9 @@ export default function JourneysTab() {
               <Text style={{ color: colors.muted, fontWeight: '600' }}>{greeting()},</Text>
               {/* Your name, with your year so far at the right edge of the screen. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text variant="headlineMedium" style={{ fontWeight: '800', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText variant="headlineMedium" style={{ fontWeight: '800', flex: 1 }} numberOfLines={1}>
                   {firstName}
-                </Text>
+                </FitText>
                 {yearPill}
               </View>
             </>
