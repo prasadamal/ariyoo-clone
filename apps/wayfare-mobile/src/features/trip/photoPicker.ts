@@ -6,7 +6,8 @@ import { cameraPhotoLeft, type LeftFile } from '../../lib/momentDraft';
 import { exifTakenAt } from '../../lib/photoTime';
 import { videoFileTakenAt } from '../../lib/sharedPhotoTime';
 import { VIDEO_ENABLED } from '../../lib/features';
-import { isVideoUri, MAX_VIDEO_SECONDS } from '../../lib/videoRules';
+import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
+import { isVideoUri, MAX_VIDEO_SECONDS, videoProblem } from '../../lib/videoRules';
 import { BROWSER_ASKS_FOR_PHOTOS, DEVICE } from '../../lib/device';
 
 /**
@@ -64,19 +65,21 @@ async function fromCamera(): Promise<PickedPhoto[]> {
 }
 
 // The system photo picker needs no library permission (Android Photo Picker / iOS PHPicker).
-async function fromLibrary(multiple: boolean, videos = false, onChosen?: () => void): Promise<PickedPhoto[]> {
+async function fromLibrary(limit: number, videos = false, onChosen?: () => void, onLeftBehind?: (count: number) => void): Promise<PickedPhoto[]> {
   const res = await holdLock(() =>
     ImagePicker.launchImageLibraryAsync({
       mediaTypes: videos ? ['images', 'videos'] : ['images'],
       quality: 0.9,
-      allowsMultipleSelection: multiple,
-      selectionLimit: multiple ? 10 : 1,
+      allowsMultipleSelection: limit > 1,
+      selectionLimit: limit,
       exif: true,
       // Only the browser's picker (src/web/imagePicker.ts) knows this one.
       ...(onChosen ? { onChosen } : {}),
     })
   );
   if (res.canceled) return [];
+  const { leftBehind = 0 } = res as { leftBehind?: number };
+  if (leftBehind) onLeftBehind?.(leftBehind);
   return Promise.all(res.assets.map(toPicked));
 }
 
@@ -84,14 +87,17 @@ async function fromLibrary(multiple: boolean, videos = false, onChosen?: () => v
  * Asks camera vs library, resolves with the picked photos (empty when cancelled). onPicking runs as
  * soon as a source is chosen, so the screen can show it's busy while the phone hands the photos over.
  * Where the browser asks by itself, its menu opens at once and onPicking waits until something was picked there.
+ * `limit`: how many may be chosen at once. A phone's own picker stops there; of more chosen in a browser the first are taken,
+ * and onLeftBehind hears how many were not.
  */
-export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean } = {}): Promise<PickedPhoto[]> {
+export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) => void, opts: { videos?: boolean; limit?: number; onLeftBehind?: (count: number) => void } = {}): Promise<PickedPhoto[]> {
   opts = { ...opts, videos: Boolean(opts.videos) && VIDEO_ENABLED };
+  const limit = multiple ? opts.limit ?? MAX_PHOTOS_PER_MOMENT : 1;
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
-    const library = go(() => fromLibrary(multiple, opts.videos), 'library');
+    const library = go(() => fromLibrary(limit, opts.videos, undefined, opts.onLeftBehind), 'library');
     if (!canOpenCamera()) return library();
-    if (!asksWhereFrom()) return void fromLibrary(multiple, opts.videos, () => onPicking?.('library')).then(resolve, reject);
+    if (!asksWhereFrom()) return void fromLibrary(limit, opts.videos, () => onPicking?.('library'), opts.onLeftBehind).then(resolve, reject);
     const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
     // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
     // asks "photo or clip" in a second step.
@@ -105,6 +111,14 @@ export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) =>
     ], { cancelable: true, onDismiss: () => resolve([]) });
   });
 }
+
+/** Without the clips that are too long or too big: `say` tells why. */
+export const goodClips = (picked: PickedPhoto[], say: (problem: string) => void): PickedPhoto[] =>
+  picked.filter(p => {
+    const problem = p.video ? videoProblem(p.video) : null;
+    if (problem) say(problem);
+    return !problem;
+  });
 
 /**
  * Android closed Wayfare while its camera or photo picker was open for a moment: what was taken or

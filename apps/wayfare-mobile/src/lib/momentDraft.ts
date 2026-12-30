@@ -67,7 +67,7 @@ export function parseMomentDraft(raw: string | null | undefined): MomentDraft | 
 }
 
 /** Closed with Wayfare's own camera or picker open, not long ago: the person is coming back to exactly this. */
-export const cameBackFromPicking = (d: MomentDraft, now = Date.now()) => d.picking != null && now - d.savedAt < 30 * 60_000;
+export const cameBackFromPicking = (d: { picking: unknown; savedAt: number }, now = Date.now()) => d.picking != null && now - d.savedAt < 30 * 60_000;
 
 /**
  * A moment brought back much later still happened when it was written. Null leaves the time as it
