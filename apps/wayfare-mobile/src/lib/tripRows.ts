@@ -1,5 +1,5 @@
 import type { CoverPoint } from './coverLayout';
-import { getRates } from './currency';
+import { ratesNow } from './currency';
 import { formatSpendLine, splitSpend, type MoneyAmount } from './currencyMath';
 import type { LocalTrip } from './localDb';
 import { tripCoverPictures } from './tripCover';
@@ -21,7 +21,8 @@ export type TripRow = LocalTrip & {
 
 /** Stats, spend in the journey's currency and the cover picture, for the cards being shown. */
 export async function prepareTripRows(list: LocalTrip[]): Promise<TripRow[]> {
-  const rates = await getRates().catch(() => null);
+  // The kept rates: the journeys never wait for the internet.
+  const rates = await ratesNow();
   return Promise.all(
     list.map(async t => {
       const stats = await computeTripStats(t.id, t);

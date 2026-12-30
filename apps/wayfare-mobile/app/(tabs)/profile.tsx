@@ -167,6 +167,7 @@ export default function ProfileTab() {
   const home = signedIn ? [profile!.home_region, profile!.home_country].filter(Boolean).join(', ') : '';
 
   const share = () => {
+    if (!stats) return; // still being counted
     const trips = stats?.trips ?? 0;
     const countries = stats?.countryCodes.length ?? 0;
     const who = signedIn ? `${displayName(profile)}${profile!.username ? ` (@${profile!.username})` : ''}` : 'Me';
@@ -240,9 +241,9 @@ export default function ProfileTab() {
 
         {/* The three numbers that matter */}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
-          <Stat value={String(stats?.trips ?? 0)} label={(stats?.trips ?? 0) === 1 ? 'Journey' : 'Journeys'} />
-          <Stat value={String(stats?.countryCodes.length ?? 0)} label={(stats?.countryCodes.length ?? 0) === 1 ? 'Country' : 'Countries'} />
-          <Stat value={formatKm(km)} label="Travelled" />
+          <Stat value={stats ? String(stats.trips) : '–'} label={(stats?.trips ?? 0) === 1 ? 'Journey' : 'Journeys'} />
+          <Stat value={stats ? String(stats.countryCodes.length) : '–'} label={(stats?.countryCodes.length ?? 0) === 1 ? 'Country' : 'Countries'} />
+          <Stat value={stats ? formatKm(km) : '–'} label="Travelled" />
         </View>
 
         <YearTile year={shownYear.year} finished={shownYear.finished} />

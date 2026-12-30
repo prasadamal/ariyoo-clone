@@ -14,7 +14,8 @@ function phone() {
   const asked: string[] = [];
   const storage = { getItem: async (k: string) => stored.get(k) ?? null, setItem: async (k: string, v: string) => void stored.set(k, v) };
   /** The app opens with nothing in memory and asks for rates; `answers` is by host, a missing one is down. */
-  const rates = async (answers: Record<string, unknown>) => {
+  const rates = async (answers: Record<string, unknown>) => using(answers, c => c.getRates());
+  const using = async <T,>(answers: Record<string, unknown>, use: (c: Currency) => Promise<T>): Promise<T> => {
     const realLoad = loader._load;
     const realFetch = globalThis.fetch;
     loader._load = (name, ...rest) => (name === '@react-native-async-storage/async-storage' ? { __esModule: true, default: storage } : realLoad.call(loader, name, ...rest));
@@ -22,18 +23,18 @@ function phone() {
       asked.push(input);
       const { host } = new URL(input);
       if (!(host in answers)) throw new TypeError('Network request failed');
-      return new Response(JSON.stringify(answers[host]), { status: 200 });
+      return new Response(JSON.stringify(await answers[host]), { status: 200 });
     }) as typeof fetch;
     try {
       delete require.cache[require.resolve('../currency')];
-      return await (require('../currency') as Currency).getRates();
+      return await use(require('../currency') as Currency);
     } finally {
       loader._load = realLoad;
       globalThis.fetch = realFetch;
       delete require.cache[require.resolve('../currency')];
     }
   };
-  return { stored, asked, rates };
+  return { stored, asked, rates, using };
 }
 
 const main = { result: 'success', rates: { USD: 1, INR: 90 } };
@@ -64,4 +65,43 @@ test('both down: saved rates still convert however old; with none saved there ar
   await p.rates({ 'open.er-api.com': main });
   p.stored.set(STORED, JSON.stringify({ ...JSON.parse(p.stored.get(STORED)!), fetchedAt: '2026-01-01T00:00:00.000Z' }));
   assert.equal((await p.rates({}))?.rates.INR, 90);
+});
+
+const old = (stored: Map<string, string>, INR = 80) => stored.set(STORED, JSON.stringify({ rates: { USD: 1, INR }, fetchedAt: '2026-01-01T00:00:00.000Z', source: 'ExchangeRate-API' }));
+
+test('nothing on the phone waits for the internet: the kept rates come at once, newer ones are told later, asked for once', async () => {
+  const p = phone();
+  old(p.stored);
+  let answer: (rates: unknown) => void = () => undefined;
+  await p.using({ 'open.er-api.com': new Promise(resolve => (answer = resolve)) }, async c => {
+    const told: number[] = [];
+    const stop = c.onRates(r => void told.push(r.rates.INR));
+    assert.equal((await c.ratesNow())?.rates.INR, 80);
+    assert.equal((await c.ratesNow())?.rates.INR, 80);
+    const waited = c.getRates();
+    assert.deepEqual(told, []);
+    answer(main);
+    assert.equal((await waited)?.rates.INR, 90);
+    assert.deepEqual(told, [90]);
+    assert.equal(p.asked.length, 1, 'three asked at once, one question');
+    assert.equal((await c.ratesNow())?.rates.INR, 90);
+    stop();
+    await c.getRates(true);
+    assert.deepEqual(told, [90], 'a page that was left is told nothing');
+  });
+});
+
+test('without signal the rates are not asked for again with every page; a pull to refresh always asks', async () => {
+  const p = phone();
+  old(p.stored);
+  await p.using({}, async c => {
+    assert.equal((await c.getRates())?.rates.INR, 80);
+    const tries = p.asked.length;
+    for (let i = 0; i < 5; i++) assert.equal((await c.ratesNow())?.rates.INR, 80);
+    assert.equal(p.asked.length, tries);
+    assert.equal((await c.getRates(true))?.rates.INR, 80);
+    assert.ok(p.asked.length > tries);
+  });
+  const empty = phone();
+  await empty.using({}, async c => assert.equal(await c.ratesNow(), null));
 });

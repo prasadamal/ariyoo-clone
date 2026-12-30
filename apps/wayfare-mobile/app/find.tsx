@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { TextInput } from '../src/ui/TextInput';
 import { formatDay, toDayString } from '../src/lib/format';
@@ -45,7 +45,9 @@ export default function FindScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 8 }}
         ListEmptyComponent={
-          query.trim().length >= 2 ? (
+          query.trim().length >= 2 && !data ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} accessibilityLabel="Searching" />
+          ) : query.trim().length >= 2 ? (
             <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30 }}>Nothing found for “{query.trim()}”.</Text>
           ) : (
             <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30 }}>Find that café in Kochi, or the day it rained.</Text>

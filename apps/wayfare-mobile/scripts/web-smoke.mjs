@@ -67,6 +67,8 @@ if (engineName) {
         // Safari's word on a line in the page's head that is for Chrome. Firefox reports each picture still on its way when
         // the page is left as a failure of the offline helper.
         if (engineName === 'firefox' && /A ServiceWorker intercepted the request and encountered an unexpected error/.test(m.text())) return;
+        // Firefox's words for a question nobody answered ("Failed to load resource" elsewhere), and for the worker a flow takes away.
+        if (engineName === 'firefox' && /CORS request did not succeed|no-such-file\.js/.test(m.text())) return;
         // Firefox also says this when a page is left while a picture is still coming in. Whether the picture is whole is looked at below.
         const doubted = (engineName === 'firefox' && /Image corrupt or truncated.*file: "([^"]+)"/.exec(m.text())?.[1]) || '';
         if (doubted.startsWith(`${ORIGIN}${BASE}/`)) return void doubts.push({ page: p, file: doubted });

@@ -6,7 +6,8 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
-import { EXCHANGE_RATE_API, getRates, type RatesSnapshot } from '../../lib/currency';
+import { EXCHANGE_RATE_API } from '../../lib/currency';
+import { useRates } from '../../ui/useRates';
 import { formatMoney, sumInCurrency } from '../../lib/currencyMath';
 import { formatDay, timeAgoPhrase, toDayString } from '../../lib/format';
 import { deleteExpense, listExpenses, updateTrip, upsertExpense, type LocalExpense, type LocalTrip } from '../../lib/localDb';
@@ -55,7 +56,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   }, [trip.companions, myNames.join('|')]);
   const people = useMemo(() => [ME, ...companions], [companions]);
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
-  const [rates, setRates] = useState<RatesSnapshot | null>(null);
+  const rates = useRates();
   const [amount, setAmount] = useState('');
   // Expenses use the journey's currency, chosen once when the journey is created.
   const currency = tripCurrency;
@@ -80,7 +81,6 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   const load = useCallback(async () => setExpenses(await listExpenses(trip.id)), [trip.id]);
   useEffect(() => {
     load();
-    getRates().then(setRates);
   }, [load]);
   useEffect(() => setSplitWith(people), [people]);
 

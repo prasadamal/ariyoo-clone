@@ -8,7 +8,9 @@ import { TripForm, emptyTripForm, type TripFormValues } from '../../../src/featu
 import { goBackOrJourney } from '../../../src/lib/goBack';
 import { getTrip, listExpenses, updateTrip } from '../../../src/lib/localDb';
 import { galleryPhotoName, parseCoverLayout } from '../../../src/lib/coverLayout';
-import { getRates } from '../../../src/lib/currency';
+import { getRates, ratesNow } from '../../../src/lib/currency';
+import { msSince } from '../../../src/lib/phoneClock';
+import { within } from '../../../src/lib/timeLimit';
 import { convert, formatMoney } from '../../../src/lib/currencyMath';
 import { matchDestination, placeKeyFor } from '../../../src/lib/places';
 import { pushTripNow } from '../../../src/lib/sync';
@@ -85,7 +87,8 @@ export default function EditTripScreen() {
     const budgetUnchanged = budget != null && budget === saved.budget;
     if (!budgetUnchanged && !hasExpenses) return budget;
     const expenseLine = hasExpenses ? ` Expenses you already added stay in ${saved.currency} and are converted when totals are shown.` : '';
-    const rates = budgetUnchanged ? await getRates().catch(() => null) : null;
+    // Newer rates if they come soon, else the kept ones: Save doesn't stand still on a weak signal.
+    const rates = budgetUnchanged ? ((await within(getRates(), 3_000).catch(() => null)) ?? (await ratesNow())) : null;
     const converted = budgetUnchanged && rates ? convert(budget, saved.currency, v.currency, rates.rates) : null;
     return new Promise(resolve => {
       const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve(undefined) };
@@ -93,7 +96,7 @@ export default function EditTripScreen() {
         const rounded = Math.round(converted);
         Alert.alert(
           `Change currency to ${v.currency}?`,
-          `Your budget is ${formatMoney(budget, saved.currency)}. At today's rate that's about ${formatMoney(rounded, v.currency)}.${expenseLine}`,
+          `Your budget is ${formatMoney(budget, saved.currency)}. ${msSince(new Date(rates!.fetchedAt).getTime()) > 86_400_000 ? 'At the last known rate' : "At today's rate"} that's about ${formatMoney(rounded, v.currency)}.${expenseLine}`,
           [cancel, { text: 'Keep the number', onPress: () => resolve(budget) }, { text: 'Convert budget', onPress: () => resolve(rounded) }],
           { cancelable: true, onDismiss: () => resolve(undefined) }
         );

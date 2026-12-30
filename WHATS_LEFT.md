@@ -2,6 +2,18 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Wayfare: the check of 31 December 2026 (ready, not live)
+
+- **Limits, said in plain words:** 10 photos and clips in a moment, 3 clips at most, a clip up to 60 seconds and 150 MB, 5 voice notes of up to
+  8 minutes. Photos are made smaller everywhere before they are kept or sent.
+- **Quicker:** the Journeys page no longer waits for exchange rates (up to 24 seconds on a weak signal, once every 12 hours). A photo from the
+  cloud is downloaded once and then kept, also in the browser.
+- **Something that loads says so,** and a photo that can't be loaded says that and is tried again.
+- **Design:** small buttons are easier to hit in the browser, sums and names get smaller instead of being cut off, menus open at their button on a computer.
+- **To go live:** merge (the web version updates itself), then the over-the-air update for Android. Nothing native changed.
+- **For the owner to decide:** how much room one person may use in the cloud (needs a change of the live database); making clips smaller on Android
+  (needs a new store build).
+
 ## Wayfare: many photos faster, the cover in "Edit", and cropping (30 December 2026)
 
 - **In the browser, many photos at once** no longer hold everything up: they are prepared in the background, and Save has nothing left to copy.

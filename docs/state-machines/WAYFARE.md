@@ -881,7 +881,12 @@ A look through everything built in the last days. The native fingerprint is unch
   until it fits was cut off instead, also sums of money (`FitText`); on a computer a menu opened beside the page (`Menu.web.tsx`); an emergency number was
   cut off on a narrow phone; the open tab could be out of sight (`TabStrip`); long names were broken in the middle (`fitWords.ts`); stamps on the dark
   passport and orange words on white could hardly be read (`secondaryText`); switches in Settings were read out twice.
-- **Checks:** `cloud-picture`, `moment-limits`, `picked-clips`, `fits-the-page` and `ready-photo` tests; browser flows `cloud-photos`, `limits` and `narrow`.
+- **Exchange rates never hold up a page** (`lib/currency.ts`, `ui/useRates.ts`): the Journeys page and the lists of journeys waited for newer rates once
+  every 12 hours before they showed anything, up to 24 seconds on a weak signal. Now `ratesNow()` gives the kept rates at once, asks for newer ones beside
+  it (one question at a time, a minute's rest after a failure) and `onRates` tells the pages. Journeys can be looked at twice at once (coming back, a
+  finished sync): an older look never replaces a newer one. The converter, search and the profile say that they are still loading instead of "none" or 0.
+- **Checks:** `cloud-picture`, `moment-limits`, `picked-clips`, `fits-the-page`, `rates-source` and `ready-photo` tests; browser flows `cloud-photos`,
+  `limits`, `narrow` and `weak-signal`.
 
 ## Wayfare in the browser (29 December 2026)
 

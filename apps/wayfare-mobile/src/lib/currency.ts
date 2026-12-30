@@ -56,16 +56,53 @@ async function fetchFresh(): Promise<RatesSnapshot | null> {
   return null;
 }
 
-/** Cached exchange rates (refreshed every 12h when online; stale cache beats nothing offline). */
+const isFresh = (kept: RatesSnapshot) => Date.now() - new Date(kept.fetchedAt).getTime() < MAX_AGE_MS;
+
+/** Told when newer rates arrive (screens showing sums). */
+const waiting = new Set<(rates: RatesSnapshot) => void>();
+/** The question under way: several screens asking at once ask once. */
+let coming: Promise<RatesSnapshot | null> | null = null;
+let failedAt = 0;
+/** Without signal it isn't tried again with every screen that opens. */
+const REST_MS = 60_000;
+
+/** Newest rates, kept for the next time; null when none could be had. */
+function refresh(): Promise<RatesSnapshot | null> {
+  coming ??= fetchFresh()
+    .then(async next => {
+      failedAt = next ? 0 : Date.now();
+      if (!next) return null;
+      memory = next;
+      // No room to keep them: they still count until Wayfare is closed.
+      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => undefined);
+      for (const tell of [...waiting]) tell(next);
+      return next;
+    })
+    .finally(() => {
+      coming = null;
+    });
+  return coming;
+}
+
+/** Cached exchange rates (refreshed every 12h when online; stale cache beats nothing offline). Waits for the newer ones. */
 export async function getRates(forceRefresh = false): Promise<RatesSnapshot | null> {
   const cached = await readCache();
-  const fresh = cached && Date.now() - new Date(cached.fetchedAt).getTime() < MAX_AGE_MS;
-  if (fresh && !forceRefresh) return cached;
-  const next = await fetchFresh();
-  if (next) {
-    memory = next;
-    await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next));
-    return next;
-  }
+  if (cached && isFresh(cached) && !forceRefresh) return cached;
+  return (await refresh()) ?? cached;
+}
+
+/**
+ * The rates kept on the phone, however old, at once. Newer ones are asked for beside it: nothing that is on the phone already
+ * (the journeys, a budget) waits for the internet. `onRates` tells when they came.
+ */
+export async function ratesNow(): Promise<RatesSnapshot | null> {
+  const cached = await readCache().catch(() => null);
+  if (!(cached && isFresh(cached)) && Date.now() - failedAt > REST_MS) void refresh();
   return cached;
+}
+
+/** Calls `tell` whenever newer rates arrive. Returns how to stop. */
+export function onRates(tell: (rates: RatesSnapshot) => void): () => void {
+  waiting.add(tell);
+  return () => void waiting.delete(tell);
 }

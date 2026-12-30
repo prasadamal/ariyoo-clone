@@ -59,7 +59,7 @@ import { TripPartnersSheet } from '../../src/features/trip/TripPartnersSheet';
 import { facesFor } from '../../src/lib/partnerFaces';
 import { partnerLineOn, takeOutMoment } from '../../src/lib/tripPartners';
 import { BudgetBar } from '../../src/ui/BudgetBar';
-import { getRates, type RatesSnapshot } from '../../src/lib/currency';
+import { useRates } from '../../src/ui/useRates';
 import { splitSpend } from '../../src/lib/currencyMath';
 import { userMessage } from '../../src/lib/userMessage';
 import { goBackOrHome } from '../../src/lib/goBack';
@@ -103,10 +103,7 @@ export default function TripDetailScreen() {
   const { cloudOn, ensureBackup } = useCloudBackup();
   const canConnect = useCanConnect();
   const social = useSocial();
-  const [rates, setRates] = useState<RatesSnapshot | null>(null);
-  useEffect(() => {
-    getRates().then(setRates).catch(() => null);
-  }, []);
+  const rates = useRates();
   const { refreshPending, syncNow, lastSyncAt } = useSync();
   const toast = useToast();
   const [coverBusy, setCoverBusy] = useState(false);

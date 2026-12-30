@@ -428,7 +428,7 @@ export const flows = {
 
   'cloud-photos': {
     what: 'photos added on another phone: they say that they are loading, come once only, are there without signal, and say when they can’t be loaded',
-    run: async ({ device, file }) => {
+    run: async ({ device, file, engine }) => {
       const cloud = makeCloud(makePerson());
       const backUp = async w => {
         await w.go('/settings/');
@@ -476,8 +476,9 @@ export const flows = {
       await open();
       await until('the kept photos show', async () => (await there(w)) >= 4, 2000);
       same(photos().length, names.length, 'nothing is downloaded a second time');
+      // Safari's and Firefox's engines: only the server is out of reach (see the offline flow).
       cloud.offline = true;
-      await w.context.setOffline(true);
+      if (engine === 'chromium') await w.context.setOffline(true);
       await open();
       await until('also without signal', async () => (await there(w)) >= 4, 8000);
       await w.picture('no-signal');
@@ -510,6 +511,40 @@ export const flows = {
       await third.text('Try again');
       await until('tried again, it shows, and so do the others', async () => (await there(third)) >= 4);
       await until('nothing says no any more', async () => !(await third.page.getByText(/could not be loaded/).count()), 6000);
+    },
+  },
+
+  'weak-signal': {
+    what: 'a signal so weak that rates and weather never answer: what is on the phone shows at once, and numbers are never made up',
+    run: async ({ device }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await saveMoment(w, 'Tea at the pass.');
+      // From here on they are asked and never answer. The rates kept are a year old.
+      let asked = 0;
+      for (const host of ['open.er-api.com', 'api.frankfurter.dev', '*.open-meteo.com']) await (w.net ?? w.context).route(`https://${host}/**`, () => void asked++);
+      await w.page.evaluate(() => localStorage.setItem('wayfare_fx_rates_v1', JSON.stringify({ rates: { USD: 1, INR: 80, NPR: 128 }, fetchedAt: '2026-01-01T00:00:00.000Z', source: 'ExchangeRate-API' })));
+      const soon = async (path, what) => {
+        await w.go(path);
+        const since = Date.now();
+        await w.sees(what, 4000);
+        return Date.now() - since;
+      };
+      await soon('/', 'Manali with friends');
+      expect(asked > 0, 'newer rates were asked for beside it');
+      await w.picture('journeys');
+      await soon('/trips/ongoing/', 'Manali with friends');
+      await soon(`/trip/${id}/`, 'Tea at the pass.');
+      await soon('/tools/currency/', '1 INR = 1.60 NPR');
+      await w.picture('converter');
+      // None kept: it says that it is waiting, not that there are none.
+      await w.page.evaluate(() => localStorage.removeItem('wayfare_fx_rates_v1'));
+      await soon('/tools/currency/', 'Getting the exchange rates…');
+      same(await w.page.getByText(/Go online once/).count(), 0, 'not yet a word about going online');
+      await soon('/', 'Manali with friends');
+      await w.go('/find/');
+      await w.page.getByPlaceholder(/Search moments/).fill('tea');
+      await w.sees('Tea at the pass.');
     },
   },
 
