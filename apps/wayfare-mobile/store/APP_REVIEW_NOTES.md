@@ -51,7 +51,7 @@ Terms of use: https://ariyoo.app/wayfare/terms/
 
 | Permission | When it is requested |
 | --- | --- |
-| Location (while using the app) | Adding a location to a moment, Start recording route, Share live location, SOS. Never "all the time": recording continues through a foreground service the user starts. |
+| Location (while using the app) | The place of a moment (added by itself while a journey of yours is on, once location is allowed; Settings can switch it off), Start recording route, Share live location, SOS. Never "all the time": recording continues through a foreground service the user starts. |
 | Foreground service (location) | Only while route recording or a live-location link the user started is running |
 | Camera | Taking a photo for a moment or trip cover |
 | Photos | None: the system photo picker shares only the photos the user picks |

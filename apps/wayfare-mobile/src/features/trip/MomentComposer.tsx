@@ -48,6 +48,8 @@ type Props = {
   onPlace?: (p: { name: string | null; region: string | null; countryCode: string | null } | null) => void;
   /** Tap the pin: use where you are now. */
   onPlaceHere?: () => void;
+  /** What the box says about places that come by themselves: whether it may (location isn't allowed yet), or that it did. */
+  autoPlace?: { ask: true; onAllow: () => void; onDecline: () => void } | { ask: false; onLink: boolean } | null;
   /** Finding where you are (the pin shows a spinner). */
   placeBusy?: boolean;
   currencySymbol: string;
@@ -99,6 +101,26 @@ function TrayPill({ icon, label, onPress, onRemove, removeLabel, danger }: { ico
         <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={removeLabel ?? 'Remove'} style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="close" size={15} color={colors.muted} />
         </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Under the words: places that come by themselves, asked or said once. */
+function AutoPlaceLine({ line }: { line: NonNullable<Props['autoPlace']> }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginHorizontal: 10, marginBottom: 6, paddingLeft: 12, paddingRight: 6, paddingVertical: line.ask ? 2 : 8, borderRadius: 14, backgroundColor: colors.surfaceVariant }}>
+      <Text style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, fontSize: 13, lineHeight: 18, color: colors.onSurfaceVariant }} accessibilityLiveRegion="polite">
+        {line.ask
+          ? 'Add the place you\u2019re at by itself on journeys?'
+          : `The place you\u2019re at was added by itself.${line.onLink ? ' People with your trip link see it.' : ''} \u00d7 leaves it off; Settings can stop this.`}
+      </Text>
+      {line.ask ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button compact onPress={line.onDecline} textColor={colors.onSurfaceVariant}>No thanks</Button>
+          <Button compact onPress={line.onAllow}>Yes</Button>
+        </View>
       ) : null}
     </View>
   );
@@ -315,6 +337,8 @@ export function MomentComposer(p: Props) {
           </ScrollView>
         );
       })()}
+
+      {p.autoPlace ? <AutoPlaceLine line={p.autoPlace} /> : null}
 
       <View style={styles.tools}>
         <Menu

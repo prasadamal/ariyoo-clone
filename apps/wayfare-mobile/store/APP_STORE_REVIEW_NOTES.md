@@ -37,7 +37,7 @@ Contact: support@ariyoo.app
 
 | Permission | When it is asked |
 | --- | --- |
-| Location While Using | Adding a place to a moment, Start recording, Share live location, SOS. Never "Always": route recording continues in the background through the location background mode, started by the person, with the blue indicator and the Live Activity showing |
+| Location While Using | The place of a moment (added by itself while a journey is on, once allowed; Settings can switch it off), Start recording, Share live location, SOS. Never "Always": route recording continues in the background through the location background mode, started by the person, with the blue indicator and the Live Activity showing |
 | Camera | Taking a photo for a moment or trip cover |
 | Photo library (add only) | Saving photos taken with Wayfare's camera to Photos, if that setting is on. Reading photos uses the system picker, which needs no permission |
 | Microphone | Recording a voice note |

@@ -36,7 +36,7 @@
 </section>
 <section class="section">
   <div class="wrap narrow prose">
-<p><strong>Effective date:</strong> 29 December 2026<br>
+<p><strong>Effective date:</strong> 30 December 2026<br>
   <strong>Who we are:</strong> Wayfare (app ID <code>app.ariyoo.wayfare</code>) is a travel journal from Ariyoo, made by Amal Prasad, India (&quot;we&quot;, &quot;us&quot;). For your data we are the <em>Data Fiduciary</em> under India's Digital Personal Data Protection Act, 2023.<br>
   <strong>Contact and Grievance Officer:</strong> Amal Prasad, <a href="mailto:support@ariyoo.app">support@ariyoo.app</a> (section 11).</p>
 
@@ -52,7 +52,7 @@
     <tr><th>Data</th><th>Details</th><th>Who can see it</th></tr>
     <tr><td>Account</td><td>Email address, password (stored only as a secure hash by our authentication provider), your name and username, and your confirmation that you are 18 or older. If you continue with Google, Google tells us your name and email address instead of you typing them (no password is stored).</td><td>Email: only you. Name and username: only you, unless you share a link: a story link shows your first name, and a live location link shows your name (or your username if you haven't given a name).</td></tr>
     <tr><td>Profile</td><td>Optional photo, bio and home region; travel stats worked out from your journal (journeys, countries, distance); when you last used the app.</td><td>Only you. (Sharing a journey with fellow travellers is not in this version of Wayfare.)</td></tr>
-    <tr><td>Journal backup (optional)</td><td>Only when cloud backup is on: journeys (title, destination, dates, budget), moments (text, mood, time, place name, the location if you added one, weather), photos, voice notes (and any written-out words saved by older versions), day plans, packing lists, expenses and recorded routes. Journey cover photos and video clips stay on your phone and are not backed up.</td><td>Only you.</td></tr>
+    <tr><td>Journal backup (optional)</td><td>Only when cloud backup is on: journeys (title, destination, dates, budget), moments (text, mood, time, place name, the location if the moment has one, weather), photos, voice notes (and any written-out words saved by older versions), day plans, packing lists, expenses and recorded routes. Journey cover photos and video clips stay on your phone and are not backed up.</td><td>Only you.</td></tr>
     <tr><td>Shared journeys</td><td>Switched off in this version: you can't add other people to a journey, so nothing is collected for it.</td><td>Nobody.</td></tr>
     <tr><td>Story link (optional)</td><td>If you turn on a journey's story link: its title, destination, dates, your first name, and its moments' text, moods, place names and photos, and a preview picture for chats with the journey's title, place and cover photos. Never money, GPS points, routes, weather, companions or voice notes, and never your everyday diary.</td><td>Anyone you give the link to, until you turn it off. Its photos are shown only through that link; they can't be listed or opened any other way. After you turn it off, a page someone still has open can load its photos for up to ten more minutes, and the preview picture can be reached for up to an hour. What others already saved or received stays with them.</td></tr>
     <tr><td>Live location link (optional)</td><td>Your precise position, updated about once a minute, while a link you created is on (at most 72 hours), with your name and the note you add to the link, if any. Once the link ends, nobody can see your position any more. If you turn it off, the last position is deleted as soon as that reaches our server; if it runs out by itself, the last position is deleted together with the link. The link is deleted within two days of its end.</td><td>Anyone you send the link to, until it ends.</td></tr>
@@ -68,7 +68,7 @@
 
   <h2>3. Permissions and what happens on your phone</h2>
   <ul>
-    <li><strong>Location</strong> is used when you add a location to a moment, record a journey's route (only between &quot;Start recording&quot; and &quot;Stop recording&quot;), or share a live-location link (only until you stop it or it ends). Recording and sharing go on while your screen is off or another app is open, with a notification shown the whole time. Wayfare never tracks you otherwise, and never asks for your location &quot;all the time&quot;.</li>
+    <li><strong>Location</strong> is used when a moment gets its place, when you record a journey's route (only between &quot;Start recording&quot; and &quot;Stop recording&quot;), or share a live-location link (only until you stop it or it ends). <strong>Places on moments:</strong> while one of your own journeys is on, Wayfare reads where you are once when you write a new moment and adds the place by itself, if you have allowed location. It shows in the moment before you save it, and × takes it off. You can switch this off in Settings → &quot;Pin moments during journeys&quot;; then a moment gets a place only when you add one. A moment for an earlier day gets no place by itself. Recording and sharing go on while your screen is off or another app is open, with a notification shown the whole time. Wayfare never tracks you otherwise, and never asks for your location &quot;all the time&quot;.</li>
     <li><strong>Camera and photos:</strong> you take a photo or pick photos with the phone's photo picker. Wayfare sees only the photos you choose.</li>
     <li><strong>Microphone</strong> is used only while you record a voice note.</li>
     <li><strong>Video clips</strong> you add to a moment stay on your phone. They are never uploaded or backed up, so they are gone if you remove the app or its data.</li>
@@ -88,7 +88,7 @@
     <li><strong>Supabase</strong>: sign-in, database and file storage (Mumbai, India).</li>
     <li><strong>Expo</strong>: delivers push notifications to your phone, and app fixes (section 2, &quot;App fixes&quot;); its update service sees the install ID and your IP address.</li>
     <li><strong>Open-Meteo</strong>: weather and forecasts; receives coordinates only, rounded to about a kilometre.</li>
-    <li><strong>Your phone's maps service</strong> (Google on Android, Apple on iPhone): turns a position into a place name when you add your location to a moment; receives that position, never your journal.</li>
+    <li><strong>Your phone's maps service</strong> (Google on Android, Apple on iPhone): turns a position into a place name when a moment gets its place; receives that position, never your journal.</li>
     <li><strong>Frankfurter / ExchangeRate-API</strong>: currency rates; receive no personal data.</li>
     <li><strong>OpenFreeMap / OpenStreetMap</strong>: map tiles for the area shown on a map; receives that area and your IP address.</li>
     <li><strong>Render</strong> and <strong>Cloudflare</strong>: host and deliver the web pages for story links and live-location links, and the Ariyoo website with this policy; they see your IP address when you open a page.</li>

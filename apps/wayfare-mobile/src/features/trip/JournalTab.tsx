@@ -45,6 +45,9 @@ import { PhotoGrid } from './PhotoGrid';
 import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
 import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
+import { autoPinTold, getAutoPinEnabled, setAutoPinEnabled, setAutoPinTold } from '../../lib/autoPin';
+import { autoPinApplies, autoPlaceFits, momentHasContent, wordsLeft } from '../../lib/autoPinRules';
+import { ON_COMPUTER } from '../../lib/onTheWeb';
 import { canAddMoments, canEditTrip, isPartnerTrip, isSharedTrip } from '../../lib/crew';
 import type { PersonFace } from '../../lib/partnerFaces';
 import { PersonBadge } from '../../components/PersonBadge';
@@ -140,6 +143,17 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setPlaceBusy(false);
     }
   };
+  // During a journey of your own, a moment takes the phone's location by itself once it has something
+  // in it (Settings › Privacy and security › Pin moments during journeys). It shows in the box like a tapped
+  // pin, and taking it off there keeps this moment without one. Without permission a line in the box asks first; after a yes there,
+  // the phone's or browser's own question comes straight away (Safari asks again every time Wayfare is opened). Either way
+  // at most one question per opening. It stays quiet when there's no fix.
+  const [autoPlace, setAutoPlace] = useState<HerePlace | null>(null);
+  // ask: location isn't allowed yet; told: said once, with the first place that came by itself.
+  const [autoLine, setAutoLine] = useState<'ask' | 'told' | null>(null);
+  const autoAsked = useRef(false);
+  const [autoOff, setAutoOff] = useState(false);
+  const autoFix = useRef<Promise<HerePlace | null> | null>(null);
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   // The phone is handing over picked photos (a spinner tile shows in the moment box).
@@ -341,13 +355,13 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     });
   };
 
-  const createEntry = async (body: string, withMoney = true, at: string | null = null) => {
+  const createEntry = async (body: string, withMoney = true, at: string | null = null, pin: FoundPlace | HerePlace | null = typedPlace) => {
     // The moment's time: now, or when its earliest photo was taken.
     const now = at ?? new Date().toISOString();
     let weather: string | null = null;
     let coords: Location.LocationObjectCoords | null = null;
     // A place typed or picked from the list (no GPS needed).
-    let place: FoundPlace | null = typedPlace;
+    let place: FoundPlace | null = pin;
     if (attachContext) {
       try {
         coords = await currentFix();
@@ -366,7 +380,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     }
     // Tapped the pin: a trustworthy reading keeps its point, which is what marks the moment verified,
     // but only on a moment dated around when it was read (not one put on an earlier day).
-    const here = typedPlace && 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, now) ? typedPlace : null;
+    const here = pin && 'verified' in pin && pin.verified && pinFitsMoment(pin.fixedAt, now) ? pin : null;
     if (!coords && here?.latitude != null && here.longitude != null) {
       coords = { latitude: here.latitude, longitude: here.longitude, altitude: here.altitude, accuracy: null, altitudeAccuracy: null, heading: null, speed: null };
     }
@@ -393,19 +407,87 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     return entry;
   };
 
+  // The time this moment gets: set by hand, its photo's, or the chosen day's (null: now).
+  const momentAt = chosenWhen ?? photoTime ?? defaultWhen;
+  const autoHere = autoPlace && autoPlaceFits(autoPlace.fixedAt, momentAt) ? autoPlace : null;
+  // A computer only guesses where it is, so there a place stays a tap.
+  const autoWanted =
+    !typedPlace && !autoPlace && !autoOff && !ON_COMPUTER && autoPlaceFits(Date.now(), momentAt) &&
+    autoPinApplies({ on: true, everyday, canEdit: canEditTrip(trip), status: trip.status, startsOn: trip.starts_on, endsOn: trip.ends_on }) &&
+    momentHasContent({ text, photos: photos.length, voices: voices.length, money: Boolean(money) });
+  const readAutoPlace = (mayAsk = true) => {
+    // One reading per moment: a failed one isn't tried again until the next moment. The setting is read each time, so
+    // switching it off counts at once.
+    let run: Promise<HerePlace | null> | null = null;
+    run = (async () => {
+      if (!(await getAutoPinEnabled())) return null;
+      const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
+      if (!perm?.granted) {
+        // Only who was never asked: a "no" given to the phone stays a no.
+        if (!mayAsk || perm?.status !== 'undetermined' || autoAsked.current || autoFix.current !== run) return null;
+        autoAsked.current = true;
+        if (!(await autoPinTold())) {
+          if (autoFix.current === run) setAutoLine('ask');
+          return null;
+        }
+      }
+      return placeHere().catch(() => null);
+    })();
+    autoFix.current = run;
+    void run.then(async here => {
+      // Saved, emptied or another moment started meanwhile: the reading belongs to none of them.
+      if (autoFix.current !== run || !here) return;
+      setAutoPlace(here);
+      if (!(await autoPinTold()) && autoFix.current === run) setAutoLine('told');
+    });
+  };
+  const wanted = useRef(autoWanted);
+  wanted.current = autoWanted;
+  // Words: once the typing rests, so no question cuts into it. A photo, a voice note or money: at once.
+  const onlyWords = !photos.length && !voices.length && !money;
+  useEffect(() => {
+    if (!autoWanted || autoFix.current) return;
+    const t = setTimeout(() => { if (!autoFix.current) readAutoPlace(); }, onlyWords ? 1_200 : 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoWanted, onlyWords, text]);
+  const allowAutoPlace = async () => {
+    setAutoLine(null);
+    const perm = await Location.requestForegroundPermissionsAsync().catch(() => null);
+    if (!perm?.granted) return;
+    await setAutoPinTold(); // the line it was allowed in has said it
+    if (wanted.current) readAutoPlace();
+  };
+  const declineAutoPlace = () => {
+    setAutoLine(null);
+    setAutoPinEnabled(false).then(
+      () => toast('OK, only when you tap Place. Settings can turn it on.'),
+      () => toast('Couldn\u2019t save that. Try again in Settings.')
+    );
+  };
+  const forgetAutoPin = () => {
+    autoFix.current = null;
+    setAutoPlace(null);
+    setAutoOff(false);
+    setAutoLine(null);
+  };
+
   const hasDraft = Boolean(text.trim() || photos.length || money || voices.length || typedPlace || recording);
   useEffect(() => {
     // An emptied box starts a new moment. Without this, a Save that failed earlier left its ids
     // behind, and the next moment written here replaced that half-saved one (and took its photos).
-    if (!hasDraft) saveAttempt.current = null;
+    if (!hasDraft) {
+      saveAttempt.current = null;
+      forgetAutoPin();
+    }
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
   useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
   // Android can close Wayfare while a moment is being written (most often with the camera open): it
   // is kept on the phone meanwhile, and comes back when the journey is opened again.
   const kept = useMemo(
-    () => ({ text, mood, photos, money, voices, place: typedPlace, usePhotoTime, chosenWhen, useNow, picking }),
-    [text, mood, photos, money, voices, typedPlace, usePhotoTime, chosenWhen, useNow, picking]
+    () => ({ text, mood, photos, money, voices, place: typedPlace, usePhotoTime, chosenWhen, useNow, noAutoPlace: autoOff, picking }),
+    [text, mood, photos, money, voices, typedPlace, usePhotoTime, chosenWhen, useNow, autoOff, picking]
   );
   const keepMoment = useKeptMoment(trip.id, {
     draft: kept,
@@ -423,6 +505,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setUsePhotoTime(d.usePhotoTime);
       setChosenWhen(d.chosenWhen ?? (everyday || defaultWhen ? null : writtenAt(d)));
       setUseNow(d.useNow);
+      setAutoOff(d.noAutoPlace === true);
       if (missing) toast(`Your unsaved moment is back, but ${missing === 1 ? 'one photo or voice note is' : `${missing} photos or voice notes are`} no longer on this ${DEVICE}.`);
       else if (!emptyDraft(d)) toast('Your unsaved moment is back.');
     },
@@ -438,7 +521,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     setSaving(true);
     keepMoment();
     try {
-      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen);
+      // A pin still being read for this moment gets a moment more; after that it saves without one.
+      let pin: FoundPlace | HerePlace | null = typedPlace ?? autoHere;
+      if (!pin && autoWanted) {
+        if (!autoFix.current) readAutoPlace(false);
+        const here = await Promise.race([autoFix.current, new Promise<null>(resolve => setTimeout(() => resolve(null), 2_500))]);
+        if (here && autoPlaceFits(here.fixedAt, momentAt)) pin = here;
+      }
+      if (autoLine === 'told') void setAutoPinTold();
+      const entry = await createEntry(text.trim() || (photos.length ? (photos.every(p => p.video) ? '🎬' : '📷') : voices.length ? '🎙 Voice note' : money ? '💰' : `📍 ${typedPlace?.name ?? 'Checked in'}`), true, chosenWhen ?? photoTime ?? defaultWhen, pin);
       if (photos.length) {
         setSavedPhotos(0);
         let stored = 0;
@@ -470,13 +561,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       // The photo grid (if open) shows the new moment's photos.
       if (photos.length) setMediaKey(k => k + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      setText('');
+      // Typed on while it was being saved: those words are the start of the next moment.
+      setText(now => wordsLeft(now, text));
       void track('moment_added');
       setMood('');
       setPhotos([]);
       setVoices([]);
       setMoney(null);
       setTypedPlace(null);
+      forgetAutoPin();
       setUsePhotoTime(true);
       setChosenWhen(null);
       setUseNow(false);
@@ -734,6 +827,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
 
   const moneyByMoment = useMemo(() => totalsByMoment(expenses), [expenses]);
   const canEdit = canEditTrip(trip);
+  const shownPlace: FoundPlace | HerePlace | null = typedPlace ?? autoHere;
+  const shownHere = shownPlace && 'fixedAt' in shownPlace ? (shownPlace as HerePlace) : null;
   // A Trip Partner writes moments too, while the owner hasn't paused adding (or closed the finished trip).
   const partner = isPartnerTrip(trip);
   const [partnerOpen, setPartnerOpen] = useState(true);
@@ -804,9 +899,18 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         onAddPhotos={addPhotosToDraft}
         money={money}
         onMoney={setMoney}
-        place={typedPlace ? { ...typedPlace, verified: 'verified' in typedPlace && typedPlace.verified && pinFitsMoment(typedPlace.fixedAt, chosenWhen ?? photoTime ?? defaultWhen ?? new Date().toISOString()) } : null}
-        onPlace={setTypedPlace}
+        place={shownPlace ? { ...shownPlace, verified: Boolean(shownHere?.verified && pinFitsMoment(shownHere.fixedAt, momentAt ?? new Date().toISOString())) } : null}
+        onPlace={p => {
+          setTypedPlace(p);
+          // Taking the place off also drops the one added by itself, for this moment.
+          if (!p) {
+            forgetAutoPin();
+            setAutoOff(true);
+            if (autoLine === 'told') void setAutoPinTold();
+          }
+        }}
         onPlaceHere={addPlaceHere}
+        autoPlace={autoLine === 'ask' ? { ask: true, onAllow: () => void allowAutoPlace(), onDecline: declineAutoPlace } : autoLine === 'told' && autoHere ? { ask: false, onLink: trip.visibility === 'link' } : null}
         placeBusy={placeBusy}
         currencySymbol={symbol}
         recording={recording}
@@ -845,7 +949,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         <TripGalleryCard trip={trip} onAdded={() => { setMediaKey(k => k + 1); void load(); onChanged(); }} />
       ) : null}
 
-      {!groups.length ? (
+      {!groups.length && !(dayFilter && total) ? (
         <EmptyState
           compact
           icon="feather"

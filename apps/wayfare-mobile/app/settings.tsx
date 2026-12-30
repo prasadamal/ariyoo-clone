@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
@@ -44,6 +45,7 @@ import { userMessage } from '../src/lib/userMessage';
 import { openLink } from '../src/lib/openLink';
 import { canKeepFiles, keepFiles } from '../src/lib/keepFiles';
 import { canCopyToGallery, saveCameraPhotosEnabled, setSaveCameraPhotosEnabled } from '../src/lib/saveToGallery';
+import { getAutoPinEnabled, setAutoPinEnabled } from '../src/lib/autoPin';
 
 /** A rounded card holding a group of rows, with a thin line between rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -90,6 +92,7 @@ function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: str
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
+      aria-checked={value} // a browser reads only this one
       accessibilityLabel={title}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64, opacity: disabled ? 0.5 : 1 }}
     >
@@ -130,6 +133,17 @@ export default function SettingsScreen() {
   useEffect(() => {
     packingNudgesActive().then(setPackNudges).catch(() => undefined);
   }, []);
+  // Pin moments during journeys (on unless turned off). A flip made before it loads wins.
+  const [autoPin, setAutoPin] = useState(true);
+  const autoPinTouched = useRef(false);
+  useEffect(() => { void getAutoPinEnabled().then(v => { if (!autoPinTouched.current) setAutoPin(v); }); }, []);
+  const toggleAutoPin = (v: boolean) => {
+    autoPinTouched.current = true;
+    setAutoPin(v);
+    // Switched on by hand: then the phone may ask for location right here.
+    if (v) void Location.requestForegroundPermissionsAsync().catch(() => undefined);
+    setAutoPinEnabled(v).catch(() => { setAutoPin(!v); toast('Couldn\u2019t save that setting. Try again.'); });
+  };
   const [telemetryOn, setTelemetryOn] = useState(false);
   const [crashOn, setCrashOn] = useState(true);
   useEffect(() => {
@@ -513,6 +527,13 @@ export default function SettingsScreen() {
 
       <Group title="Privacy and security">
         <ToggleRow icon="fingerprint" title="App lock" body={ON_WEB ? `Fingerprint, face or your ${DEVICE}’s passcode to open your journal here.` : 'Fingerprint, face or phone PIN to open your journal.'} value={lockEnabled} onChange={toggleLock} />
+        <ToggleRow
+          icon="map-marker-check-outline"
+          title="Pin moments during journeys"
+          body="While a journey of yours is on, a new moment takes the place you're at. × in the moment box takes it off. People with your trip link see places too."
+          value={autoPin}
+          onChange={toggleAutoPin}
+        />
         {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
             crew and social updates, so the switch shows only when one of them is on. */}
         {CREW_ENABLED || SOCIAL_ENABLED ? (
