@@ -46,7 +46,7 @@ import { placeFromCoords, type FoundPlace } from '../../lib/reverseGeocode';
 import { pinFitsMoment } from '../../lib/fixTrust';
 import { placeHere, type HerePlace } from '../../lib/herePlace';
 import { autoPinTold, getAutoPinEnabled, setAutoPinEnabled, setAutoPinTold } from '../../lib/autoPin';
-import { autoPinApplies, autoPlaceFits, momentHasContent } from '../../lib/autoPinRules';
+import { autoPinApplies, autoPlaceFits, momentHasContent, wordsLeft } from '../../lib/autoPinRules';
 import { ON_COMPUTER } from '../../lib/onTheWeb';
 import { canAddMoments, canEditTrip, isPartnerTrip, isSharedTrip } from '../../lib/crew';
 import type { PersonFace } from '../../lib/partnerFaces';
@@ -561,7 +561,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       // The photo grid (if open) shows the new moment's photos.
       if (photos.length) setMediaKey(k => k + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      setText('');
+      // Typed on while it was being saved: those words are the start of the next moment.
+      setText(now => wordsLeft(now, text));
       void track('moment_added');
       setMood('');
       setPhotos([]);
@@ -948,7 +949,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         <TripGalleryCard trip={trip} onAdded={() => { setMediaKey(k => k + 1); void load(); onChanged(); }} />
       ) : null}
 
-      {!groups.length ? (
+      {!groups.length && !(dayFilter && total) ? (
         <EmptyState
           compact
           icon="feather"

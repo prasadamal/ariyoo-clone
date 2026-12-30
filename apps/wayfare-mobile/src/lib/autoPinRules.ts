@@ -35,3 +35,9 @@ export function autoPlaceFits(fixedAt: number, momentAt: string | null, now = Da
 export function momentHasContent(d: { text: string; photos: number; voices: number; money: boolean }): boolean {
   return Boolean(d.text.trim() || d.photos || d.voices || d.money);
 }
+
+/** What stays in the box after a Save of `saved`: words typed while it was under way (it may wait for the place). */
+export function wordsLeft(now: string, saved: string): string {
+  if (now === saved) return '';
+  return now.startsWith(saved) ? now.slice(saved.length).trimStart() : now;
+}

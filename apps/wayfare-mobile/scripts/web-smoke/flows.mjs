@@ -790,6 +790,136 @@ export const flows = {
     },
   },
 
+  'auto-place': {
+    what: 'a place that comes by itself: asked once, only on a moment of now, taken off with one tap, switched off for good',
+    run: async ({ device }) => {
+      const person = makePerson();
+      const cloud = makeCloud(person);
+      const date = back => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() - back * 86_400_000));
+      const id = '6d0a7c1e-0000-4000-8000-000000000101';
+      const made = new Date(Date.now() - 4 * 86_400_000).toISOString();
+      const row = { user_id: person.id, created_at: made, updated_at: made };
+      cloud.rows('trips').push({ ...row, id, title: 'Five days in Lahaul', trip_type: 'trek', destination: 'Lahaul', starts_on: date(4), ends_on: null, status: 'active', visibility: 'private', share_id: null, currency: 'INR' });
+      const w = await device({ cloud });
+      // The browser's side: what it says about location, and how often a position was read.
+      await w.context.addInitScript(() => {
+        const real = navigator.permissions.query.bind(navigator.permissions);
+        window.locationState ??= 'prompt';
+        navigator.permissions.query = q => (q.name === 'geolocation' ? Promise.resolve({ state: window.locationState, addEventListener() {} }) : real(q));
+        const read = navigator.geolocation.getCurrentPosition;
+        window.reads = 0;
+        navigator.geolocation.getCurrentPosition = (...a) => (window.reads++, read(...a));
+      });
+      const reads = () => w.page.evaluate(() => window.reads);
+      const pill = w.page.getByRole('button', { name: 'Remove place' });
+      const asks = w.page.getByText(/Add the place you.re at by itself/);
+      const open = async () => {
+        await w.go(`/trip/${id}`);
+        await words(w).waitFor({ timeout: 15_000 });
+      };
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+
+      await open();
+      await words(w).fill('Tea at the pass.');
+      await asks.waitFor({ timeout: 8000 });
+      expect((await reads()) === 0, 'no position is read before the yes');
+      await w.picture('asked');
+      await w.button('Yes');
+      await pill.waitFor({ timeout: 8000 });
+      await w.sees('Manali');
+      expect(!(await asks.count()), 'the question is gone');
+      await w.picture('added');
+      await w.button('Save moment');
+      await w.sees('Tea at the pass.');
+
+      // The next one asks nothing. Taken off, it stays off.
+      await words(w).fill('A walk to the river.');
+      await pill.waitFor({ timeout: 8000 });
+      expect(!(await asks.count()), 'it asks once');
+      await w.press(pill, 0);
+      await words(w).fill('A walk to the river, and back.');
+      await pause(w, 2500);
+      expect(!(await pill.count()), 'a place that was taken off stays off');
+      await w.button('Save moment');
+      await w.sees('A walk to the river, and back.');
+
+      // Another day of the journey: where the phone is now is not where that was.
+      await w.press(w.page.getByRole('button', { name: 'Day 2' }).filter({ visible: true }).first());
+      const before = await reads();
+      await words(w).fill('The long climb of the second day.');
+      await pause(w, 2500);
+      expect(!(await pill.count()), 'a moment of day 2 gets no place of today');
+      expect((await reads()) === before, 'and no position is read for it');
+      await w.picture('day-2');
+      await w.button('Save moment');
+      await w.sees('The long climb of the second day.');
+      await w.go('/settings/');
+      const place = body => cloud.rows('entries').find(e => e.body === body);
+      for (let i = 0; i < 40 && !place('The long climb of the second day.'); i++) await pause(w, 250);
+      expect(place('Tea at the pass.')?.place_name === 'Manali' && place('Tea at the pass.').latitude != null, `the first has its place: ${JSON.stringify(place('Tea at the pass.'))}`);
+      expect(place('A walk to the river, and back.')?.place_name == null, 'the second has none');
+      expect(place('The long climb of the second day.')?.place_name == null && place('The long climb of the second day.').latitude == null, 'the one of day 2 has none');
+
+      // Opened again, as Safari does it: its answer is forgotten. Wayfare doesn't ask on top of the browser.
+      await open();
+      await words(w).fill('Snow since noon.');
+      await pill.waitFor({ timeout: 8000 });
+      expect(!(await asks.count()), 'after a yes only the browser asks');
+      await words(w).fill('');
+
+      // Switched off.
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Pin moments during journeys' }));
+      await open();
+      await words(w).fill('Off now.');
+      await pause(w, 2500);
+      expect(!(await pill.count()) && !(await asks.count()) && (await reads()) === 0, 'switched off, nothing is read or asked');
+    },
+  },
+
+  'auto-place-told': {
+    what: 'a place that comes by itself where location was allowed before: it says so once, and "No thanks" ends the question',
+    run: async ({ device }) => {
+      const w = await device();
+      const state = said => w.context.addInitScript(s => {
+        const real = navigator.permissions.query.bind(navigator.permissions);
+        navigator.permissions.query = q => (q.name === 'geolocation' ? Promise.resolve({ state: s, addEventListener() {} }) : real(q));
+      }, said);
+      await state('granted');
+      await newJourney(w);
+      const told = w.page.getByText(/was added by itself/);
+      const pill = w.page.getByRole('button', { name: 'Remove place' });
+      await words(w).fill('First light.');
+      await told.waitFor({ timeout: 8000 });
+      await w.picture('told');
+      await w.button('Save moment');
+      await w.sees('First light.');
+      await words(w).fill('Second cup.');
+      await pill.waitFor({ timeout: 8000 });
+      await pause(w, 400);
+      expect(!(await told.count()), 'said once');
+
+      const other = await device();
+      await other.context.addInitScript(() => {
+        const real = navigator.permissions.query.bind(navigator.permissions);
+        navigator.permissions.query = q => (q.name === 'geolocation' ? Promise.resolve({ state: 'prompt', addEventListener() {} }) : real(q));
+      });
+      await newJourney(other);
+      await words(other).fill('No, thank you.');
+      await other.button('No thanks');
+      await other.button('Save moment');
+      await other.sees('No, thank you.');
+      await words(other).fill('Still not.');
+      await pause(other, 2500);
+      expect(!(await other.page.getByText(/Add the place you.re at/).count()) && !(await other.page.getByRole('button', { name: 'Remove place' }).count()), 'after "No thanks" it is quiet');
+      await other.go('/settings/');
+      await other.page.locator('[role=switch][aria-checked=false]').and(other.page.getByRole('switch', { name: 'Pin moments during journeys' })).waitFor({ timeout: 5000 }).catch(() => expect(false, 'and the setting is off'));
+    },
+  },
+
   dark: {
     what: 'the dark theme everywhere, also around the page',
     run: async ({ device }) => {

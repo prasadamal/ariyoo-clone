@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { autoPinApplies, autoPlaceFits, momentHasContent } from '../autoPinRules';
+import { autoPinApplies, autoPlaceFits, momentHasContent, wordsLeft } from '../autoPinRules';
 
 const TODAY = new Date(2026, 11, 30, 10, 0); // Wed 30 Dec 2026 on the phone's clock
 const base = { on: true, everyday: false, canEdit: true, status: 'active', startsOn: '2026-12-29', endsOn: '2026-12-31', today: TODAY };
@@ -44,4 +44,12 @@ test('a place read now belongs only to a moment of now', () => {
   assert.equal(autoPlaceFits(now, at(-6 * 60), now), false, 'this morning\u2019s photo, added at the hotel');
   assert.equal(autoPlaceFits(now - 45 * 60_000, null, now), false, 'read long ago, and written on since: maybe somewhere else by now');
   assert.equal(autoPlaceFits(now, 'not a time', now), false);
+});
+
+test('words typed while a moment is being saved stay in the box', () => {
+  assert.equal(wordsLeft('Tea at the pass.', 'Tea at the pass.'), '');
+  assert.equal(wordsLeft('Tea at the pass. Then snow', 'Tea at the pass.'), 'Then snow');
+  assert.equal(wordsLeft('A new one', 'Tea at the pass.'), 'A new one');
+  assert.equal(wordsLeft('', 'Tea at the pass.'), '', 'emptied meanwhile');
+  assert.equal(wordsLeft('A caption', ''), 'A caption', 'a photo was saved without words');
 });

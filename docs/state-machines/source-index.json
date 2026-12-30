@@ -1735,59 +1735,59 @@
           "text": "import { Children, useEffect, useRef, useState } from 'react';"
         },
         {
-          "line": 119,
+          "line": 120,
           "text": "const [reminder, setReminder] = useState<DiaryReminder>({ on: false, hour: 21 });"
         },
         {
-          "line": 122,
+          "line": 123,
           "text": "const [packNudges, setPackNudges] = useState(false);"
         },
         {
-          "line": 123,
+          "line": 124,
           "text": "const [galleryCopy, setGalleryCopy] = useState(true);"
         },
         {
-          "line": 136,
+          "line": 137,
           "text": "const [autoPin, setAutoPin] = useState(true);"
         },
         {
-          "line": 146,
+          "line": 147,
           "text": "const [telemetryOn, setTelemetryOn] = useState(false);"
         },
         {
-          "line": 147,
+          "line": 148,
           "text": "const [crashOn, setCrashOn] = useState(true);"
         },
         {
-          "line": 172,
+          "line": 173,
           "text": "const linked = (await listTrips().catch(() => [])).some(t => t.visibility === 'link' && !t.owner_id);"
         },
         {
-          "line": 186,
+          "line": 187,
           "text": "const [push, setPush] = useState<PushPreference>('unset');"
         },
         {
-          "line": 187,
+          "line": 188,
           "text": "const [deleteOpen, setDeleteOpen] = useState(false);"
         },
         {
-          "line": 188,
+          "line": 189,
           "text": "const [confirmText, setConfirmText] = useState('');"
         },
         {
-          "line": 189,
+          "line": 190,
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 248,
+          "line": 249,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 275,
+          "line": 276,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 276,
+          "line": 277,
           "text": "const [signOutBusy, setSignOutBusy] = useState<'keep' | 'wipe' | null>(null);"
         }
       ]
@@ -3472,23 +3472,23 @@
           "text": "sync_status: 'pending',"
         },
         {
-          "line": 675,
+          "line": 676,
           "text": "autoStop.current = setTimeout(() => {"
         },
         {
-          "line": 783,
+          "line": 784,
           "text": "const pills = useMemo(() => (everyday ? [] : datePills(trip.starts_on, trip.ends_on, allDays, trip.status === 'completed' ? null : toDayString(new Date()))), [everyday, trip.starts_on, trip.ends_on, trip.status, allDays]);"
         },
         {
-          "line": 833,
+          "line": 834,
           "text": "const [partnerOpen, setPartnerOpen] = useState(true);"
         },
         {
-          "line": 845,
+          "line": 846,
           "text": "const unsent = partner && !partnerOpen ? entries.filter(e => !e.author_id && e.sync_status === 'pending').length : 0;"
         },
         {
-          "line": 912,
+          "line": 913,
           "text": "autoPlace={autoLine === 'ask' ? { ask: true, onAllow: () => void allowAutoPlace(), onDecline: declineAutoPlace } : autoLine === 'told' && autoHere ? { ask: false, onLink: trip.visibility === 'link' } : null}"
         }
       ]

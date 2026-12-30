@@ -92,6 +92,7 @@ function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: str
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
+      aria-checked={value} // a browser reads only this one
       accessibilityLabel={title}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64, opacity: disabled ? 0.5 : 1 }}
     >
