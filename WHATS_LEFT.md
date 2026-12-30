@@ -8,8 +8,9 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   30 large photos in 6 moments: saving took 22 seconds in a test, now 2 to 4. How long the iPhone takes to hand photos over (from iCloud above all) is
   the iPhone's own; the moment box now says that it is waiting for them.
 - **"Edit journey" shows the cover the journey has,** with Crop and Change. Cropping also works for a collage and on "New journey".
-- **Not live yet:** needs the owner's yes for the merge (browser), then for the over-the-air update (Android).
-- **Still to do:** try both on a real iPhone, with photos from iCloud.
+- **Live since 30 December 2026,** in the browser and on Android phones (over the air). A phone has it when the last line of Settings begins with
+  "Wayfare 1.0.0+01a2c857"; it takes two starts of the app. The quicker photos are for the browser; the cover and cropping are for both.
+- **Still to do:** try both on a real iPhone, with photos from iCloud, and cropping on a real Android phone.
 
 ## Photos of several times become several moments (30 December 2026)
 
