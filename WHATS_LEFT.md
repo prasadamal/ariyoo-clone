@@ -8,6 +8,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   8 minutes. Photos are made smaller everywhere before they are kept or sent.
 - **Quicker:** the Journeys page no longer waits for exchange rates (up to 24 seconds on a weak signal, once every 12 hours). A photo from the
   cloud is downloaded once and then kept, also in the browser.
+  The first opening in a browser downloads less code: 1,303 KB instead of 1,396 (only the icons that are used).
 - **Something that loads says so,** and a photo that can't be loaded says that and is tried again.
 - **Design:** small buttons are easier to hit in the browser, sums and names get smaller instead of being cut off, menus open at their button on a computer.
 - **To go live:** merge (the web version updates itself), then the over-the-air update for Android. Nothing native changed.
