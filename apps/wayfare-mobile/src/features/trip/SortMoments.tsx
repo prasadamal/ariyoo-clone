@@ -308,7 +308,7 @@ export function SortMoments({ tripId }: { tripId: string }) {
     void (async () => {
       if (!(await getAutoPinEnabled()) || !(await autoPinTold())) return;
       const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
-      const here = perm?.granted ? await placeHere().catch(() => null) : null;
+      const here = perm?.granted ? await placeHere({ quiet: true }).catch(() => null) : null;
       if (here && !saveLock.current) change(s => ({ ...s, moments: s.moments.map(m => (fits(m, here.fixedAt) ? { ...m, place: here } : m)), one: s.one && fits(s.one, here.fixedAt) ? { ...s.one, place: here } : s.one }));
     })();
   }, [trip, sort, everyday, change]);

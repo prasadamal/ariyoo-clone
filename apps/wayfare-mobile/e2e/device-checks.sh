@@ -876,9 +876,9 @@ PY
   rm -rf "$at"
 }
 keyboard_stays() {  # typing the first words of a new journey, again and again: the keyboard stays open until Back closes it
-  local n today watch from bad=0 left=0 changes; today=$(adb shell date +%F | tr -d '\r')
-  for n in $(seq "${DEAD_WAIT:-10}"); do
-    adb shell am force-stop $PKG; adb logcat -c > /dev/null 2>&1
+  local rounds=${DEAD_WAIT:-$1} n today watch from since bad=0 left=0 changes; today=$(adb shell date +%F | tr -d '\r')
+  for n in $(seq "$rounds"); do
+    adb shell am force-stop $PKG; since=$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')
     adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Typing%20$n&startsOn=$today&endsOn=$today' $PKG" > /dev/null 2>&1
     from=$(date +%s)
     adb shell 'while :; do echo "$(date +%s.%N | cut -c1-12) $(dumpsys input_method | grep -oE "mInputShown=[a-z]+" | head -1)"; sleep 0.3; done' > "$OUT/keyboard-$n.txt" 2>/dev/null & watch=$!
@@ -888,14 +888,14 @@ keyboard_stays() {  # typing the first words of a new journey, again and again: 
     # What a person sees: is it open now, a few seconds after the last letter?
     picture "110-typing-$n"
     case "$changes" in *open*closed*) bad=$((bad + 1)) ;; *open*) ;; *) bad=$((bad + 1)) ;; esac
-    adb logcat -d -v time 2>/dev/null | tr -d '\r' | grep -E "ImeTracker|InputMethodManager_LC" > "$OUT/keyboard-$n-why.txt"
+    adb logcat -d -v time -T "$since" 2>/dev/null | tr -d '\r' | grep -E "ImeTracker|InputMethodManager_LC" > "$OUT/keyboard-$n-why.txt"
     adb shell input keyevent KEYCODE_BACK; sleep 2
     if adb shell dumpsys activity activities 2>/dev/null | grep ResumedActivity | grep -q "$PKG"; then changes="$changes; Back stayed in Wayfare"; else changes="$changes; Back LEFT Wayfare"; left=$((left + 1)); fi
     say "    round $n: keyboard $changes"
     grep -iE "hide|cancel|fail" "$OUT/keyboard-$n-why.txt" | cut -c1-200 | head -6 | sed 's/^/      /' | tee -a "$SUM"
   done
-  if [ $bad = 0 ] && [ $left = 0 ]; then say "- The keyboard stays open while the first words of a journey are typed: PASS (${DEAD_WAIT:-10} times)"
-  else say "- The keyboard stays open while the first words of a journey are typed: FAIL ($bad of ${DEAD_WAIT:-10} times it closed or never opened; $left times Back left Wayfare)"; fi
+  if [ $bad = 0 ] && [ $left = 0 ]; then say "- The keyboard stays open while the first words of a journey are typed: PASS ($rounds times)"
+  else say "- The keyboard stays open while the first words of a journey are typed: FAIL ($bad of $rounds times it closed or never opened; $left times Back left Wayfare)"; fi
 }
 sorting() {  # photos of three times become three moments: by a tap, dragged with a finger, added to, and kept when Android closes the app
   local today day zone i=0 at from
@@ -973,7 +973,7 @@ fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
 if [ "$CHECKS" = moment-box ]; then moment_box; short_run_ends; fi
 if [ "$CHECKS" = sorting ]; then sorting; short_run_ends; fi
-if [ "$CHECKS" = keyboard-stays ]; then keyboard_stays; short_run_ends; fi
+if [ "$CHECKS" = keyboard-stays ]; then keyboard_stays 10; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -1948,6 +1948,8 @@ adb shell cmd uimode night no
 adb logcat -d > "$OUT/logcat-robust.txt"
 rc=$(grep -cE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat-robust.txt" || true)
 say "- Crashes or freezes during these checks: $rc"
+
+keyboard_stays 3  # so late because it leaves three more journeys on Journeys
 
 # Google's UI Exerciser Monkey: random taps, swipes and keys inside the app only.
 adb shell am force-stop $PKG
