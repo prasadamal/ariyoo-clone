@@ -153,7 +153,7 @@ jobs:
           pip install --quiet pillow && python3 - <<'PY'
           import base64, glob, io, os
           from PIL import Image
-          for path in sorted(glob.glob('device-results/screens/00-*.png') + glob.glob('device-results/screens/4[678]-*.png') + glob.glob('device-results/screens/5*-*.png')):
+          for path in sorted(glob.glob('device-results/screens/00-*.png') + glob.glob('device-results/screens/4[678]-*.png') + glob.glob('device-results/screens/5*-*.png') + glob.glob('device-results/screens/10[6-9]-*.png')):
               try:
                   picture = Image.open(path).convert('RGB')
               except OSError:
