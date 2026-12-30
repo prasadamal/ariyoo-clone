@@ -20,6 +20,8 @@ export type MomentDraft = {
   usePhotoTime: boolean;
   chosenWhen: string | null;
   useNow: boolean;
+  /** The place that came by itself was taken off: it stays off, also after Android closed the app. */
+  noAutoPlace?: boolean;
   /** A Save that didn't finish: the next one completes that moment instead of writing a second one. */
   attempt: { entryId: string; expenseId: string | null } | null;
   /** The camera or the photo picker is open for this moment: its photo may still come (latePhotos). */
@@ -56,6 +58,7 @@ export function parseMomentDraft(raw: string | null | undefined): MomentDraft | 
     usePhotoTime: v.usePhotoTime !== false,
     chosenWhen: strOrNull(v.chosenWhen),
     useNow: v.useNow === true,
+    ...(v.noAutoPlace === true ? { noAutoPlace: true } : null),
     attempt: isObject(attempt) && strOrNull(attempt.entryId) ? { entryId: str(attempt.entryId), expenseId: strOrNull(attempt.expenseId) } : null,
     picking: v.picking === 'camera' || v.picking === 'library' ? v.picking : null,
     savedAt: typeof v.savedAt === 'number' ? v.savedAt : 0,

@@ -48,3 +48,12 @@ test('a moment without a time is not placed on the trail', () => {
   ], trip);
   assert.deepEqual(t.points, []);
 });
+
+test('moments of Trip Partners are not part of the traveller\u2019s own trail', () => {
+  const t = momentTrail([
+    { recorded_at: '2026-12-29T05:00:00Z', ...kochi },
+    { recorded_at: '2026-12-29T09:00:00Z', latitude: 12.97, longitude: 77.59, author_id: 'someone-else' },
+    { recorded_at: '2026-12-30T08:00:00Z', ...munnar, author_id: null },
+  ], trip);
+  assert.deepEqual(t.points, [kochi, munnar]);
+});

@@ -4,10 +4,11 @@
  * The everyday journal, planned or finished journeys, journeys without dates and other people's
  * journeys (Trip Partners, crew) keep the pin as a tap.
  */
+import { pinFitsMoment } from './fixTrust';
 import { tripPhase } from './format';
 
 export function autoPinApplies(input: {
-  /** The setting (Settings › Journal › Pin moments during journeys). */
+  /** The setting (Settings › Privacy and security › Pin moments during journeys). */
   on: boolean;
   everyday: boolean;
   /** You own or edit the journey (not a Trip Partner or crew member). */
@@ -20,6 +21,14 @@ export function autoPinApplies(input: {
   if (!input.on || input.everyday || !input.canEdit) return false;
   if (input.status === 'completed') return false;
   return tripPhase(input.startsOn, input.endsOn, input.today ?? new Date()) === 'ongoing';
+}
+
+/**
+ * Whether a place read at `fixedAt` belongs to a moment of the time `momentAt` (null: now). A moment put on an earlier day, or
+ * one that takes the time of an old photo, happened somewhere else: it gets no place by itself, not even the name.
+ */
+export function autoPlaceFits(fixedAt: number, momentAt: string | null, now = Date.now()): boolean {
+  return pinFitsMoment(fixedAt, momentAt ?? new Date(now).toISOString());
 }
 
 /** A moment worth a pin: it has something in it (an empty box gets no location reading). */

@@ -17,7 +17,7 @@ matching) are switched off in this release, so they are not declared.
 
 | Data type | Collected | Required or optional | Purposes | What it is |
 | --- | --- | --- | --- | --- |
-| Location → Precise location | Yes | Optional | App functionality | Location added to a moment, recorded routes, live-location links |
+| Location → Precise location | Yes | Optional | App functionality | The place of a moment (tapped, or by itself while a journey is on; can be switched off), recorded routes, live-location links |
 | Personal info → Name | Yes | Required for an account | App functionality, Account management | Display name |
 | Personal info → Email address | Yes | Required for an account | Account management | Sign-in; never shown to others |
 | Personal info → User IDs | Yes | Required for an account | App functionality | Username (used to add people to a journey) |

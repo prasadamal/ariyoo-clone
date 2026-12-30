@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { getDiaryReminder, hourLabel, REMINDER_HOURS, setDiaryReminder, type DiaryReminder } from '../src/lib/diaryReminder';
@@ -138,6 +139,8 @@ export default function SettingsScreen() {
   const toggleAutoPin = (v: boolean) => {
     autoPinTouched.current = true;
     setAutoPin(v);
+    // Switched on by hand: then the phone may ask for location right here.
+    if (v) void Location.requestForegroundPermissionsAsync().catch(() => undefined);
     setAutoPinEnabled(v).catch(() => { setAutoPin(!v); toast('Couldn\u2019t save that setting. Try again.'); });
   };
   const [telemetryOn, setTelemetryOn] = useState(false);
@@ -526,7 +529,7 @@ export default function SettingsScreen() {
         <ToggleRow
           icon="map-marker-check-outline"
           title="Pin moments during journeys"
-          body="While a journey of yours is on, a new moment takes the place you're at, so the journey gets its GPS check. Tap × on the place in the moment box to take it off."
+          body="While a journey of yours is on, a new moment takes the place you're at. × in the moment box takes it off. People with your trip link see places too."
           value={autoPin}
           onChange={toggleAutoPin}
         />
