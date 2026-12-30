@@ -1,0 +1,26 @@
+appId: app.ariyoo.wayfare
+name: Photos of 10:30, 11:30 and 12:00 are three moments - moved by a tap, taken back, joined
+---
+- extendedWaitUntil:
+    visible: "4 photos, sorted by time"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 107-three-moments
+- assertVisible:
+    text: "3 moments"
+    selected: true
+- assertVisible: "On the road"
+- assertVisible: "Save 3 moments"
+- tapOn: "Photo 2, 10:32.*"
+- tapOn: "Move to 11:30.*"
+- assertVisible: "Moved to 11:30.*"
+- tapOn: "Undo"
+- assertVisible: "Photo 2, 10:32.*"
+- tapOn: "Join 11:30.* with 10:30.*"
+- assertVisible: "Save 2 moments"
+- tapOn: "Undo"
+- tapOn: "Just 1 moment"
+- assertVisible: "4 photos, one moment"
+- assertVisible: "Save 1 moment"
+- tapOn: "3 moments"
+- assertVisible: "Save 3 moments"

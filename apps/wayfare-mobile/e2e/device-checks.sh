@@ -21,6 +21,7 @@
 # CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
 # CHECKS=moment-box only a journey without an end date, a moment with a photo, a clip, money, a place and a voice note, and a cover that is moved
 #   (DEAD_WAIT: size of the text and the screen, as for large-text);
+# CHECKS=sorting only photos of several times that become several moments: moved by a tap and with a finger, added to, kept after a restart;
 # CHECKS=long-voice only a voice note that is longer than the screen stays on, and one during which the app is left and ended.
 # CHECKS=pocket only a route and a live link with the phone in a pocket: no charger, screen off, Android asleep, Battery Saver;
 # CHECKS=new-version only the line "A new version is ready. Restart" (about 20 minutes): needs a build made with test_updates, and
@@ -861,6 +862,46 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   flow new-journey-cover-moved 103-new-journey-cover-moved.yaml
   expect "... and that is kept too" "$(cover_kept 'Cover trip')" '.*"focus":\{"[^"]+":\[50,[0-9]+\]\}.*'
 }
+moments_kept() {  # the moments with photos in the diary on the phone, by time: 10:30 2 photos | 12:00 1 photo 1 voice 240
+  local at f; at=$(mktemp -d)
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  python3 - "$at/wayfare.db" <<'PY'
+import sqlite3, sys
+q = """SELECT strftime('%H:%M', e.recorded_at), sum(m.mime_type LIKE 'image%') AS photos, sum(m.mime_type LIKE 'audio%'),
+  (SELECT group_concat(CAST(x.amount AS INTEGER)) FROM expenses x WHERE x.entry_id = e.id), e.mood, e.place_name
+  FROM entries e JOIN entry_media m ON m.entry_id = e.id GROUP BY e.id HAVING photos > 0 ORDER BY e.recorded_at"""
+try: print(' | '.join(' '.join(str(x) for x in row if x not in (None, 0, '')) for row in sqlite3.connect(sys.argv[1]).execute(q)))
+except sqlite3.Error as e: print('no answer:', e)
+PY
+  rm -rf "$at"
+}
+sorting() {  # photos of three times become three moments: by a tap, dragged with a finger, added to, and kept when Android closes the app
+  local today day zone i=0 at from
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  adb shell pm grant $PKG android.permission.RECORD_AUDIO; adb shell pm grant $PKG android.permission.CAMERA
+  today=$(adb shell date +%F | tr -d '\r'); zone=$(adb shell date +%z | tr -d '\r'); day=$(date -d "$today -2 days" +%F)
+  adb shell am force-stop $PKG
+  adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Open%20end%20trip&startsOn=$(date -d "$today -4 days" +%F)' $PKG" > /dev/null 2>&1
+  flow open-end-journey 93-open-end-journey.yaml
+  for at in 10:30 10:32 11:30 12:00; do
+    i=$((i + 1)); python3 "$E2E/dated.py" "$E2E/fixtures/photos/two-people.jpg" "$OUT/wf-gallery-$i.jpg" "${day}T$at" "$zone"
+    say "    in the phone's gallery: $at is $(into_gallery "$OUT/wf-gallery-$i.jpg" wf-gallery-$i.jpg)"
+  done
+  places_afresh
+  flow four-photos 106-four-photos.yaml; two_chosen 4
+  flow sorted-by-time 107-sorted-by-time.yaml
+  # A finger holds the photo of 10:32 and takes it to the moment of 11:30. A quick movement only scrolls the page.
+  from=$(place '^Photo 2, 10:32'); (sleep 4; picture 107-dragging) & drag $from $(place '^Photo 1, 11:30'); wait $!; sleep 1
+  expect "A photo dragged to another moment" "$(screen now | grep -oE 'Moved to 11:30' | head -1)" "Moved to 11:30"
+  from=$(place '^Photo 1, 10:32'); at=$(place '^Join 12:00'); drag $from 540 "${at#* }"; sleep 1; picture 107-dropped-between
+  expect "... and between two moments, where it becomes one of its own" "$(screen now | grep -oE 'New moment at 10:32|Save 4 moments' | sort -u | paste -sd' ' -)" "New moment at 10:32 Save 4 moments"
+  flow the-floating-menu 108-the-floating-menu.yaml
+  sleep 2; adb shell am force-stop $PKG
+  flow sorted-after-a-restart 109-sorted-after-a-restart.yaml
+  # The journey's own zone is the phone's; the emulator goes by world time unless it is told otherwise.
+  expect "The diary has the four moments, each with its photo, the last one with everything added" "$(moments_kept)" \
+    "10:30 1 \| 10:32 1 \| 11:30 1 \| 12:00 1 1 240 .*Wow Bengaluru"
+}
 camera_old_android() {  # Android 7 to 9: whatever adding a photo offers there has to lead somewhere
   local top
   [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 29 ] || return
@@ -909,6 +950,7 @@ if [ "$CHECKS" = large-text ]; then
 fi
 if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
 if [ "$CHECKS" = moment-box ]; then moment_box; short_run_ends; fi
+if [ "$CHECKS" = sorting ]; then sorting; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device

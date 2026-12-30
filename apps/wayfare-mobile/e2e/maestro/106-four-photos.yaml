@@ -1,0 +1,13 @@
+appId: app.ariyoo.wayfare
+name: Four photos of one day chosen for one moment
+---
+- runFlow: sub/open-open-trip.yaml
+- tapOn: "What happened.*"
+- inputText: "On the road"
+- hideKeyboard
+- tapOn: "Add photos"
+- runFlow:
+    when:
+      visible: "Choose from library"
+    commands:
+      - tapOn: "Choose from library"

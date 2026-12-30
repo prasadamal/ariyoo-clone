@@ -1,0 +1,53 @@
+appId: app.ariyoo.wayfare
+name: The floating menu of one moment - mood, money, a place and a voice note, then its words
+---
+- scrollUntilVisible:
+    element: "Add mood, photo.*12:00.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Add mood, photo.*12:00.*"
+- waitForAnimationToEnd
+- tapOn: "Add a mood, 12:00.*"
+- waitForAnimationToEnd
+- takeScreenshot: 108-moods
+- tapOn: ".*Wow"
+- tapOn: "Add money spent, 12:00.*"
+- extendedWaitUntil:
+    visible: "Money spent here"
+    timeout: 10000
+- tapOn: "Amount.*"
+- inputText: "240"
+- hideKeyboard
+- tapOn: "Food"
+- tapOn: "Add to moment"
+- waitForAnimationToEnd
+- tapOn: "Add a place, 12:00.*"
+- extendedWaitUntil:
+    visible: "Where was this\\?"
+    timeout: 10000
+- tapOn: "Place"
+- inputText: "Bengaluru"
+- hideKeyboard
+- tapOn: "Add place"
+- waitForAnimationToEnd
+- tapOn: "Record a voice note, 12:00.*"
+- extendedWaitUntil:
+    visible: "Recording . tap to stop"
+    timeout: 20000
+- tapOn: "Stop recording, 12:00.*"
+- extendedWaitUntil:
+    visible: "Voice note"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 108-everything-added
+- assertVisible: "Bengaluru"
+- assertVisible: ".*240.*Food"
+- assertVisible: ".*Wow"
+- tapOn: "Close the menu, 12:00.*"
+- tapOn: "What happened, 12:00.*"
+- inputText: "Top of the hill"
+- waitForAnimationToEnd
+# The box being typed in stands above the keyboard.
+- takeScreenshot: 108-typing
+- assertVisible: "Top of the hill"
+- hideKeyboard
