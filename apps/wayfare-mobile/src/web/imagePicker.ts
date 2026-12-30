@@ -8,7 +8,15 @@ import { uuid } from '../lib/id';
 import { cacheDirectory, writeFile } from './fileSystem';
 import { measurePicture, measureVideo } from './pictures';
 
-type Options = { mediaTypes?: string[] | string; allowsMultipleSelection?: boolean; selectionLimit?: number; cameraType?: string; exif?: boolean };
+type Options = {
+  mediaTypes?: string[] | string;
+  allowsMultipleSelection?: boolean;
+  selectionLimit?: number;
+  cameraType?: string;
+  exif?: boolean;
+  /** Something was picked; copying it takes a moment from here. Not called when the chooser is closed without a photo. */
+  onChosen?: () => void;
+};
 
 export const CameraType = { front: 'front', back: 'back' } as const;
 export const UIImagePickerControllerQualityType = { High: 0, Medium: 1, Low: 2 } as const;
@@ -57,9 +65,10 @@ async function toAsset(file: File) {
   return { ...base, type: 'image' as const, width, height, duration: null, exif };
 }
 
-async function pick(files: File[], limit?: number) {
+async function pick(files: File[], limit?: number, onChosen?: () => void) {
   const chosen = limit ? files.slice(0, limit) : files;
   if (!chosen.length) return { canceled: true as const, assets: null };
+  onChosen?.();
   const assets = [];
   // One after the other: ten large photos at once are too much for an older iPhone's memory.
   for (const file of chosen) assets.push(await toAsset(file));
@@ -70,7 +79,7 @@ const wants = (options: Options, kind: 'images' | 'videos') => (options.mediaTyp
 
 export async function launchImageLibraryAsync(options: Options = {}) {
   const accept = [wants(options, 'images') ? 'image/*' : '', wants(options, 'videos') ? 'video/*' : ''].filter(Boolean).join(',');
-  return pick(await choose(accept, { multiple: options.allowsMultipleSelection }), options.allowsMultipleSelection ? options.selectionLimit : 1);
+  return pick(await choose(accept, { multiple: options.allowsMultipleSelection }), options.allowsMultipleSelection ? options.selectionLimit : 1, options.onChosen);
 }
 
 export async function launchCameraAsync(options: Options = {}) {

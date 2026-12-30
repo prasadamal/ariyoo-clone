@@ -47,6 +47,8 @@
       /* A text box grows with what is written in it, as on the phone (Safari 26, Chrome; elsewhere it scrolls). */
       textarea { field-sizing: content; }
       img { -webkit-user-drag: none; }
+      /* Photos and pages that turn one by one: a quick flick turns one, as on the phone, not three. */
+      [class*="r-scrollSnapAlign"] { scroll-snap-stop: always; }
       #root { display: flex; height: 100%; flex: 1; }
       input:focus, textarea:focus { outline: none; }
       :focus-visible { outline: 2px solid #6a01a3; outline-offset: 2px; }
@@ -87,6 +89,6 @@
       </div>
     </div>
     <div id="root"></div>
-  <script src="/wayfare/app/_expo/static/js/web/index-fd3a1aa361f13f1e9268b97babb4d06d.js" defer></script>
+  <script src="/wayfare/app/_expo/static/js/web/index-f5985de952ed104c194c4b2b4d884897.js" defer></script>
 </body>
 </html>
