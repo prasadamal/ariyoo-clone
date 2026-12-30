@@ -876,7 +876,9 @@ PY
   rm -rf "$at"
 }
 keyboard_stays() {  # typing the first words of a new journey, again and again: the keyboard stays open until Back closes it
-  local rounds=${DEAD_WAIT:-$1} n today watch from since bad=0 left=0 changes; today=$(adb shell date +%F | tr -d '\r')
+  local rounds=${DEAD_WAIT:-$1} n today watch from since bad=0 left=0 placed=0 changes gps; today=$(adb shell date +%F | tr -d '\r')
+  # The phone needs to know where it is. (In the full set a slow walk is fed already.)
+  if [ -z "${GPS_PID:-}" ]; then ( while :; do adb emu geo fix 77.5946 12.9716 12 > /dev/null 2>&1; sleep 4; done ) & gps=$!; fi
   for n in $(seq "$rounds"); do
     adb shell am force-stop $PKG; since=$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')
     adb shell "am start -W -a android.intent.action.VIEW -d 'wayfare://trip/new?title=Typing%20$n&startsOn=$today&endsOn=$today' $PKG" > /dev/null 2>&1
@@ -888,6 +890,9 @@ keyboard_stays() {  # typing the first words of a new journey, again and again: 
     # What a person sees: is it open now, a few seconds after the last letter?
     picture "110-typing-$n"
     case "$changes" in *open*closed*) bad=$((bad + 1)) ;; *open*) ;; *) bad=$((bad + 1)) ;; esac
+    # Meanwhile the place came by itself: that is what used to close the keyboard, so a round without it says nothing.
+    if somewhere "Remove place"; then placed=$((placed + 1)); else changes="$changes; no place came by itself"; fi
+    picture "110-placed-$n"
     adb logcat -d -v time -T "$since" 2>/dev/null | tr -d '\r' | grep -E "ImeTracker|InputMethodManager_LC" > "$OUT/keyboard-$n-why.txt"
     adb shell input keyevent KEYCODE_BACK; sleep 2
     if adb shell dumpsys activity activities 2>/dev/null | grep ResumedActivity | grep -q "$PKG"; then changes="$changes; Back stayed in Wayfare"; else changes="$changes; Back LEFT Wayfare"; left=$((left + 1)); fi
@@ -896,6 +901,8 @@ keyboard_stays() {  # typing the first words of a new journey, again and again: 
   done
   if [ $bad = 0 ] && [ $left = 0 ]; then say "- The keyboard stays open while the first words of a journey are typed: PASS ($rounds times)"
   else say "- The keyboard stays open while the first words of a journey are typed: FAIL ($bad of $rounds times it closed or never opened; $left times Back left Wayfare)"; fi
+  if [ $placed = "$rounds" ]; then say "- ... and the place came by itself all the same: PASS ($rounds times)"; else say "- ... and the place came by itself all the same: FAIL ($placed of $rounds times)"; fi
+  if [ -n "${gps:-}" ]; then kill "$gps" 2>/dev/null; wait "$gps" 2>/dev/null; fi
 }
 sorting() {  # photos of three times become three moments: by a tap, dragged with a finger, added to, and kept when Android closes the app
   local today day zone i=0 at from
