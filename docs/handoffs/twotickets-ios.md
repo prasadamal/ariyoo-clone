@@ -27,7 +27,7 @@ State on 29 December 2026.
 
 - `node scripts/check.mjs`, and `twotickets-device-check.yml` for Android.
 - `twotickets-ios-check.yml` builds the real app for a simulated iPhone. What it can't show: Apple's sign-in to its end, notifications, the camera and speed. They need a real iPhone and the finished Apple account.
-- GitHub is often short of its faster Macs: choose `macos-26-intel` then (slower, starts at once).
+- GitHub is sometimes short of its Macs: the run then ends after 15 minutes without having started. Start it again. The Intel Macs are too slow for this check.
 
 ## Settings, names only
 
