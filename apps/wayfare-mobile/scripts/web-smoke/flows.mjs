@@ -665,9 +665,12 @@ export const flows = {
       await w.sees('At the top.');
       await w.sees('3 moments');
       same(await words(w).inputValue(), '', 'the moment box is empty');
-      // Seven photos and the cover, one by one on a slow machine; one that never comes is a fault.
+      // Seven photos and the cover. Those below the screen load when they are scrolled to (Safari and Firefox wait longer than
+      // Chrome), so this goes down to each one that is not drawn yet; one that never comes is a fault.
       let shown = [];
       for (let i = 0; i < 50 && !(shown.length >= 7 && shown.every(Boolean)); i++) {
+        const next = shown.indexOf(false);
+        if (next >= 0) await w.page.evaluate(n => [...document.images].filter(i => /\/_files\/|^blob:|entry-media/.test(i.src))[n]?.scrollIntoView({ block: 'center' }), next);
         await pause(w, 200);
         shown = await pictures(w);
       }
