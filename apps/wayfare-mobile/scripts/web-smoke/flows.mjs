@@ -1497,7 +1497,8 @@ export const flows = {
       await w.button('Save moment');
       await w.sees('With a picture.');
       await pause(w, 1200);
-      await w.page.mouse.wheel(0, -4000);
+      // Not with a mouse wheel: a phone's Safari has none.
+      await w.page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0; });
       await pause(w, 300);
       await below('with a photo');
       await w.picture('top');
