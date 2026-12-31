@@ -1,7 +1,7 @@
-/** "Year in travel" summary (pure). */
+/** "Year in travel" summary (pure, unit-tested). */
 import { tripPlaceName } from './places';
 import { computeTravelStats, stateWord, type StatsInput, type TravelStats } from './travelStats';
-import { parseDay, toDayString } from './format';
+import { formatKm, parseDay, toDayString } from './format';
 
 export type Persona = { title: string; blurb: string; icon: string };
 
@@ -14,7 +14,6 @@ export type WrappedSummary = {
   destinations: string[];
   spendByCurrency: Record<string, number>;
   persona: Persona;
-  highlights: string[];
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -38,7 +37,7 @@ function mostCommon(values: (string | null | undefined)[]) {
 
 export function personaFor(s: TravelStats): Persona {
   if (s.trips === 0) return { title: 'The Dreamer', blurb: 'This year was for planning. Next year, the trail.', icon: 'star-shooting-outline' };
-  if (s.maxAltitudeM >= 4000) return { title: 'The Summit Seeker', blurb: 'Thin air and big views — you went high.', icon: 'image-filter-hdr' };
+  if (s.highestPointM >= 4000) return { title: 'The Summit Seeker', blurb: 'Thin air and big views — you went high.', icon: 'image-filter-hdr' };
   if (s.km >= 200) return { title: 'The Long-Haul Wanderer', blurb: 'Kilometres stacked up behind you.', icon: 'routes' };
   if (s.destinations >= 4) return { title: 'The Explorer', blurb: 'New places, new stories, again and again.', icon: 'compass-rose' };
   if (s.entries >= 40) return { title: 'The Storyteller', blurb: 'You wrote it all down, so you will never forget.', icon: 'feather' };
@@ -60,10 +59,11 @@ export function buildWrapped(
   media: DatedMedia[] = [],
   today: string = toDayString(new Date()) // the local day
 ): WrappedSummary {
+  const until = today < `${year}-12-31` ? today : `${year}-12-31`;
   const entries = input.entries.filter(e => inYear(e.recorded_at, year));
   const tripIds = new Set(entries.map(e => e.trip_id));
   // A journey you haven't set off on yet isn't part of the year you travelled.
-  const started = (t: { starts_on?: string | null }) => !t.starts_on || t.starts_on.slice(0, 10) <= today;
+  const started = (t: { starts_on?: string | null }) => !t.starts_on || t.starts_on.slice(0, 10) <= until;
   // A moment written ahead of a journey (packing, plans) doesn't make it a journey of this year.
   const trips = input.trips.filter(
     t => started(t) && (tripIds.has(t.id) || inYear(t.starts_on, year) || inYear(t.ends_on, year))
@@ -86,8 +86,10 @@ export function buildWrapped(
     trackPointsByTrip,
     photos: yearMedia.filter(m => !m.audio).length,
     voiceNotes: yearMedia.filter(m => m.audio).length,
+    home: input.home,
     },
-    today
+    until,
+    `${year}-01-01`
   );
 
   const monthCounts = new Array(12).fill(0);
@@ -101,14 +103,6 @@ export function buildWrapped(
     new Set(trips.map(tripPlaceName).filter((x): x is string => !!x))
   );
 
-  const highlights: string[] = [];
-  if (stats.km >= 1) highlights.push(`${stats.km.toLocaleString('en-IN')} km on recorded routes`);
-  if (stats.maxAltitudeM >= 1000) highlights.push(`Highest point: ${stats.maxAltitudeM.toLocaleString('en-IN')} m`);
-  if (stats.elevationGainM >= 500) highlights.push(`${stats.elevationGainM.toLocaleString('en-IN')} m climbed`);
-  if (stats.longestStreakDays >= 3) highlights.push(`${stats.longestStreakDays}-day journaling streak`);
-  if (stats.countries >= 2) highlights.push(`${stats.countries} countries`);
-  if (stats.longestTripDays >= 5) highlights.push(`Longest trip: ${stats.longestTripDays} days`);
-
   return {
     year,
     stats,
@@ -118,8 +112,68 @@ export function buildWrapped(
     destinations,
     spendByCurrency,
     persona: personaFor(stats),
-    highlights,
   };
+}
+
+export type YearStat = { value: string; label: string; note?: string };
+
+/** Once around the Earth, along the equator. */
+const EARTH_KM = 40_075;
+
+/**
+ * What the year card shows: four big numbers, then up to six small tiles. Nothing that would read as zero ("0 km") or as
+ * nothing ("—"): what isn't known makes room for something that is. And nothing is shown twice.
+ */
+export function yearCard(w: WrappedSummary, flag: (code: string) => string): { big: YearStat[]; tiles: YearStat[] } {
+  const s = w.stats;
+  const n = (value: number, one: string, many: string): YearStat => ({ value: value.toLocaleString('en-IN'), label: value === 1 ? one : many });
+  const km = s.kmTravelled >= 1;
+  const days = s.daysAway >= 1;
+  const photos = s.photos >= 1;
+  const best: (YearStat | false)[] = [
+    s.trips > 0 && n(s.trips, 'journey', 'journeys'),
+    km && { value: formatKm(s.kmTravelled), label: 'travelled' },
+    days && n(s.daysAway, 'day away', 'days away'),
+    s.highestPointM >= 100 && { value: `${s.highestPointM.toLocaleString('en-IN')} m`, label: 'highest point' },
+    s.entries > 0 && n(s.entries, 'moment written', 'moments written'),
+    photos && n(s.photos, 'photo', 'photos'),
+    s.voiceNotes > 0 && n(s.voiceNotes, 'voice note', 'voice notes'),
+  ];
+  const known = best.filter((b): b is YearStat => !!b);
+  const big = known.slice(0, 4);
+
+  const tiles: YearStat[] = [];
+  const hop = s.longestHop;
+  // With one stretch only, it is the number above.
+  if (hop && hop.km >= 50 && hop.km < s.kmTravelled * 0.95) {
+    const abroad = hop.from.country && hop.to.country && hop.from.country !== hop.to.country;
+    const ends = abroad ? [flag(hop.from.country!), flag(hop.to.country!)] : [hop.from.name, hop.to.name];
+    tiles.push({ label: 'Longest hop', value: formatKm(hop.km), note: ends[0] && ends[1] && ends[0] !== ends[1] ? ends.join(' → ') : undefined });
+  }
+  const round = s.kmTravelled / EARTH_KM;
+  if (round >= 1) tiles.push({ label: 'Around the Earth', value: `${round.toFixed(1)} times` });
+  else if (round >= 0.05) tiles.push({ label: 'Around the Earth', value: `${Math.round(round * 100)}% of the way` });
+  // What the big numbers had no room for.
+  for (const left of known.slice(4)) tiles.push({ label: left.label.replace(/^./, c => c.toUpperCase()), value: left.value });
+  if (s.longestTripDays >= 2 && s.longestTripDays !== s.daysAway) tiles.push({ label: 'Longest trip', value: `${s.longestTripDays} days` });
+  if (w.busiestMonth) tiles.push({ label: 'Busiest month', value: w.busiestMonth });
+  if (w.topMood) tiles.push({ label: 'Mood of the year', value: w.topMood });
+  if (s.longestStreakDays >= 2) tiles.push({ label: 'Writing streak', value: `${s.longestStreakDays} days` });
+  if (s.elevationGainM >= 100) tiles.push({ label: 'Climbed', value: `${s.elevationGainM.toLocaleString('en-IN')} m` });
+  if (s.earlyBirdEntries >= 2) tiles.push({ label: 'Up before sunrise', value: `${s.earlyBirdEntries} times` });
+  return { big, tiles: tiles.slice(0, 6) }; // a lone last tile stretches to the full width
+}
+
+/** The year in one line, for when the picture can't be shared. */
+export function yearInWords(w: WrappedSummary): string {
+  const s = w.stats;
+  const countries = s.countryCodes.length;
+  return [
+    s.trips > 0 && `${s.trips} ${s.trips === 1 ? 'journey' : 'journeys'}`,
+    s.kmTravelled >= 1 && `${formatKm(s.kmTravelled)} travelled`,
+    countries >= 2 && `${countries} countries`,
+    w.persona.title,
+  ].filter(Boolean).join(' · ');
 }
 
 /**

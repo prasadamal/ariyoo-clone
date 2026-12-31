@@ -15,7 +15,7 @@ import { fillMissingPlaces } from '../../src/lib/reverseGeocode';
 import { computeTravelStats, countryName, countryPlaces, countrySummary, flagEmoji, type TravelStats } from '../../src/lib/travelStats';
 import { loadMemberNumber } from '../../src/social/memberNumber';
 import { Pill } from '../../src/ui/Pill';
-import { loadStatsInput } from '../../src/lib/useTravelStats';
+import { loadStatsInput, useHome } from '../../src/lib/useTravelStats';
 import { useAppTheme } from '../../src/theme';
 import { Avatar } from '../../src/ui/Avatar';
 import { Icon } from '../../src/ui/Icon';
@@ -49,7 +49,7 @@ function Tile({ title, action, children }: { title?: string; action?: React.Reac
 function Stat({ value, label }: { value: string; label: string }) {
   const { colors } = useAppTheme();
   return (
-    <View style={{ flex: 1, paddingVertical: 14, borderRadius: 18, backgroundColor: colors.surfaceVariant, alignItems: 'center' }} accessible accessibilityLabel={`${value} ${label}`}>
+    <View style={{ flex: 1, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 18, backgroundColor: colors.surfaceVariant, alignItems: 'center' }} accessible accessibilityLabel={`${value} ${label}`}>
       <FitText style={{ fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }} numberOfLines={1}>
         {value}
       </FitText>
@@ -110,13 +110,14 @@ export default function ProfileTab() {
   const [openCountry, setOpenCountry] = useState<string | null>(null);
   const [memberNo, setMemberNo] = useState<number | null>(null);
   const shownYear = featuredYear();
+  const homePlace = useHome();
 
   const load = useCallback(async () => {
-    const compute = async () => setStats(computeTravelStats((await loadStatsInput()).input));
+    const compute = async () => setStats(computeTravelStats((await loadStatsInput(homePlace)).input));
     await compute();
     // Older moments with a location get their state and country looked up a few at a time.
     if ((await fillMissingPlaces(10).catch(() => 0)) > 0) await compute();
-  }, []);
+  }, [homePlace]);
 
   useFocusEffect(
     useCallback(() => {
@@ -154,7 +155,7 @@ export default function ProfileTab() {
   }, [stats, allBadgeList, toast]);
   const earned = allBadgeList.filter(b => b.earned);
   const allBadges = allBadgeList.length;
-  const km = Math.max(stats?.km ?? 0, profile?.verified_km ?? 0);
+  const km = Math.max(stats?.kmTravelled ?? 0, profile?.verified_km ?? 0);
   const byCountry = stats?.statesByCountry ?? {};
   // Country → its states → the places you went in each. Most places first; unknown country last.
   const placesOf = (c: string) => (stats ? countryPlaces(stats, c) : { states: [], elsewhere: [], placeCount: 0 });
@@ -172,7 +173,7 @@ export default function ProfileTab() {
     const countries = stats?.countryCodes.length ?? 0;
     const who = signedIn ? `${displayName(profile)}${profile!.username ? ` (@${profile!.username})` : ''}` : 'Me';
     Share.share({
-      message: `${who} on Wayfare: ${trips} ${trips === 1 ? 'journey' : 'journeys'}, ${countries} ${countries === 1 ? 'country' : 'countries'}, ${formatKm(km)} travelled.`,
+      message: `${who} on Wayfare: ${trips} ${trips === 1 ? 'journey' : 'journeys'}, ${countries} ${countries === 1 ? 'country' : 'countries'}${km >= 1 ? `, ${formatKm(km)} travelled` : ''}.`,
     }).catch(() => undefined);
   };
 
@@ -243,7 +244,12 @@ export default function ProfileTab() {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
           <Stat value={stats ? String(stats.trips) : '–'} label={(stats?.trips ?? 0) === 1 ? 'Journey' : 'Journeys'} />
           <Stat value={stats ? String(stats.countryCodes.length) : '–'} label={(stats?.countryCodes.length ?? 0) === 1 ? 'Country' : 'Countries'} />
-          <Stat value={stats ? formatKm(km) : '–'} label="Travelled" />
+          {stats && km < 1 && stats.daysAway ? (
+            // No place known yet to count kilometres from: the days instead of "0 km".
+            <Stat value={String(stats.daysAway)} label={stats.daysAway === 1 ? 'Day away' : 'Days away'} />
+          ) : (
+            <Stat value={stats ? formatKm(km) : '–'} label="Travelled" />
+          )}
         </View>
 
         <YearTile year={shownYear.year} finished={shownYear.finished} />

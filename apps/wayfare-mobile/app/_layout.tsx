@@ -292,7 +292,7 @@ function RootStack() {
       <Stack.Screen name="guidelines" options={{ title: 'Community guidelines', presentation: 'modal' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="trip/new" options={{ headerShown: false, presentation: 'modal' }} />
-      {/* Its arrow lies on the cover photo; TripTopBar takes over once the cover has scrolled away. Set here once, never
+      {/* Its arrow stands close above the cover photo, in a bar of the page's own (TripTopBar). Set here once, never
           switched on the page: a title bar that changes while its page goes ends the app on Android (steadyTitleBar). */}
       <Stack.Screen name="trip/[id]" options={{ title: 'Journey', headerShown: false }} />
       <Stack.Screen name="trip/sort/[id]" options={{ headerShown: false, animation: 'slide_from_bottom' }} />

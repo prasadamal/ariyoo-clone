@@ -109,7 +109,7 @@ export function rangeOf(numbers: readonly number[]): [number, number] {
   return [lo, hi];
 }
 
-const saneAltitude = (a: unknown): a is number => typeof a === 'number' && a > -500 && a < 9000;
+export const saneAltitude = (a: unknown): a is number => typeof a === 'number' && a > -500 && a < 9000;
 
 /** The heights along a route, smoothed: a lone jump can't become the "highest point" or count as a climb. */
 function heightsAlong(points: TrackPoint[]) {

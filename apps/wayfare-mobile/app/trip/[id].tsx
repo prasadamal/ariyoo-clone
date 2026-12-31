@@ -25,7 +25,7 @@ import { loadPins, setPinned } from '../../src/lib/pins';
 import { BudgetTab } from '../../src/features/trip/BudgetTab';
 import { CrewTab } from '../../src/features/trip/CrewTab';
 import { TripCrew } from '../../src/features/trip/TripCrew';
-import { TRIP_BAR, tripBarAt, type TripBar } from '../../src/features/trip/tripBar';
+import { COVER_GAP, nameInBar, TRIP_BAR } from '../../src/features/trip/tripBar';
 import { TripTopBar } from '../../src/features/trip/TripTopBar';
 import { cachedCrew, canEditTrip, isPartnerTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
 import { isEverydayTrip } from '../../src/lib/everydayMemories';
@@ -93,9 +93,6 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
   );
 }
 
-/** The room between the phone's status bar and the cover. */
-const COVER_TOP = 8;
-
 const PARTNERS_HINT = 'Partners add their moments from their own Wayfare';
 
 export default function TripDetailScreen() {
@@ -128,10 +125,11 @@ export default function TripDetailScreen() {
   const [coverUris, setCoverUris] = useState<string[] | null>(null);
   const [coverPoints, setCoverPoints] = useState<CoverPoint[]>([]);
   const insets = useSafeAreaInsets();
-  // What stands at the top while the page scrolls: only the cover, also the arrow, or the arrow and the journey's name.
-  const [bar, setBar] = useState<TripBar>('cover');
-  // Where the journey's name ends among the cover's words.
-  const nameY = useRef(0);
+  // The bar at the top takes the journey's name over once it has scrolled off the cover.
+  const [nameUp, setNameUp] = useState(false);
+  // Where the cover's words begin, and where the name ends among them.
+  const wordsY = useRef(0);
+  const nameEnd = useRef(0);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
   // A trip link turned off here that the server hasn't confirmed yet: it may still open.
@@ -170,7 +168,7 @@ export default function TripDetailScreen() {
   const openJournal = (grid: boolean) => {
     setTab('journal');
     setJournalView({ grid, at: Date.now() });
-    setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8), animated: true }), 60);
+    setTimeout(() => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current - 8 - insets.top - TRIP_BAR), animated: true }), 60);
   };
 
   const togglePin = async () => {
@@ -230,14 +228,14 @@ export default function TripDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip?.share_id, trip?.visibility, trip?.updated_at, trip?.cover_uri, trip?.cover_layout, photoCount, user?.id, offlineMode, makeCard]);
 
-  const underBar = { paddingTop: insets.top + TRIP_BAR + 8 };
+  const underBar = { paddingTop: insets.top + TRIP_BAR + COVER_GAP };
   if (!trip) {
     return (
       <View style={{ flex: 1 }}>
         <Screen contentStyle={underBar}>
           {trip === undefined ? <ActivityIndicator style={{ marginTop: 24 }} /> : <Text variant="titleMedium">This journey is no longer on this device.</Text>}
         </Screen>
-        <TripTopBar title="" show="arrow" />
+        <TripTopBar title="" showName={false} />
       </View>
     );
   }
@@ -460,9 +458,7 @@ export default function TripDetailScreen() {
       : []),
   ];
 
-  // Where the journey stands, in words: on the cover (in capitals) and at the top of the options sheet.
-  // How much of the cover stays free above its words: the round buttons, and with a photo some of the photo.
-  const clear = coverUri || coverUris?.length ? 88 : 64;
+  // Where the journey stands, in words: on the cover and at the top of the options sheet.
   const statusLabel =
     trip.status === 'completed'
       ? 'Completed'
@@ -519,8 +515,8 @@ export default function TripDetailScreen() {
     <View style={{ flex: 1 }}>
     <Screen
       scrollRef={pageRef}
-      contentStyle={{ paddingTop: insets.top + COVER_TOP }}
-      onScrollY={y => setBar(tripBarAt(y, COVER_TOP + 20, COVER_TOP + clear + nameY.current))}
+      contentStyle={underBar}
+      onScrollY={y => setNameUp(nameInBar(y, nameEnd.current && wordsY.current + nameEnd.current))}
       onEndReached={() => (tab === 'journal' ? loadMoreRef.current?.() : undefined)}
     >
       <Stack.Screen options={{ title: trip.title }} />
@@ -533,22 +529,22 @@ export default function TripDetailScreen() {
         points={coverPoints}
         art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
-        style={{ borderRadius: 22 }}
+        style={{ borderRadius: 22, minHeight: coverUri || coverUris?.length ? 210 : undefined }}
       >
-        {/* The words stand at the bottom, on a shade of their own that begins above them: the top of the photo stays clear,
-            and they never reach the round buttons, however many lines they take. */}
-        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']} style={{ height: clear }} />
-        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+        {/* The words stand at the bottom, on a shade of their own that begins above them. Only the first, short line may stand
+            beside the round buttons; the name always begins under them, however many lines it takes. */}
+        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']} style={{ flexGrow: 1, minHeight: 36 }} />
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }} onLayout={e => { wordsY.current = e.nativeEvent.layout.y; }}>
           <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.78)']} style={StyleSheet.absoluteFill} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: everyday || !CREW_ENABLED ? 48 : 104 }}>
             <Icon name={tripTypeIcon(trip.trip_type)} size={16} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', letterSpacing: 0.2 }}>{statusLabel}</Text>
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', letterSpacing: 0.2, flexShrink: 1 }}>{statusLabel}</Text>
           </View>
           <Text
             variant="headlineSmall"
             style={{ color: '#fff', fontWeight: '900', marginTop: 3 }}
             numberOfLines={2}
-            onLayout={e => { nameY.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; }}
+            onLayout={e => { nameEnd.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; }}
           >
             {trip.title}
           </Text>
@@ -610,9 +606,6 @@ export default function TripDetailScreen() {
             />}
           </View>
         ) : null}
-        </View>
-        <View style={{ position: 'absolute', top: 14, left: 14 }}>
-          <CoverButton icon="arrow-left" label="Back" onPress={goBackOrHome} />
         </View>
         <View style={{ position: 'absolute', top: 14, right: 14, flexDirection: 'row', gap: 8 }}>
           {everyday || !CREW_ENABLED ? null : (
@@ -799,7 +792,7 @@ export default function TripDetailScreen() {
       ) : null}
       {cardMaker}
     </Screen>
-    <TripTopBar title={trip.title} show={bar} />
+    <TripTopBar title={trip.title} showName={nameUp} />
     </View>
   );
 }

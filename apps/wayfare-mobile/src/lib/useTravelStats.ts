@@ -1,14 +1,18 @@
 import { useFocusEffect } from 'expo-router';
+import { useAuth } from '../context/AuthContext';
 import { isSpending } from './split';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { journeysOnly } from './everydayMemories';
 import { getDb, listAllEntries, listAllExpenses, listAllTrackPoints, listTrips } from './localDb';
 import type { StatsInput } from './travelStats';
 import { computeTravelStats, type TravelStats } from './travelStats';
 import type { DatedMedia } from './wrapped';
 
-/** Loads everything the stats/badges/wrapped screens need from the on-device journal. */
-export async function loadStatsInput(): Promise<{ input: StatsInput; media: DatedMedia[] }> {
+/**
+ * Loads everything the stats/badges/wrapped screens need from the on-device journal. The home city of the profile, when
+ * signed in, is where the kilometres start.
+ */
+export async function loadStatsInput(home?: StatsInput['home']): Promise<{ input: StatsInput; media: DatedMedia[] }> {
   const [trips, entries, expenses, points, db] = await Promise.all([
     listTrips(),
     listAllEntries(),
@@ -36,23 +40,33 @@ export async function loadStatsInput(): Promise<{ input: StatsInput; media: Date
       trackPointsByTrip,
       photos: media.filter(m => !m.audio).length,
       voiceNotes: media.filter(m => m.audio).length,
+      home,
     },
     media,
   };
 }
 
+/** The home city and country of the profile; the same object until one of them changes. */
+export function useHome(): StatsInput['home'] {
+  const { profile } = useAuth();
+  const city = profile?.home_region ?? null;
+  const country = profile?.home_country ?? null;
+  return useMemo(() => (city || country ? { city, country } : undefined), [city, country]);
+}
+
 export function useTravelStats() {
+  const home = useHome();
   const [stats, setStats] = useState<TravelStats | null>(null);
   useFocusEffect(
     useCallback(() => {
       let alive = true;
-      loadStatsInput()
+      loadStatsInput(home)
         .then(({ input }) => alive && setStats(computeTravelStats(input)))
         .catch(() => undefined);
       return () => {
         alive = false;
       };
-    }, [])
+    }, [home])
   );
   return stats;
 }
