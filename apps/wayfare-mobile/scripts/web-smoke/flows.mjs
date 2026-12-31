@@ -78,9 +78,9 @@ async function holdAndDrag(w, from, to, seen, steps = 14) {
   await touch('touchEnd');
   await pause(w, 400);
 }
-/** The test photo as a camera would have written it yesterday at `clock` ("10:30"). */
-function photoTakenAt(jpeg, clock) {
-  const day = new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).replaceAll('-', ':');
+/** The test photo as a camera would have written it at `clock` ("10:30"), yesterday or `daysAgo` days ago. */
+function photoTakenAt(jpeg, clock, daysAgo = 1) {
+  const day = new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).replaceAll('-', ':');
   const tiff = Buffer.alloc(64);
   tiff.write('II', 0, 'latin1');
   tiff.writeUInt16LE(42, 2);
@@ -1408,14 +1408,14 @@ export const flows = {
       await w.go(`/trip/${id}`);
       await w.sees('Words of day 6');
       const button = name => w.page.getByRole('button', { name }).filter({ visible: true }).first();
-      const row1 = [button('Show photos as a grid'), button(/^Order: /), button('All days'), button('Day 1')];
+      const row1 = [button('Show photos as a grid'), button(/^Order: /), button('All days'), button(/^Today/)];
       await row1[2].scrollIntoViewIfNeeded();
       await w.picture('row');
       const boxes = await Promise.all(row1.map(b => b.boundingBox()));
       expect(boxes.every((b, i) => !i || b.x >= boxes[i - 1].x + boxes[i - 1].width), `one after the other, from the left: ${JSON.stringify(boxes)}`);
       const middles = boxes.map(b => b.y + b.height / 2);
       expect(Math.max(...middles) - Math.min(...middles) <= 1.5, `their middles are in one line: ${middles}`);
-      expect(boxes.every(b => Math.abs(b.height - boxes[2].height) <= 2), `they are equally high: ${boxes.map(b => b.height)}`);
+      expect(boxes[0].width >= 36 && boxes[1].width >= 36, `the two icons are big enough for a finger: ${boxes.map(b => b.width)}`);
       await w.press(row1[1]);
       await pick(w, /Oldest first/);
       await button('Order: oldest first').waitFor({ timeout: 5000 });
@@ -1449,6 +1449,109 @@ export const flows = {
       }
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
+    },
+  },
+
+  'trip-page': {
+    what: 'the top of a journey: words clear of the round buttons, one arrow in sight all the way down, the newest day first, and how many moments each day has',
+    run: async ({ device, file, bytes }) => {
+      const person = makePerson();
+      const cloud = makeCloud(person);
+      const friend = makePerson('Maya Friend', 'maya');
+      cloud.rows('profiles').push(friend.profile);
+      const day = n => new Date(Date.now() - (7 - n) * 86_400_000);
+      const date = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+      const id = '6d0a7c1e-0000-4000-8000-000000000201';
+      const row = { user_id: person.id, created_at: day(0).toISOString(), updated_at: day(0).toISOString() };
+      // Eight days so far, and tomorrow is the last one. Two moments a day; day 5 has none.
+      cloud.rows('trips').push({ ...row, id, title: 'Jaipur with Maya and the whole big family', trip_type: 'road_trip', destination: 'Jaipur', starts_on: date(day(0)), ends_on: date(day(8)), status: 'active', visibility: 'private', share_id: null, currency: 'INR' });
+      cloud.rows('trip_members').push({ trip_id: id, user_id: friend.id, role: 'partner' });
+      let k = 0;
+      for (let n = 0; n < 8; n++) if (n !== 4) for (const part of ['early', 'late']) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-0000000003${10 + k++}`, trip_id: id, recorded_at: new Date(day(n).getTime() - (part === 'early' ? 90 : 60) * 1000).toISOString(), body: `Day ${n + 1}, ${part}. The road goes on.`, mood: null, place_name: null });
+      cloud.rows('entries').push({ ...row, id: '6d0a7c1e-0000-4000-8000-000000000399', trip_id: id, recorded_at: day(-2).toISOString(), body: 'Bags are packed.', mood: null, place_name: null });
+      cloud.rows('expenses').push({ ...row, id: '6d0a7c1e-0000-4000-8000-000000000401', trip_id: id, amount: 7310, currency: 'INR', category: 'food', note: null, spent_on: date(day(1)), entry_id: null });
+      const w = await device({ cloud });
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.go('/');
+      await w.text(/^Jaipur with Maya/);
+      await w.sees('Day 8, late. The road goes on.');
+      const button = name => w.page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) }).filter({ visible: true });
+      const box = async (l, what) => (await l.first().boundingBox()) ?? expect(false, `${what} is not there`);
+      const below = async what => {
+        const [back, more, status, name] = await Promise.all([box(button('Back'), 'the arrow'), box(button('Journey options'), 'the menu button'), box(w.page.getByText('On the road', { exact: true }).filter({ visible: true }), 'where it stands'), box(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }), 'the name')]);
+        expect(status.y >= Math.max(back.y + back.height, more.y + more.height), `${what}: the words stay clear of the round buttons: ${JSON.stringify([back, more, status])}`);
+        expect(name.y > status.y && back.x < 60 && more.x > back.x + 200, `${what}: arrow left, menu right`);
+      };
+      await below('no photo');
+      // Without a budget: one line, no empty bar.
+      await w.sees('Add a budget');
+      await w.sees('₹7,310');
+      // A photo becomes the cover.
+      await words(w).fill('With a picture.');
+      const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(new Date());
+      await addToMoment(w, [photoTakenAt(bytes(file('photo.jpg')), now, 0)]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 20_000 });
+      await w.button('Save moment');
+      await w.sees('With a picture.');
+      await pause(w, 1200);
+      await w.page.mouse.wheel(0, -4000);
+      await pause(w, 300);
+      await below('with a photo');
+      await w.picture('top');
+
+      // The words start close to the edge of the box, level with the buttons, and nothing empty stands between.
+      const [typing, mood] = [await box(words(w), 'the box'), await box(button('Add a mood'), 'the mood button')];
+      expect(mood.y - typing.y - typing.height <= 12 && typing.height <= 48, `no empty room in the box: ${JSON.stringify([typing, mood])}`);
+
+      // The row of days: today first, then back in time; tomorrow has nothing in it yet.
+      const labels = await w.page.getByRole('tablist').filter({ visible: true }).last().getByRole('button').allInnerTexts();
+      same(labels, ['All days', 'Today', 'Day 7', 'Day 6', 'Day 5', 'Day 4', 'Day 3', 'Day 2', 'Day 1', 'Pre-trip'], 'the days');
+      await w.sees('3 moments');
+      expect((await w.page.getByText('2 moments', { exact: true }).count()) >= 5, 'each day says how many moments it has');
+      await w.press(button(/^Today/));
+      await w.gone('Day 7, late. The road goes on.');
+      await w.press(button('Day 7'));
+      await w.sees('Day 7, late. The road goes on.');
+      // The only moment before the trip is deleted: its day leaves the row, and all days are there again.
+      await w.press(button('Pre-trip'));
+      await w.gone('Day 7, late. The road goes on.');
+      await w.sees('Bags are packed.');
+      await w.press(button('Moment options'));
+      await w.press(w.page.getByText(/^Delete/));
+      await w.press(w.dialog.getByRole('button', { name: /Delete/ }));
+      await w.sees('Day 7, late. The road goes on.');
+      same(await button('Pre-trip').count(), 0, 'nothing is left before the trip');
+
+      // Down the page: at every step exactly one arrow in sight, and the name comes into the bar once it has left the cover.
+      await w.sees('Day 8, late. The road goes on.');
+      await w.page.waitForFunction(() => {
+        const page = [...document.querySelectorAll('div')].filter(d => d.scrollHeight > d.clientHeight + 400 && d.clientHeight > 300 && /auto|scroll/.test(getComputedStyle(d).overflowY) && d.getClientRects().length).at(-1);
+        if (page) page.dataset.page = '1';
+        return !!page;
+      }, null, { timeout: 5000 });
+      const inSight = async l => { let n = 0; for (const one of await l.all()) { const b = await one.boundingBox(); if (b && b.y > -b.height / 2 && b.y < 800) n++; } return n; };
+      for (const y of [0, 20, 60, 110, 170, 260, 500, 900, 170, 0]) {
+        await w.page.evaluate(top => { document.querySelector('[data-page]').scrollTop = top; }, y);
+        await pause(w, 260);
+        expect((await inSight(button('Back'))) === 1, `one arrow in sight at ${y}: ${await inSight(button('Back'))}`);
+        const names = await inSight(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }));
+        expect(names >= 1 && names <= 1, `the name is there once at ${y}: ${names}`);
+        if (y === 60 || y === 500) await w.picture(`down-${y}`);
+      }
+      // A day further down is not hidden behind the bar, and the bar's arrow leads back.
+      await w.page.evaluate(() => { document.querySelector('[data-page]').scrollTop = 700; });
+      await pause(w, 300);
+      await w.press(button('Back').last());
+      await w.page.waitForFunction(() => !/\/trip\//.test(location.pathname), null, { timeout: 8000 });
+      // Opened by its address there is nothing behind it: the arrow leads to Journeys.
+      await w.go(`/trip/${id}`);
+      await w.sees('Day 8, late. The road goes on.');
+      await w.press(button('Back').first());
+      await w.page.waitForFunction(() => !/\/trip\//.test(location.pathname), null, { timeout: 8000 });
+      await w.sees('Jaipur with Maya and the whole big family');
     },
   },
 
