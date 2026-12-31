@@ -325,11 +325,22 @@ export const flows = {
         await w.sees('Choose from library');
         await choose(w, () => w.text('Choose from library'), files);
       };
-      const seen = w.page.getByText(/^Adding /).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      // Written down by the page itself: nine small photos are in after a fifth of a second, and waitFor looks twice a second.
+      await w.page.evaluate(() => {
+        const said = (window.__adding = []);
+        const look = () => {
+          for (const el of document.querySelectorAll('div, span')) {
+            if (!el.childElementCount && /^Adding /.test(el.textContent) && el.checkVisibility() && el.getClientRects().length) said.push(el.textContent);
+          }
+        };
+        new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+      });
       await addMore(Array.from({ length: 12 }, () => file('photo.jpg')));
       await w.sees('Up to 9 photos at once: the last 3 are not added.');
-      expect(await seen, 'its tile says that photos are on their way');
       await w.page.getByLabel(/^Photo 1 of 10,/).filter({ visible: true }).first().waitFor({ timeout: 20_000 });
+      const said = await w.page.evaluate(() => window.__adding);
+      expect(said.length > 0, 'its tile says that photos are on their way');
+      expect(said.includes('Adding 9 of 9…'), `and how many are in: ${said}`);
       await w.press(w.page.getByRole('button', { name: 'Moment options' }), 700);
       await w.press(w.page.getByText('Add photos', { exact: true }));
       await w.sees(/This moment is full/);
