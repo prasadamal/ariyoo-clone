@@ -2,14 +2,36 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Wayfare: the check of 31 December 2026
+
+- **Limits, said in plain words:** 10 photos and clips in a moment, 3 clips at most, a clip up to 60 seconds and 150 MB, 5 voice notes of up to
+  8 minutes. Photos are made smaller everywhere before they are kept or sent.
+- **Quicker:** the Journeys page no longer waits for exchange rates (up to 24 seconds on a weak signal, once every 12 hours). A photo from the
+  cloud is downloaded once and then kept, also in the browser.
+  The first opening in a browser downloads less code: 1,303 KB instead of 1,396 (only the icons that are used).
+- **Something that loads says so,** and a photo that can't be loaded says that and is tried again.
+- **Design:** small buttons are easier to hit in the browser, sums and names get smaller instead of being cut off, menus open at their button on a computer.
+- **In the browser** since the merge of 31 December 2026. Android phones get it over the air after that merge; nothing native changed.
+- **Still to do:** try a few photos and a clip in a moment on a real Android phone and on a real iPhone.
+- **For the owner to decide:** how much room one person may use in the cloud (needs a change of the live database); making clips smaller on Android
+  (needs a new store build).
+
+## TwoTickets in the browser: a new copy (31 December 2026)
+
+One line says when there is a new version, a long chat opens at its newest message, film stamps are there, and the first opening downloads
+less code. The whole list: the first entries of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`.
+
+- **Live** with the merge of 31 December 2026; its server was updated first.
+
 ## Wayfare: many photos faster, the cover in "Edit", and cropping (30 December 2026)
 
 - **In the browser, many photos at once** no longer hold everything up: they are prepared in the background, and Save has nothing left to copy.
   30 large photos in 6 moments: saving took 22 seconds in a test, now 2 to 4. How long the iPhone takes to hand photos over (from iCloud above all) is
   the iPhone's own; the moment box now says that it is waiting for them.
 - **"Edit journey" shows the cover the journey has,** with Crop and Change. Cropping also works for a collage and on "New journey".
-- **Not live yet:** needs the owner's yes for the merge (browser), then for the over-the-air update (Android).
-- **Still to do:** try both on a real iPhone, with photos from iCloud.
+- **Live since 30 December 2026,** in the browser and on Android phones (over the air). A phone has it when the last line of Settings begins with
+  "Wayfare 1.0.0+01a2c857"; it takes two starts of the app. The quicker photos are for the browser; the cover and cropping are for both.
+- **Still to do:** try both on a real iPhone, with photos from iCloud, and cropping on a real Android phone.
 
 ## Photos of several times become several moments (30 December 2026)
 

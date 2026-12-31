@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { TripCard } from '../../src/components/TripCard';
@@ -9,6 +9,7 @@ import { listTrips } from '../../src/lib/localDb';
 import { statusTrips, type TripStatus } from '../../src/lib/tripList';
 import { loadPins, setPinned } from '../../src/lib/pins';
 import { useToast } from '../../src/context/ToastContext';
+import { onRates } from '../../src/lib/currency';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { useAppTheme } from '../../src/theme';
 
@@ -30,6 +31,7 @@ export default function TripsByStatus() {
   const [epoch, setEpoch] = useState(0);
   const toast = useToast();
   const owner = user?.id ?? 'guest';
+  useEffect(() => onRates(() => setEpoch(e => e + 1)), []);
 
   useFocusEffect(
     useCallback(() => {

@@ -88,7 +88,7 @@ export function RoomsSection() {
               {item.joined && item.last_message_preview ? ` · ${item.last_message_preview}` : ''}
             </Text>
           </View>
-          <Text style={{ color: item.joined ? colors.secondary : colors.primary, fontWeight: '700' }}>{item.joined ? 'Open' : 'Join'}</Text>
+          <Text style={{ color: item.joined ? colors.secondaryText : colors.primary, fontWeight: '700' }}>{item.joined ? 'Open' : 'Join'}</Text>
         </Pressable>
       )}
     />

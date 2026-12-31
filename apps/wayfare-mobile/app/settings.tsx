@@ -98,7 +98,10 @@ function ToggleRow({ icon, title, body, value, onChange, disabled }: { icon: str
     >
       <RowIcon icon={icon} />
       <RowText title={title} body={body} />
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityElementsHidden importantForAccessibility="no" />
+      {/* Only for the eye: the row is the switch. In a browser it was read out a second time, without a name. */}
+      <View aria-hidden style={ON_WEB ? { pointerEvents: 'none' } : undefined}>
+        <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityElementsHidden importantForAccessibility="no" />
+      </View>
     </Pressable>
   );
 }
@@ -307,7 +310,7 @@ export default function SettingsScreen() {
               {syncing ? 'Backing up…' : 'Back up now'}
             </Button>
           ) : null}
-          <Button mode={backupVerified ? 'contained' : 'outlined'} loading={signOutBusy === 'keep'} disabled={!!signOutBusy} onPress={() => void signOutKeep()}>
+          <Button mode={backupVerified ? 'contained' : 'outlined'} loading={signOutBusy === 'keep'} disabled={!!signOutBusy} onPress={() => void signOutKeep()} labelStyle={{ marginHorizontal: 12 }}>
             Sign out, keep journals here
           </Button>
           {backupVerified && phoneOnlyText && canKeepFiles() ? (
@@ -316,7 +319,7 @@ export default function SettingsScreen() {
             </Button>
           ) : null}
           {backupVerified ? (
-            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy === 'wipe'} disabled={!!signOutBusy || savingPhoneOnly} onPress={signOutAndWipe}>
+            <Button mode="outlined" textColor={colors.danger} loading={signOutBusy === 'wipe'} disabled={!!signOutBusy || savingPhoneOnly} onPress={signOutAndWipe} labelStyle={{ marginHorizontal: 12 }}>
               Sign out & remove from phone
             </Button>
           ) : null}
@@ -649,7 +652,7 @@ export default function SettingsScreen() {
                 ? 'This permanently deletes your account, cloud journals, photos, posts, comments, messages and board posts. It cannot be undone.'
                 : `This permanently deletes your account and its backup (journeys, moments, photos, voice notes and your diary), then removes them from this ${DEVICE}. It cannot be undone.`}
             </Text>
-            <DialogTextInput mode="outlined" label='Type "DELETE" to confirm' value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} style={{ marginTop: 12 }} />
+            <DialogTextInput mode="outlined" label="Type DELETE to confirm" value={confirmText} onChangeText={setConfirmText} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} style={{ marginTop: 12 }} />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDeleteOpen(false)} disabled={deleting}>

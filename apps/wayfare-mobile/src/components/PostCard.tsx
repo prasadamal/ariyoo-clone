@@ -120,7 +120,7 @@ export function PostCard({ post, onChanged, onDeleted, onBlocked, showCommentsLi
             {post.place_name ? ' · ' : ''}
             {post.place_name ? (
               <Text
-                style={{ color: colors.secondary, fontSize: 12, fontWeight: '600' }}
+                style={{ color: colors.secondaryText, fontSize: 12, fontWeight: '600' }}
                 onPress={post.place_key ? () => router.push(`/place/${post.place_key}`) : undefined}
               >
                 {post.place_name}

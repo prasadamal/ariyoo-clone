@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { AppState } from 'react-native';
 import { type MomentDraft } from '../../lib/momentDraft';
 import { clearMomentDraft, fileStillHere, loadMomentDraft, saveMomentDraft } from '../../lib/momentDraftStore';
-import { latePhotos } from './photoPicker';
+import { goodClips, latePhotos } from './photoPicker';
 
 /** Journeys whose moment box is open. A second page of the same journey leaves the stored moment to the first. */
 const open = new Set<string>();
@@ -20,6 +20,8 @@ type Options = {
   attempt: RefObject<MomentDraft['attempt']>;
   /** Puts a stored moment back in the box. `missing`: photos and voice notes the phone no longer has. */
   onBack: (draft: MomentDraft, missing: number) => void;
+  /** Why a clip that came after a restart can't be kept. */
+  say: (message: string) => void;
 };
 
 /**
@@ -60,7 +62,7 @@ export function useKeptMoment(tripId: string, options: Options) {
     void (async () => {
       const back = await loadMomentDraft(tripId).catch(() => null);
       if (alive && back) {
-        const late = back.picking ? await latePhotos(back.picking, back.savedAt, back.photos.map(p => p.uri)) : [];
+        const late = back.picking ? await goodClips(await latePhotos(back.picking, back.savedAt, back.photos.map(p => p.uri)), m => latest.current.say(m)) : [];
         const here = async <T extends { uri: string }>(files: T[]) => {
           const found = await Promise.all(files.map(f => fileStillHere(f.uri)));
           return files.filter((_, i) => found[i]);

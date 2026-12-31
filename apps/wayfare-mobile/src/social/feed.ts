@@ -55,16 +55,28 @@ export type NewPost = {
   stats?: Record<string, number | string> | null;
 };
 
-export async function createPost(input: NewPost) {
+/** Photos a post holds (the server says no to more). */
+export const MAX_PHOTOS_PER_POST = 10;
+
+/** `onSent`: how many of the photos are up. */
+export async function createPost(input: NewPost, onSent?: (count: number) => void) {
   const check = screenText(input.body);
   if (!check.ok) throw new CommunityError(check.reason);
   const me = await currentUserId();
   const media: PostMedia[] = [];
-  for (const photo of (input.photos ?? []).slice(0, 10)) {
-    const img = await prepareImage(photo.uri, 1600, 0.72, photo);
-    const path = `${me}/${uuid()}.jpg`;
-    await uploadFile({ bucket: POST_MEDIA_BUCKET, path, localUri: img.uri, contentType: 'image/jpeg' });
-    media.push({ path, width: img.width, height: img.height });
+  // Without a post nobody sees these photos, and nothing would ever take them away.
+  const takeBack = () => media.length && db().storage.from(POST_MEDIA_BUCKET).remove(media.map(m => m.path)).catch(() => undefined);
+  try {
+    for (const photo of (input.photos ?? []).slice(0, MAX_PHOTOS_PER_POST)) {
+      const img = await prepareImage(photo.uri, 1600, 0.72, photo);
+      const path = `${me}/${uuid()}.jpg`;
+      await uploadFile({ bucket: POST_MEDIA_BUCKET, path, localUri: img.uri, contentType: 'image/jpeg' });
+      media.push({ path, width: img.width, height: img.height });
+      onSent?.(media.length);
+    }
+  } catch (e) {
+    await takeBack();
+    throw e;
   }
   const { data, error } = await db()
     .from('posts')
@@ -82,7 +94,10 @@ export async function createPost(input: NewPost) {
     })
     .select('id')
     .single();
-  if (error) throw new CommunityError(friendly(error));
+  if (error) {
+    await takeBack();
+    throw new CommunityError(friendly(error));
+  }
   return data.id as string;
 }
 

@@ -2,7 +2,7 @@ import { isSupabaseConfigured } from '../config';
 import { uuid } from './id';
 import { readyFile } from './readyFile';
 import { isReadyPhoto, JOURNAL_PHOTO } from './readyPhoto';
-import { persistFile, prepareImage, signedUrl, uploadFile } from './upload';
+import { keptUrl, persistFile, prepareImage, signedUrl, uploadFile } from './upload';
 import { isVideoUri } from './videoRules';
 
 export const ENTRY_MEDIA_BUCKET = 'entry-media';
@@ -91,7 +91,6 @@ export async function resolveMediaUri(media: { local_uri: string; storage_path: 
   return null;
 }
 
-/** @deprecated use resolveMediaUri */
-export async function getSignedPhotoUrl(storagePath: string, expiresIn = 3600) {
-  return signedUrl(ENTRY_MEDIA_BUCKET, storagePath, expiresIn);
-}
+/** The same for a photo's tile, which always has an address: without signal, the one that opens a photo seen before. */
+export const pictureUri = async (media: { local_uri: string; storage_path: string | null }): Promise<string> =>
+  (await resolveMediaUri(media).catch(() => null)) ?? (media.storage_path ? keptUrl(ENTRY_MEDIA_BUCKET, media.storage_path) : null) ?? '';

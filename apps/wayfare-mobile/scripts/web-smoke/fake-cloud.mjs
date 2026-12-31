@@ -95,6 +95,10 @@ export function makeCloud(person, { with: other } = {}) {
     },
   };
 
+  // A pass for a private file is another one each time, as from the real server.
+  let passes = 0;
+  /** `wait`: how long a photo is on its way. `refuse`: none can be loaded. */
+  const pictures = { wait: 0, refuse: false };
   async function handle(route) {
     const request = route.request();
     const url = new URL(request.url());
@@ -149,10 +153,12 @@ export function makeCloud(person, { with: other } = {}) {
       const file = path.replace('/storage/v1/object/', '').replace(/^sign\//, '');
       if (path.startsWith('/storage/v1/object/sign/') && method === 'POST') {
         const body = request.postDataJSON();
-        if (body.paths) return json(body.paths.map(p => ({ path: p, signedURL: files.has(`${file}/${p}`) ? `/object/sign/${file}/${p}?token=t` : null, error: files.has(`${file}/${p}`) ? null : 'not found' })));
-        return files.has(file) ? json({ signedURL: `/object/sign/${file}?token=t` }) : json({ message: 'Object not found' }, 404);
+        if (body.paths) return json(body.paths.map(p => ({ path: p, signedURL: files.has(`${file}/${p}`) ? `/object/sign/${file}/${p}?token=t${++passes}` : null, error: files.has(`${file}/${p}`) ? null : 'not found' })));
+        return files.has(file) ? json({ signedURL: `/object/sign/${file}?token=t${++passes}` }) : json({ message: 'Object not found' }, 404);
       }
       if (method === 'GET') {
+        if (pictures.wait) await new Promise(resolve => setTimeout(resolve, pictures.wait));
+        if (pictures.refuse) return json({ message: 'not now' }, 503);
         const kept = files.get(file) ?? files.get(file.replace(/^(public|authenticated)\//, ''));
         return kept ? route.fulfill({ status: 200, headers: { ...cors, 'content-type': kept.type }, body: kept.body }) : json({ message: 'Object not found' }, 404);
       }
@@ -168,7 +174,7 @@ export function makeCloud(person, { with: other } = {}) {
   }
 
   return {
-    tables, files, calls, unknown, rows, rpc,
+    tables, files, calls, unknown, rows, rpc, pictures,
     set offline(value) { offline = value; },
     attach: context => context.route(`${HOST}/**`, handle),
     /** Signed in before the first page opens. */

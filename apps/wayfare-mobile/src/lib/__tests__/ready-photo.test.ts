@@ -22,7 +22,7 @@ test('only what every browser opens is trusted by its first bytes', () => {
   assert.ok(!everyBrowserOpens(b(...[...'RIFF1234WAVE'].map(c => c.charCodeAt(0)))) && !everyBrowserOpens(new Uint8Array()));
 });
 
-test('a browser keeps no old copies, but what an unsaved moment needs stays', async () => {
+test('neither a browser nor a phone keeps old copies, but what an unsaved moment needs stays', async () => {
   const now = 1_800_000_000_000;
   const CACHE = 'https://x/_files/cache/';
   const files = new Map([
@@ -38,7 +38,7 @@ test('a browser keeps no old copies, but what an unsaved moment needs stays', as
     getInfoAsync: async uri => ({ exists: files.has(uri), modificationTime: (files.get(uri) ?? 0) / 1000 }),
     deleteAsync: async uri => void files.delete(uri),
   };
-  assert.equal(await sweepOldCopies(store, CACHE, [`${CACHE}ImagePicker/draft.jpg`, null], now), 2);
+  assert.equal(await sweepOldCopies(store, CACHE, ['https://another-way-to-write-it/ImagePicker/draft.jpg', null], now), 2);
   assert.deepEqual([...files.keys()].map(f => f.slice(CACHE.length)), ['ImagePicker/draft.jpg', 'ImagePicker/today.jpg', 'Pictures/unknown.png', 'Other/old.bin']);
   assert.equal(await sweepOldCopies(store, null, [], now), 0);
 });

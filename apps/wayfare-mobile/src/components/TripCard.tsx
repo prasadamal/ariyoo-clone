@@ -12,6 +12,7 @@ import { coverArtFor } from '../ui/coverArt';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
 import { TripCover } from '../ui/TripCover';
+import { FitText } from '../ui/FitText';
 
 const TYPE_ICONS: Record<string, string> = {
   trek: 'hiking',
@@ -133,9 +134,9 @@ export function TripCard({ trip, synopsis, tracking, coverUri, coverUris, showUp
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: compact ? 6 : snug ? 4 : 18 }}>
           <View style={{ flex: 1 }}>
             {/* A sized tile (the three on Journeys) keeps to one line each, so all three fit the screen. */}
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: compact ? 22 : snug ? 23 : large ? 28 : 24, letterSpacing: -0.3 }} numberOfLines={height ? 1 : 2} adjustsFontSizeToFit={Boolean(height)} minimumFontScale={0.75}>
+            <FitText style={{ color: '#fff', fontWeight: '900', fontSize: compact ? 22 : snug ? 23 : large ? 28 : 24, letterSpacing: -0.3 }} numberOfLines={height ? 1 : 2} adjustsFontSizeToFit={Boolean(height)} minimumFontScale={0.75}>
               {trip.title}
-            </Text>
+            </FitText>
             {compact ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: snug ? 2 : 6 }}>
               <Icon name="calendar-month-outline" size={snug ? 14 : 16} color="#ffffffd9" />

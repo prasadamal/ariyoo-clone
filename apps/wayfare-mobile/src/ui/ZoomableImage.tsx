@@ -1,7 +1,12 @@
 import { Image } from 'expo-image';
 import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Text } from 'react-native-paper';
+import { pictureSource } from '../lib/cloudPicture';
 import { ON_WEB } from '../lib/onTheWeb';
+import { Icon } from './Icon';
+import { usePictureLoad } from './usePictureLoad';
 import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const MAX_SCALE = 5;
@@ -14,7 +19,8 @@ const SIDEWAYS_TURNS_THE_PAGE = ON_WEB ? ({ touchAction: 'pan-x' } as object) : 
 const FINGER_MOVES_THE_PHOTO = ON_WEB ? ({ touchAction: 'none' } as object) : undefined;
 
 type Props = {
-  uri: string;
+  /** null: its address is still on its way. */
+  uri: string | null;
   width: number;
   height: number;
   /** Told when the photo is zoomed in or back to fit (the viewer stops paging while zoomed). */
@@ -30,6 +36,7 @@ type Props = {
  * zoom, and drag around while zoomed. Runs on the UI thread, so it follows the fingers smoothly.
  */
 export function ZoomableImage({ uri, width, height, onZoomChange, onTap, zoomed: panEnabled = false }: Props) {
+  const load = usePictureLoad(uri);
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const x = useSharedValue(0);
@@ -128,12 +135,31 @@ export function ZoomableImage({ uri, width, height, onZoomChange, onTap, zoomed:
   }));
 
   return (
-    <GestureDetector gesture={gesture} touchAction="pan-x">
-      <Reanimated.View style={[{ width, height, overflow: 'hidden' }]} collapsable={false}>
-        <Reanimated.View style={[{ width, height }, panEnabled ? FINGER_MOVES_THE_PHOTO : SIDEWAYS_TURNS_THE_PAGE, style]}>
-          <Image source={{ uri }} style={{ width, height }} contentFit="contain" accessibilityIgnoresInvertColors />
+    <View style={{ width, height }}>
+      <GestureDetector gesture={gesture} touchAction="pan-x">
+        <Reanimated.View style={[{ width, height, overflow: 'hidden' }]} collapsable={false}>
+          <Reanimated.View style={[{ width, height }, panEnabled ? FINGER_MOVES_THE_PHOTO : SIDEWAYS_TURNS_THE_PAGE, style]}>
+            {uri && !load.failed ? <Image key={load.attempt} source={pictureSource(uri)} style={{ width, height }} contentFit="contain" onLoad={load.onLoad} onError={load.onError} accessibilityIgnoresInvertColors /> : null}
+          </Reanimated.View>
         </Reanimated.View>
-      </Reanimated.View>
-    </GestureDetector>
+      </GestureDetector>
+      {load.waiting || load.failed ? (
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }]} pointerEvents="box-none">
+          {load.failed ? (
+            <>
+              <Icon name="image-off-outline" size={36} color="#ffffffcc" />
+              <Text style={{ color: '#fff', textAlign: 'center' }}>This photo could not be loaded. Check your connection.</Text>
+              {uri ? (
+                <Pressable onPress={load.tryAgain} accessibilityRole="button" style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: '#ffffff26' }}>
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>Try again</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <ActivityIndicator color="#fff" accessibilityLabel="Loading the photo" />
+          )}
+        </View>
+      ) : null}
+    </View>
   );
 }

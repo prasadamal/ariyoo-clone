@@ -22,7 +22,7 @@ name: Delete the run's account (Settings)
 - assertVisible:
     text: "Delete forever"
     enabled: false
-- tapOn: "Type \"DELETE\" to confirm"
+- tapOn: "Type DELETE to confirm"
 - inputText: "DELETE"
 - extendedWaitUntil:
     notVisible:
@@ -69,7 +69,7 @@ name: Delete the run's account (Settings)
           direction: DOWN
           timeout: 20000
       - tapOn: "Delete account"
-      - tapOn: "Type \"DELETE\" to confirm"
+      - tapOn: "Type DELETE to confirm"
       - inputText: "DELETE"
 - tapOn: "Delete forever"
 - extendedWaitUntil:

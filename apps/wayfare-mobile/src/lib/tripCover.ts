@@ -1,6 +1,6 @@
 import { galleryPhotoName, parseCoverLayout, pointOf, resolveCover, serializeCoverLayout, withCoverPoints, type CoverPhoto, type CoverPoint } from './coverLayout';
 import { getDb, getTrip, setTripCover, updateTrip, type LocalEntryMedia, type LocalTrip } from './localDb';
-import { resolveMediaUri } from './media';
+import { pictureUri, resolveMediaUri } from './media';
 
 /**
  * The picture for a journey's cover: the cover photo you chose, or else the first photo added to one
@@ -21,7 +21,9 @@ async function firstPhoto(tripId: string): Promise<{ id: string; uri: string } |
     const uri = await resolveMediaUri(photo).catch(() => null);
     if (uri) return { id: photo.id, uri };
   }
-  return null;
+  // Without signal: one that was seen on this phone before still opens.
+  const uri = photos[0] ? await pictureUri(photos[0]) : '';
+  return uri ? { id: photos[0].id, uri } : null;
 }
 
 export type TripPhoto = LocalEntryMedia & { recorded_at: string };
@@ -53,19 +55,20 @@ export type CoverPictures = {
   total: number;
 };
 
-/** Each photo's picture, in order; photos that can't be shown are skipped. */
-export async function photoUris(ids: string[], photos: TripPhoto[]): Promise<{ ids: string[]; uris: string[] }> {
+/**
+ * Each photo's picture, in order; photos that can't be shown are skipped. For the app itself (`seen`) also those that only
+ * open when this phone has seen them before: without signal, the cover you know is still there.
+ */
+export async function photoUris(ids: string[], photos: TripPhoto[], seen = false): Promise<{ ids: string[]; uris: string[] }> {
   const byId = new Map(photos.map(p => [p.id, p]));
-  const out = { ids: [] as string[], uris: [] as string[] };
-  for (const id of ids) {
-    const photo = byId.get(id);
-    const uri = photo ? await resolveMediaUri(photo).catch(() => null) : null;
-    if (uri) {
-      out.ids.push(id);
-      out.uris.push(uri);
-    }
-  }
-  return out;
+  const found = await Promise.all(
+    ids.map(async id => {
+      const photo = byId.get(id);
+      return { id, uri: photo ? await (seen ? pictureUri(photo) : resolveMediaUri(photo).catch(() => null)) : null };
+    })
+  );
+  const shown = found.filter((f): f is { id: string; uri: string } => Boolean(f.uri));
+  return { ids: shown.map(f => f.id), uris: shown.map(f => f.uri) };
 }
 
 /**
@@ -87,7 +90,7 @@ export async function tripCoverPictures(
   }
   const photos = await listTripPhotos(trip.id);
   const resolved = resolveCover(layout, asCoverPhotos(photos));
-  const found = await photoUris(resolved.ids, photos);
+  const found = await photoUris(resolved.ids, photos, use === 'app');
   return { style: found.uris.length >= 2 ? 'collage' : 'photo', ...found, points: found.ids.map(id => pointOf(layout, id)), total: photos.length };
 }
 

@@ -6,7 +6,8 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { TextInput } from '../../ui/TextInput';
 import { uuid } from '../../lib/id';
-import { EXCHANGE_RATE_API, getRates, type RatesSnapshot } from '../../lib/currency';
+import { EXCHANGE_RATE_API } from '../../lib/currency';
+import { useRates } from '../../ui/useRates';
 import { formatMoney, sumInCurrency } from '../../lib/currencyMath';
 import { formatDay, timeAgoPhrase, toDayString } from '../../lib/format';
 import { deleteExpense, listExpenses, updateTrip, upsertExpense, type LocalExpense, type LocalTrip } from '../../lib/localDb';
@@ -25,6 +26,7 @@ import { categoryIcon, categoryLabel, EXPENSE_CATEGORIES, noteAfterCategoryPick 
 import { userMessage } from '../../lib/userMessage';
 import { defaultExpenseDay } from '../../lib/whenRules';
 import { WhenPicker } from '../../ui/WhenPicker';
+import { FitText } from '../../ui/FitText';
 
 /** How a person shows on a chip or row: "You" for yourself, otherwise just a first name. */
 const personLabel = (name: string) => (name === ME ? 'You' : firstName(name));
@@ -54,7 +56,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   }, [trip.companions, myNames.join('|')]);
   const people = useMemo(() => [ME, ...companions], [companions]);
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
-  const [rates, setRates] = useState<RatesSnapshot | null>(null);
+  const rates = useRates();
   const [amount, setAmount] = useState('');
   // Expenses use the journey's currency, chosen once when the journey is created.
   const currency = tripCurrency;
@@ -79,7 +81,6 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
   const load = useCallback(async () => setExpenses(await listExpenses(trip.id)), [trip.id]);
   useEffect(() => {
     load();
-    getRates().then(setRates);
   }, [load]);
   useEffect(() => setSplitWith(people), [people]);
 
@@ -281,9 +282,9 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
       >
         {/* The money spent is the title; the bar below runs from 0 to the budget. */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text variant="displaySmall" style={{ fontWeight: '900', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${formatMoney(total.total, tripCurrency)} spent`}>
+          <FitText variant="displaySmall" style={{ fontWeight: '900', flex: 1 }} numberOfLines={1} accessibilityLabel={`${formatMoney(total.total, tripCurrency)} spent`}>
             {formatMoney(total.total, tripCurrency)}
-          </Text>
+          </FitText>
           {readOnly ? null : (
             <IconButton
               icon="pencil-outline"
@@ -373,7 +374,7 @@ export function BudgetTab({ trip, onChanged, readOnly = false, authorNames = {},
                   <Text style={{ fontWeight: '700' }} numberOfLines={1}>{personLabel(t.from)}</Text>
                   <Icon name="arrow-right" size={16} color={colors.muted} />
                   <Text style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>{personLabel(t.to)}</Text>
-                  <Text style={{ fontWeight: '800', color: colors.secondary }}>{formatMoney(t.amount, s.currency)}</Text>
+                  <Text style={{ fontWeight: '800', color: colors.secondaryText }}>{formatMoney(t.amount, s.currency)}</Text>
                   {/* "Paid" records that this payment was settled outside Wayfare. */}
                   {readOnly ? null : (
                     <Button compact mode="outlined" onPress={() => markPaid(t, s.currency)} accessibilityLabel={`Mark ${personLabel(t.from)} paid ${personLabel(t.to)}`}>

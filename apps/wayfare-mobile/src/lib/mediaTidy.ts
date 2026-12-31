@@ -58,23 +58,24 @@ export function unusedFiles(files: TidyFile[], inUse: Set<string>, nowMs: number
   });
 }
 
-/** Where a browser keeps copies for a while: photos just picked, pictures made smaller, pictures made to share. */
+/** Where copies are kept for a while: photos and clips just picked, pictures made smaller, pictures made to share. */
 export const COPY_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Pictures'] as const;
 /** Older copies are finished with, unless a moment that isn't saved yet still needs them. */
 export const COPY_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * For the browser: a phone empties an app's cache folders by itself when room runs out, a browser never empties ours, and
- * every photo ever picked stayed there in full size. Returns how many went. Never throws.
+ * A browser never empties these by itself, and a phone only once its room has run out: every photo and clip ever picked
+ * stayed there in full size (a clip is up to 150 MB). Returns how many went. Never throws.
  */
 export async function sweepOldCopies(fs: TidyFs, cacheDir: string | null, inUseUris: (string | null | undefined)[], nowMs = Date.now()) {
   if (!cacheDir) return 0;
-  const inUse = new Set(inUseUris);
+  // By name: the same file's address can be written in two ways ("/data/user/0/…", "/data/data/…").
+  const inUse = new Set(inUseUris.map(uri => uri?.split('/').pop()));
   let removed = 0;
   for (const folder of COPY_FOLDERS) {
     for (const name of await fs.readDirectoryAsync(`${cacheDir}${folder}/`).catch(() => [] as string[])) {
       const uri = `${cacheDir}${folder}/${name}`;
-      if (inUse.has(uri)) continue;
+      if (inUse.has(name)) continue;
       const info = await fs.getInfoAsync(uri).catch(() => null);
       // No time known: it stays.
       if (!info?.exists || !info.modificationTime || nowMs - info.modificationTime * 1000 < COPY_AGE_MS) continue;

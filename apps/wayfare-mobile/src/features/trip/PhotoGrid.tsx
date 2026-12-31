@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ActivityIndicator, Text } from 'react-native-paper';
 import { listTripMedia } from '../../lib/localDb';
-import { isAudio, resolveMediaUri } from '../../lib/media';
+import { pictureUri } from '../../lib/media';
+import { picturesOf } from '../../lib/useEntryPictures';
 import { usePageDimensions } from '../../lib/pageWidth';
 import { useAppTheme } from '../../theme';
 import { PhotoViewer } from '../../ui/PhotoGrid';
@@ -12,16 +13,20 @@ import { PhotoViewer } from '../../ui/PhotoGrid';
 export function PhotoGrid({ tripId, refreshKey }: { tripId: string; refreshKey?: number }) {
   const { colors } = useAppTheme();
   const { width } = usePageDimensions();
-  const [uris, setUris] = useState<string[] | null>(null);
+  const [uris, setUris] = useState<(string | null)[] | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const size = Math.floor((Math.min(width, 520) - 32 - 8) / 3);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const media = (await listTripMedia(tripId)).filter(m => !isAudio(m.mime_type)).reverse();
-      const resolved = await Promise.all(media.map(m => resolveMediaUri(m).catch(() => null)));
-      if (active) setUris(resolved.filter((u): u is string => Boolean(u)));
+      const media = picturesOf(await listTripMedia(tripId)).reverse();
+      if (!active) return;
+      // The grid stands at once; what is in the cloud fills its places.
+      setUris(media.map(m => m.local_uri || null));
+      if (media.every(m => m.local_uri)) return;
+      const resolved = await Promise.all(media.map(m => pictureUri(m)));
+      if (active) setUris(resolved);
     })().catch(() => active && setUris([]));
     return () => {
       active = false;
@@ -34,7 +39,7 @@ export function PhotoGrid({ tripId, refreshKey }: { tripId: string; refreshKey?:
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {uris.map((uri, i) => (
-        <Pressable key={uri + i} onPress={() => setOpen(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1} of ${uris.length}`}>
+        <Pressable key={i} onPress={() => setOpen(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1} of ${uris.length}`}>
           <MediaThumb uri={uri} style={{ width: size, height: size, borderRadius: 10, backgroundColor: colors.surfaceVariant }} small />
         </Pressable>
       ))}

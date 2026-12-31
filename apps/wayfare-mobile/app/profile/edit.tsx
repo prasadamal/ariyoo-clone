@@ -23,6 +23,7 @@ import { Icon } from '../../src/ui/Icon';
 import { Sheet, SheetActions, type SheetAction } from '../../src/ui/Sheet';
 import { asksWhereFrom } from '../../src/features/trip/photoPicker';
 import { SOCIAL_ENABLED } from '../../src/lib/features';
+import { ON_WEB } from '../../src/lib/onTheWeb';
 import { userMessage } from '../../src/lib/userMessage';
 
 export default function EditProfileScreen() {
@@ -161,7 +162,7 @@ export default function EditProfileScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Button mode="contained" compact buttonColor={colors.onSurface} textColor={colors.background} onPress={save} loading={busy} disabled={!canSave}>
+            <Button mode="contained" compact buttonColor={colors.onSurface} textColor={colors.background} onPress={save} loading={busy} disabled={!canSave} style={ON_WEB ? { marginRight: 12 } : undefined}>
               Save
             </Button>
           ),
@@ -198,12 +199,12 @@ export default function EditProfileScreen() {
         <TextInput mode="outlined" label="Bio" value={bio} onChangeText={setBio} multiline maxLength={280} />
         <HelperText type={bioCheck.ok ? 'info' : 'error'}>{bioCheck.ok ? `${bio.length}/280` : bioCheck.reason}</HelperText>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <TextInput mode="outlined" label="Home region / city" value={region} onChangeText={setRegion} style={{ flex: 1 }} />
-          <TextInput mode="outlined" label="Country" value={country} onChangeText={setCountry} style={{ flex: 1 }} />
+          <TextInput mode="outlined" label="Home city" maxLength={60} value={region} onChangeText={setRegion} style={{ flex: 1 }} />
+          <TextInput mode="outlined" label="Country" maxLength={60} value={country} onChangeText={setCountry} style={{ flex: 1 }} />
         </View>
         {SOCIAL_ENABLED ? (
           <>
-            <TextInput mode="outlined" label="Languages (comma separated)" value={languages} onChangeText={setLanguages} />
+            <TextInput mode="outlined" label="Languages (comma separated)" maxLength={200} value={languages} onChangeText={setLanguages} />
             <Text style={{ fontWeight: '700', marginTop: 6 }}>How do you travel?</Text>
             <ChipSelect multi options={TRAVEL_STYLES} value={styles} onChange={setStyles} />
             <Text style={{ color: colors.muted, fontSize: 12 }}>Used to suggest like-minded travellers.</Text>

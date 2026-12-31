@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from 'react-native-paper';
 import type { CoverPoint } from '../lib/coverLayout';
 import { CoverCollage } from './CoverCollage';
@@ -33,6 +33,8 @@ type Props = {
    * black until the photo is drawn again.
    */
   imageKey?: string | number;
+  /** Something is being done to the cover: "Adding the photo…". */
+  busy?: string | null;
   children: ReactNode;
 };
 
@@ -40,17 +42,24 @@ type Props = {
  * The top of a journey card or page: the cover photo with a dark fade so white text stays readable,
  * or a colour gradient when there is no photo. The total spent is a small label in the corner.
  */
-export function TripCover({ uri, uris, points, onMove, gradient, art, spent, style, glass, imageKey, children }: Props) {
+export function TripCover({ uri, uris, points, onMove, gradient, art, spent, style, glass, imageKey, busy, children }: Props) {
+  // Pictures that can't be shown (no signal, and never seen on this phone): the drawn cover instead of a dark box.
+  const [failed, setFailed] = useState<{ of: string; uris: string[] }>({ of: '', uris: [] });
+  const shown = uris && uris.length >= 2 ? uris : uri ? [uri] : [];
+  const these = `${imageKey ?? ''}|${shown.join('|')}`;
+  const gone = shown.length > 0 && failed.of === these && shown.every(u => failed.uris.includes(u));
+  const onFailed = (u: string) => setFailed(was => ({ of: these, uris: was.of === these ? [...was.uris, u] : [u] }));
   // A finger on the picture goes through the fade that lies over it.
   const fade = <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />;
-  const background = uris && uris.length >= 2 ? (
+  const background = !gone && shown.length >= 2 ? (
     <>
-      <CoverCollage uris={uris} points={points} onMove={onMove} imageKey={imageKey} />
+      <CoverCollage uris={shown} points={points} onMove={onMove} imageKey={imageKey} onFailed={onFailed} />
       {fade}
     </>
-  ) : uri ? (
+  ) : !gone && shown.length ? (
     <>
-      <CoverPhoto uri={uri} point={points?.[0]} onMove={onMove ? p => onMove(0, p) : undefined} imageKey={imageKey} />
+      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <CoverPhoto uri={shown[0]} point={points?.[0]} onMove={onMove ? p => onMove(0, p) : undefined} imageKey={imageKey} onFailed={onFailed} />
       {fade}
     </>
   ) : art ? (
@@ -61,10 +70,19 @@ export function TripCover({ uri, uris, points, onMove, gradient, art, spent, sty
   ) : (
     <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
   );
+  const working = busy ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+      <View accessibilityRole="progressbar" accessibilityLabel={busy} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 }}>
+        <ActivityIndicator size="small" color="#fff" />
+        <Text style={{ color: '#fff', fontWeight: '700' }}>{busy}</Text>
+      </View>
+    </View>
+  ) : null;
   if (glass) {
     return (
       <GlassArea background={background} style={[{ overflow: 'hidden' }, style]}>
         {children}
+        {working}
       </GlassArea>
     );
   }
@@ -72,6 +90,7 @@ export function TripCover({ uri, uris, points, onMove, gradient, art, spent, sty
     <View style={[{ overflow: 'hidden' }, style]}>
       {background}
       {children}
+      {working}
       {spent ? (
         <View
           accessibilityLabel={`${spent} spent`}

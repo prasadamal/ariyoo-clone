@@ -1,4 +1,5 @@
 // What the browser test does (scripts/web-smoke.mjs). Each flow has a Wayfare of its own.
+import { rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { makeCloud, makePerson } from './fake-cloud.mjs';
 
 const expect = (yes, what) => {
@@ -303,6 +304,248 @@ export const flows = {
       await other.go('/journal/');
       await pause(other, 800);
       same(await other.page.locator('textarea').first().inputValue(), 'A quiet page of my own.', 'the diary came along');
+    },
+  },
+
+  limits: {
+    what: 'how much a moment and a page hold, and a clip that is too big: said clearly, and nothing else is lost',
+    run: async ({ device, file, OUT, engine }) => {
+      const w = await device();
+      await newJourney(w);
+      await words(w).fill('One photo at first.');
+      await addToMoment(w, [file('photo.jpg')]);
+      await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+      await w.button('Save moment');
+      await w.sees('1 moment');
+      const addMore = async files => {
+        await w.press(w.page.getByRole('button', { name: 'Moment options' }), 700);
+        const add = () => w.press(w.page.getByText('Add photos', { exact: true }));
+        if (!/Android/.test(await w.page.evaluate(() => navigator.userAgent))) return choose(w, add, files);
+        await add();
+        await w.sees('Choose from library');
+        await choose(w, () => w.text('Choose from library'), files);
+      };
+      const seen = w.page.getByText(/^Adding /).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      await addMore(Array.from({ length: 12 }, () => file('photo.jpg')));
+      await w.sees('Up to 9 photos at once: the last 3 are not added.');
+      expect(await seen, 'its tile says that photos are on their way');
+      await w.page.getByLabel(/^Photo 1 of 10,/).filter({ visible: true }).first().waitFor({ timeout: 20_000 });
+      await w.press(w.page.getByRole('button', { name: 'Moment options' }), 700);
+      await w.press(w.page.getByText('Add photos', { exact: true }));
+      await w.sees(/This moment is full/);
+      await w.picture('full');
+
+      // 160 MB that nobody has to send anywhere: an empty file of that size.
+      const huge = `${OUT}/${engine}-huge.webm`;
+      writeFileSync(huge, '');
+      truncateSync(huge, 160 * 1024 * 1024);
+      try {
+        await addToMoment(w, [huge, file('photo.jpg')]);
+        await w.sees(/over 150 MB/);
+        await w.page.getByRole('button', { name: 'Remove photo 1' }).waitFor({ timeout: 15_000 });
+        const kept = await w.page.evaluate(async () => (await (await caches.open('wayfare-files')).keys()).filter(r => /\.webm$/.test(r.url)).length);
+        same(kept, 0, 'it was not copied first');
+      } finally {
+        rmSync(huge, { force: true });
+      }
+
+      await w.go('/journal/');
+      const box = w.page.locator('textarea').first();
+      await box.waitFor();
+      const addToPage = () => w.press(w.page.getByRole('button', { name: 'Add a photo where you are writing' }));
+      const twelve = Array.from({ length: 12 }, () => file('photo.jpg'));
+      if (/Android/.test(await w.page.evaluate(() => navigator.userAgent))) {
+        await addToPage();
+        await w.sees('Choose from library');
+        await choose(w, () => w.text('Choose from library'), twelve);
+      } else await choose(w, addToPage, twelve);
+      await w.sees('Up to 10 photos at once: the last 2 are not added.');
+      await w.page.getByRole('button', { name: 'Add a photo where you are writing' }).filter({ visible: true }).waitFor({ timeout: 20_000 });
+      const shown = w.visible(w.page.locator('img[src*="/_files/"]'));
+      for (let i = 0; (await shown.count()) < 10; i++) {
+        expect(i < 80, `ten photos on the page, not ${await shown.count()}`);
+        await pause(w, 100);
+      }
+      // Further down the page a picture is loaded when it comes near.
+      for (let i = 0; i < 10; i++) {
+        await shown.nth(i).scrollIntoViewIfNeeded();
+        await w.page.waitForFunction(n => { const img = [...document.querySelectorAll('img[src*="/_files/"]')].filter(e => e.getBoundingClientRect().width)[n]; return img?.complete && img.naturalWidth > 0; }, i, { timeout: 10_000 });
+      }
+      await w.picture('page');
+    },
+  },
+
+  narrow: {
+    what: 'the narrowest phone: no number or name is cut off, small buttons can be hit beside them; on a computer a menu opens at its button',
+    run: async ({ device, file }) => {
+      const w = await device({ cloud: makeCloud(makePerson('Annapoorneshwari Venkataraghavan')), options: { viewport: { width: 320, height: 640 }, screen: { width: 320, height: 640 } } });
+      const whole = async (what, where) => {
+        const [has, needs] = await w.visible(w.page.getByText(what)).first().evaluate(e => [e.clientWidth, e.scrollWidth]);
+        expect(needs <= has, `${where} is cut off: ${what}, ${has} of ${needs}`);
+      };
+      await w.go('/');
+      await w.sees('Annapoorneshwari');
+      await whole('Annapoorneshwari', 'the name on Journeys');
+      await w.go('/safety/');
+      await w.sees('1363');
+      for (const number of ['112', '108', '1363']) await whole(number, 'an emergency number');
+      await w.go('/tools/currency/');
+      await w.page.locator('input').first().fill('123456789012');
+      await w.sees(/is about/);
+      await pause(w, 300);
+      await whole(/^[^0-9]*[0-9][0-9,.]{12,}$/, 'a large sum');
+      await w.picture('sum');
+      const id = await newJourney(w);
+      await w.go(`/trip/${id}?tab=plan`);
+      await w.sees('Add a day');
+      await pause(w, 400);
+      const tab = await w.visible(w.page.getByRole('button', { name: 'Plan', exact: true })).first().boundingBox();
+      expect(tab.x >= 0 && tab.x + tab.width <= 305, `the open tab is in sight: ${tab.x} to ${tab.x + tab.width}`);
+
+      await w.go(`/trip/${id}`);
+      await addToMoment(w, [file('photo.jpg'), file('photo.jpg')]);
+      const remove = w.visible(w.page.getByRole('button', { name: /^Remove photo/ }));
+      await remove.nth(1).waitFor({ timeout: 15_000 });
+      const at = await remove.first().boundingBox();
+      if (w.computer) await w.page.mouse.click(at.x - 6, at.y + at.height + 6);
+      else await w.page.touchscreen.tap(at.x - 6, at.y + at.height + 6);
+      await w.page.waitForFunction(() => document.querySelectorAll('[aria-label^="Remove photo"]').length === 1, null, { timeout: 5000 });
+
+      const c = await device({ computer: true });
+      await newJourney(c);
+      const button = await c.visible(c.page.getByRole('button', { name: 'Add a mood' })).first().boundingBox();
+      await c.button('Add a mood');
+      const item = c.visible(c.page.getByRole('menuitem', { name: /Calm/ })).first();
+      await item.waitFor();
+      await pause(c, 500);
+      const menu = await item.boundingBox();
+      expect(Math.abs(menu.x - button.x) < 24, `the menu opens at its button: ${menu.x}, not ${button.x}`);
+      await c.picture('menu');
+      await c.press(item, 400);
+      await c.sees('Calm');
+    },
+  },
+
+  'cloud-photos': {
+    what: 'photos added on another phone: they say that they are loading, come once only, are there without signal, and say when they can’t be loaded',
+    run: async ({ device, file, engine }) => {
+      const cloud = makeCloud(makePerson());
+      const backUp = async w => {
+        await w.go('/settings/');
+        await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+        await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+        await w.sees(/Backed up/, 30_000);
+      };
+      const first = await device({ cloud });
+      await newJourney(first, 'Spiti by road');
+      await words(first).fill('Three from the pass.');
+      await addToMoment(first, [file('photo.jpg'), file('photo.jpg'), file('photo.jpg')]);
+      await first.page.getByRole('button', { name: 'Remove photo 3' }).waitFor({ timeout: 20_000 });
+      await first.button('Save moment');
+      await first.sees('1 moment');
+      await backUp(first);
+
+      const photos = () => cloud.calls.filter(c => /^GET .*sign\/entry-media/.test(c));
+      const there = async w => (await pictures(w)).filter(Boolean).length;
+      const until = async (what, yes, ms = 15_000) => {
+        for (const end = Date.now() + ms; !(await yes()); ) {
+          expect(Date.now() < end, what);
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      };
+
+      const w = await device({ cloud });
+      await backUp(w);
+      cloud.pictures.wait = 2500;
+      const open = async () => {
+        await w.go('/');
+        await w.text('Spiti by road');
+        await w.sees('Three from the pass.');
+      };
+      await open();
+      const loading = w.page.getByLabel('Loading the photo').filter({ visible: true });
+      await loading.first().waitFor({ timeout: 5000 });
+      expect((await loading.count()) >= 2, 'each photo has its place, and says that it is on its way');
+      await w.picture('loading');
+      await until('the photos came', async () => (await there(w)) >= 4, 20_000);
+      // A picture counts as loaded a moment before the page is told so and draws it: Firefox's engine shows that moment.
+      await until('and no wheel is left', async () => !(await loading.count()), 3000);
+      const names = photos();
+      expect(new Set(names).size === names.length, `each photo is downloaded once, also the one on the cover: ${names}`);
+
+      // Opened again: from what this browser kept, whatever the new passes are.
+      await open();
+      await until('the kept photos show', async () => (await there(w)) >= 4, 2000);
+      same(photos().length, names.length, 'nothing is downloaded a second time');
+      // Safari's and Firefox's engines: only the server is out of reach (see the offline flow).
+      cloud.offline = true;
+      if (engine === 'chromium') await w.context.setOffline(true);
+      await open();
+      await until('also without signal', async () => (await there(w)) >= 4, 8000);
+      await w.picture('no-signal');
+      await w.context.setOffline(false);
+      cloud.offline = false;
+
+      // The journals go, and so do these.
+      const kept = () => w.page.evaluate(async () => (await caches.has('wayfare-seen-photos')) && (await (await caches.open('wayfare-seen-photos')).keys()).length);
+      same(await kept(), names.length, 'kept in the browser');
+      expect((await w.page.evaluate(async () => (await (await caches.open('wayfare-seen-photos')).keys()).map(k => k.url))).every(u => !u.includes('token')), 'without their passes');
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('button', { name: /Sign out/ }), 800);
+      await w.press(w.page.getByRole('button', { name: /remove from phone/ }), 1500);
+      await until('the kept photos went with the journals', async () => !(await kept()));
+
+      // A phone that can't get them.
+      cloud.pictures.wait = 0;
+      cloud.pictures.refuse = true;
+      const third = await device({ cloud });
+      await backUp(third);
+      await third.go('/');
+      await third.text('Spiti by road');
+      await third.sees('Three from the pass.');
+      await pause(third, 1200);
+      await third.picture('refused');
+      await third.press(third.page.getByLabel(/^Photo 1 of 3/).filter({ visible: true }).first(), 600);
+      await third.sees('This photo could not be loaded.');
+      await third.picture('refused-large');
+      cloud.pictures.refuse = false;
+      await third.text('Try again');
+      await until('tried again, it shows, and so do the others', async () => (await there(third)) >= 4);
+      await until('nothing says no any more', async () => !(await third.page.getByText(/could not be loaded/).count()), 6000);
+    },
+  },
+
+  'weak-signal': {
+    what: 'a signal so weak that rates and weather never answer: what is on the phone shows at once, and numbers are never made up',
+    run: async ({ device }) => {
+      const w = await device();
+      const id = await newJourney(w);
+      await saveMoment(w, 'Tea at the pass.');
+      // From here on they are asked and never answer. The rates kept are a year old.
+      let asked = 0;
+      for (const host of ['open.er-api.com', 'api.frankfurter.dev', '*.open-meteo.com']) await (w.net ?? w.context).route(`https://${host}/**`, () => void asked++);
+      await w.page.evaluate(() => localStorage.setItem('wayfare_fx_rates_v1', JSON.stringify({ rates: { USD: 1, INR: 80, NPR: 128 }, fetchedAt: '2026-01-01T00:00:00.000Z', source: 'ExchangeRate-API' })));
+      const soon = async (path, what) => {
+        await w.go(path);
+        const since = Date.now();
+        await w.sees(what, 4000);
+        return Date.now() - since;
+      };
+      await soon('/', 'Manali with friends');
+      expect(asked > 0, 'newer rates were asked for beside it');
+      await w.picture('journeys');
+      await soon('/trips/ongoing/', 'Manali with friends');
+      await soon(`/trip/${id}/`, 'Tea at the pass.');
+      await soon('/tools/currency/', '1 INR = 1.60 NPR');
+      await w.picture('converter');
+      // None kept: it says that it is waiting, not that there are none.
+      await w.page.evaluate(() => localStorage.removeItem('wayfare_fx_rates_v1'));
+      await soon('/tools/currency/', 'Getting the exchange rates…');
+      same(await w.page.getByText(/Go online once/).count(), 0, 'not yet a word about going online');
+      await soon('/', 'Manali with friends');
+      await w.go('/find/');
+      await w.page.getByPlaceholder(/Search moments/).fill('tea');
+      await w.sees('Tea at the pass.');
     },
   },
 

@@ -23,6 +23,7 @@ import { VerifiedLegend, VerifiedMark } from '../../src/ui/Verified';
 import { Screen } from '../../src/ui/Screen';
 import { TAB_BAR_SPACE } from '../../src/ui/GlassTabBar';
 import { featuredYear } from '../../src/lib/yearInTravel';
+import { FitText } from '../../src/ui/FitText';
 
 const BADGES_SEEN_KEY = 'wayfare_badge_levels_seen_v1';
 
@@ -49,9 +50,9 @@ function Stat({ value, label }: { value: string; label: string }) {
   const { colors } = useAppTheme();
   return (
     <View style={{ flex: 1, paddingVertical: 14, borderRadius: 18, backgroundColor: colors.surfaceVariant, alignItems: 'center' }} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={{ fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>
+      <FitText style={{ fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }} numberOfLines={1}>
         {value}
-      </Text>
+      </FitText>
       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{label}</Text>
     </View>
   );
@@ -166,6 +167,7 @@ export default function ProfileTab() {
   const home = signedIn ? [profile!.home_region, profile!.home_country].filter(Boolean).join(', ') : '';
 
   const share = () => {
+    if (!stats) return; // still being counted
     const trips = stats?.trips ?? 0;
     const countries = stats?.countryCodes.length ?? 0;
     const who = signedIn ? `${displayName(profile)}${profile!.username ? ` (@${profile!.username})` : ''}` : 'Me';
@@ -239,9 +241,9 @@ export default function ProfileTab() {
 
         {/* The three numbers that matter */}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
-          <Stat value={String(stats?.trips ?? 0)} label={(stats?.trips ?? 0) === 1 ? 'Journey' : 'Journeys'} />
-          <Stat value={String(stats?.countryCodes.length ?? 0)} label={(stats?.countryCodes.length ?? 0) === 1 ? 'Country' : 'Countries'} />
-          <Stat value={formatKm(km)} label="Travelled" />
+          <Stat value={stats ? String(stats.trips) : '–'} label={(stats?.trips ?? 0) === 1 ? 'Journey' : 'Journeys'} />
+          <Stat value={stats ? String(stats.countryCodes.length) : '–'} label={(stats?.countryCodes.length ?? 0) === 1 ? 'Country' : 'Countries'} />
+          <Stat value={stats ? formatKm(km) : '–'} label="Travelled" />
         </View>
 
         <YearTile year={shownYear.year} finished={shownYear.finished} />

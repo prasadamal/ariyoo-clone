@@ -854,6 +854,40 @@ Asked for by the owner. Android and web alike; all of it is JavaScript, and the 
 - **A cover from the gallery** is kept up to 2,048 px wide or high (1,400 before), so it is sharp when cropped.
 - **Checks:** `cover-layout`, `go-back` and `ready-photo` tests; browser flows `cover`, `photos-broken`, `photos-upright` and `sorting`. Not tried on a phone yet.
 
+## Limits, loading marks and photos from the cloud (31 December 2026)
+
+A look through everything built in the last days. The native fingerprint is unchanged; nothing changed on the server.
+
+- **A photo that is only in the cloud** (`usePictureLoad.ts`, `MediaThumb.tsx`, `useEntryPictures.ts`): its place at once → a wheel after 300 ms → the photo /
+  a crossed-out picture → tried again when the signal or the app comes back, when another photo gets through (2 s later at the earliest), or with "Try again" in full
+  screen. Before, a photo on its way and one that never came were both an empty grey box, and one bad answer left it empty until the app was restarted.
+- **The same photo is downloaded once** (`cloudPicture.ts`): every pass from the server is another address, so each opening downloaded all of a trip's
+  photos again. Phones now keep a photo by its place in the cloud; a browser keeps the 300 newest (`wayfare-seen-photos` in `public/sw.js`, without
+  their passes). They go with the journals (`seenPictures.ts`, `wipeDevice.ts`). A page asks for all its passes in one question (`inOneQuestion`), not one per photo.
+- **A cover** whose photos can't be loaded is the drawn one, not a grey box. A collage's photos are looked up side by side.
+- **What a moment holds** (`momentLimits.ts`): 10 photos and clips together, at most 3 of them clips. The same rule for the moment box, a moment already
+  there (it counted from zero each time: six clips were possible), sorted moments, a partner's own, and photos sent to Wayfare. What stays out is said, with
+  the reason. A moment from before with more keeps them all. A diary page takes 30 photos, ten at a time.
+- **Clips** (`photoPicker.ts`, `videoRules.ts`): picked → length, size (looked up when the phone doesn't tell) and free room checked → kept / refused with the
+  reason. A refused one that was just recorded goes to the gallery first, so it isn't lost; its copy goes only after that. A browser no longer copies a clip before refusing it. Limits as
+  before: 60 seconds, 150 MB, 3 per moment; new: 200 MB of the phone stay free.
+- **Adding photos to a moment that is there:** waiting for the phone → "Adding 2 of 5…" on its tile → done / "2 of 5 added" with what stopped it. The diary's photo button shows a
+  wheel meanwhile, and so do the cover, the crop page and a new post ("Sharing photo 2 of 5…"). A post that fails takes back the photos it had already uploaded.
+- **Speed on Android:** the phone hands photos over as they are, instead of saving each anew first; Wayfare opens each at the size it needs
+  (`openedSmall` in `upload.ts`) and falls back to the way before. Two at a time, stored in their order (`inOrder.ts`).
+- **Copies that nobody needs** are swept on phones too, not only in a browser.
+- **What every screen looks like** at 320, 360, 390 and 480 points, light, dark and on a computer. Found and repaired:
+  in a browser no button had the touch area beside it that a phone gives it (`hitSlop` is left out there; `src/web/pressable.tsx`); text that gets smaller
+  until it fits was cut off instead, also sums of money (`FitText`); on a computer a menu opened beside the page (`Menu.web.tsx`); an emergency number was
+  cut off on a narrow phone; the open tab could be out of sight (`TabStrip`); long names were broken in the middle (`fitWords.ts`); stamps on the dark
+  passport and orange words on white could hardly be read (`secondaryText`); switches in Settings were read out twice.
+- **Exchange rates never hold up a page** (`lib/currency.ts`, `ui/useRates.ts`): the Journeys page and the lists of journeys waited for newer rates once
+  every 12 hours before they showed anything, up to 24 seconds on a weak signal. Now `ratesNow()` gives the kept rates at once, asks for newer ones beside
+  it (one question at a time, a minute's rest after a failure) and `onRates` tells the pages. Journeys can be looked at twice at once (coming back, a
+  finished sync): an older look never replaces a newer one. The converter, search and the profile say that they are still loading instead of "none" or 0.
+- **Checks:** `cloud-picture`, `moment-limits`, `picked-clips`, `fits-the-page`, `rates-source` and `ready-photo` tests; browser flows `cloud-photos`,
+  `limits`, `narrow` and `weak-signal`.
+
 ## Wayfare in the browser (29 December 2026)
 
 `ariyoo.app/wayfare/app`: the same app, exported for the web (`apps/wayfare-mobile/WEB.md`). Flows, storage keys, tables and server

@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
-import { listEntryMedia } from '../../lib/localDb';
-import { isAudio, resolveMediaUri } from '../../lib/media';
+import { useEntryPictures } from '../../lib/useEntryPictures';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
 import { MediaThumb } from '../../ui/MediaThumb';
@@ -10,29 +9,13 @@ import { PhotoViewer } from '../../ui/PhotoGrid';
 import { DIARY_LINE_HEIGHT, type DiaryTheme } from './diaryThemes';
 import { DEVICE } from '../../lib/device';
 
-/** A diary entry's photos: media id → something to show (a file on this phone or a signed link). */
-export function useEntryPhotos(entryId: string | null, refreshKey = 0) {
-  const [uris, setUris] = useState<Record<string, string>>({});
-  useEffect(() => {
-    let live = true;
-    if (!entryId) {
-      setUris({});
-      return;
-    }
-    (async () => {
-      const out: Record<string, string> = {};
-      for (const m of await listEntryMedia(entryId)) {
-        if (isAudio(m.mime_type)) continue;
-        const uri = await resolveMediaUri(m).catch(() => null);
-        if (uri) out[m.id] = uri;
-      }
-      if (live) setUris(out);
-    })().catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [entryId, refreshKey]);
-  return uris;
+/**
+ * A diary entry's photos: media id → something to show (a file on this phone or a private address), null while that address
+ * is on its way. A photo that isn't in the list is nowhere (yet).
+ */
+export function useEntryPhotos(entryId: string | null, refreshKey = 0): Record<string, string | null> {
+  const { pictures } = useEntryPictures(entryId, refreshKey);
+  return useMemo(() => Object.fromEntries(pictures.map(p => [p.media.id, p.uri])), [pictures]);
 }
 
 /** How tall a photo on the page is: whole ruled lines, so the writing under it stays on the lines. */
@@ -41,7 +24,7 @@ export function diaryPhotoHeight(width: number) {
 }
 
 type Props = {
-  uri: string | undefined;
+  uri: string | null | undefined;
   /** The photo's own width; it sits from `padLeft` (the writing's left edge) to 20 from the right. */
   width: number;
   padLeft: number;
@@ -59,7 +42,7 @@ export function DiaryPhoto({ uri, width, padLeft, theme, first, onUp, onDown, on
   const frame = { marginLeft: padLeft - 8, paddingLeft: 8, paddingRight: 20, backgroundColor: theme.paper };
   const [open, setOpen] = useState(false);
   const editable = Boolean(onRemove);
-  if (!uri) {
+  if (uri === undefined) {
     // The photo's file isn't on this phone (yet): say so on today's page, so it can be taken out.
     if (!editable) return null;
     return (

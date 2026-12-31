@@ -43,7 +43,7 @@ export function BoardCard({ post }: { post: BoardPost }) {
         {post.title}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-        <Pill icon="map-marker-outline" label={post.place_name} color={colors.secondary} />
+        <Pill icon="map-marker-outline" label={post.place_name} color={colors.secondaryText} />
         {when ? <Pill icon="calendar-blank-outline" label={when} /> : null}
         {post.budget_level ? <Pill icon="wallet-outline" label={post.budget_level} /> : null}
       </View>

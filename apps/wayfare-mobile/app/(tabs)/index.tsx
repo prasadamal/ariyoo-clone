@@ -16,6 +16,7 @@ import { useCloudBackup } from '../../src/features/sync/useCloudBackup';
 import { timeAgoPhrase } from '../../src/lib/format';
 import { journeysOnly } from '../../src/lib/everydayMemories';
 import { listTrips, type LocalTrip } from '../../src/lib/localDb';
+import { onRates } from '../../src/lib/currency';
 import { prepareTripRows, type TripRow } from '../../src/lib/tripRows';
 import { msSince } from '../../src/lib/phoneClock';
 import { refreshPackingNudges } from '../../src/lib/packingReminders';
@@ -33,6 +34,7 @@ import { CREW_ENABLED, SOCIAL_ENABLED } from '../../src/lib/features';
 import { Glass } from '../../src/ui/Glass';
 import { featuredYear } from '../../src/lib/yearInTravel';
 import { DEVICE } from '../../src/lib/device';
+import { FitText } from '../../src/ui/FitText';
 
 /** Journeys are prepared (stats, money, cover) a few at a time as you scroll, not all at once. */
 const PAGE_SIZE = 5;
@@ -91,14 +93,23 @@ export default function JourneysTab() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 
+  const looks = useRef({ begun: 0, shown: 0 });
   const load = useCallback(async () => {
+    // Coming back, a finished sync and new rates can ask within a moment: an older look never replaces a newer one.
+    const run = ++looks.current.begun;
     const [list, pinned] = await Promise.all([listTrips().then(journeysOnly), loadPins(pinOwner)]);
     // Tiles for 3 up to MAX_TILES slots: whichever the screen fits, its tiles are among these.
     const top = [...new Map(Array.from({ length: MAX_TILES - 2 }, (_, i) => homeTiles(list, i + 3, new Date(), pinned)).flat().map(x => [x.trip.id, x.trip])).values()];
     const sorted = pinnedFirst(recentFirst(list), pinned);
     // Keep as many cards as were already on screen, at least one page.
     const count = Math.max(PAGE_SIZE, Math.min(shown.current, sorted.length));
-    const [page, topRows] = await Promise.all([prepareTripRows(sorted.slice(0, count)), prepareTripRows(top)]);
+    // Most tiles are on the page as well: each journey is prepared once.
+    const page = sorted.slice(0, count);
+    const ready = new Map((await prepareTripRows([...new Map([...page, ...top].map(t => [t.id, t])).values()])).map(r => [r.id, r]));
+    const recording = await getActiveTrackingTripId();
+    if (run < looks.current.shown) return;
+    looks.current.shown = run;
+    const rowsOf = (trips: LocalTrip[]) => trips.flatMap(t => ready.get(t.id) ?? []);
     shown.current = count;
     setPins(pinned);
     setAll(list);
@@ -109,9 +120,9 @@ export default function JourneysTab() {
       nudgedAt.current = Date.now();
       void refreshPackingNudges(list);
     }
-    setRows(page);
-    setTileRows(new Map(topRows.map(r => [r.id, r])));
-    setRecordingTripId(await getActiveTrackingTripId());
+    setRows(rowsOf(page));
+    setTileRows(new Map(rowsOf(top).map(r => [r.id, r])));
+    setRecordingTripId(recording);
     setLoaded(true);
     refreshPending();
   }, [refreshPending, pinOwner]);
@@ -127,6 +138,8 @@ export default function JourneysTab() {
   useEffect(() => {
     load();
   }, [load, lastSyncAt, journalReady]);
+  // Money spent in another currency joins the sums once newer rates are here.
+  useEffect(() => onRates(() => void load()), [load]);
 
   const sortedAll = useMemo(() => pinnedFirst(recentFirst(all), pins), [all, pins]);
 
@@ -318,9 +331,9 @@ export default function JourneysTab() {
               <Text style={{ color: colors.muted, fontWeight: '600' }}>{greeting()},</Text>
               {/* Your name, with your year so far at the right edge of the screen. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text variant="headlineMedium" style={{ fontWeight: '800', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText variant="headlineMedium" style={{ fontWeight: '800', flex: 1 }} numberOfLines={1}>
                   {firstName}
-                </Text>
+                </FitText>
                 {yearPill}
               </View>
             </>

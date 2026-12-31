@@ -14,16 +14,20 @@ import { loadStatsInput } from '../src/lib/useTravelStats';
 import { useAppTheme } from '../src/theme';
 import { EmptyState } from '../src/ui/EmptyState';
 import { Lottie, lottieAvailable } from '../src/ui/Lottie';
+import { FitText } from '../src/ui/FitText';
 
 // Ink colours for the stamps, picked per country so a country keeps its colour.
 const INKS = ['#6a01a3', '#b45309', '#0e7490', '#be185d', '#4d7c0f', '#1d4ed8', '#9f1239', '#7c2d12'];
-const inkFor = (code: string) => INKS[(code.charCodeAt(0) + code.charCodeAt(1)) % INKS.length];
+// The same colours, light enough to read on the dark page.
+const INKS_ON_DARK = ['#c77dff', '#fbbf24', '#22d3ee', '#f472b6', '#a3e635', '#93c5fd', '#fb7185', '#fdba74'];
+const inkFor = (code: string, dark: boolean) => (dark ? INKS_ON_DARK : INKS)[(code.charCodeAt(0) + code.charCodeAt(1)) % INKS.length];
 const SEEN_KEY = 'wayfare_passport_seen_v1';
 const LAND_MS = 340;
 
 /** One stamp. `land` drops it onto the page (big and faint to its size), with an ink splash as it hits. */
 function Stamp({ s, land, delay }: { s: PassportStamp; land: boolean; delay: number }) {
-  const ink = s.upcoming ? '#a1a1aa' : inkFor(s.code);
+  const { dark } = useAppTheme();
+  const ink = s.upcoming ? (dark ? '#a1a1aa' : '#71717a') : inkFor(s.code, dark);
   const tilt = stampTilt(s.code);
   const scale = useSharedValue(land ? 1.6 : 1);
   const fade = useSharedValue(land ? 0 : 1);
@@ -68,9 +72,9 @@ function Stamp({ s, land, delay }: { s: PassportStamp; land: boolean; delay: num
         </View>
       ) : null}
       <Text style={{ fontSize: 30 }}>{flagEmoji(s.code)}</Text>
-      <Text style={{ color: ink, fontWeight: '900', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+      <FitText style={{ color: ink, fontWeight: '900', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center' }} numberOfLines={1}>
         {countryName(s.code)}
-      </Text>
+      </FitText>
       <Text style={{ color: ink, fontSize: 11, fontWeight: '700', marginTop: 2 }}>
         {stampMonth(s.firstDay)}
         {s.upcoming ? ' · SOON' : s.states > 1 ? ` · ${s.states} ${stateWord(s.code, s.states).toUpperCase()}` : ''}

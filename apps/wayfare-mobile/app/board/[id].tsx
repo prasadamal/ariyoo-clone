@@ -154,7 +154,7 @@ function BoardDetail({ id }: { id: string }) {
         {post.title}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-        <Pill icon="map-marker-outline" label={post.place_name} color={colors.secondary} onPress={() => router.push(`/place/${post.place_key}`)} />
+        <Pill icon="map-marker-outline" label={post.place_name} color={colors.secondaryText} onPress={() => router.push(`/place/${post.place_key}`)} />
         {when ? <Pill icon="calendar-blank-outline" label={when} /> : null}
         <Pill icon="account-multiple-outline" label={`${spotsLeft} of ${post.spots} spots left`} />
         {post.budget_level ? <Pill icon="wallet-outline" label={post.budget_level} /> : null}

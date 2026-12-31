@@ -26,6 +26,7 @@ import { userMessage } from '../../lib/userMessage';
 import { routeRecordingState } from '../../lib/routeRules';
 import { momentTrail } from '../../lib/momentTrail';
 import type { LatLng } from '../../lib/geo';
+import { FitText } from '../../ui/FitText';
 
 type Props = { trip: LocalTrip; onChanged: () => void };
 
@@ -38,9 +39,9 @@ function Stat({ icon, value, label }: { icon: string; value: string; label: stri
   return (
     <View style={{ flex: 1, padding: 12, borderRadius: 16, backgroundColor: colors.surfaceVariant }} accessible accessibilityLabel={`${label}: ${value}`}>
       <Icon name={icon} size={18} color={colors.primary} />
-      <Text style={{ fontWeight: '900', fontSize: 18, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>
+      <FitText style={{ fontWeight: '900', fontSize: 18, marginTop: 4 }} numberOfLines={1}>
         {value}
-      </Text>
+      </FitText>
       {/* Three columns: larger than this, "Distance" broke in the middle of the word on a small phone. */}
       <Text style={{ color: colors.muted, fontSize: 12 }} maxFontSizeMultiplier={1.5}>{label}</Text>
     </View>

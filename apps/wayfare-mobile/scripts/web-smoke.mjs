@@ -45,8 +45,8 @@ if (engineName) {
   const opened = [];
   /** A phone (or `computer: true`) with a Wayfare of its own. `cloud`: the server it talks to. */
   const device = async ({ cloud = makeCloud(makePerson()), signedIn = true, computer = false, options = {} } = {}) => {
-    // WEB_SMOKE_NET=1 tries this in another engine.
-    const net = engineName === 'webkit' || process.env.WEB_SMOKE_NET ? await makeNet() : null;
+    // Safari's and Firefox's engines: what the offline helper asks for goes past Playwright there. WEB_SMOKE_NET=1 tries it in Chrome's.
+    const net = engineName !== 'chromium' || process.env.WEB_SMOKE_NET ? await makeNet() : null;
     const { defaultBrowserType: _b, ...phone } = engineName === 'firefox' ? FIREFOX_PHONE : playwright.devices[DEVICES[engineName].phone];
     const context = await browser.newContext({ ...(computer ? { viewport: { width: 1280, height: 860 } } : phone), timezoneId: 'Asia/Kolkata', locale: 'en-IN', acceptDownloads: true, ...net?.options, ...options });
     if (engineName === 'chromium') await context.grantPermissions(['geolocation', 'microphone', 'notifications']);
@@ -67,6 +67,8 @@ if (engineName) {
         // Safari's word on a line in the page's head that is for Chrome. Firefox reports each picture still on its way when
         // the page is left as a failure of the offline helper.
         if (engineName === 'firefox' && /A ServiceWorker intercepted the request and encountered an unexpected error/.test(m.text())) return;
+        // Firefox's words for a question nobody answered ("Failed to load resource" elsewhere), and for the worker a flow takes away.
+        if (engineName === 'firefox' && /CORS request did not succeed|no-such-file\.js/.test(m.text())) return;
         // Firefox also says this when a page is left while a picture is still coming in. Whether the picture is whole is looked at below.
         const doubted = (engineName === 'firefox' && /Image corrupt or truncated.*file: "([^"]+)"/.exec(m.text())?.[1]) || '';
         if (doubted.startsWith(`${ORIGIN}${BASE}/`)) return void doubts.push({ page: p, file: doubted });

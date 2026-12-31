@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { colorForId, initials } from '../lib/format';
@@ -22,13 +23,16 @@ export function avatarUri(path: string | null | undefined) {
 export function Avatar({ id, name, path, uri, size = 40, ring }: Props) {
   const src = uri ?? avatarUri(path);
   const ringStyle = ring ? { borderWidth: 2, borderColor: ring } : null;
-  if (src) {
+  // No signal, or it is gone: their initials.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) {
     return (
       <Image
         source={{ uri: src }}
         style={[{ width: size, height: size, borderRadius: size / 2 }, ringStyle]}
         contentFit="cover"
         transition={150}
+        onError={() => setFailed(src)}
         accessibilityLabel={name ? `${name}'s photo` : 'Profile photo'}
       />
     );

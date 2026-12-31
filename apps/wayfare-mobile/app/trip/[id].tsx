@@ -59,7 +59,7 @@ import { TripPartnersSheet } from '../../src/features/trip/TripPartnersSheet';
 import { facesFor } from '../../src/lib/partnerFaces';
 import { partnerLineOn, takeOutMoment } from '../../src/lib/tripPartners';
 import { BudgetBar } from '../../src/ui/BudgetBar';
-import { getRates, type RatesSnapshot } from '../../src/lib/currency';
+import { useRates } from '../../src/ui/useRates';
 import { splitSpend } from '../../src/lib/currencyMath';
 import { userMessage } from '../../src/lib/userMessage';
 import { goBackOrHome } from '../../src/lib/goBack';
@@ -103,12 +103,10 @@ export default function TripDetailScreen() {
   const { cloudOn, ensureBackup } = useCloudBackup();
   const canConnect = useCanConnect();
   const social = useSocial();
-  const [rates, setRates] = useState<RatesSnapshot | null>(null);
-  useEffect(() => {
-    getRates().then(setRates).catch(() => null);
-  }, []);
+  const rates = useRates();
   const { refreshPending, syncNow, lastSyncAt } = useSync();
   const toast = useToast();
+  const [coverBusy, setCoverBusy] = useState(false);
   const [trip, setTrip] = useState<LocalTrip | null | undefined>(undefined);
   const [stats, setStats] = useState<TripStats | null>(null);
   const [tab, setTab] = useState<Tab>(ALL_TABS.some(t => t.value === params.tab) ? (params.tab as Tab) : 'journal');
@@ -271,14 +269,17 @@ export default function TripDetailScreen() {
   const until = daysUntil(trip.starts_on);
 
   const changeCover = async () => {
+    if (coverBusy) return;
     try {
-      const [photo] = await pickPhotos(false);
+      const [photo] = await pickPhotos(false, () => setCoverBusy(true));
       if (!photo) return;
       await saveGalleryCover(trip.id, await persistCoverPhoto(photo.uri, photo));
       await load();
       toast(`Cover photo set. It stays on this ${DEVICE} (your moments and their photos are backed up).`);
     } catch (e) {
       toast(userMessage(e, 'Could not change the cover photo'));
+    } finally {
+      setCoverBusy(false);
     }
   };
 
@@ -504,6 +505,7 @@ export default function TripDetailScreen() {
       <Stack.Screen options={{ title: titleInHeader ? trip.title : '' }} />
       <TripCover
         glass
+        busy={coverBusy ? 'Adding the photo…' : null}
         uri={coverUri}
         uris={coverUris}
         points={coverPoints}

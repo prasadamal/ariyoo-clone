@@ -6,17 +6,23 @@
  * - Photos, voice notes and clips of the journal: they are kept in this browser only (src/web/fileSystem.ts) and have
  *   addresses under _files/, which this helper answers. They never go to the network from here.
  * - The map: the pieces that were looked at are kept, so a map opened before still shows without signal.
+ * - Photos of the journal that are only in the account (added on another phone): each is downloaded once and kept, so it
+ *   shows at once the next time, also without signal. They go with the journals (src/lib/seenPictures.web.ts).
  *
- * Wayfare's server, Google, weather and rates are other sites and never pass through here.
+ * Everything else from Wayfare's server, and Google, weather and rates, are other sites and never pass through here.
  */
-const VERSION = '20261230T1845-90dba9b9d9';
-const PRECACHE = ["/wayfare/app/_expo/static/js/web/html2canvas-pro-f4457addab34f4027eaca3ab1e5786ce.js","/wayfare/app/_expo/static/js/web/index-a06d3e730626b92862a73c4a5f919a4e.js","/wayfare/app/_expo/static/js/web/journalWorker-fcbf5b11b2a3c0061886e737dcc8588e.js","/wayfare/app/_expo/static/js/web/redraw-9b85b9e9c41cf9df83840e7dcaf771b7.js","/wayfare/app/assets/assets/ariyoo-logo.fdb45d11060de59d3625db72173b1d49.png","/wayfare/app/assets/assets/covers/beach-cafe.fc6d417d50e103d58cc9fa9285cab8b9.jpg","/wayfare/app/assets/assets/covers/beach.db0f646170886aef3f07a6ed50e685ba.jpg","/wayfare/app/assets/assets/covers/heritage.d079f9f2607e120813af2bf809545a3a.jpg","/wayfare/app/assets/assets/covers/islands.a4c2bd23ef6319283711a81cdeaac6e0.jpg","/wayfare/app/assets/assets/covers/market.3bb107e5d7a52bc6d210b6f5ba497125.jpg","/wayfare/app/assets/assets/covers/mountains.d3dd445d84f280e3f53ac7827ee369c1.jpg","/wayfare/app/assets/assets/covers/road.83db4dba6de8a0e1071c05a27195f60e.jpg","/wayfare/app/assets/assets/covers/sunset-road.588f8ebcc7fd5b9c6204bb18de1fd9c8.jpg","/wayfare/app/assets/assets/covers/trek.9c6f69189cc46eb3a77776d2ec74b8e2.jpg","/wayfare/app/assets/assets/covers/world.5115ae3601eb62a0867460baa189231d.jpg","/wayfare/app/assets/assets/logo-mark.e0ad6edae7c4b109307001ac026f140b.png","/wayfare/app/assets/pkg/@expo-google-fonts/kalam/300Light/Kalam_300Light.ab02ba9649496d704bf08f0070e7ba8e.woff2","/wayfare/app/assets/pkg/@expo-google-fonts/kalam/400Regular/Kalam_400Regular.fa8d3dafa4291c7098c8615b7b02331d.woff2","/wayfare/app/assets/pkg/@expo-google-fonts/kalam/700Bold/Kalam_700Bold.824d008352ef3cbbd3ea5bcc3b395b95.woff2","/wayfare/app/assets/pkg/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.9320a02fea80700417ee099e17e9ccdb.woff2","/wayfare/app/assets/pkg/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png","/wayfare/app/assets/pkg/expo-router/assets/error.d1ea1496f9057eb392d5bbf3732a61b7.png","/wayfare/app/assets/pkg/expo-router/assets/file.19eeb73b9593a38f8e9f418337fc7d10.png","/wayfare/app/assets/pkg/expo-router/assets/forward.d8b800c443b8972542883e0b9de2bdc6.png","/wayfare/app/assets/pkg/expo-router/assets/pkg.ab19f4cbc543357183a20571f68380a3.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@2x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@3x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@4x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@2x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@3x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@4x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png","/wayfare/app/assets/pkg/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png","/wayfare/app/assets/pkg/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png","/wayfare/app/assets/pkg/expo-sqlite/web/wa-sqlite/wa-sqlite.7ca566fbbc2ec2a172c5aefa63a20f4b.wasm","/wayfare/app/data/towns.json","/wayfare/app/icons/apple-touch-icon.png","/wayfare/app/icons/favicon-48.png","/wayfare/app/icons/icon-192.png","/wayfare/app/icons/splash.png","/wayfare/app/manifest.json","/wayfare/app/open-link.js","/wayfare/app/photo-worker.js","/wayfare/app/register-sw.js"];
+const VERSION = '20261230T2045-04c09603cc';
+const PRECACHE = ["/wayfare/app/_expo/static/js/web/html2canvas-pro-d4cd202893a1fd24979cde86763972c8.js","/wayfare/app/_expo/static/js/web/index-803985d2466770b840113e36f2012276.js","/wayfare/app/_expo/static/js/web/journalWorker-e0e92d53c6f94d6ea319b3f8de003159.js","/wayfare/app/_expo/static/js/web/redraw-a799953f4309c072a148e215287db880.js","/wayfare/app/assets/assets/ariyoo-logo.fdb45d11060de59d3625db72173b1d49.png","/wayfare/app/assets/assets/covers/beach-cafe.fc6d417d50e103d58cc9fa9285cab8b9.jpg","/wayfare/app/assets/assets/covers/beach.db0f646170886aef3f07a6ed50e685ba.jpg","/wayfare/app/assets/assets/covers/heritage.d079f9f2607e120813af2bf809545a3a.jpg","/wayfare/app/assets/assets/covers/islands.a4c2bd23ef6319283711a81cdeaac6e0.jpg","/wayfare/app/assets/assets/covers/market.3bb107e5d7a52bc6d210b6f5ba497125.jpg","/wayfare/app/assets/assets/covers/mountains.d3dd445d84f280e3f53ac7827ee369c1.jpg","/wayfare/app/assets/assets/covers/road.83db4dba6de8a0e1071c05a27195f60e.jpg","/wayfare/app/assets/assets/covers/sunset-road.588f8ebcc7fd5b9c6204bb18de1fd9c8.jpg","/wayfare/app/assets/assets/covers/trek.9c6f69189cc46eb3a77776d2ec74b8e2.jpg","/wayfare/app/assets/assets/covers/world.5115ae3601eb62a0867460baa189231d.jpg","/wayfare/app/assets/assets/logo-mark.e0ad6edae7c4b109307001ac026f140b.png","/wayfare/app/assets/pkg/@expo-google-fonts/kalam/300Light/Kalam_300Light.ab02ba9649496d704bf08f0070e7ba8e.woff2","/wayfare/app/assets/pkg/@expo-google-fonts/kalam/400Regular/Kalam_400Regular.fa8d3dafa4291c7098c8615b7b02331d.woff2","/wayfare/app/assets/pkg/@expo-google-fonts/kalam/700Bold/Kalam_700Bold.824d008352ef3cbbd3ea5bcc3b395b95.woff2","/wayfare/app/assets/pkg/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.9320a02fea80700417ee099e17e9ccdb.woff2","/wayfare/app/assets/pkg/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png","/wayfare/app/assets/pkg/expo-router/assets/error.d1ea1496f9057eb392d5bbf3732a61b7.png","/wayfare/app/assets/pkg/expo-router/assets/file.19eeb73b9593a38f8e9f418337fc7d10.png","/wayfare/app/assets/pkg/expo-router/assets/forward.d8b800c443b8972542883e0b9de2bdc6.png","/wayfare/app/assets/pkg/expo-router/assets/pkg.ab19f4cbc543357183a20571f68380a3.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@2x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@3x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@4x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@2x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@3x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@4x.png","/wayfare/app/assets/pkg/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png","/wayfare/app/assets/pkg/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png","/wayfare/app/assets/pkg/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png","/wayfare/app/assets/pkg/expo-sqlite/web/wa-sqlite/wa-sqlite.7ca566fbbc2ec2a172c5aefa63a20f4b.wasm","/wayfare/app/data/towns.json","/wayfare/app/icons/apple-touch-icon.png","/wayfare/app/icons/favicon-48.png","/wayfare/app/icons/icon-192.png","/wayfare/app/icons/splash.png","/wayfare/app/manifest.json","/wayfare/app/open-link.js","/wayfare/app/photo-worker.js","/wayfare/app/register-sw.js"];
 const PREFIX = 'wayfare-app-';
 const CACHE = PREFIX + VERSION;
 const FILES = 'wayfare-files'; // the same name in src/web/fileSystem.ts
 const MAP = 'wayfare-map';
 const MAP_HOST = 'https://tiles.openfreemap.org';
 const MAP_PIECES = 1500;
+const SEEN = 'wayfare-seen-photos'; // the same name in src/lib/seenPictures.web.ts
+const SEEN_PHOTOS = 300; // about 100 MB
+// A private address carries a pass (?token=…) that is new every time; the part before it is the photo's own.
+const CLOUD_PHOTO = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/sign\/entry-media\//;
 const SCOPE = new URL(self.registration.scope).pathname; // "/wayfare/app/"
 const SHELL = SCOPE + 'index.html';
 // Names with a content hash (entry-<md5>.js) never change content.
@@ -90,8 +96,7 @@ async function mapPiece(event) {
           .put(url, copy)
           .then(async () => {
             if (++mapSaves % 100) return;
-            const keys = await cache.keys(); // oldest first
-            await Promise.all(keys.slice(0, Math.max(0, keys.length - MAP_PIECES)).map(k => cache.delete(k)));
+            await atMost(cache, MAP_PIECES);
           })
           .catch(() => undefined), // no room: the map still shows, it just isn't kept
       );
@@ -103,10 +108,50 @@ async function mapPiece(event) {
   }
 }
 
+/** The most recently kept `most` of a store; the oldest go. */
+async function atMost(cache, most) {
+  const keys = await cache.keys(); // oldest first
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - most)).map(k => cache.delete(k)));
+}
+
+// Photos being downloaded now. The same one is often wanted twice at once: on the cover and in its moment.
+const onTheWay = new Map();
+/** A photo from the account: the kept one, or fetched and kept. Its content never changes. */
+async function seenPhoto(event) {
+  const address = event.request.url;
+  const own = address.split('?')[0];
+  const cache = await caches.open(SEEN).catch(() => null);
+  const kept = async () => cache?.match(own);
+  const hit = await kept();
+  if (hit) return hit;
+  if (onTheWay.has(own)) {
+    await onTheWay.get(own);
+    const now = await kept();
+    if (now) return now;
+  }
+  // Asked for in the open way: of what a picture asks for by itself, nobody could tell here whether it is one.
+  const coming = fetch(address, { mode: 'cors', credentials: 'omit' });
+  const stored = coming
+    .then(async res => {
+      if (!cache || !res.ok || !/^image\//.test(res.headers.get('content-type') || '')) return;
+      await cache.put(own, res.clone());
+      await atMost(cache, SEEN_PHOTOS);
+    })
+    .catch(() => undefined) // no room: it still shows, it just isn't kept
+    .finally(() => onTheWay.get(own) === stored && onTheWay.delete(own));
+  onTheWay.set(own, stored);
+  event.waitUntil(stored);
+  return coming;
+}
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (req.destination === 'image' && CLOUD_PHOTO.test(req.url)) {
+    event.respondWith(seenPhoto(event));
+    return;
+  }
   if (url.origin === MAP_HOST) {
     event.respondWith(mapPiece(event));
     return;

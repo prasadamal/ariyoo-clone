@@ -40,7 +40,7 @@ const standIns: Record<string, unknown> = {
       getAllKeys: async () => [...phone.storage.keys()],
     },
   },
-  './photoPicker': { latePhotos: async () => [] },
+  './photoPicker': { latePhotos: async () => [], goodClips: async (picked: unknown[]) => picked },
 };
 const own = ['../../ui/useScreenOn', '../../features/trip/useLeftWhileRecording', '../../features/trip/useKeptMoment', '../momentDraftStore'].map(m => require.resolve(m));
 
@@ -132,7 +132,7 @@ test('a voice note that arrives in the moment while Wayfare is off the screen is
   const attempt = { current: null } as unknown as RefObject<MomentDraft['attempt']>;
   const box = { text: '', mood: '', photos: [], money: null, voices: [] as MomentDraft['voices'], place: null, usePhotoTime: true, chosenWhen: null, useNow: false, picking: null };
   type Now = { draft: Parameters<typeof useKeptMoment>[1]['draft']; empty: boolean };
-  const journal = page(({ draft, empty }: Now) => void useKeptMoment('trip', { draft, empty, active: true, attempt, onBack: () => {} }));
+  const journal = page(({ draft, empty }: Now) => void useKeptMoment('trip', { draft, empty, active: true, attempt, say: () => undefined, onBack: () => {} }));
   const kept = () => (JSON.parse(phone.storage.get('wayfare_moment_draft_v1_trip') ?? 'null') as MomentDraft | null)?.voices.map(v => v.uri);
 
   await journal.show({ draft: box, empty: true });

@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { pictureSource } from '../lib/cloudPicture';
 import { MAX_ZOOM, movedPoint, PHOTO_POINT, photoPlace, zoomedPoint, type CoverPoint } from '../lib/coverLayout';
 import { ON_COMPUTER, ON_WEB } from '../lib/onTheWeb';
 import { AppModal } from './AppModal';
@@ -53,6 +54,7 @@ function CropWindow({ pictures, onDone, onClose }: Props) {
   const [at, setAt] = useState(0);
   const [stage, setStage] = useState<Size>({ width: 0, height: 0 });
   const [sizes, setSizes] = useState<Record<string, Size>>({});
+  const [failed, setFailed] = useState<string | null>(null);
 
   const picture = pictures[at];
   const point = points[at];
@@ -123,11 +125,17 @@ function CropWindow({ pictures, onDone, onClose }: Props) {
             {scale > 0 ? (
               <Image
                 key={picture.uri}
-                source={{ uri: picture.uri }}
+                source={pictureSource(picture.uri)}
                 style={{ position: 'absolute', left: corner.left + (place?.left ?? 0), top: corner.top + (place?.top ?? 0), width: place?.width ?? frame.width, height: place?.height ?? frame.height, opacity: place ? 1 : 0 }}
                 contentFit="fill"
                 onLoad={e => setSizes(all => ({ ...all, [picture.uri]: { width: e.source.width, height: e.source.height } }))}
+                onError={() => setFailed(picture.uri)}
               />
+            ) : null}
+            {!size && scale > 0 ? (
+              <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 40 }]}>
+                {failed === picture.uri ? <Text style={{ color: '#fff', textAlign: 'center' }}>This photo could not be loaded. Check your connection.</Text> : <ActivityIndicator color="#fff" accessibilityLabel="Loading the photo" />}
+              </View>
             ) : null}
             <View style={[shade, { left: 0, right: 0, top: 0, height: corner.top }]} />
             <View style={[shade, { left: 0, right: 0, bottom: 0, height: corner.top }]} />
@@ -156,7 +164,7 @@ function CropWindow({ pictures, onDone, onClose }: Props) {
                   accessibilityLabel={`Photo ${i + 1} of the collage`}
                   style={{ width: 48, height: 48, borderRadius: 12, overflow: 'hidden', borderWidth: 2.5, borderColor: i === at ? '#fff' : 'transparent', opacity: i === at ? 1 : 0.6 }}
                 >
-                  <Image source={{ uri: p.uri }} style={{ flex: 1 }} contentFit="cover" />
+                  <Image source={pictureSource(p.uri)} style={{ flex: 1 }} contentFit="cover" />
                 </Pressable>
               ))}
             </View>

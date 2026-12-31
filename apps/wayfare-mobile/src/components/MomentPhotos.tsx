@@ -1,9 +1,10 @@
 import { MediaThumb } from '../ui/MediaThumb';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from 'react-native-paper';
-import { deleteEntryMedia, listEntryMedia, type LocalEntryMedia } from '../lib/localDb';
-import { isAudio, isVideo, resolveMediaUri } from '../lib/media';
+import { deleteEntryMedia, type LocalEntryMedia } from '../lib/localDb';
+import { isVideo } from '../lib/media';
+import { useEntryPictures } from '../lib/useEntryPictures';
 import { useAppTheme } from '../theme';
 import { useSafeAction } from '../context/ToastContext';
 import { Icon } from '../ui/Icon';
@@ -19,27 +20,12 @@ import { DEVICE } from '../lib/device';
 export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = true, inset = 12, exclude = [] }: { entryId: string; refreshKey?: number; onChanged?: () => void; canEdit?: boolean; /** Space at the sides (0: as wide as the moment). */ inset?: number; /** Photos shown elsewhere (a diary page shows its photos inside the writing). */ exclude?: string[] }) {
   const { colors } = useAppTheme();
   const tryTo = useSafeAction();
-  const [items, setItems] = useState<{ media: LocalEntryMedia; uri: string }[]>([]);
+  const { pictures, reload } = useEntryPictures(entryId, refreshKey);
+  const items = pictures.filter(p => !exclude.includes(p.media.id));
   const [open, setOpen] = useState<number | null>(null);
-  const [page, setPage] = useState(0);
+  const [turned, setPage] = useState(0);
+  const page = Math.min(turned, Math.max(0, items.length - 1));
   const [width, setWidth] = useState(0);
-
-  const skip = exclude.join(',');
-  const load = useCallback(async () => {
-    const hidden = new Set(skip ? skip.split(',') : []);
-    const all = (await listEntryMedia(entryId)).filter(m => !isAudio(m.mime_type) && !hidden.has(m.id));
-    const resolved: { media: LocalEntryMedia; uri: string }[] = [];
-    for (const media of all) {
-      const uri = await resolveMediaUri(media);
-      if (uri) resolved.push({ media, uri });
-    }
-    setItems(resolved);
-    setPage(p => Math.min(p, Math.max(0, resolved.length - 1)));
-  }, [entryId, skip]);
-
-  useEffect(() => {
-    load();
-  }, [load, refreshKey]);
 
   if (!items.length) return null;
 
@@ -55,7 +41,7 @@ export function MomentPhotos({ entryId, refreshKey = 0, onChanged, canEdit = tru
         onPress: () =>
           tryTo(async () => {
             await deleteEntryMedia(m.id);
-            await load();
+            await reload();
             onChanged?.();
           }, undefined, 'Could not remove it. Try again.'),
       },

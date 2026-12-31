@@ -76,13 +76,13 @@ export default function SharedTripScreen() {
       {stats ? (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
           <Pill icon="feather" label={`${stats.entry_count} moments`} />
-          {stats.route_km > 0 ? <Pill icon="check-decagram" label={`${formatKm(stats.route_km)} GPS-verified`} color={colors.secondary} /> : null}
+          {stats.route_km > 0 ? <Pill icon="check-decagram" label={`${formatKm(stats.route_km)} GPS-verified`} color={colors.secondaryText} /> : null}
         </View>
       ) : null}
       {(entries ?? []).map((e, idx) => (
         <View key={idx} style={{ backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14, marginTop: 12 }}>
           <Text style={{ color: colors.muted, fontSize: 12 }}>{new Date(e.recorded_at).toLocaleString('en-IN')}</Text>
-          {e.place_name ? <Text style={{ color: colors.secondary, fontWeight: '700' }}>{e.place_name}</Text> : null}
+          {e.place_name ? <Text style={{ color: colors.secondaryText, fontWeight: '700' }}>{e.place_name}</Text> : null}
           {e.body ? <Text style={{ marginTop: 6, lineHeight: 21 }}>{stripRich(e.body)}</Text> : null}
           {e.mood || e.weather ? (
             <Text style={{ marginTop: 6, color: colors.muted, fontSize: 12 }}>{[e.mood, e.weather].filter(Boolean).join(' · ')}</Text>

@@ -81,6 +81,12 @@ export async function writeFile(uri: string, blob: Blob): Promise<void> {
   }
 }
 
+/** What the browser still lets Wayfare keep. */
+export async function getFreeDiskStorageAsync(): Promise<number> {
+  const { quota, usage } = (await globalThis.navigator?.storage?.estimate?.()) ?? {};
+  return quota == null ? Number.MAX_SAFE_INTEGER : Math.max(0, quota - (usage ?? 0));
+}
+
 const addresses = async () => (await (await store()).keys()).map(request => request.url);
 
 /** Folders are only the beginning of an address here: nothing to make. */
