@@ -25,7 +25,8 @@ export async function registerPushToken(token: string, platform: string) {
 }
 
 export async function removePushToken(token: string) {
-  await db().from('push_tokens').delete().eq('token', token);
+  const { error } = await db().from('push_tokens').delete().eq('token', token);
+  if (error) throw new CommunityError(friendly(error));
 }
 
 /** Where a notification should take the traveller. */

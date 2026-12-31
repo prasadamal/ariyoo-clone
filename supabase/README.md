@@ -50,6 +50,18 @@ Functions* → `push`, with an HTTP header `x-wayfare-secret: <the same secret>`
 The app registers Expo push tokens once the build has an EAS project id; Android also needs
 `google-services.json` and an FCM V1 key — see `apps/wayfare-mobile/store/EAS_SECRETS.md`.
 
+### The owner's own notifications ("Send a notification" in the admin console)
+
+`20261231150000_push_announcements.sql`, then:
+
+```bash
+supabase functions deploy announce --no-verify-jwt
+```
+
+No secret to set. It checks the caller itself: only accounts in `public.admin_users` can send, the words must have reached
+the admin's own phone first, and the same words never go to everyone twice. Phones get it through Expo (the FCM V1 key
+above), browsers and iPhones with Wayfare on the Home Screen directly.
+
 ## 4. App / EAS configuration
 
 See `apps/wayfare-mobile/store/EAS_SECRETS.md`. The web viewers are part of the

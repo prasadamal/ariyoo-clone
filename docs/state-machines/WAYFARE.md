@@ -43,7 +43,7 @@ Decision: preserve SQLite formats, Supabase RPC/RLS authority, privacy defaults 
 | W35 Place search / tips / votes | `src/ui/PlaceField.tsx`, `src/features/place/TipsSection.tsx`, `app/search.tsx`, `src/social/places.ts` | query → suggestions/results; tip draft → posted; voted ↔ unvoted | Latest query owns displayed data; server owns eligibility/counters. Keep; audit stale query handling. A journey's place: typed text → `readPlace` (a guide, a place of the world list, or neither) → title, currency and type follow it until you touch them, and go back when the text names another; a tapped suggestion writes text that reads back as the same place (`placeText`). |
 | W36 Safety contacts / SOS | `src/lib/safety.ts`, `app/safety.tsx` | contacts edited → saved; location acquired → SMS composer → sent/cancelled/unknown | Composer launch is not proof SOS was sent; no background automatic messaging. Keep. |
 | W37 Check-in scheduling | `src/lib/safety.ts` | off → reminders scheduled → due → overdue → checked-in/cancelled | This is a local reminder, not an emergency monitoring service. **Changed (Dec 2026):** one start or cancel at a time, so two quick taps leave one check-in and none that rings after you checked in; a timer that can't be set in full takes its first reminder back (`src/lib/__tests__/check-in.test.ts`). |
-| W38 Notification permission / registration | `src/lib/notifications.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts` | unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used | Native permission, preference and server token are distinct states. A tapped notification opens its page once, after the start page has sent the person on (it would replace a page opened at the same moment). Keep; device/account-switch testing remains. |
+| W38 Notification permission / registration | `src/lib/notifications.ts`, `src/lib/webPush.web.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`, `supabase/functions/announce/index.ts` | unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used | News from Wayfare: see "The owner's own notifications". Native permission, preference and server token are distinct states. A tapped notification opens its page once, after the start page has sent the person on (it would replace a page opened at the same moment). Keep; device/account-switch testing remains. |
 | W39 Account deletion / local wipe | `app/settings.tsx`, `src/context/AuthContext.tsx`, `src/social/profiles.ts`, `src/lib/localDb.ts` | confirm → deleting cloud → wiping device → signed-out; any failure → partial recovery | Never represent partial deletion as complete; follow-up: coordinate running sync/recording and all cleanup effects. |
 | W40 Theme / toast / tabs / dialogs | `src/context/ThemeContext.tsx`, `src/context/ToastContext.tsx`, app and ui components in source index | system/light/dark; notice visible → timer dismissed; modal open/closed; selected tab | Keep independent simple state; no reducer/framework needed. |
 | W41 Derived travel stats / badges / wrapped | `src/lib/useTravelStats.ts`, `src/lib/travelStats.ts`, `src/lib/badges.ts`, `src/lib/wrapped.ts`, stats migration | loading → local/server-derived stats; traveller → hardcore → legendary; badge earned/unearned | Server-verified distance/altitude remains distinct from client estimates. Keep. |
@@ -140,7 +140,7 @@ Verified in the web preview (sign-in lands on Journeys, no page errors, all regr
 ## Feature round: story link, admin, passport, UPI, packing nudges, gallery photos, written-out voice notes (November 2026)
 
 - **Trip story link** (`shareTrip.ts`, `get_trip_story`, `apps/corporate-web/wayfare/story`): owner-only, behind a confirm that says what is shared. `visibility = 'link'` + `share_id`, pushed immediately. The story RPC returns moments, moods, typed place names and photo paths only (no money, GPS, route, companions; never the everyday journal). Visitors get photos only as short-lived signed links from the `story-photos` edge function, for that story and only while the link is on; voice notes never. Stopping clears it at the next push.
-- **Admin console** (`docs/wayfare-admin`, `admin_*` RPCs): sign-in with a normal account; every RPC checks `is_admin()` (rows in `admin_users`, added by hand). Suspend sets `auth.users.banned_until` (not for admins or yourself). Announcements: one active row; `current_announcement()` is public; the app caches the last one for offline and remembers a dismissed id per phone.
+- **Admin console** (`apps/corporate-web/wayfare/admin`, ariyoo.app/wayfare/admin/, `admin_*` RPCs; the old address forwards): sign-in with a normal account, by Google or password; every RPC checks `is_admin()` (rows in `admin_users`, added by hand). Suspend sets `auth.users.banned_until` (not for admins or yourself). Announcements: one active row; `current_announcement()` is public; the app caches the last one for offline and remembers a dismissed id per phone.
 - **Packing nudges** (`packingReminders.ts`): re-planned from Journeys (≤ every 10 min) by cancelling all `wayfare-pack-*` and scheduling DATE triggers for upcoming trips within 30 days. Never prompts for permission (only the Settings switch does).
 - **Gallery photos** (`galleryPhotos.ts`): permission asked on tap only; photos found by creation time inside the trip window; added ones remembered per trip; "Not now" snoozes until newer photos exist. Import writes one moment per day and copies photos like camera photos.
 - **Written-out voice notes** (`voiceTranscribe.ts`, beta, off by default): a separate recorder (speech recognition with `recordingOptions.persist`) used only when switched on and supported; the expo-audio recorder lifecycle is untouched. Stop waits for `end` (8 s cap) and needs the persisted `.wav` URI, else it errors and nothing is attached. Words go into the moment body as `🎙` lines. Needs an Android 13+/iOS device check.
@@ -895,6 +895,23 @@ A look through everything built in the last days. The native fingerprint is unch
 - **Checks:** `cloud-picture`, `moment-limits`, `picked-clips`, `fits-the-page`, `rates-source` and `ready-photo` tests; browser flows `cloud-photos`,
   `limits`, `narrow` and `weak-signal`.
 
+## The owner's own notifications (31 December 2026)
+
+Words written in the admin console go to every phone and browser with "News from Wayfare" on. Meant to be rare.
+
+- **Signing up** (`notifications.ts`, `webPush.web.ts`): unset → offered under an announcement in the app, or switched on in Settings → the phone's or
+  browser's own question → on (token kept by `register_push_token`) / off. It needs an account. After a yes or no it is offered no more. A browser's
+  address is `webpush:` and its keys; the server's public key comes from the function (`{ action: 'key' }`), and a changed key signs the browser up anew.
+- **A send** (`push_announcements`, `supabase/functions/announce`): written → to the admin's own devices (`test`) → `sending` → `sent` / `failed` →
+  the same words to everyone, within a day, after the page showed the number of people. The database holds the rules (`admin_push_note`), so
+  no page and no second tap can pass them: admins only; tried first; the number is still the one confirmed; the same words once (a unique
+  index). A try-out that Google refused for a missing key opens nothing.
+- **Never twice:** `_push_start` hands out the addresses for a noted send once. A send that stops half way stays `sending` and is never repeated; only
+  one that surely reached nobody (`failed`) may go again.
+- **Afterwards:** Expo's receipts say whether Google or Apple took it; the page asks after 3, 6 and 15 seconds, and later by a button. Addresses that no
+  longer exist are deleted. The table keeps the words and the counts, never who got it.
+- **Not the same as** reminders (planned on the phone itself) or crew and social updates (`supabase/functions/push`, switched off).
+
 ## Wayfare in the browser (29 December 2026)
 
 `ariyoo.app/wayfare/app`: the same app, exported for the web (`apps/wayfare-mobile/WEB.md`). Flows, storage keys, tables and server
@@ -921,6 +938,7 @@ rules are the phone's; only what stands under them differs. The native fingerpri
   website itself doesn't have these addresses; without the offline helper (private windows) they are read directly.
 - **Route and live link** (`location.ts`, `taskManager.ts`): stopped → recording while visible (the screen is kept on) → hidden: a pause, nothing recorded →
   visible again: goes on by itself. Said before the start (`ONLY_WHILE_OPEN`).
+- **News from Wayfare** (`webPush.web.ts`, `public/sw.js`): Web Push, in Safari on an iPhone only from the Home Screen. See the next section.
 - **Check-in timer** (`notifications.ts`): set → rings in the page, with a system notification where the browser has them and the person said yes.
   The timer never waits for that question. Closed page: nothing rings, and the screen says so.
 - **App lock** (`localAuthentication.ts`): off → passkey made on this device → on; opening → asked → open / stays locked. No passkey possible → it says to set a screen lock first.

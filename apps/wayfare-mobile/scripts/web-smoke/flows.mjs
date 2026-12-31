@@ -801,6 +801,89 @@ export const flows = {
     },
   },
 
+  news: {
+    what: 'News from Wayfare: offered under a message, switched on and off in Settings, shown when Wayfare is closed',
+    only: ['chromium'], // the test plays the push service through Chrome's own tools
+    wholeBrowser: true, // the smaller Chrome that Playwright takes otherwise turns every notification down
+    run: async ({ device, ORIGIN }) => {
+      const cloud = makeCloud(makePerson());
+      cloud.rpc.current_announcement = () => [{ id: 1, message: 'Video clips are here.', tone: 'info' }];
+      const w = await device({ cloud });
+      // A test browser has no push service, so its address is made up.
+      await w.context.addInitScript(() => {
+        const bytes = text => Uint8Array.from(text, c => c.charCodeAt(0)).buffer;
+        const made = key => ({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: { applicationServerKey: Uint8Array.from(key).buffer },
+          getKey: which => bytes(which === 'auth' ? 'sixteen bytes ok' : 'p'.repeat(65)), unsubscribe: async () => (localStorage.removeItem('test-signed'), true),
+        });
+        const signed = () => JSON.parse(localStorage.getItem('test-signed') || 'null');
+        PushManager.prototype.getSubscription = async () => (signed() ? made(signed()) : null);
+        PushManager.prototype.subscribe = async o => (localStorage.setItem('test-signed', JSON.stringify([...o.applicationServerKey])), made(signed()));
+      });
+      const offer = () => w.visible(w.page.getByRole('button', { name: 'Send me news like this as a notification' }));
+      const news = () => w.visible(w.page.getByRole('switch', { name: 'News from Wayfare' }));
+      const tokens = () => cloud.rows('push_tokens').map(t => [t.platform, t.token.startsWith('webpush:') && JSON.parse(Buffer.from(t.token.slice(8), 'base64url')).e]);
+      await w.go('/');
+      await w.sees('Video clips are here.');
+      await w.picture('offered');
+      same(tokens(), [], 'nobody is signed up unasked');
+      await w.press(offer());
+      await w.sees('You’ll hear from Wayfare when it matters.');
+      same(tokens(), [['web', 'https://fcm.googleapis.com/fcm/send/test']], 'the server knows this browser');
+      same(await offer().count(), 0, 'nobody is asked twice');
+      await w.sees('Video clips are here.');
+
+      await w.go('/settings/');
+      await news().waitFor();
+      expect(await news().isChecked(), 'Settings shows that it is on');
+      await w.picture('settings');
+      await w.press(news(), 500);
+      expect(!(await news().isChecked()), 'and switches it off');
+      same(tokens(), [], 'the server forgets this browser');
+      await w.press(news(), 500);
+      expect(await news().isChecked() && tokens().length === 1, 'and on again');
+      // Switched off without a signal: the server hears of it the next time.
+      cloud.offline = true;
+      await w.press(news(), 500);
+      expect(!(await news().isChecked()) && tokens().length === 1, 'off here, and the server can’t know yet');
+      cloud.offline = false;
+      await w.go('/settings/');
+      await pause(w, 1500);
+      same([await news().isChecked(), tokens()], [false, []], 'now it knows');
+
+      // Safari on an iPhone has none until Wayfare is on the Home Screen: it says so, and offers nothing it can't do.
+      const other = makeCloud(makePerson());
+      other.rpc.current_announcement = cloud.rpc.current_announcement;
+      const iPhone = await device({ cloud: other, options: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' } });
+      await iPhone.go('/');
+      await iPhone.sees('Video clips are here.');
+      same(await iPhone.page.getByText('Send me news like this').count(), 0, 'no offer in Safari');
+      await iPhone.go('/settings/');
+      await iPhone.sees(/works once Wayfare is on your Home Screen/);
+      await iPhone.picture('iphone');
+
+      // A message from the owner, as the push service hands it over.
+      const tools = await w.context.newCDPSession(w.page);
+      let registrationId = null;
+      tools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => (registrationId = registrations.find(r => !r.isDeleted)?.registrationId ?? registrationId));
+      await tools.send('ServiceWorker.enable');
+      for (let i = 0; i < 50 && registrationId === null; i++) await pause(w, 100);
+      const shown = () => w.page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => [n.title, n.body, n.tag]));
+      const push = async data => {
+        await tools.send('ServiceWorker.deliverPushMessage', { origin: ORIGIN, registrationId, data });
+        await pause(w, 700);
+      };
+      await push(JSON.stringify({ title: 'Video clips are here', body: 'Add one to any moment.' }));
+      same(await shown(), [['Video clips are here', 'Add one to any moment.', 'wayfare-news']], 'it shows on the phone');
+      await push('not what we send');
+      same(await shown(), [['Wayfare', 'Something is new in Wayfare.', 'wayfare-news']], 'one that can’t be read still shows, in the last one’s place');
+      const before = w.page.url();
+      await w.context.serviceWorkers()[0].evaluate(async () => self.dispatchEvent(new NotificationEvent('notificationclick', { notification: (await self.registration.getNotifications())[0] })));
+      await pause(w, 700);
+      same([await shown(), w.page.url()], [[], before], 'a tap closes it and leaves the open page alone');
+    },
+  },
+
   lock: {
     what: 'App lock with the phone’s own fingerprint or face',
     only: ['chromium'], // the only engine with a made-up fingerprint reader

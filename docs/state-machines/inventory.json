@@ -300,9 +300,9 @@
     {
       "id": "W38",
       "flow": "Notification permission / registration",
-      "sources": "`src/lib/notifications.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`",
+      "sources": "`src/lib/notifications.ts`, `src/lib/webPush.web.ts`, `src/lib/openedNotification.ts`, `supabase/functions/push/index.ts`, `supabase/functions/announce/index.ts`",
       "transitions": "unset → granted/denied → enabled/disabled; registered token → forgotten; tapped → its page opened → used",
-      "decision": "Native permission, preference and server token are distinct states. A tapped notification opens its page once, after the start page has sent the person on (it would replace a page opened at the same moment). Keep; device/account-switch testing remains.",
+      "decision": "News from Wayfare: see \"The owner's own notifications\". Native permission, preference and server token are distinct states. A tapped notification opens its page once, after the start page has sent the person on (it would replace a page opened at the same moment). Keep; device/account-switch testing remains.",
       "inventory": "WAYFARE.md"
     },
     {

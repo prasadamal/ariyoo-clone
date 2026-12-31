@@ -89,6 +89,9 @@ export function makeCloud(person, { with: other } = {}) {
     refresh_my_stats: () => null,
     trip_people: args => (trip(args.p_trip) ? [{ ...face(trip(args.p_trip).user_id), role: 'owner' }, ...inTrip(args.p_trip).map(m => ({ ...face(m.user_id), role: m.role }))] : []),
     delete_my_account: () => null,
+    register_push_token: args => {
+      tables.push_tokens = [...rows('push_tokens').filter(t => t.token !== args.p_token), { token: args.p_token, platform: args.p_platform, user_id: me }];
+    },
     get_live_share: args => {
       const live = rows('live_shares').find(l => l.id === args.p_id);
       return live ? [{ ...live, active: !live.ended_at, display_name: person.profile.display_name }] : [];
@@ -169,6 +172,8 @@ export function makeCloud(person, { with: other } = {}) {
       files.set(file, { type: request.headers()['content-type'] ?? '', body: request.postDataBuffer() });
       return json({ Key: file, Id: randomUUID() });
     }
+    // The public key a browser signs up for news with (supabase/functions/announce).
+    if (path === '/functions/v1/announce') return json({ key: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url') });
     unknown.push(`${method} ${path}`);
     return json({ message: 'not in the made-up server' }, 404);
   }

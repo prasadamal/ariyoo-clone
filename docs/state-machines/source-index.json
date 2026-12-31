@@ -1787,15 +1787,15 @@
           "text": "const [deleting, setDeleting] = useState(false);"
         },
         {
-          "line": 252,
+          "line": 274,
           "text": "const [savingPhoneOnly, setSavingPhoneOnly] = useState(false);"
         },
         {
-          "line": 279,
+          "line": 301,
           "text": "const [signOutOpen, setSignOutOpen] = useState(false);"
         },
         {
-          "line": 280,
+          "line": 302,
           "text": "const [signOutBusy, setSignOutBusy] = useState<'keep' | 'wipe' | null>(null);"
         }
       ]
@@ -2384,8 +2384,16 @@
           "text": "import { useCallback, useEffect, useState } from 'react';"
         },
         {
-          "line": 39,
+          "line": 44,
           "text": "const [item, setItem] = useState<Announcement | null>(null);"
+        },
+        {
+          "line": 45,
+          "text": "const [offer, setOffer] = useState(false);"
+        },
+        {
+          "line": 46,
+          "text": "const [asking, setAsking] = useState(false);"
         }
       ]
     },
@@ -4942,7 +4950,15 @@
       "path": "apps/wayfare-mobile/src/lib/notifications.ts",
       "evidence": [
         {
-          "line": 124,
+          "line": 83,
+          "text": "const state = webPushState();"
+        },
+        {
+          "line": 84,
+          "text": "return state === 'possible' ? 'yes' : state === 'none' ? 'no' : state;"
+        },
+        {
+          "line": 177,
           "text": "new Promise<void>(resolve => { timer = setTimeout(resolve, 5_000); }),"
         }
       ]
@@ -5472,6 +5488,15 @@
         {
           "line": 44,
           "text": "storage_path: null, mime_type: 'audio/m4a', sync_status: 'pending', updated_at: new Date().toISOString(),"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/lib/webPush.web.ts",
+      "evidence": [
+        {
+          "line": 31,
+          "text": "Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('No offline helper')), 15_000))]);"
         }
       ]
     },
@@ -6362,6 +6387,56 @@
       ]
     },
     {
+      "path": "supabase/functions/announce/index.ts",
+      "evidence": [
+        {
+          "line": 31,
+          "text": "const json = (status: number, body: Record<string, unknown>) =>"
+        },
+        {
+          "line": 68,
+          "text": "if (ticket?.status === 'ok') {"
+        },
+        {
+          "line": 101,
+          "text": "status: accepted === 0 && !Object.keys(errors).some(code => UNSURE.test(code)) ? 'failed' : 'sent',"
+        },
+        {
+          "line": 113,
+          "text": "return { id, status: done.status, accepted, refused: done.refused, errors, tickets: phones.tickets.length, receipts: null };"
+        },
+        {
+          "line": 116,
+          "text": "async function check(id: number) {"
+        },
+        {
+          "line": 127,
+          "text": "else if (answer.status === 'ok') receipts.ok += 1;"
+        },
+        {
+          "line": 168,
+          "text": "if (error) return json(status === 401 || error.code === '42501' ? (status === 401 ? 401 : 403) : 400, { error: error.message });"
+        },
+        {
+          "line": 173,
+          "text": "if (error) return json(status === 401 ? 401 : 403, { error: error.message });"
+        },
+        {
+          "line": 176,
+          "text": "const sent = await check(ask.id as number);"
+        }
+      ]
+    },
+    {
+      "path": "supabase/functions/announce/webPush.ts",
+      "evidence": [
+        {
+          "line": 126,
+          "text": "if (response.status === 404 || response.status === 410) sent.dead.push(token);"
+        }
+      ]
+    },
+    {
       "path": "supabase/functions/apple-revoke/index.ts",
       "evidence": [
         {
@@ -7236,6 +7311,35 @@
         {
           "line": 92,
           "text": "with check ((public.trip_role(trip_id) in ('owner', 'admin') and not public._wrote_as_partner(trip_id, user_id))"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261231150000_push_announcements.sql",
+      "evidence": [
+        {
+          "line": 53,
+          "text": "audience text not null check (audience in ('test', 'everyone')),"
+        },
+        {
+          "line": 54,
+          "text": "title text not null check (char_length(title) between 1 and 60),"
+        },
+        {
+          "line": 55,
+          "text": "body text not null check (char_length(body) between 1 and 180),"
+        },
+        {
+          "line": 57,
+          "text": "-- sending: noted, on its way. failed: it reached nobody, so the same words may go again."
+        },
+        {
+          "line": 58,
+          "text": "status text not null default 'sending' check (status in ('sending', 'sent', 'failed')),"
+        },
+        {
+          "line": 220,
+          "text": "update public.push_announcements set started_at = now() where id = p_id and status = 'sending' and started_at is null returning * into v;"
         }
       ]
     }
