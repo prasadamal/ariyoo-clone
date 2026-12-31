@@ -5,7 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
 import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Button, IconButton, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
 import { useCanConnect, useSocial } from '../../context/AuthContext';
@@ -51,7 +51,8 @@ import { ON_COMPUTER } from '../../lib/onTheWeb';
 import { canAddMoments, canEditTrip, isPartnerTrip, isSharedTrip } from '../../lib/crew';
 import type { PersonFace } from '../../lib/partnerFaces';
 import { PersonBadge } from '../../components/PersonBadge';
-import { partnerCanAdd } from '../../lib/tripPartners';
+import { closePartnerNews, partnerCanAdd, partnerNewsSeen } from '../../lib/tripPartners';
+import { partnerNewsLine } from '../../lib/tripPartnersRules';
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
 import { withJournalLock } from '../../lib/journalGate';
@@ -786,23 +787,26 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       toast(userMessage(e, 'Could not move them. Try again.'));
     }
   };
-  // For the owner: who among the Trip Partners added moments in the last day.
+  // For the owner: what Trip Partners added that they haven't closed on this phone.
+  const [newsSeen, setNewsSeen] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    setNewsSeen(null);
+    if (partnerLine) void partnerNewsSeen(trip.id).then(seen => { if (live) setNewsSeen(seen); });
+    return () => { live = false; };
+  }, [trip.id, partnerLine]);
   const partnerNews = useMemo(() => {
-    if (!partnerLine || !partnerIds?.length) return null;
-    const since = Date.now() - 86_400_000;
-    const counts = new Map<string, number>();
-    for (const e of entries) {
-      if (e.author_id && partnerIds.includes(e.author_id) && new Date(e.updated_at).getTime() > since) {
-        counts.set(e.author_id, (counts.get(e.author_id) ?? 0) + 1);
-      }
-    }
-    if (!counts.size) return null;
-    const ids = [...counts.keys()];
-    const total = [...counts.values()].reduce((a, b) => a + b, 0);
-    const names = ids.map(id => (faces?.[id]?.name ?? 'A partner').split(' ')[0]);
-    const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} others`;
-    return { id: ids[0], text: `${who} added ${total} moment${total === 1 ? '' : 's'} today` };
-  }, [partnerLine, partnerIds, entries, faces]);
+    if (!partnerLine || !partnerIds?.length || !newsSeen) return null;
+    const names: Record<string, string | undefined> = {};
+    for (const id of partnerIds) names[id] = faces?.[id]?.name;
+    return partnerNewsLine(entries, partnerIds, names, newsSeen);
+  }, [partnerLine, partnerIds, entries, faces, newsSeen]);
+  const closeNews = () => {
+    if (!partnerNews) return;
+    const ids = partnerNews.ids;
+    setNewsSeen(prev => new Set([...(prev ?? []), ...ids]));
+    void closePartnerNews(trip.id, ids);
+  };
   const mentionable = useMemo(
     () => Object.values(crewNames).filter(n => n.startsWith('@')).map(n => n.slice(1)),
     [crewNames]
@@ -815,6 +819,16 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, marginBottom: 12, borderRadius: 16, backgroundColor: colors.primaryContainer }}>
           {faces?.[partnerNews.id] ? <PersonBadge face={faces[partnerNews.id]} size={28} /> : null}
           <Text style={{ flex: 1, fontWeight: '700', fontSize: 13.5, color: colors.onPrimaryContainer }}>{partnerNews.text}</Text>
+          <IconButton
+            icon="close"
+            size={18}
+            iconColor={colors.onPrimaryContainer}
+            style={{ margin: -6 }}
+            accessibilityLabel="Close this line"
+            accessibilityHint="It comes back when a partner adds something new"
+            hitSlop={8}
+            onPress={closeNews}
+          />
         </View>
       ) : null}
       {canWrite ? (

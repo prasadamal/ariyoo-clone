@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { facesFor, initialsFor, nameParts, PARTNER_TONES, PARTNER_TONES_DARK, tonesFor } from '../partnerFaces';
-import { partnerRefusalLine, partnerStatusLine, partnerTripRow, type PartnerStatus } from '../tripPartnersRules';
+import { partnerNewsLine, partnerNewsWhen, partnerRefusalLine, partnerStatusLine, partnerTripRow, type PartnerStatus } from '../tripPartnersRules';
 
 const p = (user_id: string, display_name: string | null, username: string | null = null, role = 'partner') => ({ user_id, display_name, username, role });
 
@@ -68,4 +68,49 @@ test('a partner trip never carries notes, budget or a link', () => {
   assert.equal(row.budget_total, null);
   assert.equal(row.share_id, null);
   assert.equal(row.visibility, 'private');
+});
+
+// The owner's "added moments" line: true day words, one count per moment, and closed stays closed.
+const now = new Date(2026, 11, 31, 7, 3);
+const at = (d: number, h: number) => new Date(2026, 11, d, h, 0).toISOString();
+const m = (id: string, author: string | null, updated: string) => ({ id, author_id: author, updated_at: updated });
+
+test('partner news: says yesterday for moments added yesterday, not today', () => {
+  const line = partnerNewsLine([m('1', 'k', at(30, 18)), m('2', 'k', at(30, 20))], ['k'], { k: 'komal' }, new Set(), now);
+  assert.equal(line?.text, 'komal added 2 moments yesterday');
+  assert.deepEqual(line?.ids, ['1', '2']);
+});
+
+test('partner news: today, a date, and no day word when they span days', () => {
+  assert.equal(partnerNewsLine([m('1', 'k', at(31, 6))], ['k'], { k: 'Komal R' }, new Set(), now)?.text, 'Komal added 1 moment today');
+  assert.equal(partnerNewsLine([m('1', 'k', at(28, 9))], ['k'], { k: 'Komal' }, new Set(), now)?.text, 'Komal added 1 moment on Mon 28 Dec');
+  assert.equal(partnerNewsLine([m('1', 'k', at(29, 9)), m('2', 'k', at(31, 6))], ['k'], { k: 'Komal' }, new Set(), now)?.text, 'Komal added 2 moments this week');
+});
+
+test('partner news: closed moments stay closed; a newer one brings the line back with only it', () => {
+  const seen = new Set(['1', '2']);
+  assert.equal(partnerNewsLine([m('1', 'k', at(30, 18)), m('2', 'k', at(31, 6))], ['k'], { k: 'Komal' }, seen, now), null);
+  const back = partnerNewsLine([m('1', 'k', at(30, 18)), m('2', 'k', at(31, 6)), m('3', 'k', at(31, 7))], ['k'], { k: 'Komal' }, seen, now);
+  assert.equal(back?.text, 'Komal added 1 moment today');
+  assert.deepEqual(back?.ids, ['3']);
+});
+
+test('partner news: an edit or a second copy of the same moment counts once; own and old moments never count', () => {
+  const line = partnerNewsLine(
+    [m('1', 'k', at(31, 6)), m('1', 'k', at(31, 7)), m('me', null, at(31, 6)), m('old', 'k', at(20, 6)), m('x', 'stranger', at(31, 6))],
+    ['k'], { k: 'Komal' }, new Set(), now);
+  assert.equal(line?.text, 'Komal added 1 moment today');
+});
+
+test('partner news: two and three partners read naturally', () => {
+  const two = partnerNewsLine([m('1', 'k', at(31, 6)), m('2', 'r', at(31, 6))], ['k', 'r'], { k: 'Komal', r: 'Riya' }, new Set(), now);
+  assert.equal(two?.text, 'Komal and Riya added 2 moments today');
+  const three = partnerNewsLine([m('1', 'k', at(31, 6)), m('2', 'r', at(31, 6)), m('3', 'j', at(31, 6))], ['k', 'r', 'j'], { k: 'Komal', r: 'Riya' }, new Set(), now);
+  assert.equal(three?.text, 'Komal and 2 others added 3 moments today');
+});
+
+test('partner news day words follow the phone calendar', () => {
+  assert.equal(partnerNewsWhen(new Date(2026, 11, 31, 0, 5), now), 'today');
+  assert.equal(partnerNewsWhen(new Date(2026, 11, 30, 23, 55), now), 'yesterday');
+  assert.equal(partnerNewsWhen(new Date(2027, 0, 1, 1), new Date(2027, 0, 1, 9)), 'today');
 });
