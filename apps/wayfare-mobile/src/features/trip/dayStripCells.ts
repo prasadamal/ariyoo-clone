@@ -116,6 +116,18 @@ export function datePills(startsOn: string | null, endsOn: string | null, moment
   return out.length <= 1 ? [] : out;
 }
 
+/**
+ * The day pills in the order they are shown: the same order as the moments under them, so with the newest first the row
+ * starts at today instead of at Day 1. A day still to come has nothing in it yet and is left out, unless a moment was
+ * already written for it. (`today` is null for a finished journey: every day of it is over.)
+ */
+export function pillsInOrder(pills: readonly DatePill[], newestFirst: boolean, today: string | null, momentDays: readonly string[]): DatePill[] {
+  const has = new Set(momentDays);
+  const shown = pills.filter(p => p.day === PRE_TRIP || p.day === AFTER_TRIP || !today || p.day <= today || has.has(p.day));
+  if (shown.length <= 1) return [];
+  return newestFirst ? shown.reverse() : shown;
+}
+
 /** The pill a sideways swipe moves to: -1 the one before, +1 the next. null is "All days", first. */
 export function swipeDay(order: readonly (string | null)[], current: string | null, step: -1 | 1): string | null | undefined {
   const i = order.indexOf(current);

@@ -294,8 +294,10 @@ export function MomentComposer(p: Props) {
         value={p.text}
         onChangeText={p.onText}
         multiline
+        dense
         maxLength={MAX_MOMENT_TEXT}
         style={styles.input}
+        contentStyle={styles.words}
         underlineColor="transparent"
         activeUnderlineColor="transparent"
         // Paper takes the caret colour from the (transparent) underline: set it, or the caret is invisible on Android.
@@ -421,7 +423,9 @@ const styles = StyleSheet.create({
   broken: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   busy: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   remove: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  input: { backgroundColor: 'transparent', minHeight: 64, maxHeight: 180 },
+  // The words start level with the buttons under them, without the room Paper keeps for a floating label.
+  input: { backgroundColor: 'transparent', minHeight: 40, maxHeight: 180 },
+  words: { paddingTop: 10, paddingBottom: 6, paddingLeft: 10, paddingRight: 0 },
   tools: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingTop: 2 },
   toolCol: { alignItems: 'center', flexShrink: 1, minWidth: 34 },
   toolName: { fontSize: 10.5, fontWeight: '600', marginTop: -2, marginBottom: 2 },

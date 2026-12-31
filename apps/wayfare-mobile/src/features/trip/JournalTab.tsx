@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tripStatus } from '../../lib/tripList';
-import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Pressable, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
 import { uuid } from '../../lib/id';
@@ -37,8 +37,9 @@ import { useKeptMoment } from './useKeptMoment';
 import { emptyDraft, writtenAt } from '../../lib/momentDraft';
 import { Pill } from '../../ui/Pill';
 import { pillRowHeight } from '../../ui/TabStrip';
-import { DayPill } from '../../ui/DayPill';
-import { AFTER_TRIP, datePills, dayBucket, PRE_TRIP, swipeDay, tripDayLabel } from './dayStripCells';
+import { DayHeading } from '../../ui/DayHeading';
+import { Icon } from '../../ui/Icon';
+import { AFTER_TRIP, datePills, dayBucket, pillsInOrder, PRE_TRIP, swipeDay, tripDayLabel } from './dayStripCells';
 import { TripGalleryCard } from './TripGalleryCard';
 import { galleryAvailable } from '../../lib/galleryPhotos';
 import { PhotoGrid } from './PhotoGrid';
@@ -99,6 +100,16 @@ async function currentFix() {
   const last = await Location.getLastKnownPositionAsync({ maxAge: 120_000, requiredAccuracy: 200 });
   const pos = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
   return { ...pos.coords, altitude: heightAboveSea(pos.coords, Platform.OS) };
+}
+
+/** A bare icon in the row above the moments, as big to the finger as a button. */
+function RowIcon({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 4, bottom: 4 }} style={({ pressed }) => ({ width: 38, height: 38, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+      <Icon name={icon} size={22} color={colors.onSurfaceVariant} />
+    </Pressable>
+  );
 }
 
 export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, registerLoadMore, onJumpTo, viewRequest, startRequest, active = true, onDraftChange, faces, myId, partnerIds, canTakeOut, onTakeOut, partnerLine = false }: Props) {
@@ -714,15 +725,35 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, trip.starts_on, trip.ends_on, everyday, times, newestFirst]);
 
-  const pills = useMemo(() => (everyday ? [] : datePills(trip.starts_on, trip.ends_on, allDays, trip.status === 'completed' ? null : toDayString(new Date()))), [everyday, trip.starts_on, trip.ends_on, trip.status, allDays]);
+  // Null for a finished journey: it no longer grows, and none of its days is "Today".
+  const today = trip.status === 'completed' ? null : toDayString(new Date());
+  const pills = useMemo(
+    () => (everyday ? [] : pillsInOrder(datePills(trip.starts_on, trip.ends_on, allDays, today), newestFirst, today, allDays)),
+    [everyday, trip.starts_on, trip.ends_on, today, newestFirst, allDays]
+  );
+  // How many moments each date has: all of them, also the ones further down that aren't loaded yet.
+  const perDate = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const t of times) {
+      const day = toDayString(new Date(t));
+      n.set(day, (n.get(day) ?? 0) + 1);
+    }
+    return n;
+  }, [times]);
   const pickDay = (day: string | null) => {
     setDayFilter(day);
     setLimit(MOMENTS_PER_PAGE);
   };
 
-  // Swipe the moments sideways to turn to the next day (or back), like pages: All days, Pre-trip,
-  // Day 1, Day 2… The page slides out, the day changes, the next one slides in, and its pill scrolls
-  // into view.
+  // The picked day has left the row (the last moment before the trip, or on a day still to come, was deleted or got
+  // another date): back to all days, instead of an empty page that no pill explains.
+  const pickedGone = !!dayFilter && times.length > 0 && !pills.some(p => p.day === dayFilter);
+  useEffect(() => {
+    if (pickedGone) setDayFilter(null);
+  }, [pickedGone]);
+
+  // Swipe the moments sideways to turn to the next day in the row (or back), like pages. The page slides out, the day
+  // changes, the next one slides in, and its pill scrolls into view.
   const pillsRef = useRef<ScrollView>(null);
   const pillX = useRef<Record<string, number>>({});
   const slide = useRef(new Animated.Value(0)).current;
@@ -756,7 +787,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   useEffect(() => {
     const x = dayFilter ? pillX.current[dayFilter] : 0;
     if (x != null) pillsRef.current?.scrollTo({ x: Math.max(0, x - 60), animated: true });
-  }, [dayFilter]);
+  }, [dayFilter, newestFirst]);
 
   const moneyByMoment = useMemo(() => totalsByMoment(expenses), [expenses]);
   const canEdit = canEditTrip(trip);
@@ -903,26 +934,27 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         </Button>
       ) : null}
       {groups.length || dayFilter ? (
-        // One row above the moments, all of it from the left: the grid / list switch and the order, then
-        // the day pills (tap, or swipe the moments sideways), which run on to the edge of the page.
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <Pill iconOnly icon={grid ? 'view-agenda-outline' : 'view-grid-outline'} label={grid ? 'Show moments as a list' : 'Show photos as a grid'} onPress={() => setGrid(g => !g)} />
+        // One row above the moments, all of it from the left: the grid / list switch and the order, a fine line, then
+        // the days in the order of the moments (tap, or swipe the moments sideways), which run off the edge of the screen.
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -16, marginBottom: 6 }}>
+          <RowIcon icon={grid ? 'view-agenda-outline' : 'view-grid-outline'} label={grid ? 'Show moments as a list' : 'Show photos as a grid'} onPress={() => setGrid(g => !g)} />
           <Menu
             visible={sortOpen}
             onDismiss={() => setSortOpen(false)}
-            anchor={<Pill iconOnly icon="sort-variant" label={newestFirst ? 'Order: newest first' : 'Order: oldest first'} onPress={() => setSortOpen(true)} />}
+            anchor={<RowIcon icon="sort-variant" label={newestFirst ? 'Order: newest first' : 'Order: oldest first'} onPress={() => setSortOpen(true)} />}
           >
             <Menu.Item title="Newest first" leadingIcon={newestFirst ? 'check' : undefined} onPress={() => { setNewestFirst(true); setLimit(MOMENTS_PER_PAGE); setSortOpen(false); }} />
             <Menu.Item title="Oldest first" leadingIcon={newestFirst ? undefined : 'check'} onPress={() => { setNewestFirst(false); setLimit(MOMENTS_PER_PAGE); setSortOpen(false); }} />
           </Menu>
-          <View style={{ flex: 1, height: Math.max(44, pillRowHeight(fontScale)), justifyContent: 'center' }}>
+          {pills.length && allDays.length ? <View style={{ width: 1, height: 22, marginLeft: 6, backgroundColor: colors.outlineVariant }} /> : null}
+          <View style={{ flex: 1, height: Math.max(44, pillRowHeight(fontScale) + 6), justifyContent: 'center' }}>
             {pills.length && allDays.length ? (
               // A fixed height keeps the sideways list from stretching inside the page on Android.
-              <ScrollView ref={pillsRef} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingRight: 8 }} accessibilityRole="tablist" accessibilityLabel="Days of this journey. Swipe the moments sideways to change day">
-                <Pill label="All days" selected={!dayFilter} onPress={() => pickDay(null)} />
+              <ScrollView ref={pillsRef} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingLeft: 10, paddingRight: 16 }} accessibilityRole="tablist" accessibilityLabel="Days of this journey. Swipe the moments sideways to change day">
+                <Pill soft label="All days" selected={!dayFilter} onPress={() => pickDay(null)} />
                 {pills.map(p => (
                   <View key={p.day} onLayout={e => (pillX.current[p.day] = e.nativeEvent.layout.x)}>
-                    <Pill label={p.label} selected={dayFilter === p.day} onPress={() => pickDay(p.day)} />
+                    <Pill soft label={p.day === today ? 'Today' : p.label} spoken={p.day === today ? `Today, ${p.label}` : undefined} selected={dayFilter === p.day} onPress={() => pickDay(p.day)} />
                   </View>
                 ))}
               </ScrollView>
@@ -946,22 +978,22 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
           }}
         >
           {(() => {
-            // Moments show only their time, so the day and date live in a pill above them ("Day 2 ·
-            // Mon 23 Nov"). Pre-trip / After trip span several dates: a pill wherever the date changes
-            // ("Pre-trip · Fri 20 Nov"). One day picked above: no pill (that pill already says it).
+            // Moments show only their time, so the day and date stand above them ("Day 2 · Mon 23 Nov"), with
+            // how many there are. Pre-trip / After trip span several dates: a heading wherever the date changes
+            // ("Pre-trip · Fri 20 Nov"). One day picked above: none (the row already says it).
             const dayOf = (e: LocalEntry) => toDayString(new Date(e.recorded_at));
             const multi = new Set(g.list.map(dayOf)).size > 1;
             const dateText = (d: string) => formatDay(d, { weekday: true, year: d.slice(0, 4) !== String(new Date().getFullYear()) }).replace(',', '');
-            const pillText = (d: string) => (everyday ? dateText(d) : `${g.label} · ${dateText(d)}`);
+            const headingText = (d: string) => (everyday ? dateText(d) : `${g.label} · ${dateText(d)}`);
             return (
               <>
                 {g.list.map((e, i) => {
                   const d = dayOf(e);
                   const firstOfDate = i === 0 || dayOf(g.list[i - 1]) !== d;
-                  const showPill = firstOfDate && (multi || (i === 0 && !dayFilter));
+                  const showHeading = firstOfDate && (multi || (i === 0 && !dayFilter));
                   return (
                     <Fragment key={e.id}>
-                      {showPill ? <DayPill label={pillText(d)} /> : null}
+                      {showHeading ? <DayHeading label={headingText(d)} count={everyday ? g.list.length : perDate.get(d) ?? g.list.length} /> : null}
                       <MomentTile
                         entry={e}
                         money={moneyByMoment.get(e.id)}
