@@ -148,7 +148,8 @@ export const flows = {
       if (engine === 'chromium') {
         await w.text('Voice', 1500);
         await w.text(/tap to stop/);
-        await w.sees('Voice note');
+        // The note itself: "record a voice note" stands on the page of an empty journal anyway, and until it is kept the pin rests.
+        await w.sees(/^Voice note$/);
       }
       await w.text('Place');
       await w.sees('Added Manali');
