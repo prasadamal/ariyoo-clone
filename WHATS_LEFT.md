@@ -2,6 +2,15 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Wayfare: a tidier journey page (31 December 2026)
+
+The founder's choice from the mockup: the cover reaches to the top with round buttons on it, the days stand from the newest on and say how
+many moments each has, and the money line says plainly how much is spent.
+
+- **In the browser** with the merge of 31 December 2026, and then on Android phones over the air; nothing native changed.
+- **Tested** in the engines of Chrome, Safari and Firefox and on simulated Android phones, also with very large text.
+- **Still to do:** look at a journey on a real phone.
+
 ## Wayfare: the check of 31 December 2026
 
 - **Limits, said in plain words:** 10 photos and clips in a moment, 3 clips at most, a clip up to 60 seconds and 150 MB, 5 voice notes of up to
