@@ -11,7 +11,7 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
   The first opening in a browser downloads less code: 1,303 KB instead of 1,396 (only the icons that are used).
 - **Something that loads says so,** and a photo that can't be loaded says that and is tried again.
 - **Design:** small buttons are easier to hit in the browser, sums and names get smaller instead of being cut off, menus open at their button on a computer.
-- **In the browser** since the merge of 31 December 2026. Android phones get it over the air after that merge; nothing native changed.
+- **In the browser** since the merge of 31 December 2026. Android phones get it over the air since the same day; nothing native changed.
 - **Still to do:** try a few photos and a clip in a moment on a real Android phone and on a real iPhone.
 - **For the owner to decide:** how much room one person may use in the cloud (needs a change of the live database); making clips smaller on Android
   (needs a new store build).
@@ -19,9 +19,11 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 ## TwoTickets in the browser: a new copy (31 December 2026)
 
 One line says when there is a new version, a long chat opens at its newest message, film stamps are there, and the first opening downloads
-less code. The whole list: the first entries of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`.
+less code. A second copy the same day: opened from an iPhone's Home Screen it fills the whole screen, the poster on Today is bigger, and the
+film personality can be shared as a picture. The whole list: the first entries of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`.
 
-- **Live** with the merge of 31 December 2026; its server was updated first.
+- **Live** with the merges of 31 December 2026; its server was updated first.
+- **Still to do:** look at Today on a real iPhone, opened from the Home Screen: the menu bar has to stand at the bottom.
 
 ## Wayfare: many photos faster, the cover in "Edit", and cropping (30 December 2026)
 
