@@ -841,7 +841,7 @@
           "text": "const [memberNo, setMemberNo] = useState<number | null>(null);"
         },
         {
-          "line": 137,
+          "line": 138,
           "text": "const [burst, setBurst] = useState(0);"
         }
       ]
@@ -4957,6 +4957,32 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/lib/places.ts",
+      "evidence": [
+        {
+          "line": 72,
+          "text": "export function placesIn(countryCode: string, state = ''): LatLng[] {"
+        }
+      ]
+    },
+    {
+      "path": "apps/wayfare-mobile/src/lib/placeToPlace.ts",
+      "evidence": [
+        {
+          "line": 86,
+          "text": "function spotsNamed(place: Place | undefined, country: string, state = ''): LatLng[] {"
+        },
+        {
+          "line": 89,
+          "text": "if (place.area === 'state') state = destinationState(place);"
+        },
+        {
+          "line": 227,
+          "text": "if (its && (its.status === 'completed' || (its.ends_on && its.ends_on.slice(0, 10) < input.today))) stops.push({ ...home!, at: last.at });"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/lib/positionTask.ts",
       "evidence": [
         {
@@ -5308,19 +5334,19 @@
       "path": "apps/wayfare-mobile/src/lib/travelStats.ts",
       "evidence": [
         {
-          "line": 15,
+          "line": 16,
           "text": "status: string;"
         },
         {
-          "line": 148,
+          "line": 192,
           "text": "const addState = (country: string, state: string) => {"
         },
         {
-          "line": 155,
+          "line": 199,
           "text": "const addPlace = (country: string, state: string, place: string | null | undefined) => {"
         },
         {
-          "line": 224,
+          "line": 271,
           "text": "completedTrips: trips.filter(t => t.status === 'completed').length,"
         }
       ]
@@ -5457,11 +5483,11 @@
       "path": "apps/wayfare-mobile/src/lib/useTravelStats.ts",
       "evidence": [
         {
-          "line": 3,
-          "text": "import { useCallback, useState } from 'react';"
+          "line": 4,
+          "text": "import { useCallback, useMemo, useState } from 'react';"
         },
         {
-          "line": 45,
+          "line": 59,
           "text": "const [stats, setStats] = useState<TravelStats | null>(null);"
         }
       ]

@@ -8,12 +8,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../src/context/AuthContext';
 import { goBackOrHome } from '../src/lib/goBack';
-import { formatKm } from '../src/lib/format';
 import { sizeForWords } from '../src/lib/fitWords';
 import { usePageDimensions } from '../src/lib/pageWidth';
-import { loadStatsInput } from '../src/lib/useTravelStats';
+import { loadStatsInput, useHome } from '../src/lib/useTravelStats';
 import { wrappedYear } from '../src/lib/yearInTravel';
-import { buildWrapped, whereYouWent, type WrappedSummary } from '../src/lib/wrapped';
+import { buildWrapped, whereYouWent, yearCard, yearInWords, type WrappedSummary } from '../src/lib/wrapped';
 import { Icon } from '../src/ui/Icon';
 import { countryName, flagEmoji } from '../src/lib/travelStats';
 import { Image } from 'expo-image';
@@ -35,6 +34,7 @@ function BigStat({ value, label }: { value: string; label: string }) {
 
 export default function WrappedScreen() {
   const { profile } = useAuth();
+  const home = useHome();
   const { width, fontScale } = usePageDimensions();
   const whose = profile?.display_name ? `${profile.display_name.split(' ')[0]}’s` : 'My';
   // The page's edges and the card's: a long name in one piece.
@@ -53,7 +53,7 @@ export default function WrappedScreen() {
     let live = true;
     setSummary(null);
     setLoadFailed(false);
-    loadStatsInput()
+    loadStatsInput(home)
       .then(({ input, media }) => {
         if (live) setSummary(buildWrapped(year, input, media));
       })
@@ -63,7 +63,7 @@ export default function WrappedScreen() {
     return () => {
       live = false;
     };
-  }, [year, attempt]);
+  }, [year, attempt, home]);
   // Last year's tab only when last year has journeys or writing to show.
   const [lastYearHasStory, setLastYearHasStory] = useState(false);
   useEffect(() => {
@@ -75,17 +75,8 @@ export default function WrappedScreen() {
       .catch(() => undefined);
   }, [thisYear]);
 
-  // The year's character: one short value each (no long sentences, no money).
-  const tiles = useMemo(() => {
-    if (!summary) return [] as { label: string; value: string }[];
-    const out: { label: string; value: string }[] = [];
-    const st = summary.stats;
-    if (summary.busiestMonth) out.push({ label: 'Busiest month', value: summary.busiestMonth });
-    if (st.longestTripDays >= 2) out.push({ label: 'Longest trip', value: `${st.longestTripDays} days` });
-    if (st.longestStreakDays >= 2) out.push({ label: 'Writing streak', value: `${st.longestStreakDays} days` });
-    else if (st.voiceNotes) out.push({ label: 'Voice notes', value: String(st.voiceNotes) });
-    return out.slice(0, 4); // a lone last tile stretches to the full width
-  }, [summary]);
+  // Only what is known of the year: no "0 km" and no "—" (no long sentences, no money).
+  const card = useMemo(() => (summary ? yearCard(summary, flagEmoji) : null), [summary]);
 
   const went = useMemo(() => (summary ? whereYouWent(summary, { flag: flagEmoji, country: countryName }) : null), [summary]);
 
@@ -101,7 +92,7 @@ export default function WrappedScreen() {
       }
     } catch {
       await Share.share({
-        message: `My ${year} in travel 🌏 ${summary.stats.trips} ${summary.stats.trips === 1 ? 'journey' : 'journeys'} · ${formatKm(summary.stats.km)} · ${summary.persona.title} — via Wayfare`,
+        message: `My ${year} in travel 🌏 ${yearInWords(summary)} — via Wayfare`,
       });
     } finally {
       setSharing(false);
@@ -127,7 +118,7 @@ export default function WrappedScreen() {
               Try again
             </Button>
           </View>
-        ) : !summary ? (
+        ) : !summary || !card ? (
           <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
@@ -145,10 +136,9 @@ export default function WrappedScreen() {
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
-                  <BigStat value={String(summary.stats.trips)} label={summary.stats.trips === 1 ? 'journey' : 'journeys'} />
-                  <BigStat value={formatKm(summary.stats.km)} label="on recorded routes" />
-                  <BigStat value={String(summary.stats.entries)} label={summary.stats.entries === 1 ? 'moment written' : 'moments written'} />
-                  <BigStat value={summary.stats.maxAltitudeM ? `${summary.stats.maxAltitudeM.toLocaleString('en-IN')} m` : '—'} label="highest point" />
+                  {card.big.map(b => (
+                    <BigStat key={b.label} value={b.value} label={b.label} />
+                  ))}
                 </View>
                 {/* Where you went: a statement to show off, not a list to tap. */}
                 {went ? (
@@ -170,15 +160,20 @@ export default function WrappedScreen() {
                   </View>
                 ) : null}
 
-                {/* The year's character in four small tiles. */}
-                {tiles.length ? (
+                {/* The year's character in up to six small tiles. */}
+                {card.tiles.length ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                    {tiles.map(t => (
-                      <View key={t.label} style={{ width: '48.5%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
+                    {card.tiles.map(t => (
+                      <View key={t.label} style={{ width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
                         <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
                         <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
                           {t.value}
                         </FitText>
+                        {t.note ? (
+                          <FitText style={{ color: '#ffffffd9', fontSize: 13, marginTop: 2 }} numberOfLines={1}>
+                            {t.note}
+                          </FitText>
+                        ) : null}
                       </View>
                     ))}
                   </View>

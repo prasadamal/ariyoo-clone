@@ -1188,6 +1188,38 @@ export const flows = {
     },
   },
 
+  year: {
+    what: 'the year in travel of someone who never recorded a route: kilometres from place to place, days away, and nothing that reads as zero; the You page says the same',
+    run: async ({ device }) => {
+      const person = makePerson();
+      person.profile.home_region = 'Kochi';
+      person.profile.home_country = 'India';
+      const cloud = makeCloud(person);
+      // Last year, where the phone is, so that it has happened whenever this runs.
+      const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(new Date())) - 1;
+      const row = { user_id: person.id, created_at: `${year}-01-01T06:00:00Z`, updated_at: `${year}-12-31T06:00:00Z` };
+      const id = n => `6d0a7c1e-0000-4000-8000-0000000005${n}`;
+      const journeys = [['Dubai', '02-01', '02-04', 'AE'], ['Toronto', '06-01', '06-03', 'CA'], ['Munnar', '09-10', '09-12', 'IN']];
+      journeys.forEach(([place, from, to, country], i) => {
+        cloud.rows('trips').push({ ...row, id: id(10 + i), title: `${place} at last`, trip_type: 'city', destination: place, place_key: place.toLowerCase(), starts_on: `${year}-${from}`, ends_on: `${year}-${to}`, status: 'completed', visibility: 'private', share_id: null, currency: 'INR' });
+        for (const n of [0, 1]) cloud.rows('entries').push({ ...row, id: id(20 + i * 2 + n), trip_id: id(10 + i), recorded_at: `${year}-${from}T0${6 + n}:00:00Z`, body: 'A day out.', mood: null, place_name: place, country_code: country });
+      });
+      const w = await device({ cloud });
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.go(`/wrapped/?year=${year}`);
+      await w.sees('Share my year');
+      const card = await w.page.evaluate(() => document.body.innerText);
+      for (const words of [/\n3\njourneys/, /\n2\d,\d{3} km\ntravelled/, /\n10\ndays away/, /\n6\nmoments written/, /3 countries/, /LONGEST HOP\n1\d,\d{3} km\n.+ → /, /AROUND THE EARTH\n\d+% of the way/]) expect(words.test(card), `the card says ${words}: ${card}`);
+      expect(!/\n0 |\n—|recorded routes|highest point/.test(card), `nothing on it is nothing: ${card}`);
+      await w.go('/profile/');
+      await w.sees(/^2\d,\d{3} km$/);
+      await w.sees('Travelled');
+    },
+  },
+
   clip: {
     what: 'a video clip, played and still there after opening again',
     run: async ({ device, file, engine }) => {

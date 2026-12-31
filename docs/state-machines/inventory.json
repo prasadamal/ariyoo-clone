@@ -324,7 +324,7 @@
     {
       "id": "W41",
       "flow": "Derived travel stats / badges / wrapped",
-      "sources": "`src/lib/useTravelStats.ts`, `src/lib/travelStats.ts`, `src/lib/badges.ts`, `src/lib/wrapped.ts`, stats migration",
+      "sources": "`src/lib/useTravelStats.ts`, `src/lib/travelStats.ts`, `src/lib/placeToPlace.ts`, `src/lib/badges.ts`, `src/lib/wrapped.ts`, stats migration",
       "transitions": "loading → local/server-derived stats; traveller → hardcore → legendary; badge earned/unearned",
       "decision": "Server-verified distance/altitude remains distinct from client estimates. Keep.",
       "inventory": "WAYFARE.md"
