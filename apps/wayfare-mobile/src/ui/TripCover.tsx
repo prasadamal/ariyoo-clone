@@ -33,6 +33,8 @@ type Props = {
    * black until the photo is drawn again.
    */
   imageKey?: string | number;
+  /** The page lays its own shade under its words (the journey page), so the rest of the photo stays clear. */
+  ownShade?: boolean;
   /** Something is being done to the cover: "Adding the photo…". */
   busy?: string | null;
   children: ReactNode;
@@ -42,7 +44,7 @@ type Props = {
  * The top of a journey card or page: the cover photo with a dark fade so white text stays readable,
  * or a colour gradient when there is no photo. The total spent is a small label in the corner.
  */
-export function TripCover({ uri, uris, points, onMove, gradient, art, spent, style, glass, imageKey, busy, children }: Props) {
+export function TripCover({ uri, uris, points, onMove, gradient, art, spent, style, glass, imageKey, ownShade, busy, children }: Props) {
   // Pictures that can't be shown (no signal, and never seen on this phone): the drawn cover instead of a dark box.
   const [failed, setFailed] = useState<{ of: string; uris: string[] }>({ of: '', uris: [] });
   const shown = uris && uris.length >= 2 ? uris : uri ? [uri] : [];
@@ -50,7 +52,7 @@ export function TripCover({ uri, uris, points, onMove, gradient, art, spent, sty
   const gone = shown.length > 0 && failed.of === these && shown.every(u => failed.uris.includes(u));
   const onFailed = (u: string) => setFailed(was => ({ of: these, uris: was.of === these ? [...was.uris, u] : [u] }));
   // A finger on the picture goes through the fade that lies over it.
-  const fade = <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />;
+  const fade = ownShade ? null : <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />;
   const background = !gone && shown.length >= 2 ? (
     <>
       <CoverCollage uris={shown} points={points} onMove={onMove} imageKey={imageKey} onFailed={onFailed} />

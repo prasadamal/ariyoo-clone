@@ -19,7 +19,8 @@ State on 28 December 2026.
 - Header and footer are repeated in each page: change them everywhere.
 - Keep the `email_off` markers around every page's body; a test checks them.
 - TwoTickets' privacy and terms pages are copies of `docs/legal/*.md` in letterboxd-dating-app. Change both together, and the effective date.
-- "Closed test" stays on the pages until an app is public. Then one command changes them: `node tools/launch-day.mjs wayfare`, `twotickets` or `meeting`.
+- Both stores stand at the top of the home page and Wayfare's page as "Coming soon to" (31 December 2026, the owner's wish): plain plates without links, not the stores' own badges, which are for apps one can install.
+- "Coming soon" and "closed test" stay on the pages until an app is public on Google Play. Then one command changes them: `node tools/launch-day.mjs wayfare`, `twotickets` or `meeting`.
 - Render reads no headers from the repository; they are set in its dashboard.
 
 ## Tests

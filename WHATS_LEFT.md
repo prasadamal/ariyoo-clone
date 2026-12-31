@@ -17,6 +17,15 @@ order, and the same words never go to everyone twice. How it works: "The owner's
   (`apps/wayfare-mobile/store/EAS_SECRETS.md`, part 3).
 - **Not tried yet:** a notification on a real phone.
 
+## Wayfare: a tidier journey page (31 December 2026)
+
+The founder's choice from the mockup: the cover reaches to the top with round buttons on it, the days stand from the newest on and say how
+many moments each has, and the money line says plainly how much is spent.
+
+- **In the browser** with the merge of 31 December 2026, and then on Android phones over the air; nothing native changed.
+- **Tested** in the engines of Chrome, Safari and Firefox and on simulated Android phones, also with very large text.
+- **Still to do:** look at a journey on a real phone.
+
 ## Wayfare: the check of 31 December 2026
 
 - **Limits, said in plain words:** 10 photos and clips in a moment, 3 clips at most, a clip up to 60 seconds and 150 MB, 5 voice notes of up to
@@ -26,7 +35,7 @@ order, and the same words never go to everyone twice. How it works: "The owner's
   The first opening in a browser downloads less code: 1,303 KB instead of 1,396 (only the icons that are used).
 - **Something that loads says so,** and a photo that can't be loaded says that and is tried again.
 - **Design:** small buttons are easier to hit in the browser, sums and names get smaller instead of being cut off, menus open at their button on a computer.
-- **In the browser** since the merge of 31 December 2026. Android phones get it over the air after that merge; nothing native changed.
+- **In the browser** since the merge of 31 December 2026. Android phones get it over the air since the same day; nothing native changed.
 - **Still to do:** try a few photos and a clip in a moment on a real Android phone and on a real iPhone.
 - **For the owner to decide:** how much room one person may use in the cloud (needs a change of the live database); making clips smaller on Android
   (needs a new store build).
@@ -34,9 +43,11 @@ order, and the same words never go to everyone twice. How it works: "The owner's
 ## TwoTickets in the browser: a new copy (31 December 2026)
 
 One line says when there is a new version, a long chat opens at its newest message, film stamps are there, and the first opening downloads
-less code. The whole list: the first entries of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`.
+less code. A second copy the same day: opened from an iPhone's Home Screen it fills the whole screen, the poster on Today is bigger, and the
+film personality can be shared as a picture. The whole list: the first entries of `CHANGELOG.md` in `prasadamal/letterboxd-dating-app`.
 
-- **Live** with the merge of 31 December 2026; its server was updated first.
+- **Live** with the merges of 31 December 2026; its server was updated first.
+- **Still to do:** look at Today on a real iPhone, opened from the Home Screen: the menu bar has to stand at the bottom.
 
 ## Wayfare: many photos faster, the cover in "Edit", and cropping (30 December 2026)
 
@@ -291,11 +302,12 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   first Play build with quick updates (#74 in `prasadamal/letterboxd-dating-app`), not earlier. Set its date first.
 - **On launch day, when an app is public** (not before: the pages are right as long as the tests run): in
   `apps/corporate-web` run `node tools/launch-day.mjs wayfare` or `node tools/launch-day.mjs twotickets`, then the checks,
-  and merge. It takes "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
+  and merge. It takes "coming soon" and "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
   app on Google Play. Tried in every order, with all checks (25 December 2026).
   - TwoTickets' web version asks Google Search to leave it out while it is tested. When TwoTickets is public, take the
     line with `noindex` out of `mobile/public/index.html` in `prasadamal/letterboxd-dating-app`, build and copy the web
-    version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`.
+    version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`. Its first page also says "Coming soon to Google Play
+    and the App Store" (`mobile/components/ComingToStores.web.tsx`): make that a link to the app.
 - **Once Meet people opens in TwoTickets:** `node tools/launch-day.mjs meeting` (the home page says that it "opens soon").
 - **Someone has to read support@ariyoo.app, several times a day:** every policy and store listing names it. The
   policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down

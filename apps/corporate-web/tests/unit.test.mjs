@@ -92,10 +92,23 @@ test('the home page names all three apps with their timing; only Wayfare has its
   // Google Play links to, under /legal/twotickets/.
   const TWOTICKETS_POLICIES = ['legal/twotickets/privacy/index.html', 'legal/twotickets/terms/index.html', 'legal/twotickets/delete-account/index.html', 'legal/twotickets/child-safety/index.html'];
   const h = read('index.html');
-  assert.match(h, /wayfare-mark[\s\S]*(Closed test ·|On) Google Play<[\s\S]*Wayfare<\/h3>/);
-  assert.match(h, /twotickets-mark[\s\S]*(Closed test ·|On) Google Play<[\s\S]*TwoTickets<\/h3>[\s\S]*(Join the Android test|id=app\.ariyoo\.twotickets)/);
+  assert.match(h, /wayfare-mark[\s\S]*(Coming soon|On Google Play)<[\s\S]*Wayfare<\/h3>/);
+  assert.match(h, /twotickets-mark[\s\S]*(Coming soon|On Google Play)<[\s\S]*TwoTickets<\/h3>[\s\S]*(Join the Android test|id=app\.ariyoo\.twotickets)/);
   assert.match(h, /Ariyoo[\s\S]*2027 · Our flagship/);
   assert.ok(!pages.some(p => /twotickets|ariyoo-app/.test(p) && !TWOTICKETS_POLICIES.includes(p)));
+});
+
+test('both stores stand at the top of the home page and Wayfare\'s page, before anything else', () => {
+  const done = stepsDone(Object.fromEntries(PAGES.map(p => [p, read(p)])));
+  for (const [p, out] of [['index.html', done.wayfare || done.twotickets], ['wayfare/index.html', done.wayfare]]) {
+    const top = read(p).split('</section>')[0];
+    const plates = [...top.matchAll(/<li class="store">[\s\S]*?<small>([^<]+)<\/small> <strong>([^<]+)<\/strong>/g)].map(m => `${m[1]} ${m[2]}`);
+    assert.equal(plates.length, 2, p);
+    if (!out) assert.equal(plates[0], 'Coming soon to Google Play', p);
+    assert.equal(plates[1], 'Coming soon to App Store', p);
+    // Not public yet: no link that looks as if one could install it there.
+    assert.doesNotMatch(read(p), /apps\.apple\.com|itunes\.apple\.com/);
+  }
 });
 
 test('the launch-day switch (tools/launch-day.mjs) fits the pages, in whatever order the launches come', () => {
@@ -111,7 +124,10 @@ test('the launch-day switch (tools/launch-day.mjs) fits the pages, in whatever o
       assert.deepEqual(stepsDone(files), { ...before, [step]: true }, order.join(', '));
       assert.deepEqual(missing(files, stepsDone(files)), [], order.join(', '));
     }
-    for (const p of PAGES) assert.doesNotMatch(files[p], /closed test|tester|in testing|the (android )?test\b|opens soon/i, `${p}: once everything is out`);
+    for (const p of PAGES) {
+      assert.doesNotMatch(files[p], /closed test|tester|in testing|the (android )?test\b|opens soon/i, `${p}: once everything is out`);
+      assert.doesNotMatch(files[p].replace(/<[^>]+>/g, ''), /coming soon( to)?\s+(on )?google play/i, `${p}: once everything is out`);
+    }
   }
 });
 
