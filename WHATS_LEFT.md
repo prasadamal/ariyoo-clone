@@ -287,11 +287,12 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   first Play build with quick updates (#74 in `prasadamal/letterboxd-dating-app`), not earlier. Set its date first.
 - **On launch day, when an app is public** (not before: the pages are right as long as the tests run): in
   `apps/corporate-web` run `node tools/launch-day.mjs wayfare` or `node tools/launch-day.mjs twotickets`, then the checks,
-  and merge. It takes "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
+  and merge. It takes "coming soon" and "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
   app on Google Play. Tried in every order, with all checks (25 December 2026).
   - TwoTickets' web version asks Google Search to leave it out while it is tested. When TwoTickets is public, take the
     line with `noindex` out of `mobile/public/index.html` in `prasadamal/letterboxd-dating-app`, build and copy the web
-    version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`.
+    version, and add `https://ariyoo.app/twotickets/` to `sitemap.xml`. Its first page also says "Coming soon to Google Play
+    and the App Store" (`mobile/components/ComingToStores.web.tsx`): make that a link to the app.
 - **Once Meet people opens in TwoTickets:** `node tools/launch-day.mjs meeting` (the home page says that it "opens soon").
 - **Someone has to read support@ariyoo.app, several times a day:** every policy and store listing names it. The
   policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down
