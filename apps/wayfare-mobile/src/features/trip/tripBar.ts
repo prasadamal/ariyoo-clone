@@ -1,15 +1,13 @@
-/** The bar's height, without the phone's own status bar above it. */
-export const TRIP_BAR = 52;
+/** The height of the bar with the arrow at the top of the journey page, without the phone's own status bar above it. */
+export const TRIP_BAR = 48;
 
-/** What the top of the journey page shows: only the cover, also the arrow, or the arrow and the journey's name. */
-export type TripBar = 'cover' | 'arrow' | 'name';
+/** The room between that bar and the cover: small, so the arrow stands close to the photo. */
+export const COVER_GAP = 4;
 
 /**
- * How far down the cover its round arrow and the end of the journey's name are, seen from the top of the page. The bar
- * comes just as the arrow leaves, and takes the name over just as the name goes under the bar: there is always one arrow
- * in sight and never two names.
+ * Whether the bar shows the journey's name: once the name on the cover has gone under the bar, so it is never there
+ * twice. nameEnd is where the name ends, seen from the top of the cover; 0 until the cover is measured.
  */
-export function tripBarAt(scrollY: number, arrowEnd: number, nameEnd: number): TripBar {
-  if (scrollY <= arrowEnd) return 'cover';
-  return scrollY > Math.max(arrowEnd, nameEnd - TRIP_BAR) ? 'name' : 'arrow';
+export function nameInBar(scrollY: number, nameEnd: number): boolean {
+  return nameEnd > 0 && scrollY > COVER_GAP + nameEnd;
 }

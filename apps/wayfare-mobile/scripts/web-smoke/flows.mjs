@@ -1465,7 +1465,7 @@ export const flows = {
   },
 
   'trip-page': {
-    what: 'the top of a journey: words clear of the round buttons, one arrow in sight all the way down, the newest day first, and how many moments each day has',
+    what: 'the top of a journey: the arrow close above a cover that is not tall, words clear of the round button, one arrow and one name in sight all the way down, the newest day first, and how many moments each day has',
     run: async ({ device, file, bytes }) => {
       const person = makePerson();
       const cloud = makeCloud(person);
@@ -1492,12 +1492,18 @@ export const flows = {
       await w.sees('Day 8, late. The road goes on.');
       const button = name => w.page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) }).filter({ visible: true });
       const box = async (l, what) => (await l.first().boundingBox()) ?? expect(false, `${what} is not there`);
-      const below = async what => {
-        const [back, more, status, name] = await Promise.all([box(button('Back'), 'the arrow'), box(button('Journey options'), 'the menu button'), box(w.page.getByText('On the road', { exact: true }).filter({ visible: true }), 'where it stands'), box(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }), 'the name')]);
-        expect(status.y >= Math.max(back.y + back.height, more.y + more.height), `${what}: the words stay clear of the round buttons: ${JSON.stringify([back, more, status])}`);
-        expect(name.y > status.y && back.x < 60 && more.x > back.x + 200, `${what}: arrow left, menu right`);
+      // The arrow stands close above the cover, the cover is as low as it can be, and the name begins under its round button.
+      const below = async (what, tallest) => {
+        const [back, more, status, name, last] = await Promise.all([box(button('Back'), 'the arrow'), box(button('Journey options'), 'the menu button'), box(w.page.getByText('On the road', { exact: true }).filter({ visible: true }), 'where it stands'), box(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }), 'the name'), box(button('Add a budget'), 'the last line')]);
+        const top = more.y - 14;
+        expect(back.x < 60 && back.y + back.height <= top && top - back.y - back.height <= 8, `${what}: the arrow is close above the cover, not on it: ${JSON.stringify([back, top])}`);
+        expect(name.y >= more.y + more.height && name.y > status.y && status.x + status.width < more.x, `${what}: the words stay clear of the round button: ${JSON.stringify([more, status, name])}`);
+        // The name takes two lines here.
+        const height = last.y + last.height + 16 - top;
+        expect(height <= tallest, `${what}: the cover is not tall: ${height}`);
+        return name;
       };
-      await below('no photo');
+      await below('no photo', 250);
       // Without a budget: one line, no empty bar.
       await w.sees('Add a budget');
       await w.sees('₹7,310');
@@ -1512,7 +1518,8 @@ export const flows = {
       // Not with a mouse wheel: a phone's Safari has none.
       await w.page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0; });
       await pause(w, 300);
-      await below('with a photo');
+      const name = await below('with a photo', 250);
+      expect(name.height > 40, `the name takes two lines here: ${name.height}`);
       await w.picture('top');
 
       // The words start close to the edge of the box, level with the buttons, and nothing empty stands between.
@@ -1550,19 +1557,28 @@ export const flows = {
         await w.page.evaluate(top => { document.querySelector('[data-page]').scrollTop = top; }, y);
         await pause(w, 260);
         expect((await inSight(button('Back'))) === 1, `one arrow in sight at ${y}: ${await inSight(button('Back'))}`);
-        const names = await inSight(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }));
-        expect(names >= 1 && names <= 1, `the name is there once at ${y}: ${names}`);
+        // The name on the cover counts as long as some of it stands under the bar; what is behind the bar is not seen.
+        const bar = (await box(button('Back'), 'the arrow')).y + 48;
+        const inBar = await w.page.getByRole('heading', { name: /^Jaipur with Maya/ }).filter({ visible: true }).count();
+        let onCover = 0;
+        for (const one of await w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }).all()) { const b = await one.boundingBox(); if (b && b.y + b.height > bar + 1) onCover++; }
+        expect(inBar + onCover === 1, `the name is there once at ${y}: ${inBar} in the bar, ${onCover} on the cover`);
         if (y === 60 || y === 500) await w.picture(`down-${y}`);
       }
-      // A day further down is not hidden behind the bar, and the bar's arrow leads back.
+      // The moments pill leads to the moments: their box is not hidden behind the bar.
+      await w.press(button(/^\d+ moments$/));
+      await pause(w, 900);
+      const [journal, arrow] = [await box(words(w), 'the box'), await box(button('Back'), 'the arrow')];
+      expect(journal.y >= arrow.y + 48 && journal.y < arrow.y + 140, `the box stands right under the bar: ${JSON.stringify([journal, arrow])}`);
+      // Further down the arrow leads back too.
       await w.page.evaluate(() => { document.querySelector('[data-page]').scrollTop = 700; });
       await pause(w, 300);
-      await w.press(button('Back').last());
+      await w.press(button('Back'));
       await w.page.waitForFunction(() => !/\/trip\//.test(location.pathname), null, { timeout: 8000 });
       // Opened by its address there is nothing behind it: the arrow leads to Journeys.
       await w.go(`/trip/${id}`);
       await w.sees('Day 8, late. The road goes on.');
-      await w.press(button('Back').first());
+      await w.press(button('Back'));
       await w.page.waitForFunction(() => !/\/trip\//.test(location.pathname), null, { timeout: 8000 });
       await w.sees('Jaipur with Maya and the whole big family');
     },
