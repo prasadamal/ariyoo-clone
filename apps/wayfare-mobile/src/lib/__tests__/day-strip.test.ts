@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AFTER_TRIP, datePills, dayBucket, dayStripCells, PRE_TRIP, swipeDay, tripDayLabel } from '../../features/trip/dayStripCells';
+import { AFTER_TRIP, datePills, dayBucket, dayStripCells, pillsInOrder, PRE_TRIP, swipeDay, tripDayLabel } from '../../features/trip/dayStripCells';
 
 test('one cell per trip day, with the days that have moments marked', () => {
   const cells = dayStripCells('2026-11-28', '2026-11-30', ['2026-11-29']);
@@ -95,4 +95,18 @@ test('a sideways swipe moves one pill along: All days, Pre-trip, Day 1, Day 2', 
   assert.equal(swipeDay(order, PRE_TRIP, -1), null, 'back to All days');
   assert.equal(swipeDay(order, null, -1), undefined, 'nothing before All days');
   assert.equal(swipeDay(order, '2026-12-01', 1), undefined, 'nothing after the last day');
+});
+
+test('the days stand in the order of the moments under them, and a day still to come is not offered', () => {
+  const written = ['2026-12-20', '2026-12-24', '2026-12-31'];
+  const pills = datePills('2026-12-24', '2027-01-01', written, '2026-12-31');
+  const days = (newestFirst: boolean, today: string | null, moments: readonly string[] = written) => pillsInOrder(pills, newestFirst, today, moments).map(p => p.label);
+  assert.deepEqual(days(true, '2026-12-31').slice(0, 3), ['Day 8', 'Day 7', 'Day 6'], 'newest first: today comes first');
+  assert.equal(days(true, '2026-12-31').at(-1), 'Pre-trip', 'and what was before the trip comes last');
+  assert.deepEqual(days(false, '2026-12-31').slice(0, 2), ['Pre-trip', 'Day 1']);
+  assert.ok(!days(false, '2026-12-31').includes('Day 9'), 'tomorrow has nothing in it');
+  assert.ok(days(true, '2026-12-31', [...written, '2027-01-01']).includes('Day 9'), 'unless a moment was written for it');
+  assert.equal(days(false, null).at(-1), 'Day 9', 'a finished journey shows every day it had');
+  assert.equal(pills[0].label, 'Pre-trip', 'the given list keeps its own order');
+  assert.deepEqual(pillsInOrder(datePills('2026-12-31', '2027-01-04', ['2026-12-31'], '2026-12-31'), true, '2026-12-31', ['2026-12-31']), [], 'one day alone needs no row');
 });

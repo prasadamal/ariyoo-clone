@@ -860,7 +860,7 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   adb shell input swipe 540 330 540 40 800; sleep 1; picture 102-new-journey-cover-pushed-up
   expect "A finger moves a new journey's cover" "$(differ 102-new-journey-cover 102-new-journey-cover-pushed-up)" "another picture"
   flow new-journey-cover-moved 103-new-journey-cover-moved.yaml
-  expect "... and that is kept too" "$(cover_kept 'Cover trip')" '.*"focus":\{"[^"]+":\[50,[0-9]+\]\}.*'
+  expect "... and that is kept too" "$(cover_kept 'Cover trip')" '.*"focus":\{"[^"]+":\[50,[0-9]+(\.[0-9])?\]\}.*'
 }
 moments_kept() {  # the moments with photos in the diary on the phone, by time: 10:30 2 photos | 12:00 1 photo 1 voice 240
   local at f; at=$(mktemp -d)

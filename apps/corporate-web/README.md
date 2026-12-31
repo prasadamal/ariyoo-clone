@@ -50,7 +50,7 @@ changes, update its effective date and tell users in the app.
 
 ## On launch day
 
-When an app is public on Google Play, one command takes "closed test" off the pages and links to the app instead (home,
+When an app is public on Google Play, one command takes "coming soon" and "closed test" off the pages and links to the app instead (home,
 Wayfare's page, shared trips and invites, support):
 
 ```bash

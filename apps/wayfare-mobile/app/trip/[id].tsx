@@ -2,8 +2,10 @@ import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router
 import * as Clipboard from 'expo-clipboard';
 import { Image as ExpoImage } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tripTypeIcon } from '../../src/components/TripCard';
 import { tripPlaceName } from '../../src/lib/places';
 import { useAuth, useCanConnect, useSocial } from '../../src/context/AuthContext';
@@ -23,6 +25,8 @@ import { loadPins, setPinned } from '../../src/lib/pins';
 import { BudgetTab } from '../../src/features/trip/BudgetTab';
 import { CrewTab } from '../../src/features/trip/CrewTab';
 import { TripCrew } from '../../src/features/trip/TripCrew';
+import { TRIP_BAR, tripBarAt, type TripBar } from '../../src/features/trip/tripBar';
+import { TripTopBar } from '../../src/features/trip/TripTopBar';
 import { cachedCrew, canEditTrip, isPartnerTrip, isSharedTrip, leaveTrip, loadCrew, personName, tripRole, type CrewPerson } from '../../src/lib/crew';
 import { isEverydayTrip } from '../../src/lib/everydayMemories';
 import { Glass } from '../../src/ui/Glass';
@@ -89,6 +93,9 @@ function CoverButton({ icon, label, onPress, badge }: { icon: string; label: str
   );
 }
 
+/** The room between the phone's status bar and the cover. */
+const COVER_TOP = 8;
+
 const PARTNERS_HINT = 'Partners add their moments from their own Wayfare';
 
 export default function TripDetailScreen() {
@@ -120,7 +127,11 @@ export default function TripDetailScreen() {
   // The cover's pictures when it is a collage.
   const [coverUris, setCoverUris] = useState<string[] | null>(null);
   const [coverPoints, setCoverPoints] = useState<CoverPoint[]>([]);
-  const [titleInHeader, setTitleInHeader] = useState(false);
+  const insets = useSafeAreaInsets();
+  // What stands at the top while the page scrolls: only the cover, also the arrow, or the arrow and the journey's name.
+  const [bar, setBar] = useState<TripBar>('cover');
+  // Where the journey's name ends among the cover's words.
+  const nameY = useRef(0);
   // Changes made offline that the server refused after the owner made you a viewer.
   const [unsaved, setUnsaved] = useState<UnsavedCopy | null>(null);
   // A trip link turned off here that the server hasn't confirmed yet: it may still open.
@@ -219,12 +230,15 @@ export default function TripDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip?.share_id, trip?.visibility, trip?.updated_at, trip?.cover_uri, trip?.cover_layout, photoCount, user?.id, offlineMode, makeCard]);
 
-  if (trip === undefined) return <ActivityIndicator style={{ marginTop: 40 }} />;
+  const underBar = { paddingTop: insets.top + TRIP_BAR + 8 };
   if (!trip) {
     return (
-      <Screen>
-        <Text variant="titleMedium">This journey is no longer on this device.</Text>
-      </Screen>
+      <View style={{ flex: 1 }}>
+        <Screen contentStyle={underBar}>
+          {trip === undefined ? <ActivityIndicator style={{ marginTop: 24 }} /> : <Text variant="titleMedium">This journey is no longer on this device.</Text>}
+        </Screen>
+        <TripTopBar title="" show="arrow" />
+      </View>
     );
   }
 
@@ -447,6 +461,8 @@ export default function TripDetailScreen() {
   ];
 
   // Where the journey stands, in words: on the cover (in capitals) and at the top of the options sheet.
+  // How much of the cover stays free above its words: the round buttons, and with a photo some of the photo.
+  const clear = coverUri || coverUris?.length ? 88 : 64;
   const statusLabel =
     trip.status === 'completed'
       ? 'Completed'
@@ -500,58 +516,57 @@ export default function TripDetailScreen() {
   const spend = stats ? splitSpend(stats.spendByCurrency, trip.currency || 'INR', rates?.rates ?? null) : { total: 0, pending: [] };
 
   return (
-    <Screen scrollRef={pageRef} onScrollY={y => setTitleInHeader(y > 170)} onEndReached={() => (tab === 'journal' ? loadMoreRef.current?.() : undefined)}>
-      {/* The cover shows the name; the header takes it over once the cover scrolls away. */}
-      <Stack.Screen options={{ title: titleInHeader ? trip.title : '' }} />
+    <View style={{ flex: 1 }}>
+    <Screen
+      scrollRef={pageRef}
+      contentStyle={{ paddingTop: insets.top + COVER_TOP }}
+      onScrollY={y => setBar(tripBarAt(y, COVER_TOP + 20, COVER_TOP + clear + nameY.current))}
+      onEndReached={() => (tab === 'journal' ? loadMoreRef.current?.() : undefined)}
+    >
+      <Stack.Screen options={{ title: trip.title }} />
       <TripCover
         glass
+        ownShade
         busy={coverBusy ? 'Adding the photo…' : null}
         uri={coverUri}
         uris={coverUris}
         points={coverPoints}
         art={coverArtFor(trip.trip_type, trip.id)}
         gradient={[colors.heroStart, colors.heroEnd]}
-        style={{ borderRadius: 22, padding: 16, paddingRight: 6, minHeight: coverUri ? 210 : undefined }}
+        style={{ borderRadius: 22 }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name={tripTypeIcon(trip.trip_type)} size={16} color="#ffffffcc" />
-              <Text style={{ color: '#ffffffcc', fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>
-                {statusLabel.toUpperCase()}
-              </Text>
-            </View>
-            <Text variant="headlineSmall" style={{ color: '#fff', fontWeight: '900', marginTop: 6 }} numberOfLines={2}>
-              {trip.title}
-            </Text>
-            {trip.owner_id && trip.owner_name ? (
-              <Text style={{ color: '#ffffffcc', fontSize: 13, marginTop: 2 }}>
-                Shared by {trip.owner_name} · you're {role === 'admin' ? 'an admin' : role === 'partner' ? 'a Trip Partner' : 'a member'}
-              </Text>
-            ) : null}
-            <Text
-              style={{ color: '#ffffffe6', marginTop: 2 }}
-              onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
-            >
-              {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
-              {social && trip.place_key ? '  ›' : ''}
-            </Text>
+        {/* The words stand at the bottom, on a shade of their own that begins above them: the top of the photo stays clear,
+            and they never reach the round buttons, however many lines they take. */}
+        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']} style={{ height: clear }} />
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.78)']} style={StyleSheet.absoluteFill} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name={tripTypeIcon(trip.trip_type)} size={16} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', letterSpacing: 0.2 }}>{statusLabel}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 8, marginRight: 10 }}>
-          {everyday || !CREW_ENABLED ? null : (
-            <CoverButton
-              icon={shared ? 'account-group' : 'account-plus-outline'}
-              label={shared ? `Crew, ${trip.crew_count} people` : 'Add crew'}
-              badge={shared ? trip.crew_count ?? undefined : undefined}
-              onPress={() => setTab('crew')}
-            />
-          )}
-          <CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />
-          </View>
-        </View>
+          <Text
+            variant="headlineSmall"
+            style={{ color: '#fff', fontWeight: '900', marginTop: 3 }}
+            numberOfLines={2}
+            onLayout={e => { nameY.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; }}
+          >
+            {trip.title}
+          </Text>
+          {trip.owner_id && trip.owner_name ? (
+            <Text style={{ color: '#ffffffcc', fontSize: 13, marginTop: 2 }}>
+              Shared by {trip.owner_name} · you're {role === 'admin' ? 'an admin' : role === 'partner' ? 'a Trip Partner' : 'a member'}
+            </Text>
+          ) : null}
+          <Text
+            style={{ color: '#ffffffe6', marginTop: 2 }}
+            onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
+          >
+            {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+            {social && trip.place_key ? '  ›' : ''}
+          </Text>
         {stats ? (
           // Counts and money float straight on the cover photo.
-          <View style={{ marginTop: 14, marginRight: 10 }}>
+          <View style={{ marginTop: 14 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {/* Moments carry the app's own mark, in the same white as the other pills. */}
             <Pressable
@@ -595,6 +610,21 @@ export default function TripDetailScreen() {
             />}
           </View>
         ) : null}
+        </View>
+        <View style={{ position: 'absolute', top: 14, left: 14 }}>
+          <CoverButton icon="arrow-left" label="Back" onPress={goBackOrHome} />
+        </View>
+        <View style={{ position: 'absolute', top: 14, right: 14, flexDirection: 'row', gap: 8 }}>
+          {everyday || !CREW_ENABLED ? null : (
+            <CoverButton
+              icon={shared ? 'account-group' : 'account-plus-outline'}
+              label={shared ? `Crew, ${trip.crew_count} people` : 'Add crew'}
+              badge={shared ? trip.crew_count ?? undefined : undefined}
+              onPress={() => setTab('crew')}
+            />
+          )}
+          <CoverButton icon="dots-horizontal" label="Journey options" onPress={() => setMenu(true)} />
+        </View>
       </TripCover>
 
       {/* The journey's dates are over: wrap it up, and share the recap. */}
@@ -695,7 +725,7 @@ export default function TripDetailScreen() {
             onTakeOut={takeOut}
             partnerLine={PARTNERS_ENABLED && role === 'owner' && partnerLine}
             registerLoadMore={registerLoadMore}
-            onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8), animated: true })}
+            onJumpTo={y => pageRef.current?.scrollTo({ y: Math.max(0, journalY.current + y - 8 - insets.top - TRIP_BAR), animated: true })}
           />
       </View>
       {tab === 'plan' ? <PlanTab trip={trip} onChanged={load} readOnly={!canEdit} /> : null}
@@ -769,5 +799,7 @@ export default function TripDetailScreen() {
       ) : null}
       {cardMaker}
     </Screen>
+    <TripTopBar title={trip.title} show={bar} />
+    </View>
   );
 }
