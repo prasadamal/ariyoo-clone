@@ -34,6 +34,7 @@ One app, one source. `npm run build:web` exports it for the browser; there is no
 | --- | --- |
 | Recording a route, live location | Only while Wayfare is open on the screen, which stays lit. No website gets a location in the background. The screens say so before the start |
 | Reminders with Wayfare closed | Through the phone's calendar: Settings puts the diary and packing reminders in it |
+| News from Wayfare (the owner's rare messages) | Web Push, through the offline helper. On an iPhone only for Wayfare on the Home Screen (iOS 16.4 or later); Safari says so |
 | Check-in timer | Rings while Wayfare is open. The page says to set an alarm too |
 | Home Screen widgets, share menu, app shortcuts | iPhones offer none of these to web apps. Android's and computers' browsers have the shortcuts |
 | "Camera or library?" | An iPhone and a computer ask by themselves, so Wayfare doesn't ask before them (`src/lib/device.ts`). On Android it does |

@@ -2,6 +2,21 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Your own notifications, Wayfare and TwoTickets (31 December 2026, a draft)
+
+Write a title and a message in the admin page, send it to your own phone, look once more, then send it to everyone. The server insists on that
+order, and the same words never go to everyone twice. How it works: "The owner's own notifications" in `docs/state-machines/WAYFARE.md`.
+
+- **Who gets it:** people who switch on "News from Wayfare" in Settings. It is offered once, under a message from you inside the app. Nobody has it on yet.
+  iPhones get it with Wayfare on the Home Screen.
+- **Admin page:** now https://ariyoo.app/wayfare/admin/, also with Google. The old address forwards there.
+- **To put it live, in this order:** the migration `20261231150000_push_announcements.sql`; the function `announce` (`supabase/README.md`, part 3); this
+  merge; a new copy of the web version; the quick update for Android phones. Nothing native changed, so no store build.
+- **For the owner:** your own Wayfare account has to be on the admin list; tick **Developer communications** at "Device or other IDs" in Play's Data
+  safety, for both apps, before the first message to everyone; if the page says that Google refused it, add the Firebase key on expo.dev
+  (`apps/wayfare-mobile/store/EAS_SECRETS.md`, part 3).
+- **Not tried yet:** a notification on a real phone.
+
 ## Wayfare: the check of 31 December 2026
 
 - **Limits, said in plain words:** 10 photos and clips in a moment, 3 clips at most, a clip up to 60 seconds and 150 MB, 5 voice notes of up to

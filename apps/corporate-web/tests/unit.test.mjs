@@ -28,6 +28,8 @@ const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare
   // Wayfare in the browser at /wayfare/app: an Expo web build (source in apps/wayfare-mobile, npm run build:web), one
   // copy of its page per screen, plus the page that draws the maps.
   ...htmlPages('wayfare/app'),
+  // Wayfare's admin page, for its owner.
+  'wayfare/admin/index.html',
   // TwoTickets' admin page (source in the letterboxd-dating-app repo: npm run build:admin).
   'twotickets-admin/index.html'];
 const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
@@ -175,6 +177,14 @@ test('the TwoTickets admin page stays out of search and talks only to the TwoTic
   assert.match(h, /default-src 'none'; script-src 'self'[^"]*connect-src https:\/\/kounpkxjjkuoabbofgay\.supabase\.co;/);
   assert.doesNotMatch(read('sitemap.xml'), /twotickets-admin/);
   for (const p of pages) assert.doesNotMatch(read(p), /twotickets-admin/, p);
+});
+
+test('the Wayfare admin page stays out of search and talks only to the Wayfare server', () => {
+  const h = read('wayfare/admin/index.html');
+  assert.match(h, /<meta name="robots" content="noindex, nofollow" \/>/);
+  assert.match(h, /default-src 'none';[^"]*connect-src https:\/\/ujtylwimukufmbungnju\.supabase\.co;/);
+  assert.doesNotMatch(read('sitemap.xml'), /wayfare\/admin/);
+  for (const p of pages) assert.doesNotMatch(read(p), /wayfare\/admin/, p);
 });
 
 for (const [name, app, icons] of [['TwoTickets', 'twotickets', 'Ionicons'], ['Wayfare', 'wayfare/app', 'MaterialCommunityIcons']]) {

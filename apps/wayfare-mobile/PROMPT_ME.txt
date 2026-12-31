@@ -120,8 +120,9 @@ cover, notifications, backup, delete account), packing reminder nudges, announce
 Android share-into-Wayfare, app shortcuts and home-screen widgets, friendly "page doesn't exist"
 screen for broken links. Backup is automatic: a quiet check every ~30 s while the app is open,
 backing off (2, 4, 8 … 10 min) after failures.
-Admin console (docs/wayfare-admin, admins only): overview, users, reports, feedback, errors,
-announcements.
+Admin console (ariyoo.app/wayfare/admin/, apps/corporate-web/wayfare/admin, admins only): overview,
+users, reports, feedback, errors, announcements, and the owner's own notifications ("Send a
+notification": to everyone with "News from Wayfare" on in Settings).
 
 
 4. SWITCHED OFF / ON HOLD (code kept, hidden)

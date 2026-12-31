@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { registerPushToken, removePushToken } from '../social/notifications';
 import { CREW_ENABLED, SOCIAL_ENABLED } from './features';
 import { firstOpening } from './openedNotification';
+import { askForWebPush, endWebPush, webPushAddress, webPushState } from './webPush';
 
 const PUSH_PREF_KEY = 'wayfare_push_pref_v1';
 const PUSH_TOKEN_KEY = 'wayfare_push_token_v1';
@@ -43,6 +44,11 @@ export function configureNotifications() {
       name: 'Reminders', // packing nudges and the diary reminder (social is off); Android lets a channel be renamed
       importance: Notifications.AndroidImportance.DEFAULT,
     }).catch(() => undefined);
+    // The owner's own messages (edge function "announce"): a category of its own in Android's settings.
+    Notifications.setNotificationChannelAsync('news', {
+      name: 'News from Wayfare',
+      importance: Notifications.AndroidImportance.DEFAULT,
+    }).catch(() => undefined);
     Notifications.setNotificationChannelAsync('safety', {
       name: 'Safety check-ins',
       importance: Notifications.AndroidImportance.MAX,
@@ -65,9 +71,41 @@ function easProjectId(): string | null {
   return id;
 }
 
+const ON = 'You’ll hear from Wayfare when it matters.';
+const LATER = 'Saved. Wayfare finishes setting it up the next time it opens with a connection.';
+
+/**
+ * Whether this device can get messages from a server: 'yes', 'home-screen-first' (an iPhone in Safari), 'blocked'
+ * (refused in the browser's settings; a phone says so when it is switched on) or 'no'.
+ */
+export function pushPossible(): 'yes' | 'home-screen-first' | 'blocked' | 'no' {
+  if (Platform.OS !== 'web') return 'yes';
+  const state = webPushState();
+  return state === 'possible' ? 'yes' : state === 'none' ? 'no' : state;
+}
+
+/** The same in a browser, through its own push service. */
+async function enableInBrowser(): Promise<{ ok: boolean; message: string }> {
+  if (pushPossible() !== 'yes' || !(await askForWebPush())) {
+    await AsyncStorage.setItem(PUSH_PREF_KEY, 'off');
+    return { ok: false, message: 'Notifications are off for Wayfare in your browser’s settings.' };
+  }
+  let address: string;
+  try {
+    address = await webPushAddress();
+  } catch {
+    await AsyncStorage.setItem(PUSH_PREF_KEY, 'on');
+    return { ok: true, message: LATER };
+  }
+  await registerPushToken(address, 'web');
+  await AsyncStorage.multiSet([[PUSH_PREF_KEY, 'on'], [PUSH_TOKEN_KEY, address]]);
+  return { ok: true, message: ON };
+}
+
 /** Asks for permission and registers this device for push. Returns a user-facing status. */
 export async function enablePush(): Promise<{ ok: boolean; message: string }> {
   configureNotifications();
+  if (Platform.OS === 'web') return enableInBrowser();
   if (!Device.isDevice) return { ok: false, message: 'Push notifications need a physical device.' };
   const current = await Notifications.getPermissionsAsync();
   let granted = current.granted;
@@ -87,26 +125,41 @@ export async function enablePush(): Promise<{ ok: boolean; message: string }> {
   } catch {
     // Offline, or the build has no push credentials (Android needs google-services.json).
     await AsyncStorage.setItem(PUSH_PREF_KEY, 'on');
-    return { ok: true, message: 'Local reminders are on. Push could not be set up yet — Wayfare will retry on the next launch.' };
+    return { ok: true, message: LATER };
   }
   await registerPushToken(token, Platform.OS);
   await AsyncStorage.multiSet([
     [PUSH_PREF_KEY, 'on'],
     [PUSH_TOKEN_KEY, token],
   ]);
-  return { ok: true, message: 'Push notifications are on.' };
+  return { ok: true, message: ON };
 }
 
 export async function disablePush() {
+  await AsyncStorage.setItem(PUSH_PREF_KEY, 'off');
+  await endWebPush().catch(() => undefined);
+  await tellServerItsOff();
+}
+
+/** Without a signal the token stays noted, and the server hears of it the next time Wayfare opens. */
+async function tellServerItsOff() {
   const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
-  if (token) await removePushToken(token).catch(() => undefined);
-  await AsyncStorage.multiSet([[PUSH_PREF_KEY, 'off']]);
-  await AsyncStorage.removeItem(PUSH_TOKEN_KEY);
+  if (!token) return;
+  try {
+    await removePushToken(token);
+    await AsyncStorage.removeItem(PUSH_TOKEN_KEY);
+  } catch {
+    // next time
+  }
 }
 
 /** Re-registers on sign-in (tokens can rotate, or the device may have switched accounts). */
 export async function refreshPushRegistration() {
-  if ((await getPushPreference()) !== 'on') return;
+  const chosen = await getPushPreference();
+  if (chosen === 'off') return tellServerItsOff();
+  if (chosen !== 'on') return;
+  // A browser asks only at a tap: without its permission there is nothing to register anew.
+  if (Platform.OS === 'web' && Notification.permission !== 'granted') return;
   try {
     await enablePush();
   } catch {
