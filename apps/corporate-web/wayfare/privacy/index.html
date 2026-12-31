@@ -36,7 +36,7 @@
 </section>
 <section class="section">
   <div class="wrap narrow prose">
-<p><strong>Effective date:</strong> 30 December 2026<br>
+<p><strong>Effective date:</strong> 31 December 2026<br>
   <strong>Who we are:</strong> Wayfare (app ID <code>app.ariyoo.wayfare</code>) is a travel journal from Ariyoo, made by Amal Prasad, India (&quot;we&quot;, &quot;us&quot;). For your data we are the <em>Data Fiduciary</em> under India's Digital Personal Data Protection Act, 2023.<br>
   <strong>Contact and Grievance Officer:</strong> Amal Prasad, <a href="mailto:support@ariyoo.app">support@ariyoo.app</a> (section 11).</p>
 
@@ -56,7 +56,7 @@
     <tr><td>Shared journeys</td><td>Switched off in this version: you can't add other people to a journey, so nothing is collected for it.</td><td>Nobody.</td></tr>
     <tr><td>Story link (optional)</td><td>If you turn on a journey's story link: its title, destination, dates, your first name, and its moments' text, moods, place names and photos, and a preview picture for chats with the journey's title, place and cover photos. Never money, GPS points, routes, weather, companions or voice notes, and never your everyday diary.</td><td>Anyone you give the link to, until you turn it off. Its photos are shown only through that link; they can't be listed or opened any other way. After you turn it off, a page someone still has open can load its photos for up to ten more minutes, and the preview picture can be reached for up to an hour. What others already saved or received stays with them.</td></tr>
     <tr><td>Live location link (optional)</td><td>Your precise position, updated about once a minute, while a link you created is on (at most 72 hours), with your name and the note you add to the link, if any. Once the link ends, nobody can see your position any more. If you turn it off, the last position is deleted as soon as that reaches our server; if it runs out by itself, the last position is deleted together with the link. The link is deleted within two days of its end.</td><td>Anyone you send the link to, until it ends.</td></tr>
-    <tr><td>Notifications</td><td>A push token for your phone, if you allow notifications.</td><td>Used only to deliver notifications.</td></tr>
+    <tr><td>Notifications (optional)</td><td>If you turn on News from Wayfare: a push token for your phone, or your browser's address for notifications. When you turn it off, it is deleted.</td><td>Used only to send you a rare notification when something important about Wayfare is new.</td></tr>
     <tr><td>Usage counts and crash reports</td><td>Event names (for example &quot;app opened&quot;, &quot;moment added&quot;), the app version, phone type, a random ID for this install, and error messages with personal details removed. Never your words, photos, places or contacts, and never linked to your account. Usage counts: Wayfare asks once (&quot;Help improve Wayfare?&quot;) and sends none until you say yes, with or without an account. Crash reports: sent unless you turn them off, so we can fix what breaks (if you said &quot;No thanks&quot; to the earlier question that covered both, they stay off). Change either any time in Settings → &quot;Usage counts&quot; and &quot;Crash reports&quot;. (Separate from the check for app fixes below.)</td><td>Only us, to fix problems and see whether people keep using the app.</td></tr>
     <tr><td>App fixes</td><td>When Wayfare starts, it asks Expo whether a fix is ready, so we can repair problems without waiting for a store update. The check carries a random ID for this install (a different one from usage counts, and not linked to you or your account), the app version and which fix it is running. If a fix that was downloaded ever fails to start, the next check also says which fix failed and its error message, so we can withdraw it. This happens with or without an account and whatever your answer about usage reports, because it keeps the app working.</td><td>Expo, on our behalf (section 6). We see how many phones have each fix and whether it started.</td></tr>
     <tr><td>Feedback</td><td>What you write in Settings → Send feedback, and an email to reply to if you add one.</td><td>Only us.</td></tr>
@@ -64,7 +64,7 @@
   <p><strong>Not collected:</strong> your contacts, SMS, call logs, advertising ID or other apps' data. Emergency contacts and SOS messages stay on your phone (SOS opens your own SMS app). They are removed with Settings → Remove journals from this phone. Your fingerprint, face or phone PIN for the app lock is checked by your phone; we never receive it.</p>
 
   <h2 id="browser">Wayfare in the browser</h2>
-  <p>At ariyoo.app/wayfare/app Wayfare works in a browser, on an iPhone or a computer. This policy holds there too. “Your phone” then means that browser: your journal is kept in its own storage on your device, and we receive nothing of it unless you turn on cloud backup. Wayfare sets no cookies. A browser may clear a website's data, so cloud backup matters more there. A few things are simpler: Wayfare gets your location only while it is open on the screen; place names come from a list inside Wayfare, so no maps service gets your position; reminders go through your own calendar; there are no push notifications and no app fixes through Expo, because Render and Cloudflare deliver each new version with the website.</p>
+  <p>At ariyoo.app/wayfare/app Wayfare works in a browser, on an iPhone or a computer. This policy holds there too. “Your phone” then means that browser: your journal is kept in its own storage on your device, and we receive nothing of it unless you turn on cloud backup. Wayfare sets no cookies. A browser may clear a website's data, so cloud backup matters more there. A few things are simpler: Wayfare gets your location only while it is open on the screen; place names come from a list inside Wayfare, so no maps service gets your position; reminders go through your own calendar; news from Wayfare, if you turn it on, comes through your browser's own notification service (section 6); and there are no app fixes through Expo, because Render and Cloudflare deliver each new version with the website.</p>
 
   <h2>3. Permissions and what happens on your phone</h2>
   <ul>
@@ -74,7 +74,7 @@
     <li><strong>Video clips</strong> you add to a moment stay on your phone. They are never uploaded or backed up, so they are gone if you remove the app or its data.</li>
     <li><strong>Calendar</strong>: "Add to calendar" hands the journey to your calendar app, where you save it. Wayfare has no access to your calendar.</li>
     <li><strong>Home-screen widgets</strong> show your journeys' titles and dates on your home screen, read from your phone. Signing out clears them.</li>
-    <li><strong>Notifications</strong> are used for reminders you turn on (daily diary, packing) and journey updates.</li>
+    <li><strong>Notifications</strong> are used for reminders you turn on (daily diary, packing), journey updates and, if you turn it on, rare news from Wayfare.</li>
   </ul>
 
   <h2>4. Why we use your data</h2>
@@ -87,6 +87,7 @@
   <ul>
     <li><strong>Supabase</strong>: sign-in, database and file storage (Mumbai, India).</li>
     <li><strong>Expo</strong>: delivers push notifications to your phone, and app fixes (section 2, &quot;App fixes&quot;); its update service sees the install ID and your IP address.</li>
+    <li><strong>Google, Apple, Mozilla or Microsoft</strong>: deliver notifications to your phone or browser, if you turn them on (whichever makes it). Those to a browser are encrypted on the way, so these companies can't read them.</li>
     <li><strong>Open-Meteo</strong>: weather and forecasts; receives coordinates only, rounded to about a kilometre.</li>
     <li><strong>Your phone's maps service</strong> (Google on Android, Apple on iPhone): turns a position into a place name when a moment gets its place; receives that position, never your journal.</li>
     <li><strong>Frankfurter / ExchangeRate-API</strong>: currency rates; receive no personal data.</li>

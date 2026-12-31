@@ -184,17 +184,36 @@ self.addEventListener('fetch', event => {
   );
 });
 
+/** News from Wayfare. Every push must show something: Safari takes the permission away from an app that stays silent. */
+self.addEventListener('push', event => {
+  let news = {};
+  try {
+    news = event.data.json();
+  } catch {
+    // Unreadable: it still says that something is new.
+  }
+  event.waitUntil(
+    self.registration.showNotification(news.title || 'Wayfare', {
+      body: news.body || 'Something is new in Wayfare.',
+      icon: SCOPE + 'icons/icon-192.png',
+      badge: SCOPE + 'icons/favicon-48.png',
+      tag: 'wayfare-news', // a newer one takes the place of the last
+      renotify: true,
+    }),
+  );
+});
+
 /** A reminder that was tapped: Wayfare comes to the front on the page it is about. */
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const { url } = event.notification.data || {};
-  const path = typeof url === 'string' && /^\/(?!\/)/.test(url) ? url : '/';
+  const page = typeof url === 'string' && /^\/(?!\/)/.test(url) ? url : null; // news is about none: it only opens Wayfare
   event.waitUntil(
     self.clients.matchAll({ type: 'window' }).then(async windows => {
       const open = windows.find(w => new URL(w.url).pathname.startsWith(SCOPE));
-      if (!open) return self.clients.openWindow(SCOPE.slice(0, -1) + path);
+      if (!open) return self.clients.openWindow(SCOPE.slice(0, -1) + (page || '/'));
       await open.focus();
-      open.postMessage({ wayfare: 'notification', id: event.notification.tag, url: path });
+      if (page) open.postMessage({ wayfare: 'notification', id: event.notification.tag, url: page });
     }),
   );
 });

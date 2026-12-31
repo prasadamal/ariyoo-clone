@@ -2,6 +2,21 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Your own notifications, Wayfare and TwoTickets (31 December 2026)
+
+Write a title and a message in the admin page, send it to your own phone, look once more, then send it to everyone. The server insists on that
+order, and the same words never go to everyone twice. How it works: "The owner's own notifications" in `docs/state-machines/WAYFARE.md`.
+
+- **Who gets it:** people who switch on "News from Wayfare" in Settings. It is offered once, under a message from you inside the app. Nobody has it on yet.
+  iPhones get it with Wayfare on the Home Screen.
+- **Admin page:** now https://ariyoo.app/wayfare/admin/, also with Google. The old address forwards there.
+- **Live** with the merge of 31 December 2026: the databases and the function `announce` were updated first, then this merge with a new copy of
+  the web version, then the quick update for Android phones. Nothing native changed.
+- **For the owner:** tick **Developer communications** at "Device or other IDs" in Play's Data
+  safety, for both apps, before the first message to everyone; if the page says that Google refused it, add the Firebase key on expo.dev
+  (`apps/wayfare-mobile/store/EAS_SECRETS.md`, part 3).
+- **Not tried yet:** a notification on a real phone.
+
 ## Wayfare: a tidier journey page (31 December 2026)
 
 The founder's choice from the mockup: the cover reaches to the top with round buttons on it, the days stand from the newest on and say how
