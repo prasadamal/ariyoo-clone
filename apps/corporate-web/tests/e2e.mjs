@@ -38,6 +38,25 @@ for (const [label, viewport, scheme] of [['desk', { width: 1440, height: 900 }, 
   await ctx.close();
 }
 
+// Small phones, and phones whose owner reads with larger letters: nothing cut off, and both stores in full at the top.
+for (const [width, text] of [[320, 100], [360, 100], [360, 130], [390, 130]]) {
+  const small = await browser.newContext({ viewport: { width, height: 760 } });
+  const page = await small.newPage();
+  watch(page);
+  for (const url of ['/', '/wayfare/', '/support/']) {
+    await page.goto(SITE + url, { waitUntil: 'load' });
+    if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% }` });
+    check(`${width} wide, letters ${text}%, ${url}: no sideways scrolling`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    if (url === '/support/') continue;
+    const plates = await page.locator('main > section:first-child .store').evaluateAll(all => all.map(plate => {
+      const box = plate.getBoundingClientRect();
+      return [...plate.querySelectorAll('small, strong')].every(words => words.getBoundingClientRect().right <= box.right - 6);
+    }));
+    check(`${width} wide, letters ${text}%, ${url}: Google Play and App Store stand there in full`, plates.length === 2 && plates.every(Boolean));
+  }
+  await small.close();
+}
+
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await ctx.newPage();
 watch(page);

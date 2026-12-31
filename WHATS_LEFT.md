@@ -287,7 +287,7 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   first Play build with quick updates (#74 in `prasadamal/letterboxd-dating-app`), not earlier. Set its date first.
 - **On launch day, when an app is public** (not before: the pages are right as long as the tests run): in
   `apps/corporate-web` run `node tools/launch-day.mjs wayfare` or `node tools/launch-day.mjs twotickets`, then the checks,
-  and merge. It takes "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
+  and merge. It takes "coming soon" and "closed test" off the home page, Wayfare's page, shared trips, invites and Support, and links to the
   app on Google Play. Tried in every order, with all checks (25 December 2026).
   - TwoTickets' web version asks Google Search to leave it out while it is tested. When TwoTickets is public, take the
     line with `noindex` out of `mobile/public/index.html` in `prasadamal/letterboxd-dating-app`, build and copy the web

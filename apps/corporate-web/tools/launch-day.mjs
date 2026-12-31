@@ -1,4 +1,5 @@
-// The day an app is public on Google Play: the pages stop saying "closed test" and link to the app instead.
+// The day an app is public on Google Play: the pages stop saying "coming soon" and "closed test"
+// for it and link to the app instead. The App Store stays "coming soon": change that by hand when an iPhone app is out.
 //
 //   node tools/launch-day.mjs wayfare       Wayfare is public
 //   node tools/launch-day.mjs twotickets    TwoTickets is public
@@ -24,19 +25,26 @@ const card = on => (!on.wayfare ? ['Wayfare%20tester', 'Test Wayfare', '18+, And
   : !on.twotickets ? ['TwoTickets%20Android%20tester', 'Test TwoTickets', '18+, Android: send your Google Play Gmail']
     : ['Problem', 'Report a problem', 'What happened, and on which phone']);
 
+// The plate for a store: what the apps are doing there, and its name in big letters. Not a store's own badge: those are for
+// apps one can install, and always lead to them.
+const PHONE = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 9.2v5.2l4-2.6z"/></svg>`;
+const plate = (says, store) => `<li class="store">${PHONE}<span><small>${says}</small> <strong>${store}</strong></span></li>`;
+
 /** [page, how often the text stands there, the text when the steps in `on` are done] */
 const TEXTS = [
   ['index.html', 2, on => (on.wayfare === on.twotickets
-    ? `Wayfare, our travel companion, and TwoTickets, for people who love films, are ${on.wayfare ? '' : 'in closed tests '}on Google Play;`
-    : on.wayfare ? 'Wayfare, our travel companion, is on Google Play. TwoTickets, for people who love films, is in a closed test there;'
-      : 'TwoTickets, for people who love films, is on Google Play. Wayfare, our travel companion, is in a closed test there;')],
-  ['index.html', 1, on => `Our first app, <strong>Wayfare</strong>, is ${on.wayfare ? 'on Google Play' : 'in a closed test on Google Play now'}.`],
+    ? `Wayfare, our travel companion, and TwoTickets, for people who love films, are ${on.wayfare ? 'on Google Play' : 'coming soon to Google Play and the App Store'};`
+    : on.wayfare ? 'Wayfare, our travel companion, is on Google Play. TwoTickets, for people who love films, is coming soon;'
+      : 'TwoTickets, for people who love films, is on Google Play. Wayfare, our travel companion, is coming soon;')],
+  ['index.html', 1, on => plate(on.wayfare && on.twotickets ? 'Now on' : on.wayfare ? 'Wayfare is on' : on.twotickets ? 'TwoTickets is on' : 'Coming soon to', 'Google Play')],
   ['index.html', 1, on => (on.wayfare ? `<a class="btn btn-ghost" href="${play('wayfare')}">Install from Google Play</a>`
     : `<a class="btn btn-ghost" href="${mail('Wayfare%20tester')}">Become a tester</a>`)],
-  ['index.html', 1, on => (on.wayfare && on.twotickets ? 'Two apps out, one on the way.'
-    : on.wayfare || on.twotickets ? 'One app out, one in testing, one on the way.' : 'Two apps in testing, one on the way.')],
-  ['index.html', 1, on => `<span class="chip chip-live"><span class="dot"></span>${on.wayfare ? 'On' : 'Closed test ·'} Google Play</span>`],
-  ['index.html', 1, on => `<span class="chip"><span class="dot dot-green"></span>${on.twotickets ? 'On' : 'Closed test ·'} Google Play</span>`],
+  ['index.html', 1, on => (on.wayfare && on.twotickets ? 'Two apps out, one for 2027.'
+    : on.wayfare || on.twotickets ? 'One app out, one coming soon, one for 2027.' : 'Two apps coming soon, one for 2027.')],
+  ['index.html', 1, on => `<span class="chip chip-live"><span class="dot"></span>${on.wayfare ? 'On Google Play' : 'Coming soon'}</span>`],
+  ['index.html', 1, on => `<span class="chip"><span class="dot dot-green"></span>${on.twotickets ? 'On Google Play' : 'Coming soon'}</span>`],
+  ['index.html', 1, on => `<p class="app-stores" data-app="wayfare">${on.wayfare ? 'Next: the App Store' : 'Google Play and App Store'}</p>`],
+  ['index.html', 1, on => `<p class="app-stores" data-app="twotickets">${on.twotickets ? 'Next: the App Store' : 'Google Play and App Store'}</p>`],
   ['index.html', 1, on => (on.twotickets ? `<a class="btn btn-ghost" href="${play('twotickets')}">Install from Google Play</a>`
     : `<a class="btn btn-ghost" href="${mail('TwoTickets%20Android%20tester')}">Join the Android test</a>`)],
   ['index.html', 1, on => (on.meeting ? 'You can also meet people who love the same films.'
@@ -44,8 +52,8 @@ const TEXTS = [
   ['index.html', 1, on => `<p>${on.wayfare ? 'A question about an app or your data' : 'Testing Wayfare, a question about your data'}, press, or working with us:`],
   ['index.html', 1, on => `<li><a href="${mail(card(on)[0])}"><span>${LETTER}</span><strong>${card(on)[1]}</strong><small>${card(on)[2]}</small></a></li>`],
 
-  ['wayfare/index.html', 2, on => (on.wayfare ? 'Free on Google Play, without ads.' : 'It is in a closed test on Google Play now.')],
-  ['wayfare/index.html', 1, on => `<li>${on.wayfare ? '' : 'Closed test now</li><li>'}Android · Google Play</li>`],
+  ['wayfare/index.html', 2, on => (on.wayfare ? 'Free on Google Play, without ads.' : 'Coming soon to Google Play and the App Store.')],
+  ['wayfare/index.html', 1, on => plate(on.wayfare ? 'Now on' : 'Coming soon to', 'Google Play')],
   ['wayfare/index.html', 1, on => (on.wayfare ? `<a class="btn btn-light" href="${play('wayfare')}">Install from Google Play `
     : `<a class="btn btn-light" href="${mail('Wayfare%20tester')}">Become a tester `)],
   ['wayfare/index.html', 1, on => (on.wayfare ? `      <p class="eyebrow">Get the app</p>
@@ -77,7 +85,11 @@ const TEXTS = [
   ['support/index.html', 1, on => (on.twotickets
     ? `<details><summary>Where do I get TwoTickets?</summary><p><a href="${play('twotickets')}">On Google Play</a>, for Android phones. On an iPhone or a computer, use the <a href="/twotickets/">web version</a>. TwoTickets is free, and for people who are 18 or older.</p></details>`
     : `<details><summary>How do I join the TwoTickets Android test?</summary><p>TwoTickets is open to film fans anywhere who are 18 or older and have an Android phone. Email <a href="${mail('TwoTickets%20Android%20tester')}">support@ariyoo.app</a> with the Google account (Gmail) address you use on Google Play. We add you to the closed test and send you the install link. On an iPhone or a computer, use the <a href="/twotickets/">web version</a> instead.</p></details>`)],
-  ['support/index.html', 1, on => `Android comes first (it is ${on.wayfare ? 'on Google Play' : 'in a closed test on Google Play now'}); the iPhone version follows.`],
+  ['support/index.html', 1, on => (on.wayfare && on.twotickets
+    ? '<details open><summary>When do the iPhone apps come out?</summary><p>Wayfare and TwoTickets are coming soon to the App Store; for Android they are on Google Play.'
+    : on.wayfare || on.twotickets
+      ? `<details open><summary>When do the apps come out?</summary><p>${on.wayfare ? 'Wayfare' : 'TwoTickets'} is on Google Play. ${on.wayfare ? 'TwoTickets' : 'Wayfare'} is coming soon, and both are coming to the App Store.`
+      : '<details open><summary>When do the apps come out?</summary><p>Wayfare and TwoTickets are coming soon to Google Play and the App Store.')],
 ];
 export const PAGES = [...new Set(TEXTS.map(([page]) => page))];
 
