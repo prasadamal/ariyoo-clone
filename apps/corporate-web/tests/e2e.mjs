@@ -39,20 +39,33 @@ for (const [label, viewport, scheme] of [['desk', { width: 1440, height: 900 }, 
 }
 
 // Small phones, and phones whose owner reads with larger letters: nothing cut off, and both stores in full at the top.
-for (const [width, text] of [[320, 100], [360, 100], [360, 130], [390, 130]]) {
+// The letters are whichever the phone has: the last two rows stand for a wide kind.
+for (const [width, text, wide] of [[320, 100], [360, 100], [360, 130], [390, 130], [320, 130, true], [390, 150, true]]) {
+  const kind = `${width} wide, letters ${text}%${wide ? ' and a wide kind' : ''}`;
   const small = await browser.newContext({ viewport: { width, height: 760 } });
   const page = await small.newPage();
   watch(page);
   for (const url of ['/', '/wayfare/', '/support/']) {
     await page.goto(SITE + url, { waitUntil: 'load' });
-    if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% }` });
-    check(`${width} wide, letters ${text}%, ${url}: no sideways scrolling`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% } ${wide ? "* { font-family: 'DejaVu Sans', Verdana, sans-serif !important }" : ''}` });
+    check(`${kind}, ${url}: no sideways scrolling`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    // The first section hides what leaves it, so words over the edge don't show as sideways scrolling.
+    const cut = await page.evaluate(() => {
+      const all = [], walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT), range = document.createRange();
+      while (walk.nextNode()) {
+        if (!walk.currentNode.textContent.trim() || walk.currentNode.parentElement.closest('.shots, table')) continue;
+        range.selectNodeContents(walk.currentNode);
+        if (range.getBoundingClientRect().right > window.innerWidth + 1) all.push(walk.currentNode.textContent.trim().slice(0, 40));
+      }
+      return all;
+    });
+    check(`${kind}, ${url}: every word is on the screen${cut.length ? ` (not: ${cut.join(' | ')})` : ''}`, cut.length === 0);
     if (url === '/support/') continue;
     const plates = await page.locator('main > section:first-child .store').evaluateAll(all => all.map(plate => {
       const box = plate.getBoundingClientRect();
-      return [...plate.querySelectorAll('small, strong')].every(words => words.getBoundingClientRect().right <= box.right - 6);
+      return box.right <= window.innerWidth && [...plate.querySelectorAll('small, strong')].every(words => words.getBoundingClientRect().right <= box.right - 6);
     }));
-    check(`${width} wide, letters ${text}%, ${url}: Google Play and App Store stand there in full`, plates.length === 2 && plates.every(Boolean));
+    check(`${kind}, ${url}: Google Play and App Store stand there in full`, plates.length === 2 && plates.every(Boolean));
   }
   await small.close();
 }
