@@ -1244,6 +1244,117 @@ export const flows = {
     },
   },
 
+  safety: {
+    what: 'Safety: the SOS text, calls, a live link whose share window never answers, and stopping it, also without an answer from the server',
+    run: async ({ device, engine }) => {
+      const w = await device();
+      await w.page.addInitScript(() => {
+        // An iPhone's share window that is put away without a word. Like there, no second one opens then.
+        window.sheets = [];
+        window.answers = 'never';
+        window.leftFor = [];
+        const define = (key, value) => Object.defineProperty(Navigator.prototype, key, { configurable: true, value });
+        let waiting = false;
+        define('canShare', () => true);
+        define('share', what => {
+          if (waiting) return Promise.reject(new DOMException('share() is already in progress', 'InvalidStateError'));
+          window.sheets.push(what.text);
+          if (window.answers === 'away') return Promise.reject(new DOMException('Abort due to cancellation of share.', 'AbortError'));
+          waiting = true;
+          return new Promise(() => undefined);
+        });
+        define('clipboard', { writeText: async text => void (window.copied = text) });
+        // The address of a text message or a call: the made-up phone has no app for it.
+        window.navigation?.addEventListener('navigate', event => {
+          if (/^(sms|tel):/.test(event.destination.url)) window.leftFor.push(event.destination.url);
+        });
+      });
+      const links = () => w.cloud.rows('live_shares');
+      const over = link => link.expires_at === 'now';
+      const live = w.visible(w.page.getByRole('button', { name: /^\W*Share live for 4 h$/ }));
+      const stop = w.visible(w.page.getByRole('button', { name: /^\W*Stop sharing$/ }));
+
+      await w.go('/safety/');
+      await w.sees('Emergency contacts');
+      await w.button(/SOS\. Text your emergency contacts/);
+      await w.dialog.getByText('Send SOS?').waitFor({ timeout: 5000 });
+      await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
+      await w.dialog.getByText('Add an emergency contact').waitFor({ timeout: 5000 });
+      await w.press(w.dialog.getByRole('button', { name: 'OK' }));
+      for (const [name, phone] of [['Amma', '+91 99999 00000'], ['Achan', '+91 99999 00001']]) {
+        await w.page.getByLabel('Name', { exact: true }).fill(name);
+        await w.page.getByLabel('Phone', { exact: true }).fill(phone);
+        await w.button(/Add contact/);
+        await w.sees(name);
+      }
+
+      // Started: the share window never says that it is gone, and "Stop sharing" works all the same.
+      await live.click();
+      await stop.waitFor({ timeout: 15_000 });
+      await w.page.waitForFunction(() => window.sheets.length === 1, null, { timeout: 5000 });
+      expect(/Follow my live location on Wayfare for the next 4 hours:\nhttps:\S+\/live\/\?id=\S+$/.test(await w.page.evaluate(() => window.sheets[0])), 'the link is what is sent');
+      await pause(w, 400);
+      expect(await stop.isEnabled(), '"Stop sharing" can be pressed while the share window hasn’t answered');
+      await w.picture('live');
+      // The link once more: this iPhone opens no second window, so the words can be copied.
+      await w.button(/^\W*Link$/);
+      await w.dialog.getByText('Copy and send it').waitFor({ timeout: 5000 });
+      await w.press(w.dialog.getByRole('button', { name: 'Copy' }));
+      await w.press(w.dialog.getByRole('button', { name: 'OK' }));
+      same((await w.page.evaluate(() => window.copied)).split('id=')[1], links()[0].id, 'the copied link');
+      await stop.click();
+      await w.sees('Live location stopped');
+      await live.waitFor({ timeout: 5000 });
+      expect(over(links()[0]), 'the server knows that it is over');
+
+      // Put away the usual way: no message about an error.
+      await w.go('/safety/');
+      await w.page.evaluate(() => void (window.answers = 'away'));
+      await live.click();
+      await stop.waitFor({ timeout: 15_000 });
+      await pause(w, 600);
+      const words = await w.page.evaluate(() => document.body.innerText);
+      expect(!/cancellation|couldn’t be sent|Could not update/i.test(words), `closing the window is no error: ${words.slice(0, 300)}`);
+      // The SOS text has the place and the live link.
+      if (engine === 'chromium') {
+        await w.button(/SOS\. Text your emergency contacts/);
+        await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
+        await w.page.waitForFunction(() => window.leftFor.length > 0, null, { timeout: 12_000 });
+        const text = decodeURIComponent(await w.page.evaluate(() => window.leftFor[0]));
+        for (const part of [/^sms:\+919999900000,\+919999900001\?body=SOS from /, /Map: https:\/\/maps\.google\.com\/\?q=\d/, new RegExp(`id=${links()[1].id}`)]) expect(part.test(text), `the SOS text has ${part}: ${text}`);
+        await w.button(/^Call 112/);
+        await w.page.waitForFunction(() => window.leftFor.includes('tel:112'), null, { timeout: 5000 });
+        await w.button('Call Achan');
+        await w.page.waitForFunction(() => window.leftFor.includes('tel:+919999900001'), null, { timeout: 5000 });
+      }
+      // No signal: it stops here at once, says what is still to come, and the server hears of it later.
+      w.cloud.offline = true;
+      await stop.click();
+      await w.sees(/Live location stopped on this phone/, 9000);
+      await live.waitFor({ timeout: 5000 });
+      expect(!over(links()[1]), 'not known to the server yet');
+      w.cloud.offline = false;
+      for (let i = 0; i < 40 && !over(links()[1]); i++) await pause(w, 500);
+      expect(over(links()[1]), 'the server hears of it once it is there again');
+
+      // Nowhere to be found: a second tap writes the SOS text without waiting.
+      await w.page.evaluate(() => {
+        window.leftFor.length = 0;
+        navigator.geolocation.getCurrentPosition = () => undefined;
+      });
+      await w.button(/SOS\. Text your emergency contacts/);
+      await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
+      await w.sees(/Finding where you are/);
+      await w.picture('finding');
+      await w.button(/Finding where you are/);
+      await w.sees(/Texts 2 contacts your GPS location/, 3000);
+      if (engine === 'chromium') expect(/body=SOS from /.test(decodeURIComponent(await w.page.evaluate(() => window.leftFor[0] ?? ''))), 'the text is written');
+      await w.button('Remove Amma');
+      await w.press(w.dialog.getByRole('button', { name: 'Remove' }));
+      await w.gone('Amma');
+    },
+  },
+
   sharing: {
     what: 'the recap picture, the journey and the year as pictures with solid corners, and a trip added to the calendar',
     run: async ({ device, file, read, bytes }) => {

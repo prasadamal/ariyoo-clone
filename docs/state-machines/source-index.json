@@ -1649,59 +1649,59 @@
           "text": "import { useCallback, useEffect, useMemo, useRef, useState } from 'react';"
         },
         {
-          "line": 65,
+          "line": 66,
           "text": "const [contacts, setContacts] = useState<EmergencyContact[]>([]);"
         },
         {
-          "line": 66,
+          "line": 67,
           "text": "const [newName, setNewName] = useState('');"
         },
         {
-          "line": 67,
+          "line": 68,
           "text": "const [newPhone, setNewPhone] = useState('');"
         },
         {
-          "line": 68,
+          "line": 69,
           "text": "const [phoneMissing, setPhoneMissing] = useState(false);"
         },
         {
-          "line": 69,
+          "line": 70,
           "text": "const [name, setName] = useState('');"
         },
         {
-          "line": 70,
+          "line": 71,
           "text": "const [live, setLive] = useState<LiveShareState | null>(null);"
         },
         {
-          "line": 71,
+          "line": 72,
           "text": "const [liveHours, setLiveHours] = useState(4);"
         },
         {
-          "line": 72,
+          "line": 73,
           "text": "const [checkIn, setCheckInState] = useState<CheckIn | null>(null);"
         },
         {
-          "line": 73,
+          "line": 74,
           "text": "const [countryCode, setCountryCode] = useState<string | null>(deviceCountry());"
         },
         {
-          "line": 74,
+          "line": 75,
           "text": "const [tripTitle, setTripTitle] = useState<string | null>(null);"
         },
         {
-          "line": 75,
-          "text": "const [busy, setBusy] = useState<string | null>(null);"
+          "line": 76,
+          "text": "const [liveBusy, setLiveBusy] = useState(false);"
         },
         {
-          "line": 101,
+          "line": 78,
+          "text": "const [sendNow, setSendNow] = useState<(() => void) | null>(null);"
+        },
+        {
+          "line": 104,
           "text": "const timer = setTimeout(load, Math.max(0, new Date(liveUntil).getTime() - Date.now()) + 1000);"
         },
         {
-          "line": 114,
-          "text": "const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), 8000));"
-        },
-        {
-          "line": 176,
+          "line": 190,
           "text": "const state = await startLiveSharing(liveHours, tripTitle);"
         }
       ]
@@ -6132,11 +6132,11 @@
       "path": "apps/wayfare-mobile/src/web/sharing.ts",
       "evidence": [
         {
-          "line": 26,
+          "line": 27,
           "text": "setTimeout(() => URL.revokeObjectURL(link.href), 60_000);"
         },
         {
-          "line": 32,
+          "line": 33,
           "text": "if (i) await new Promise(resolve => setTimeout(resolve, 400));"
         }
       ]
