@@ -172,72 +172,75 @@ export default function JourneyWrappedScreen() {
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 40 }}>
           {/* What gets shared as a picture: the card, with the Wayfare mark. */}
-          <View ref={cardRef} collapsable={false} style={{ borderRadius: 28, overflow: 'hidden' }}>
-            <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
-              <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 2 }}>WAYFARE · JOURNEY WRAPPED</Text>
-              <Text style={{ color: '#fff', fontSize: headline, fontWeight: '900', marginTop: 8, lineHeight: headline + 4 }} numberOfLines={3}>
-                {trip.title}
-              </Text>
-              <Text style={{ color: '#ffffffd9', marginTop: 4 }}>{[trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ')}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: '#ffffff1f' }}>
-                <Icon name={w.persona.icon} size={34} color="#fff" />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>{w.persona.title}</Text>
-                  <Text style={{ color: '#ffffffd9' }}>{w.persona.blurb}</Text>
+          {/* Rounded on the screen only: the shared picture is the View inside, purple to its corners. */}
+          <View style={{ borderRadius: 28, overflow: 'hidden' }}>
+            <View ref={cardRef} collapsable={false}>
+              <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
+                <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 2 }}>WAYFARE · JOURNEY WRAPPED</Text>
+                <Text style={{ color: '#fff', fontSize: headline, fontWeight: '900', marginTop: 8, lineHeight: headline + 4 }} numberOfLines={3}>
+                  {trip.title}
+                </Text>
+                <Text style={{ color: '#ffffffd9', marginTop: 4 }}>{[trip.destination, formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: '#ffffff1f' }}>
+                  <Icon name={w.persona.icon} size={34} color="#fff" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>{w.persona.title}</Text>
+                    <Text style={{ color: '#ffffffd9' }}>{w.persona.blurb}</Text>
+                  </View>
                 </View>
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
-                {highlights.big.map(b => (
-                  <BigStat key={b.label} value={b.value} label={b.label} />
-                ))}
-              </View>
-
-              {/* The route's shape, start (green) to finish (amber). */}
-              {shape ? (
-                <View style={{ marginTop: 14, padding: 16, borderRadius: 18, backgroundColor: '#ffffff14' }}>
-                  <Kicker>THE ROUTE</Kicker>
-                  <Svg width={routeW} height={150} style={{ marginTop: 8 }}>
-                    <Path d={shape.d} stroke="#ffffff" strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-                    <Circle cx={shape.start.x} cy={shape.start.y} r={6} fill="#34d399" />
-                    <Circle cx={shape.end.x} cy={shape.end.y} r={6} fill="#fbbf24" />
-                  </Svg>
-                </View>
-              ) : null}
-
-              {/* Where you went: a statement to show off, not a list to tap. */}
-              {w.placeCount ? (
-                <View style={{ marginTop: 8, padding: 16, borderRadius: 18, backgroundColor: '#ffffff14' }}>
-                  <Kicker>WHERE YOU WENT</Kicker>
-                  <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', marginTop: 2 }}>
-                    {w.placeCount} {w.placeCount === 1 ? 'place' : 'places'}
-                  </Text>
-                  <Text style={{ color: '#ffffffe6', fontSize: 15, lineHeight: 24, marginTop: 6 }}>
-                    {w.places.map(p => p.replace(/ /g, '\u00a0')).join('   ')}
-                    {w.placeCount > w.places.length ? `   +${w.placeCount - w.places.length}\u00a0more` : ''}
-                  </Text>
-                </View>
-              ) : null}
-
-              {/* The journey's character in up to four small tiles. */}
-              {highlights.tiles.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  {highlights.tiles.map(t => (
-                    <View key={t.label} style={{ width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
-                      <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
-                      <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
-                        {t.value}
-                      </FitText>
-                      {t.note ? <Text style={{ color: '#ffffffcc', fontSize: 12, marginTop: 1 }}>{t.note}</Text> : null}
-                    </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+                  {highlights.big.map(b => (
+                    <BigStat key={b.label} value={b.value} label={b.label} />
                   ))}
                 </View>
-              ) : null}
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 18 }}>
-                <Image source={LOGO} style={{ width: 30, height: 17 }} contentFit="contain" tintColor="#ffffff" />
-                <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>JOURNALED ON WAYFARE</Text>
-              </View>
-            </LinearGradient>
+                {/* The route's shape, start (green) to finish (amber). */}
+                {shape ? (
+                  <View style={{ marginTop: 14, padding: 16, borderRadius: 18, backgroundColor: '#ffffff14' }}>
+                    <Kicker>THE ROUTE</Kicker>
+                    <Svg width={routeW} height={150} style={{ marginTop: 8 }}>
+                      <Path d={shape.d} stroke="#ffffff" strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                      <Circle cx={shape.start.x} cy={shape.start.y} r={6} fill="#34d399" />
+                      <Circle cx={shape.end.x} cy={shape.end.y} r={6} fill="#fbbf24" />
+                    </Svg>
+                  </View>
+                ) : null}
+
+                {/* Where you went: a statement to show off, not a list to tap. */}
+                {w.placeCount ? (
+                  <View style={{ marginTop: 8, padding: 16, borderRadius: 18, backgroundColor: '#ffffff14' }}>
+                    <Kicker>WHERE YOU WENT</Kicker>
+                    <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', marginTop: 2 }}>
+                      {w.placeCount} {w.placeCount === 1 ? 'place' : 'places'}
+                    </Text>
+                    <Text style={{ color: '#ffffffe6', fontSize: 15, lineHeight: 24, marginTop: 6 }}>
+                      {w.places.map(p => p.replace(/ /g, '\u00a0')).join('   ')}
+                      {w.placeCount > w.places.length ? `   +${w.placeCount - w.places.length}\u00a0more` : ''}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {/* The journey's character in up to four small tiles. */}
+                {highlights.tiles.length ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                    {highlights.tiles.map(t => (
+                      <View key={t.label} style={{ width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
+                        <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
+                        <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
+                          {t.value}
+                        </FitText>
+                        {t.note ? <Text style={{ color: '#ffffffcc', fontSize: 12, marginTop: 1 }}>{t.note}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 18 }}>
+                  <Image source={LOGO} style={{ width: 30, height: 17 }} contentFit="contain" tintColor="#ffffff" />
+                  <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>JOURNALED ON WAYFARE</Text>
+                </View>
+              </LinearGradient>
+            </View>
           </View>
 
           <Button mode="contained" icon="share-variant" buttonColor="#fff" textColor="#3f0263" style={{ marginTop: 18 }} contentStyle={{ minHeight: 48 }} onPress={shareCard} loading={sharing} disabled={sharing}>

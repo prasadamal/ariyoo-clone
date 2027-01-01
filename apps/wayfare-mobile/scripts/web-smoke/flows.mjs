@@ -1245,8 +1245,8 @@ export const flows = {
   },
 
   sharing: {
-    what: 'the recap picture, and a trip added to the calendar',
-    run: async ({ device, file, read }) => {
+    what: 'the recap picture, the journey and the year as pictures with solid corners, and a trip added to the calendar',
+    run: async ({ device, file, read, bytes }) => {
       const w = await device();
       const id = await newJourney(w);
       await words(w).fill('For the picture.');
@@ -1264,10 +1264,25 @@ export const flows = {
       expect(/\.(png|jpe?g)$/.test(sent.suggestedFilename()), `a picture: ${sent.suggestedFilename()}`);
       expect(read(picture).length > 20_000, 'with something in it');
       await sent.saveAs(new URL(`../../web-smoke/recap-${sent.suggestedFilename()}`, import.meta.url).pathname);
-      await w.go(`/trip/wrapped/${id}`);
-      await w.sees('Share my journey');
-      await w.go('/wrapped');
-      await w.sees('Share my year');
+      // The two wrapped cards are rounded on the screen only: a see-through corner turns black or white in other apps.
+      for (const [screen, button] of [[`/trip/wrapped/${id}`, 'Share my journey'], ['/wrapped', 'Share my year']]) {
+        await w.go(screen);
+        await w.sees(button);
+        await pause(w, 1000);
+        const [card] = await Promise.all([w.page.waitForEvent('download', { timeout: 20_000 }), w.button(new RegExp(`${button}$`))]);
+        const corners = await w.page.evaluate(async data => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${data}`;
+          await image.decode();
+          const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+          const draw = canvas.getContext('2d');
+          draw.drawImage(image, 0, 0);
+          const [right, bottom] = [canvas.width - 2, canvas.height - 2];
+          return [[1, 1], [right, 1], [1, bottom], [right, bottom]].map(([x, y]) => [...draw.getImageData(x, y, 1, 1).data]);
+        }, bytes(await card.path()).toString('base64'));
+        await card.saveAs(new URL(`../../web-smoke/${button === 'Share my year' ? 'year' : 'journey'}-${card.suggestedFilename()}`, import.meta.url).pathname);
+        expect(corners.every(([red, green, blue, solid]) => solid === 255 && green < 60 && blue > red), `${button}: purple to the corners: ${JSON.stringify(corners)}`);
+      }
     },
   },
 

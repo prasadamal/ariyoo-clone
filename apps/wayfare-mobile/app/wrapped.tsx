@@ -122,68 +122,71 @@ export default function WrappedScreen() {
           <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-            <View ref={cardRef} collapsable={false} style={{ borderRadius: 28, overflow: 'hidden' }}>
-              <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
-                <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 2 }}>WAYFARE · {summary.year}</Text>
-                <Text style={{ color: '#fff', fontSize: headline, fontWeight: '900', marginTop: 8, lineHeight: headline + 4 }}>
-                  {whose} year in travel
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: '#ffffff1f' }}>
-                  <Icon name={summary.persona.icon} size={34} color="#fff" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>{summary.persona.title}</Text>
-                    <Text style={{ color: '#ffffffd9' }}>{summary.persona.blurb}</Text>
+            {/* Rounded on the screen only: the shared picture is the View inside, purple to its corners. */}
+            <View style={{ borderRadius: 28, overflow: 'hidden' }}>
+              <View ref={cardRef} collapsable={false}>
+                <LinearGradient colors={['#6a01a3', '#3f0263', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
+                  <Text style={{ color: '#ffffffcc', fontWeight: '800', letterSpacing: 2 }}>WAYFARE · {summary.year}</Text>
+                  <Text style={{ color: '#fff', fontSize: headline, fontWeight: '900', marginTop: 8, lineHeight: headline + 4 }}>
+                    {whose} year in travel
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: '#ffffff1f' }}>
+                    <Icon name={summary.persona.icon} size={34} color="#fff" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>{summary.persona.title}</Text>
+                      <Text style={{ color: '#ffffffd9' }}>{summary.persona.blurb}</Text>
+                    </View>
                   </View>
-                </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
-                  {card.big.map(b => (
-                    <BigStat key={b.label} value={b.value} label={b.label} />
-                  ))}
-                </View>
-                {/* Where you went: a statement to show off, not a list to tap. */}
-                {went ? (
-                  <View style={{ marginTop: 14, padding: 16, borderRadius: 18, backgroundColor: '#ffffff14' }}>
-                    <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>WHERE YOU WENT</Text>
-                    <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', marginTop: 2 }}>
-                      {went.count} {went.noun}
-                    </Text>
-                    {went.items.some(i => i.flag) ? (
-                      // Countries: just the flags, a little apart.
-                      <Text style={{ fontSize: 26, lineHeight: 36, marginTop: 6, letterSpacing: 6 }} accessibilityLabel={went.items.map(i => i.name).join(', ')}>
-                        {went.items.map(i => i.flag).join(' ')}
-                      </Text>
-                    ) : (
-                      <Text style={{ color: '#ffffffe6', fontSize: 15, lineHeight: 24, marginTop: 6 }}>
-                        {went.items.map(i => i.name.replace(/ /g, '\u00a0')).join('   ')}
-                      </Text>
-                    )}
-                  </View>
-                ) : null}
-
-                {/* The year's character in up to six small tiles. */}
-                {card.tiles.length ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                    {card.tiles.map(t => (
-                      <View key={t.label} style={{ width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
-                        <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
-                        <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
-                          {t.value}
-                        </FitText>
-                        {t.note ? (
-                          <FitText style={{ color: '#ffffffd9', fontSize: 13, marginTop: 2 }} numberOfLines={1}>
-                            {t.note}
-                          </FitText>
-                        ) : null}
-                      </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+                    {card.big.map(b => (
+                      <BigStat key={b.label} value={b.value} label={b.label} />
                     ))}
                   </View>
-                ) : null}
+                  {/* Where you went: a statement to show off, not a list to tap. */}
+                  {went ? (
+                    <View style={{ marginTop: 14, padding: 16, borderRadius: 18, backgroundColor: '#ffffff14' }}>
+                      <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>WHERE YOU WENT</Text>
+                      <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', marginTop: 2 }}>
+                        {went.count} {went.noun}
+                      </Text>
+                      {went.items.some(i => i.flag) ? (
+                        // Countries: just the flags, a little apart.
+                        <Text style={{ fontSize: 26, lineHeight: 36, marginTop: 6, letterSpacing: 6 }} accessibilityLabel={went.items.map(i => i.name).join(', ')}>
+                          {went.items.map(i => i.flag).join(' ')}
+                        </Text>
+                      ) : (
+                        <Text style={{ color: '#ffffffe6', fontSize: 15, lineHeight: 24, marginTop: 6 }}>
+                          {went.items.map(i => i.name.replace(/ /g, '\u00a0')).join('   ')}
+                        </Text>
+                      )}
+                    </View>
+                  ) : null}
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 18 }}>
-                  <Image source={LOGO} style={{ width: 30, height: 17 }} contentFit="contain" tintColor="#ffffff" />
-                  <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>JOURNALED ON WAYFARE</Text>
-                </View>
-              </LinearGradient>
+                  {/* The year's character in up to six small tiles. */}
+                  {card.tiles.length ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                      {card.tiles.map(t => (
+                        <View key={t.label} style={{ width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: '#ffffff14' }}>
+                          <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>{t.label.toUpperCase()}</Text>
+                          <FitText style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }} numberOfLines={1}>
+                            {t.value}
+                          </FitText>
+                          {t.note ? (
+                            <FitText style={{ color: '#ffffffd9', fontSize: 13, marginTop: 2 }} numberOfLines={1}>
+                              {t.note}
+                            </FitText>
+                          ) : null}
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 18 }}>
+                    <Image source={LOGO} style={{ width: 30, height: 17 }} contentFit="contain" tintColor="#ffffff" />
+                    <Text style={{ color: '#ffffffb3', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>JOURNALED ON WAYFARE</Text>
+                  </View>
+                </LinearGradient>
+              </View>
             </View>
             <Button mode="contained" icon="share-variant" buttonColor="#fff" textColor="#3f0263" style={{ marginTop: 18 }} onPress={share} loading={sharing} disabled={sharing}>
               Share my year
