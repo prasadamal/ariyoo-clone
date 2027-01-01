@@ -31,6 +31,7 @@ import {
 } from '../src/lib/safety';
 import { buildCheckInMessage, buildSosMessage, STALE_FIX_MS, fixAge } from '../src/lib/sosMessage';
 import { plural, tripPhase } from '../src/lib/format';
+import { within } from '../src/lib/timeLimit';
 import { useAppTheme } from '../src/theme';
 import { Icon } from '../src/ui/Icon';
 import { Notice } from '../src/ui/Notice';
@@ -72,7 +73,9 @@ export default function SafetyScreen() {
   const [checkIn, setCheckInState] = useState<CheckIn | null>(null);
   const [countryCode, setCountryCode] = useState<string | null>(deviceCountry());
   const [tripTitle, setTripTitle] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [liveBusy, setLiveBusy] = useState(false);
+  /** While SOS looks for where you are: what sends it without waiting any longer. */
+  const [sendNow, setSendNow] = useState<(() => void) | null>(null);
 
   const load = useCallback(async () => {
     setContacts(await getContacts());
@@ -108,25 +111,34 @@ export default function SafetyScreen() {
    * A location for the SOS text, with the time it was taken. A fresh fix gets up to 8 seconds so
    * the message opens quickly; otherwise the last known one, which the text labels with its age.
    */
-  const fix = async (): Promise<{ coords: Location.LocationObjectCoords; at: Date } | null> => {
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return null;
-    const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), 8000));
-    const fresh = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null), timeout]);
+  const fix = async (enough?: Promise<null>): Promise<{ coords: Location.LocationObjectCoords; at: Date } | null> => {
+    const fresh = await Promise.race([
+      (async () => {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (!perm.granted) return null;
+        return within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), 8000).catch(() => null);
+      })(),
+      ...(enough ? [enough] : []),
+    ]);
     if (fresh) return { coords: fresh.coords, at: new Date(fresh.timestamp) };
     const last = await Location.getLastKnownPositionAsync().catch(() => null);
     return last ? { coords: last.coords, at: new Date(last.timestamp) } : null;
   };
 
+  const sosRunning = useRef(false);
   const sos = async () => {
+    if (sosRunning.current) return; // one message, not one per tap
     if (!contacts.length) {
       Alert.alert('Add an emergency contact', 'SOS texts your emergency contacts with your location. Add at least one below.');
       return;
     }
-    setBusy('sos');
+    sosRunning.current = true;
+    // Without reception, or with the question about the location unanswered, this can take a while: a tap ends the wait.
+    const enough = new Promise<null>(resolve => setSendNow(() => () => resolve(null)));
     try {
       if (name) await setSosName(name);
-      const found = await fix();
+      const found = await fix(enough);
+      setSendNow(null);
       const c = found?.coords;
       const message = buildSosMessage({
         name: name || profile?.display_name || null,
@@ -147,7 +159,8 @@ export default function SafetyScreen() {
         { text: 'OK', style: 'cancel' },
       ]);
     } finally {
-      setBusy(null);
+      sosRunning.current = false;
+      setSendNow(null);
     }
   };
 
@@ -162,7 +175,8 @@ export default function SafetyScreen() {
   const toggleLive = async () => {
     if (toggling.current) return; // a double tap, before the button shows it is busy
     toggling.current = true;
-    setBusy('live');
+    setLiveBusy(true);
+    let link: string | null = null;
     try {
       if (live) {
         const result = await stopLiveSharing();
@@ -175,16 +189,19 @@ export default function SafetyScreen() {
       } else {
         const state = await startLiveSharing(liveHours, tripTitle);
         setLive(state);
-        const { web } = buildLiveShareUrls(state.id);
-        await Share.share({ message: `Follow my live location on Wayfare for the next ${liveHours === 72 ? '3 days' : plural(liveHours, 'hour')}:\n${web}` });
+        link = buildLiveShareUrls(state.id).web;
       }
     } catch (e) {
       toast(userMessage(e, 'Could not update live location'));
     } finally {
       toggling.current = false;
-      setBusy(null);
+      setLiveBusy(false);
     }
+    // Sharing is on from here: "Stop sharing" doesn't wait for the share window, which may never say that it is gone.
+    if (link) await sendLink(`Follow my live location on Wayfare for the next ${liveHours === 72 ? '3 days' : plural(liveHours, 'hour')}:\n${link}`);
   };
+
+  const sendLink = (message: string) => Share.share({ message }).catch(() => toast('Your link is on, but couldn’t be sent. Tap Link to try again.'));
 
   const startTimer = async (minutes: number) => {
     try {
@@ -247,22 +264,24 @@ export default function SafetyScreen() {
   return (
     <Screen onRefresh={load} refreshing={false}>
       <Pressable
-        onPress={confirmSos}
-        onLongPress={sos}
+        onPress={sendNow ?? confirmSos}
+        onLongPress={sendNow ? undefined : sos}
         style={({ pressed }) => ({
           backgroundColor: colors.danger,
           borderRadius: 24,
           padding: 20,
           alignItems: 'center',
-          opacity: pressed || busy === 'sos' ? 0.85 : 1,
+          opacity: pressed ? 0.85 : 1,
         })}
         accessibilityRole="button"
-        accessibilityLabel="SOS. Text your emergency contacts your location"
+        accessibilityLabel={sendNow ? 'Finding where you are. Tap to write the SOS text now' : 'SOS. Text your emergency contacts your location'}
       >
         <Icon name="alarm-light-outline" size={40} color="#fff" />
         <Text style={{ color: '#fff', fontSize: 30, fontWeight: '900', marginTop: 4 }}>SOS</Text>
         <Text style={{ color: '#ffffffe6', textAlign: 'center', marginTop: 4 }}>
-          Texts {contacts.length ? `${contacts.length} contact${contacts.length === 1 ? '' : 's'}` : 'your contacts'} your GPS location{live ? ' and live link' : ''}
+          {sendNow
+            ? 'Finding where you are… Tap to write the text now, without waiting.'
+            : `Texts ${contacts.length ? `${contacts.length} contact${contacts.length === 1 ? '' : 's'}` : 'your contacts'} your GPS location${live ? ' and live link' : ''}`}
         </Text>
       </Pressable>
 
@@ -319,11 +338,11 @@ export default function SafetyScreen() {
           )}
           {ON_WEB && !live ? <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 }}>{ONLY_WHILE_OPEN.live}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button mode={live ? 'outlined' : 'contained'} icon={live ? 'stop-circle-outline' : 'broadcast'} onPress={toggleLive} loading={busy === 'live'} disabled={busy === 'live'} style={{ flex: 1 }}>
+            <Button mode={live ? 'outlined' : 'contained'} icon={live ? 'stop-circle-outline' : 'broadcast'} onPress={toggleLive} loading={liveBusy} disabled={liveBusy} style={{ flex: 1 }}>
               {live ? 'Stop sharing' : `Share live for ${liveHours === 72 ? '3 days' : `${liveHours} h`}`}
             </Button>
             {live ? (
-              <Button mode="contained-tonal" icon="share-variant" onPress={() => Share.share({ message: `Follow my live location on Wayfare:\n${buildLiveShareUrls(live.id).web}` })}>
+              <Button mode="contained-tonal" icon="share-variant" onPress={() => sendLink(`Follow my live location on Wayfare:\n${buildLiveShareUrls(live.id).web}`)}>
                 Link
               </Button>
             ) : null}

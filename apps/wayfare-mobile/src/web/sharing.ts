@@ -1,6 +1,7 @@
 /** Sending a file from a browser: takes the place of expo-sharing there (metro.config.js). */
 import { showDialog } from './dialog';
 import { readFile } from './fileSystem';
+import { openShareSheet, stuck } from './shareSheet';
 
 type Options = { mimeType?: string; dialogTitle?: string; UTI?: string };
 
@@ -42,18 +43,18 @@ async function downloadAll(files: File[]): Promise<true> {
 export async function shareFiles(files: File[]): Promise<boolean> {
   if (!navigator.canShare?.({ files })) return downloadAll(files);
   try {
-    await navigator.share({ files });
+    await openShareSheet({ files });
     return true;
   } catch (error) {
     const name = (error as Error)?.name;
     // Put away, or one is already open.
-    if (name === 'AbortError' || name === 'InvalidStateError') return false;
+    if (name === 'AbortError' || (name === 'InvalidStateError' && !stuck(error))) return false;
     // Safari opens the sheet only within a few seconds of a tap, and drawing the picture took longer: tap once more.
     if (name === 'NotAllowedError') {
       const ready = files.length > 1 ? 'Your files are ready' : files[0].type.startsWith('image/') ? 'Your picture is ready' : 'Your file is ready';
       const which = await showDialog(ready, undefined, [{ text: 'Not now', style: 'cancel' }, { text: 'Save' }, { text: 'Share' }], true);
       if (which === 1) return downloadAll(files);
-      return which === 2 && navigator.share({ files }).then(() => true, () => false);
+      return which === 2 && openShareSheet({ files }).then(() => true, () => false);
     }
     return downloadAll(files);
   }

@@ -2,6 +2,7 @@
 import { uuid } from '../lib/id';
 import { calendarFile, googleCalendarUrl, type WebEvent } from './calendarRules';
 import { showDialog } from './dialog';
+import { openShareSheet } from './shareSheet';
 import { download } from './sharing';
 
 /** Which calendar? An iPhone's own opens the file; Google's opens as a page. False when it was put away. */
@@ -19,7 +20,7 @@ export async function addToCalendar(events: WebEvent[], fileName: string): Promi
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (standalone && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file] });
+      await openShareSheet({ files: [file] });
       return true;
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') return false;
