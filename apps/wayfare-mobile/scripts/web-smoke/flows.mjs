@@ -1281,13 +1281,15 @@ export const flows = {
       await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
       await w.dialog.getByText('Add an emergency contact').waitFor({ timeout: 5000 });
       await w.press(w.dialog.getByRole('button', { name: 'OK' }));
+      // Some engines end a tap a little later, and that takes the cursor out of a box that is typed in at once. Nobody is that quick.
+      await pause(w, 400);
       for (const [name, phone] of [['Amma', '+91 99999 00000'], ['Achan', '+91 99999 00001']]) {
         await w.page.getByLabel('Name', { exact: true }).fill(name);
         await w.page.getByLabel('Phone', { exact: true }).fill(phone);
-        same(await w.page.getByLabel('Phone', { exact: true }).inputValue(), phone, 'the number is in its box');
+        const at = await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName);
+        same([await w.page.getByLabel('Name', { exact: true }).inputValue(), await w.page.getByLabel('Phone', { exact: true }).inputValue()], [name, phone], `name and number are in their boxes (the cursor is on ${at})`);
         await w.button(/Add contact/);
         await w.sees(name);
-        // Safari's engine ends a tap a little later, and that takes the cursor out of a box that is typed in at once. Nobody is that quick.
         await pause(w, 400);
       }
 
