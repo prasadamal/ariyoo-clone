@@ -25,6 +25,32 @@ The owner has said yes to R8 in the next builds, **not yet to merging or buildin
 4. **Links that open TwoTickets:** the website needs `apps/corporate-web/.well-known/assetlinks.json` with the SHA-256 of Play's app signing key for `app.ariyoo.twotickets`
    (the owner copies it from Play Console; not secret). Look whether Render serves the dot folder, and whether Google sign-in through the browser still works on a phone.
 
+## Words for Play Console, "Release notes" (at most 500 letters)
+
+Wayfare 1.1.0:
+
+```
+A faster, smaller Wayfare.
+• Longer and larger video clips, made smaller on your phone by themselves
+• Share videos into Wayfare from your gallery or another app
+• The camera works on older Android phones again
+• Your trip page looks better, and dates set themselves from your photos
+• A recorded route goes on when the phone's clock changes
+• Many small fixes
+```
+
+TwoTickets 1.7.0:
+
+```
+A faster, smaller TwoTickets.
+• Sharper posters for many more films, also those not out yet
+• My Top 10 of 2026: make your list, pick a look, share it
+• My month in films and your film personality as pictures
+• Film stamps and levels: the more you rate, the better your profile
+• Shared links open right in the app
+• Many small fixes
+```
+
 ## How it was tested
 
 - Here: every unit test, types, both web builds, and every browser flow of both apps, the website and Control in Chrome. On GitHub the same in the engines of Safari and Firefox.
