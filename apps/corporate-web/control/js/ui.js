@@ -150,11 +150,12 @@ export function choose(options, now, pick, label) {
   return group;
 }
 
-/** A search box that asks a moment after the last letter, and right away on Enter. */
+/** A search box that asks a moment after the last letter, and right away on Enter; not any more once its page has been left. */
 export function searchBox(label, run, { value = '', wait = 350 } = {}) {
   const input = el('input', { type: 'search', placeholder: label, 'aria-label': label, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', value });
+  const pageNow = () => location.hash.split('?')[0], page = pageNow() || '#/home';
   let timer, last = value.trim();
-  const go = () => { clearTimeout(timer); const now = input.value.trim(); if (now !== last) { last = now; run(now); } };
+  const go = () => { clearTimeout(timer); if ((pageNow() || '#/home') !== page) return; const now = input.value.trim(); if (now !== last) { last = now; run(now); } };
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, wait); });
   return Object.assign(el('form', { class: 'search', role: 'search', on: { submit: event => { event.preventDefault(); go(); input.blur(); } } }, icon('search'), input), { input });
 }
