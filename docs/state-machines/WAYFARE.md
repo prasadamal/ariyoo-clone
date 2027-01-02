@@ -964,8 +964,9 @@ All of this is in the native part, so no update over the air brings it to build 
   came → a little later, with Wayfare in sight, one clip at a time: looked at → already small: left alone / too many bits: a copy in the cache
   (at most 1080 lines, about 45 MB a minute, H.264) → checked (much smaller, as long, as large in shape, the clip still there, journals not being removed) →
   put in the clip's place under the same name, in one step. Anything else: the copy is thrown away and the clip stays as it is. Off the screen: it waits for the next time
-  Wayfare is opened. A phone whose video part gives nothing back for three quarters of a minute is not waited for (`giveUpWhenStuck`): a failed try, and no other until
-  Wayfare starts again. Transformer has a thread of its own for that: it lets whoever asks it something wait for its inner thread, and that hangs together with the video part. Each try is noted before it begins and ends after three, so a clip that closes the app can't do so for ever. "Remove journals from
+  Wayfare is opened. Transformer has a thread of its own, and whatever goes wrong on it, also a missing class, is a failed try and never closes the app. As a precaution
+  a phone whose video part gives nothing back for three quarters of a minute is not waited for (`giveUpWhenStuck`): a failed try, and no other until
+  Wayfare starts again. Each try is noted before it begins and ends after three, so a clip that closes the app can't do so for ever. "Remove journals from
   this phone" stops it first and waits for it (at most 7 seconds). Where this exists a clip may have 500 MB instead of 150 (a minute in 4K); `.mov` from an
   iPhone, browsers and older builds keep 150. Only how many tries each clip had is kept (`wayfare_clip_shrink_v1`), and it goes with the journals.
 - **Shared clips**: videos are in Android's share menu for Wayfare again (`features.ts`), with the rules of the moment box.
@@ -977,7 +978,9 @@ All of this is in the native part, so no update over the air brings it to build 
   never asked, and reading the gallery stays out for all.
 - **R8 may make the code faster** (`withOptimizedCode`): Google's list of rules that allows it, in place of the one in Expo's template. R8 then takes Expo's mark
   `expo.modules.kotlin.records.Field` for unused and throws it away, and every call that hands a set of options to a native part fails, in silence: the route, the icon's
-  shortcuts, "Restart". `R8_RULES` keeps the mark. Expo has the same rule from `expo-modules-core` 58.2.4 on; then it can go.
+  shortcuts, "Restart". `R8_RULES` keeps the mark. Expo has the same rule from `expo-modules-core` 58.2.4 on; then it can go. R8 also merged small classes of the
+  Transformer. A field for a `LogSessionId` (Android 12) then held anything, and where it was read the app asked for that class, even when the field was empty:
+  `NoClassDefFoundError` on Android 11 and older, seen on Android 9. `R8_RULES` leaves the Transformer's classes unmerged.
 - **Saving a clip waits at most eight seconds for its still picture** (`atMost.ts`, `video.ts`): a phone that is slow at reading it goes on by itself, and the tile
   shows the plain play badge until the picture is there.
 - **The newest Expo 57** (57.0.34). MapLibre stays at 11.5.1 on purpose.
