@@ -41,12 +41,14 @@ public class Main extends Activity {
     FrameLayout all = new FrameLayout(this); final View v = texture ? new TextureView(this) : new SurfaceView(this);
     all.addView(v, new FrameLayout.LayoutParams(1080, 1920)); setContentView(all);
     p = new ExoPlayer.Builder(this).build();
-    if (texture) p.setVideoTextureView((TextureView) v); else p.setVideoSurfaceView((SurfaceView) v);
+    final boolean tex = texture; Runnable attach = new Runnable() { public void run() { Log.i("mini", "surface given"); if (tex) p.setVideoTextureView((TextureView) v); else p.setVideoSurfaceView((SurfaceView) v); } };
+    if (getIntent().getBooleanExtra("late", false)) h.postDelayed(attach, 1500); else attach.run();
     if (mute) p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build());
     p.addListener(new Player.Listener() {
       @Override public void onVideoSizeChanged(VideoSize s) { Log.i("mini", "size " + s.width + "x" + s.height); if (s.width > 0) v.setLayoutParams(new FrameLayout.LayoutParams(1080, 1080 * s.height / s.width)); }
       @Override public void onPlayerError(PlaybackException e) { Log.e("mini", "broke " + e.getErrorCodeName(), e); }
-      @Override public void onPlaybackStateChanged(int s) { Log.i("mini", "state " + s); } });
+      @Override public void onPlaybackStateChanged(int s) { Log.i("mini", "state " + s); }
+      @Override public void onRenderedFirstFrame() { Log.i("mini", "first frame shown"); } });
     p.setMediaItem(MediaItem.fromUri(Uri.fromFile(new java.io.File(f)))); p.prepare(); p.play();
     h.post(new Runnable() { public void run() { Log.i("mini", "at " + p.getCurrentPosition() + " ms, playing " + p.isPlaying()); h.postDelayed(this, 1000); } });
   }
@@ -62,10 +64,10 @@ adb root > /dev/null 2>&1; sleep 3; adb wait-for-device; adb shell input keyeven
 adb push "$(find "$IN" -name clip-now.mp4 | head -1)" /sdcard/Movies/now.mp4; adb push "$(find "$IN" -name clip-kept.mp4 | head -1)" /sdcard/Movies/kept.mp4; adb push turned.mp4 /sdcard/Movies/turned.mp4
 adb install -r -g mini/app/build/outputs/apk/debug/app-debug.apk
 n=0
-for how in "now false false" "now true false" "kept false false" "turned false false" "turned true false" "now false true"; do
-  set -- $how; n=$((n + 1)); adb logcat -c; adb shell am force-stop mini
-  adb shell am start -W -n mini.player/mini.Main --es file /sdcard/Movies/$1.mp4 --ez texture $2 --ez mute $3 > /dev/null; sleep 1
-  for i in 1 2 3; do adb exec-out screencap -p > "$OUT/screens/5$n-$1-texture-$2-mute-$3-$i.png"; sleep 1; done
-  echo "## $1, texture $2, mute $3"; adb logcat -d -s mini:* ExoPlayerImplInternal:* MediaCodecVideoRenderer:* AudioTrack:W | cut -c1-200 | tr -d '\r' | tail -16
+for how in "now false false" "now false true" "now true true" "turned false true" "kept false true"; do
+  set -- $how; n=$((n + 1)); adb logcat -c; adb shell am force-stop mini.player
+  adb shell am start -W -n mini.player/mini.Main --es file /sdcard/Movies/$1.mp4 --ez texture $2 --ez late $3 > /dev/null; sleep 1
+  for i in 1 2 3 4; do adb exec-out screencap -p > "$OUT/screens/5$n-$1-texture-$2-late-$3-$i.png"; sleep 1; done
+  echo "## $1, texture $2, late $3"; adb logcat -d -s mini:* ExoPlayerImplInternal:* MediaCodecVideoRenderer:* AudioTrack:W | cut -c1-200 | tr -d '\r' | tail -16
   adb logcat -d | grep -iE "goldfish.h264|OMX.google.h264|c2.android.avc|rotation" | cut -c1-200 | head -4
 done
