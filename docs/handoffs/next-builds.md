@@ -1,0 +1,41 @@
+# Handoff: the next store builds, Wayfare 1.1.0 and TwoTickets 1.7.0
+
+State on 2 January 2027. **Start here** when the owner says "make the new builds", or asks where things are.
+
+## Where the code is
+
+Everything that is finished and not live is on the branch **`claude/sweet-thompson-9h9enz`**, which exists in both repositories. `main` is what is live.
+
+| Work | Repository | Main places | More |
+|---|---|---|---|
+| Wayfare 1.1.0 | `ariyoo-clone` | `apps/wayfare-mobile`: `app.config.ts`, `patches/`, `modules/wayfare-clip/`, `src/lib/clipShrink.ts` | `docs/state-machines/WAYFARE.md`, "Version 1.1.0"; `WHATS_LEFT.md`, "The next store build" |
+| TwoTickets 1.7.0 | `letterboxd-dating-app` | `mobile/app.json`, `mobile/plugins/faster-code.cjs`, `mobile/lib/safeLink.ts`, `mobile/app/+native-intent.tsx` | `CHANGELOG.md`, first entry; `WHATS_LEFT.md`, "The next store build" |
+| Film lists, switched off | `letterboxd-dating-app` | `server/routes/lists.js`, `server/services/filmListsService.js`, `mobile/app/film-list.tsx`, `mobile/app/list/`, `supabase/migrations/20270104090000_film_lists.sql` | `CHANGELOG.md`, second entry; `WHATS_LEFT.md`, "Film lists" |
+
+Open drafts of other sessions, not part of this: #133 here (a news line that can be closed), #84 in `letterboxd-dating-app` (Telegram message for a report).
+
+## Rules for going live
+
+The owner has said yes to R8 in the next builds, **not yet to merging or building**. Each of these needs its own clear yes: the merge, the store build, a database script, a quick update.
+
+1. **Merge only right before the build.** Both branches change the native part. From the merge on, quick updates made from `main` reach the new versions only.
+2. **Wayfare:** merge, wait for the checks on `main`, then Actions, "Wayfare Play build (GitHub, no Expo build credit)" on `main`. Upload the `.aab` in Play Console.
+3. **TwoTickets:** merge (the server updates itself; `FILM_LISTS` is not set, so nothing of the lists shows), then Actions, "TwoTickets Play build (GitHub, no Expo build credit)"
+   on `main`. Then a new copy of the web version: `cd mobile && npm run build:web`, copied to `apps/corporate-web/twotickets` here.
+4. **Links that open TwoTickets:** the website needs `apps/corporate-web/.well-known/assetlinks.json` with the SHA-256 of Play's app signing key for `app.ariyoo.twotickets`
+   (the owner copies it from Play Console; not secret). Look whether Render serves the dot folder, and whether Google sign-in through the browser still works on a phone.
+
+## How it was tested
+
+- Here: every unit test, types, both web builds, and every browser flow of both apps, the website and Control in Chrome. On GitHub the same in the engines of Safari and Firefox.
+- On virtual phones (GitHub, free): `wayfare-apk-github.yml` makes Wayfare's app, `wayfare-device-checks.yml` checks it (`apk_run`, `apk_name`, `api_level`, `checks`);
+  `twotickets-device-check.yml` does both for TwoTickets (`api`, `only`). Two runs with the same inputs on one branch: the newer one stops the older one.
+- **R8 needs the phone checks.** Unit tests can't see what it breaks. On 2 January it had thrown away Expo's `Field` mark, and then "Restart", the route and the icon's shortcuts
+  failed in silence. `extraProguardRules` in both apps keeps it; Expo 58 has that rule itself.
+- Results of the last runs: `WHATS_LEFT.md` of each repository.
+
+## Afterwards
+
+- **Expo 58** for both apps, as a step of its own: it closes the last known holes in the building tools, ends a rare standstill on Android 16, and makes `src/lib/refusedCall.ts`
+  (Wayfare) and the R8 rule unnecessary.
+- The patches in `apps/wayfare-mobile/patches` stop the build when their library gets a new version. That is on purpose: look whether the repair is in it by then.

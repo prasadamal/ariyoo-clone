@@ -2,6 +2,9 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+**Finished and waiting for the owner's yes:** Wayfare 1.1.0 and TwoTickets 1.7.0, on the branch `claude/sweet-thompson-9h9enz` in both repositories. Where everything is and how
+it goes live: `docs/handoffs/next-builds.md`.
+
 ## Control: one page for the owner, for both apps (2 January 2027)
 
 **Live** with the merge of 2 January 2027. https://ariyoo.app/control/ shows a sign-in and nothing else to anybody but the owner. It opens with Google only.
