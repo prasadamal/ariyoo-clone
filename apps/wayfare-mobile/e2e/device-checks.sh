@@ -1511,7 +1511,7 @@ new_version() {
   adb shell am start -W -a android.intent.action.VIEW -d "wayfare://safety" $PKG > /dev/null 2>&1
   comes_up "Share live for" || say "    the link did not open its page (on screen: $(texts))"
   journeys
-  if line_within 90; then say "- A new version that has arrived is offered on Journeys: PASS"; else say "- A new version that has arrived is offered on Journeys: FAIL (on screen: $(texts))"; tail -4 "$OUT/updates.jsonl" | cut -c1-300 >> "$SUM"; crashlog new-version; return; fi
+  if line_within 90; then say "- A new version that has arrived is offered on Journeys: PASS"; else say "- A new version that has arrived is offered on Journeys: FAIL (on screen: $(texts))"; tail -4 "$OUT/updates.jsonl" | cut -c1-300 >> "$SUM"; say "    An app whose start screen waits for a new version has taken it already (launch_wait in the APK workflow): for that one it is CHECKS=new-version-wait"; crashlog new-version; return; fi
   picture 90-new-version
   tapped=$SECONDS; tap_line 90-restarting
   if comes_up "Device test trip" && ! texts | grep -q "Share live for"; then say "- Restart opens Journeys, signed in, with the journal, and not the old link again: PASS (within $((SECONDS - tapped)) s)"; else say "- Restart opens Journeys, signed in, with the journal, and not the old link again: FAIL (on screen: $(texts))"; crashlog restart; fi
