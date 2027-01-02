@@ -6502,6 +6502,19 @@
       ]
     },
     {
+      "path": "supabase/functions/remove-account/index.ts",
+      "evidence": [
+        {
+          "line": 19,
+          "text": "const json = (status: number, body: Record<string, unknown>) =>"
+        },
+        {
+          "line": 39,
+          "text": "if (error) return json(status === 401 ? 401 : error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 400, { error: error.message });"
+        }
+      ]
+    },
+    {
       "path": "supabase/functions/signup/index.ts",
       "evidence": [
         {
@@ -7379,6 +7392,43 @@
         {
           "line": 220,
           "text": "update public.push_announcements set started_at = now() where id = p_id and status = 'sending' and started_at is null returning * into v;"
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20270103090000_admin_app.sql",
+      "evidence": [
+        {
+          "line": 132,
+          "text": ") order by r.status = 'open' desc, r.created_at desc), '[]'::jsonb) into v"
+        },
+        {
+          "line": 133,
+          "text": "from (select * from public.reports x where p_status is null or p_status = 'all' or x.status = p_status order by x.created_at desc limit 100) r"
+        },
+        {
+          "line": 188,
+          "text": "'shared_links', (select count(*) from public.trips t where t.user_id = p.id and t.visibility = 'link' and t.share_id is not null),"
+        },
+        {
+          "line": 301,
+          "text": "update public.trips set visibility = 'private', updated_at = now()"
+        },
+        {
+          "line": 302,
+          "text": "where user_id = p_user and visibility = 'link' and share_id is not null"
+        },
+        {
+          "line": 406,
+          "text": "set visibility = 'private', updated_at = now()"
+        },
+        {
+          "line": 407,
+          "text": "where share_id = p_share_id and visibility = 'link'"
+        },
+        {
+          "line": 441,
+          "text": "update public.reports set status = p_status where id = p_id;"
         }
       ]
     }

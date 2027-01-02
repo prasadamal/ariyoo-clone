@@ -956,3 +956,24 @@ rules are the phone's; only what stands under them differs. The native fingerpri
   0 saved, and nothing is removed.
 - **Checks:** `scripts/web-smoke.mjs`, its flows against a made-up server, in the engines of Safari, Chrome and Firefox
   (`.github/workflows/wayfare-web.yml`), and the unit tests in `src/web/__tests__`. **Not tried on a real iPhone.**
+
+## Control: the owner's page for both apps (January 2027)
+
+`apps/corporate-web/control` (ariyoo.app/control/, plain modules, no build), `supabase/migrations/20270103090000_admin_app.sql`,
+`supabase/functions/remove-account`; TwoTickets' half is `server/routes/adminApp.js` in `prasadamal/letterboxd-dating-app`.
+
+- **Who gets in** (`js/cloud.js`, `js/app.js`): nobody → signed in with a Wayfare account (Google or password) → `is_admin()` says yes → the page / says no →
+  "Not for this account". The page decides nothing: every function here and every route there asks `admin_users` itself. TwoTickets' server gets the
+  same pass and asks Wayfare's database. The pass goes with the tab, or stays on the device if that was ticked.
+- **The pass runs out** (after an hour): one renewal for all that wait, then each request once more / refused → the sign-in. A server that doesn't know the
+  page yet says so in its own part; the other app's part works.
+- **Every button** (`once` in `js/ui.js`): idle → working (a second tap does nothing) → done, or idle again with the server's words. A form keeps what was typed
+  when saving fails and asks before it is left. Nothing is repeated by itself.
+- **Somebody** (`admin_person*`): looked at (written in the log) → changed / picture off / links stopped / signed out / suspended ↔ lifted → deleted. Numbers only: no
+  journey, moment, photo or place is readable here.
+- **Deleting an account** (`admin_person_remove_start`, then `remove-account`): the username typed → written in the log and suspended → files of the account
+  removed, all folders, in rounds → the account. Files that can't be removed stop it before the account, so it can be started again. Admins can't be deleted.
+- **A report** (`admin_reports_full`, `admin_hide_reported`): open → done / nothing wrong → open again. The reported words can be hidden and shown again.
+- **The log** (`admin_log`): only added to, by the database's functions, never by the page. It names people by id and fields by name, not what was in them.
+- **Checks:** `supabase/tests/test_zz_admin_app.sql`, `remove-account.test.ts`, `apps/corporate-web/tests/control.mjs` (every screen and button against made-up servers, in
+  the engines of Chrome, Firefox and Safari).
