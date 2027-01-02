@@ -1,5 +1,5 @@
 appId: app.ariyoo.wayfare
-name: Android 7 to 9 - "Take photo" opens the camera
+name: Android 7 to 9 - Take photo opens the camera
 ---
 - runFlow: sub/open-test-trip.yaml
 - tapOn: "Add photos"

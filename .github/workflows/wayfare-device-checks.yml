@@ -110,11 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53303490629/artifacts" --jq '.artifacts[]|[.id,.name,.size_in_bytes,.expired]'
-          mkdir -p old-results; gh api "repos/$GITHUB_REPOSITORY/actions/artifacts//zip" > old.zip; ls -la old.zip; unzip -q -o old.zip -d old-results; find old-results -name "*.mp4"
-      - name: Its pictures (for a while only)
-        if: ${{ inputs.checks == 'introduction' }}
-        run: mkdir -p device-results/screens; for i in 2 3 4 5; do cp "$(find old-results -name "110-clip-plays-$i.png" | head -1)" device-results/screens/59-plays-$i.png; done; ls -la device-results/screens
+          mkdir -p old-results; gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18461305572/zip" > old.zip; unzip -q -o old.zip -d old-results; find old-results -name "*.mp4"
       - name: Stop if one of Wayfare's own native modules is missing from the APK
         run: |
           if grep -q "module in the app: FAIL" audit.txt; then grep "module in the app: FAIL" audit.txt; exit 1; fi
