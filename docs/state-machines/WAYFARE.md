@@ -973,10 +973,16 @@ All of this is in the native part, so no update over the air brings it to build 
   which nobody can set. `expo-location` comes ready-made, so `expo.autolinking.android.buildFromSource` in `package.json` has it compiled with the repair.
 - **The camera on Android 7 to 9** (`withCameraOnOldPhones`): the storage permission its library wants is named for those versions only (`maxSdkVersion` 28). Newer phones are
   never asked, and reading the gallery stays out for all.
-- **R8 may make the code faster** (`withOptimizedCode`): Google's list of rules that allows it, in place of the one in Expo's template.
+- **R8 may make the code faster** (`withOptimizedCode`): Google's list of rules that allows it, in place of the one in Expo's template. R8 then takes Expo's mark
+  `expo.modules.kotlin.records.Field` for unused and throws it away, and every call that hands a set of options to a native part fails, in silence: the route, the icon's
+  shortcuts, "Restart". `R8_RULES` keeps the mark. Expo has the same rule from `expo-modules-core` 58.2.4 on; then it can go.
+- **Saving a clip waits at most eight seconds for its still picture** (`atMost.ts`, `video.ts`): a phone that is slow at reading it goes on by itself, and the tile
+  shows the plain play badge until the picture is there.
+- **The newest Expo 57** (57.0.34). MapLibre stays at 11.5.1 on purpose.
 - **Patches are applied by `npm ci`** (`postinstall`, `--error-on-fail`): a new version of one of those libraries stops the build until its patch is looked at again.
 - **Checks:** `clip-shrink`, `video-rules`, `native-build` and `camera-old-phones` tests; on the emulator `CHECKS=photos` (the camera on Android 8 and 9, a photo without a type, a big clip
-  made smaller), `clock-route`, `moment-box`, and all of them after R8.
+  made smaller), `clock-route`, `moment-box`, and all of them after R8. `new-version-wait` belongs to an app made with `test_updates` alone: its start screen takes a new
+  version itself, as Wayfare's own does since build 12; `new-version` needs `launch_wait` 0.
 
 ## Control: the owner's page for both apps (January 2027)
 

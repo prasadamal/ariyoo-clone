@@ -4269,6 +4269,15 @@
       ]
     },
     {
+      "path": "apps/wayfare-mobile/src/lib/atMost.ts",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "clock = setTimeout(() => resolve(null), ms);"
+        }
+      ]
+    },
+    {
       "path": "apps/wayfare-mobile/src/lib/autoPinRules.ts",
       "evidence": [
         {
