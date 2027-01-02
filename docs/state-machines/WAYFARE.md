@@ -980,6 +980,12 @@ All of this is in the native part, so no update over the air brings it to build 
   shows the plain play badge until the picture is there.
 - **The newest Expo 57** (57.0.34). MapLibre stays at 11.5.1 on purpose.
 - **Patches are applied by `npm ci`** (`postinstall`, `--error-on-fail`): a new version of one of those libraries stops the build until its patch is looked at again.
+- **Seen on phones on 2 January 2027:** a shared 13.7 MB clip is saved and becomes 5.3 MB in ten to fifteen seconds
+  ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53284648851), [16](https://github.com/prasadamal/ariyoo-clone/actions/runs/53284660945); the one step that
+  failed in both was the test's own: it read the clip's sides without the note that turns it). A route goes on after the clock is set back
+  ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53279929679)), and the start screen takes a new version in
+  ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53281295387)).
+- **Sharing in a test never comes from root:** Android lets root hand over no right to read a file, and Wayfare then says "Could not save it", rightly.
 - **Checks:** `clip-shrink`, `video-rules`, `native-build` and `camera-old-phones` tests; on the emulator `CHECKS=photos` (the camera on Android 8 and 9, a photo without a type, a big clip
   made smaller), `clock-route`, `moment-box`, and all of them after R8. `new-version-wait` belongs to an app made with `test_updates` alone: its start screen takes a new
   version itself, as Wayfare's own does since build 12; `new-version` needs `launch_wait` 0.
