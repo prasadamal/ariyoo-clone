@@ -987,6 +987,10 @@ All of this is in the native part, so no update over the air brings it to build 
   failed in both was the test's own: it read the clip's sides without the note that turns it). A route goes on after the clock is set back
   ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53279929679)), and the start screen takes a new version in
   ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53281295387)).
+- **Opened from outside** (shortcuts, widget buttons, shares, notifications; fresh, used, and right after Android closed the app): every step passes
+  ([Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53295407371); its one failure was a journey that the check made twice). On all of them the newest
+  app, after R8. The full list on [Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/53281965354) had five failures and all were the check's own: it
+  expected the diary where a journey is on the road, and read a clip's sides wrongly.
 - **Sharing in a test never comes from root:** Android lets root hand over no right to read a file, and Wayfare then says "Could not save it", rightly.
 - **Checks:** `clip-shrink`, `video-rules`, `native-build` and `camera-old-phones` tests; on the emulator `CHECKS=photos` (the camera on Android 8 and 9, a photo without a type, a big clip
   made smaller), `clock-route`, `moment-box`, and all of them after R8. `new-version-wait` belongs to an app made with `test_updates` alone: its start screen takes a new

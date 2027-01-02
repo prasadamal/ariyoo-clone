@@ -1155,7 +1155,6 @@ taps_from_outside() {
   old_tap "An old notification doesn't open its page again" "Appearance"
 }
 if [ "$CHECKS" = shortcuts ]; then
-  flow plan 01-plan.yaml
   link "wayfare://quick/moment"
   if shows "$DIARY" && ! texts | grep -qE "$WRITE"; then say "- New moment with no journey on the road opens today's diary page: PASS"; else say "- New moment with no journey on the road opens today's diary page: FAIL · on screen: $(texts)"; fi
   flow half-written 31-half-written.yaml; closed_by_android; flow half-written-again 32-half-written-again.yaml

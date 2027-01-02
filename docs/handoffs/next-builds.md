@@ -12,6 +12,11 @@ Everything that is finished and not live is on the branch **`claude/sweet-thomps
 | TwoTickets 1.7.0 | `letterboxd-dating-app` | `mobile/app.json`, `mobile/plugins/faster-code.cjs`, `mobile/lib/safeLink.ts`, `mobile/app/+native-intent.tsx` | `CHANGELOG.md`, first entry; `WHATS_LEFT.md`, "The next store build" |
 | Film lists, switched off | `letterboxd-dating-app` | `server/routes/lists.js`, `server/services/filmListsService.js`, `mobile/app/film-list.tsx`, `mobile/app/list/`, `supabase/migrations/20270104090000_film_lists.sql` | `CHANGELOG.md`, second entry; `WHATS_LEFT.md`, "Film lists" |
 
+Fresh copies of both web versions are on the branch too (`apps/corporate-web/wayfare/app`, `apps/corporate-web/twotickets`), so **a merge here puts both on ariyoo.app**. They
+work with today's servers. They carry repairs that the live ones lack: letters of a search that got lost at TwoTickets' sign-up on small phones, Save after reloading a
+page there, and a cursor that left its box when Wayfare's page moved by itself. To bring only these live before the store builds: a branch from `main` with nothing but
+those two folders, which leaves the native part alone.
+
 Open drafts of other sessions, not part of this: #133 here (a news line that can be closed), #84 in `letterboxd-dating-app` (Telegram message for a report).
 
 ## Rules for going live
@@ -21,7 +26,8 @@ The owner has said yes to R8 in the next builds, **not yet to merging or buildin
 1. **Merge only right before the build.** Both branches change the native part. From the merge on, quick updates made from `main` reach the new versions only.
 2. **Wayfare:** merge, wait for the checks on `main`, then Actions, "Wayfare Play build (GitHub, no Expo build credit)" on `main`. Upload the `.aab` in Play Console.
 3. **TwoTickets:** merge (the server updates itself; `FILM_LISTS` is not set, so nothing of the lists shows), then Actions, "TwoTickets Play build (GitHub, no Expo build credit)"
-   on `main`. Then a new copy of the web version: `cd mobile && npm run build:web`, copied to `apps/corporate-web/twotickets` here.
+   on `main`. The web version that goes with it is on the branch here; after any further change of `mobile`: `cd mobile && npm run build:web`, copied to
+   `apps/corporate-web/twotickets`.
 4. **Links that open TwoTickets:** the website needs `apps/corporate-web/.well-known/assetlinks.json` with the SHA-256 of Play's app signing key for `app.ariyoo.twotickets`
    (the owner copies it from Play Console; not secret). Look whether Render serves the dot folder, and whether Google sign-in through the browser still works on a phone.
 
