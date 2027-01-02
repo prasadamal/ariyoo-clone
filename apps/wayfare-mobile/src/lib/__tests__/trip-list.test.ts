@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyTripFilter, chipKind, featuredTrips, homeTiles, pickNextUp, recentFirst, statusCounts, statusTrips, tileCount, tripStatus } from '../tripList';
+import { applyTripFilter, chipKind, featuredTrips, homeTiles, opensNewestFirst, pickNextUp, recentFirst, statusCounts, statusTrips, tileCount, tripStatus } from '../tripList';
 
 const today = new Date('2026-11-22T10:00:00');
 const trip = (id: string, starts_on: string | null, ends_on: string | null = starts_on, status = 'active') => ({ id, starts_on, ends_on, status });
@@ -136,4 +136,17 @@ test('a Collection journey says Collection in place of On Going or Coming Soon; 
   // No dates alone never makes a collection.
   const plain = { ...trip('p', null), trip_type: 'city' };
   assert.equal(chipKind(plain, tripStatus(plain, today)), 'upcoming');
+});
+
+test('on the road the newest moment is on top, once it is over the first day; a chosen order goes before both', () => {
+  const now = new Date(2027, 0, 2, 12);
+  const trip = (starts_on: string | null, ends_on: string | null, status = 'active') => ({ id: 'x', title: 'x', status, starts_on, ends_on });
+  const goesOn = trip('2026-12-30', null);
+  const isOver = trip('2026-12-10', '2026-12-14');
+  for (const t of [goesOn, trip('2026-12-30', '2027-01-02'), trip('2027-02-01', '2027-02-05'), trip(null, null)]) assert.equal(opensNewestFirst(t, null, now), true);
+  for (const t of [isOver, trip('2026-12-30', null, 'completed')]) assert.equal(opensNewestFirst(t, null, now), false);
+  for (const t of [goesOn, isOver]) {
+    assert.equal(opensNewestFirst(t, 'newest', now), true);
+    assert.equal(opensNewestFirst(t, 'oldest', now), false);
+  }
 });

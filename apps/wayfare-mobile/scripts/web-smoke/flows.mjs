@@ -1642,7 +1642,7 @@ export const flows = {
   },
 
   days: {
-    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left',
+    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left; the newest first on the road, the first day once it is over, and a chosen order stays',
     run: async ({ device, engine }) => {
       const person = makePerson();
       const cloud = makeCloud(person);
@@ -1652,6 +1652,9 @@ export const flows = {
       const id = '6d0a7c1e-0000-4000-8000-000000000001';
       const row = { user_id: person.id, created_at: day(0).toISOString(), updated_at: day(0).toISOString() };
       cloud.rows('trips').push({ ...row, id, title: 'Six days in Spiti', trip_type: 'trek', destination: 'Spiti', starts_on: date(day(0)), ends_on: null, status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      const over = '6d0a7c1e-0000-4000-8000-000000000002';
+      cloud.rows('trips').push({ ...row, id: over, title: 'Two days in Hampi', trip_type: 'trek', destination: 'Hampi', starts_on: date(day(-20)), ends_on: date(day(-19)), status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      for (const [n, body] of ['The first evening', 'The last morning'].entries()) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000002${n}`, trip_id: over, recorded_at: day(n - 20).toISOString(), body, mood: null, place_name: null });
       for (let n = 0; n < 6; n++) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000001${n}`, trip_id: id, recorded_at: day(n).toISOString(), body: `Words of day ${n + 1}`, mood: null, place_name: null });
       const w = await device({ cloud });
       await w.go('/settings/');
@@ -1702,18 +1705,34 @@ export const flows = {
       }
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
-      // The order stays the way someone turned it, also in the next journey; until then the newest is first.
+      // The order stays the way someone turned it in this journey; another one that goes on opens with the newest.
       await w.go(`/trip/${id}`);
       await w.sees('Words of day 1');
       await button('Order: oldest first').waitFor({ timeout: 5000 });
       await newJourney(w, 'The next one');
       await saveMoment(w, 'Somewhere else.');
+      await button('Order: newest first').waitFor({ timeout: 5000 });
+      // One that is over opens with its first day, until someone turns it: that stays too.
+      await w.go(`/trip/${over}`);
+      await w.sees('The first evening');
       await button('Order: oldest first').waitFor({ timeout: 5000 });
+      const above = async (one, other) => {
+        for (let i = 0; i < 25; i++) {
+          const [a, b] = await Promise.all([one, other].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
+          if (a && b && a.y < b.y) return true;
+          await pause(w, 200);
+        }
+        return false;
+      };
+      expect(await above('The first evening', 'The last morning'), 'a journey that is over starts with its first day');
       await w.press(button('Order: oldest first'));
       await pick(w, /Newest first/);
-      await w.go(`/trip/${id}`);
-      await w.sees('Words of day 6');
+      expect(await above('The last morning', 'The first evening'), 'turned around: the last day on top');
+      await w.go(`/trip/${over}`);
+      await w.sees('The last morning');
       await button('Order: newest first').waitFor({ timeout: 5000 });
+      await w.go(`/trip/${id}`);
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
     },
   },
 

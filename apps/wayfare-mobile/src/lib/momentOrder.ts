@@ -1,26 +1,34 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { MomentOrder } from './tripList';
 
 /**
- * The order of the moments on a journey's page: the newest first, until someone turns it around; then it stays that way, in
- * every journey (the owner's wish, 2 January 2027). Kept on this phone.
+ * The order someone chose for a journey's moments stays in that journey, also once it is over (the owner's wish, 2 January
+ * 2027). Until then: opensNewestFirst in tripList.ts. Kept on this phone.
  */
 const KEY = 'wayfare_moment_order_v1';
-let newestFirst = true;
-let changed = false;
+let chosen: Record<string, MomentOrder> = {};
 
-/** Asked for as soon as Wayfare starts, so the first journey already opens in the right order. */
-export const orderRead: Promise<boolean> = Promise.resolve()
+/** Read as soon as Wayfare starts, so that the first journey already opens in the right order. */
+export const orderRead: Promise<void> = Promise.resolve()
   .then(() => AsyncStorage.getItem(KEY))
   .then(kept => {
-    if (!changed) newestFirst = kept !== 'oldest';
-    return newestFirst;
+    const read = kept ? JSON.parse(kept) : null;
+    // What was chosen since the start wins.
+    if (read && typeof read === 'object' && !Array.isArray(read)) chosen = { ...read, ...chosen };
   })
-  .catch(() => newestFirst);
+  .catch(() => undefined);
 
-export const isNewestFirst = () => newestFirst;
+export const chosenOrder = (tripId: string): MomentOrder | null => (chosen[tripId] === 'newest' || chosen[tripId] === 'oldest' ? chosen[tripId] : null);
 
-export async function setNewestFirst(on: boolean) {
-  newestFirst = on;
-  changed = true;
-  await AsyncStorage.setItem(KEY, on ? 'newest' : 'oldest').catch(() => undefined);
+export async function chooseOrder(tripId: string, order: MomentOrder) {
+  chosen = { ...chosen, [tripId]: order };
+  await orderRead;
+  await AsyncStorage.setItem(KEY, JSON.stringify(chosen)).catch(() => undefined);
+}
+
+/** Removing journals from the phone removes this too. */
+export async function clearMomentOrders() {
+  await orderRead;
+  chosen = {};
+  await AsyncStorage.removeItem(KEY);
 }

@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { datesAfterMoment, datesFollow, writtenNowIsNow, type DatesNews } from '../../lib/tripDates';
-import { isNewestFirst, orderRead, setNewestFirst as keepNewestFirst } from '../../lib/momentOrder';
+import { chooseOrder, chosenOrder, orderRead } from '../../lib/momentOrder';
 import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Pressable, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { Menu } from '../../ui/Menu';
@@ -53,6 +53,7 @@ import { ON_COMPUTER } from '../../lib/onTheWeb';
 import { canAddMoments, canEditTrip, isPartnerTrip, isSharedTrip } from '../../lib/crew';
 import type { PersonFace } from '../../lib/partnerFaces';
 import { PersonBadge } from '../../components/PersonBadge';
+import { opensNewestFirst } from '../../lib/tripList';
 import { partnerCanAdd } from '../../lib/tripPartners';
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
@@ -126,16 +127,18 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const attachContext = false;
   // Which day's moments are shown (null: every day), and in which order.
   const [dayFilter, setDayFilter] = useState<string | null>(null);
-  // The newest first, or the way someone turned it: that stays, in every journey (momentOrder). The everyday journal has its own order.
-  const [newestFirst, setNewestFirst] = useState(() => !everyday && isNewestFirst());
+  // On the road the newest first, once it is over from the first day, or the way someone turned it in this journey. The everyday
+  // journal has its own order.
+  const [chosen, setChosen] = useState(() => chosenOrder(trip.id));
   useEffect(() => {
-    if (!everyday) void orderRead.then(() => setNewestFirst(isNewestFirst()));
-  }, [everyday]);
+    void orderRead.then(() => setChosen(chosenOrder(trip.id)));
+  }, [trip.id]);
+  const newestFirst = !everyday && opensNewestFirst(trip, chosen);
   const turnAround = (on: boolean) => {
     setSortOpen(false);
     setLimit(MOMENTS_PER_PAGE);
-    setNewestFirst(on);
-    void keepNewestFirst(on);
+    setChosen(on ? 'newest' : 'oldest');
+    void chooseOrder(trip.id, on ? 'newest' : 'oldest');
   };
   const [sortOpen, setSortOpen] = useState(false);
   // Moments as a list, or every photo as a grid.
