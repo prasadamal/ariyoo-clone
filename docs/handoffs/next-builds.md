@@ -24,11 +24,13 @@ Open drafts of other sessions, not part of this: #133 here (a news line that can
 The owner has said yes to R8 in the next builds, **not yet to merging or building**. Each of these needs its own clear yes: the merge, the store build, a database script, a quick update.
 
 1. **Merge only right before the build.** Both branches change the native part. From the merge on, quick updates made from `main` reach the new versions only.
-2. **Wayfare:** merge, wait for the checks on `main`, then Actions, "Wayfare Play build (GitHub, no Expo build credit)" on `main`. Upload the `.aab` in Play Console.
-3. **TwoTickets:** merge (the server updates itself; `FILM_LISTS` is not set, so nothing of the lists shows), then Actions, "TwoTickets Play build (GitHub, no Expo build credit)"
+2. **Wayfare, before the merge:** the full phone check once more with the newest app. It needs a free place for a test account: five made-up ones left behind by checks have to be deleted
+   first, with the owner's yes (`WHATS_LEFT.md`, "The next store build").
+3. **Wayfare:** merge, wait for the checks on `main`, then Actions, "Wayfare Play build (GitHub, no Expo build credit)" on `main`. Upload the `.aab` in Play Console.
+4. **TwoTickets:** merge (the server updates itself; `FILM_LISTS` is not set, so nothing of the lists shows), then Actions, "TwoTickets Play build (GitHub, no Expo build credit)"
    on `main`. The web version that goes with it is on the branch here; after any further change of `mobile`: `cd mobile && npm run build:web`, copied to
    `apps/corporate-web/twotickets`.
-4. **Links that open TwoTickets:** the website needs `apps/corporate-web/.well-known/assetlinks.json` with the SHA-256 of Play's app signing key for `app.ariyoo.twotickets`
+5. **Links that open TwoTickets:** the website needs `apps/corporate-web/.well-known/assetlinks.json` with the SHA-256 of Play's app signing key for `app.ariyoo.twotickets`
    (the owner copies it from Play Console; not secret). Look whether Render serves the dot folder, and whether Google sign-in through the browser still works on a phone.
 
 ## Words for Play Console, "Release notes" (at most 500 letters)

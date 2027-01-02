@@ -164,7 +164,6 @@ last_touches() {  # what the phone sent the app last: action, place and time, th
       -e 's/.*action=([A-Z_0-9]+),.*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*age=([0-9.]+)ms.*/\1 \2 \4 ago/' | paste -sd'|' - | cut -c1-900
 }
 if [ "$CHECKS" = introduction ]; then
-  [ -d old-results ] && { bash "$E2E/look-at-clip.sh" run old-results "$OUT"; how_it_went; } # for a while only
   # Which finger turns the introduction's first page? Each one twice, on the picture and on the words, from a fresh start.
   turned=0; tried=0
   for how in steps slow-steps swipe-300 swipe-700 steps slow-steps swipe-300 swipe-700; do
@@ -928,16 +927,24 @@ big_clip() {  # a clip with as many bits as phones record comes in by the share 
   expect "... and is still the whole clip, just as large" "$(clip_is "$OUT/clip-now.mp4")" "h264 1080x1920, 6 s"
   [ "$(alive)" = yes ] || { say "- Wayfare closed while it made the clip smaller: FAIL"; crashlog big-clip; }
 }
-clip_plays() {  # after big_clip: a tap opens the clip full screen, and it moves (its picture, not the buttons over it)
-  local i seen="" part
+different_pictures() {  # of these pictures: how many show something else in the clip's upper part (black ones don't count)
+  local one part
+  for one in "$@"; do
+    part="crop=iw:ih*0.15:0:ih*0.18"
+    [ "$(ffmpeg -v error -i "$one" -vf "$part,scale=1:1:flags=area,format=gray" -f rawvideo - 2>/dev/null | od -An -tu1 | tr -d ' ')" -gt 24 ] 2>/dev/null || continue
+    ffmpeg -v error -i "$one" -vf "$part" -f md5 - 2>/dev/null
+  done | sort -u | wc -l
+}
+clip_plays() {  # after big_clip: a tap opens the clip full screen, and it moves
+  # The clip takes 6 seconds and an old virtual phone 2 to 3 for one picture, so two different pictures are enough. Its orientation isn't
+  # judged: a virtual phone with Android 9 shows any clip with a "turn me" note on its side when the player gets its surface late (a bare
+  # Media3 player does the same there, also with a clip that ffmpeg made; Android 14 shows both upright).
+  local i
   flow clip-in-sight 110-clip-in-sight.yaml
   adb logcat -c; press '^Video clip 1 of 1' '^Video clip 1 of 1'
-  for i in 1 2 3 4 5; do
-    picture "110-clip-plays-$i"
-    part=$(ffmpeg -v error -i "$OUT/screens/110-clip-plays-$i.png" -vf "crop=iw:ih*0.15:0:ih*0.18" -f md5 - 2>/dev/null); seen="$seen$part"$'\n'; sleep 1
-  done
+  for i in 1 2 3 4 5; do picture "110-clip-plays-$i"; done
   expect "A clip opens full screen" "$(texts | grep -q "Close photo" && echo yes || echo "no: $(texts | cut -c1-200)")" yes
-  expect "... and plays" "$([ "$(echo "$seen" | grep . | sort -u | wc -l)" -ge 3 ] && echo "it moves" || echo "it stands still")" "it moves"
+  expect "... and plays" "$([ "$(different_pictures "$OUT"/screens/110-clip-plays-[1-5].png)" -ge 2 ] && echo "it moves" || echo "it stands still")" "it moves"
   [ "$(alive)" = yes ] || { say "- Wayfare closed while it played a clip: FAIL"; crashlog clip-plays; }
   adb logcat -d 2>/dev/null | grep -E "ExoPlaybackException|NoClassDefFound|ExoPlayerImplInternal.*rror" | head -4 | cut -c1-200 | sed 's/^/    /' | tee -a "$SUM"
   adb shell input keyevent 4; sleep 1

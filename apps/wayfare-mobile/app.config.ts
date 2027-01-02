@@ -15,7 +15,7 @@ const R8_RULES = [
   '# The code of an error is made from the name of its class.',
   '-keepnames class * extends expo.modules.kotlin.exception.CodedException',
   '# R8 may not merge the small classes of the part that makes clips smaller: the merged ones ask Android 11 and older for a class',
-  '# that came with Android 12, and the app closes (e2e/newer-android.py looks for that in every built app).',
+  '# that came with Android 12, and the app closes.',
   '-keep,allowshrinking,allowobfuscation class androidx.media3.transformer.** { *; }',
 ].join('\n');
 const BG = '#ffffff';

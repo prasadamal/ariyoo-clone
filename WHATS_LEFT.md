@@ -353,6 +353,10 @@ fixes by updating from Google Play.
   Wayfare's code. Expo 58 (React Native 0.88.2) has fewer of them, not none.
 - **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
   `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
+- **Tested on 2 January 2027** on virtual phones with Android 9, 14 and 16; the runs are linked in `WAYFARE.md`. A clip made smaller used to close the app on Android 11 and older; repaired, and
+  seen working on Android 9.
+- **Before the build:** the owner's yes to deleting five made-up accounts that checks left behind on Wayfare's server. They take up all the places for tests. Then once more, with
+  the newest app: `wayfare-apk-github.yml` (makes the app, then runs the full list on Android 14 by itself) and `CHECKS=photos` on Android 16.
 
 ## Earlier (4 Dec 2026)
 

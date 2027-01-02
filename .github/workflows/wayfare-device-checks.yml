@@ -105,19 +105,6 @@ jobs:
         run: ls apk/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit the APK (permissions, 16 KB pages, signing, exported parts)
         run: bash apps/wayfare-mobile/e2e/apk-audit.sh "$(ls apk/*.apk)" 2>&1 | tee audit.txt
-      - name: Look at an earlier clip (for a while only)
-        if: ${{ inputs.checks == 'introduction' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p old-results; gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18461305572/zip" > old.zip; unzip -q -o old.zip -d old-results; find old-results -name "*.mp4"
-      - uses: gradle/actions/setup-gradle@v4
-        if: ${{ inputs.checks == 'introduction' }}
-        with:
-          gradle-version: 8.14.3
-      - name: A tiny player (for a while only)
-        if: ${{ inputs.checks == 'introduction' }}
-        run: bash apps/wayfare-mobile/e2e/look-at-clip.sh build
       - name: Stop if one of Wayfare's own native modules is missing from the APK
         run: |
           if grep -q "module in the app: FAIL" audit.txt; then grep "module in the app: FAIL" audit.txt; exit 1; fi
