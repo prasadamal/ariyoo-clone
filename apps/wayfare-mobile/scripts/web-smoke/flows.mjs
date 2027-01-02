@@ -1292,6 +1292,16 @@ export const flows = {
         await w.page.evaluate(() => { for (let e = document.activeElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 60 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += e.scrollTop > 40 ? -30 : 30; break; } });
         await pause(w, 250);
         same(await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName), 'Phone', 'the cursor stays in the box when the page scrolls');
+        // A finger that drags the page does close it: the keyboard covers half of a phone. Only Chromium lets a test move a finger.
+        if (engine === 'chromium' && name === 'Amma') {
+          const phoneScreen = await w.context.newCDPSession(w.page);
+          const touch = (type, y) => phoneScreen.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 12, y }] });
+          await touch('touchStart', 300);
+          for (const y of [320, 345, 370, 395]) await touch('touchMove', y);
+          await touch('touchEnd', 0);
+          await pause(w, 500);
+          same(await w.page.evaluate(() => document.activeElement?.tagName), 'BODY', 'dragging the page closes the keyboard');
+        }
         await w.button(/Add contact/);
         await w.sees(name);
         await pause(w, 400);

@@ -19,6 +19,7 @@
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
 # CHECKS=photos only photos chosen in Android's own picker, the camera on Android 7 to 9, a photo shared without its type, a big clip made smaller;
+# CHECKS=shortcuts only what opens Wayfare from outside: shortcuts, widget buttons, shares and notifications, fresh ones and used ones (about 10 minutes);
 # CHECKS=moment-box only a journey without an end date, a moment with a photo, a clip, money, a place and a voice note, and a cover that is moved
 #   (DEAD_WAIT: size of the text and the screen, as for large-text);
 # CHECKS=sorting only photos of several times that become several moments: moved by a tap and with a finger, added to, kept after a restart;
@@ -1087,6 +1088,80 @@ if [ "$CHECKS" = photos ]; then
   # The camera last: an Android 9 virtual phone can switch itself off while its camera is open.
   from_the_gallery; nameless_photo; big_clip; camera_old_android; short_run_ends
 fi
+# When Android reopens an app it closed, it first repeats what the app was opened with the last time: a
+# used link, share, shortcut, widget tap or notification must then be a normal start. What was tapped just
+# now comes right after that, before the app's own code runs, and must arrive. Both are the start screen's
+# work (withFreshStart in app.config.ts).
+shows() {  # pattern: waits up to about half a minute for it
+  for _ in $(seq 1 10); do texts | grep -qE "$1" && return 0; sleep 1; done
+  return 1
+}
+icon() {  # opens Wayfare the way its icon does
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1
+}
+journeys_and_not() {  # pattern: Journeys is open, and a few seconds later still
+  shows "Device test trip" || return 1
+  sleep 4; local now; now=$(texts)
+  echo "$now" | grep -q "Device test trip" && ! echo "$now" | grep -qE "$1"
+}
+mark() { adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' | grep -oE '/quick/moment\?k=[0-9a-f]+' | head -1 | sed 's/.*k=//'; }
+link() { adb shell am force-stop $PKG; adb shell am start -W -a android.intent.action.VIEW -d "$1" $PKG > /dev/null 2>&1; }
+old_tap() {  # what, pattern of the page it opened: closed by Android and opened from the icon
+  if ! shows "$2"; then say "- $1: FAIL (a fresh tap did not open its page) · on screen: $(texts)"; crashlog old-tap; return; fi
+  if ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $1"; return; fi
+  icon
+  if journeys_and_not "$2"; then say "- $1: PASS"; else say "- $1: FAIL · on screen: $(texts)"; crashlog old-tap; fi
+}
+arrives() {  # what, pattern of the page it opens, command: Android has just closed the app when this comes in
+  local what="$1" page="$2"; shift 2
+  adb shell am force-stop $PKG; icon
+  if ! shows "Device test trip" || ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $what"; return; fi
+  "$@" > /dev/null 2>&1
+  if shows "$page"; then say "- $what: PASS"; else say "- $what: FAIL · on screen: $(texts)"; crashlog arrives; fi
+}
+# "New moment" goes to the journey that is on the road, its box ready to write in; with none, to today's page of the diary.
+DIARY="My diary|rename your diary"
+WRITE="What happened\? Sights"
+taps_from_outside() {
+  link "wayfare://quick/moment"
+  old_tap "A used link is a normal start later" "$WRITE"
+  adb shell am force-stop $PKG; sleep 1; send_photo "$(gallery_id wf-screenshot.png)" image/png > /dev/null
+  old_tap "A share from before is a normal start later" "Save moment"
+  # The list of recent apps starts an app that was left with Back again with its old link, and says so with this flag.
+  adb shell am force-stop $PKG; adb shell am start -W -f 0x10100000 -a android.intent.action.VIEW -d "wayfare://quick/moment" $PKG > /dev/null 2>&1
+  if journeys_and_not "$WRITE"; then say "- From the list of recent apps, a used link is a normal start: PASS"; else say "- From the list of recent apps, a used link is a normal start: FAIL · on screen: $(texts)"; crashlog recents; fi
+  arrives "A photo shared right after Android closed the app arrives" "Save moment" send_photo "$(gallery_id wf-screenshot.png)" image/png
+  arrives "A shortcut tapped right after Android closed the app works" "$WRITE" adb shell am start -a android.intent.action.VIEW -d "wayfare://quick/moment?k=$(mark)" $PKG
+  arrives "A notification tapped right after Android closed the app opens its page" "Appearance" \
+    adb shell "am start -n $PKG/.MainActivity --es google.message_id device-check-0 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'"
+  # Shortcuts, widgets and notifications also carry marks that work once: builds up to 11 have no such start screen.
+  used=$(mark)
+  if [ -z "$used" ]; then
+    say "- Shortcuts carry a mark that works once: FAIL (no mark on them)"
+  else
+    link "wayfare://quick/moment?k=$used"
+    old_tap "A used shortcut or widget tap is a normal start later" "$WRITE"
+    next=$(mark)
+    if [ -n "$next" ] && [ "$next" != "$used" ]; then say "- The next tap gets a new mark: PASS"; else say "- The next tap gets a new mark: FAIL (still ${next:-none})"; fi
+    # Tapped twice with Wayfare open in the background: what the first tap opened stays open.
+    icon; shows "Device test trip"; next=$(mark)
+    adb shell input keyevent KEYCODE_HOME; sleep 2
+    tap="am start -a android.intent.action.VIEW -d 'wayfare://quick/moment?k=$next' $PKG"
+    adb shell "$tap; $tap" > /dev/null 2>&1
+    if shows "$WRITE" && sleep 4 && texts | grep -qE "$WRITE"; then say "- A double tap on a widget button counts as one: PASS"; else say "- A double tap on a widget button counts as one: FAIL · on screen: $(texts)"; crashlog double-tap; fi
+  fi
+  adb shell am force-stop $PKG
+  adb shell "am start -W -n $PKG/.MainActivity --es google.message_id device-check-1 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'" > /dev/null 2>&1
+  old_tap "An old notification doesn't open its page again" "Appearance"
+}
+if [ "$CHECKS" = shortcuts ]; then
+  flow plan 01-plan.yaml
+  link "wayfare://quick/moment"
+  if shows "$DIARY" && ! texts | grep -qE "$WRITE"; then say "- New moment with no journey on the road opens today's diary page: PASS"; else say "- New moment with no journey on the road opens today's diary page: FAIL · on screen: $(texts)"; fi
+  flow half-written 31-half-written.yaml; closed_by_android; flow half-written-again 32-half-written-again.yaml
+  say "    in the phone's gallery: $(into_gallery screenshot.png wf-screenshot.png)"
+  taps_from_outside; short_run_ends
+fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
   adb shell pm grant $PKG android.permission.RECORD_AUDIO; long_voice; short_run_ends
@@ -1940,68 +2015,7 @@ else
   say "- Note: Android would not close the app in the background, so the half-written moment wasn't checked"
 fi
 
-# When Android reopens an app it closed, it first repeats what the app was opened with the last time: a
-# used link, share, shortcut, widget tap or notification must then be a normal start. What was tapped just
-# now comes right after that, before the app's own code runs, and must arrive. Both are the start screen's
-# work (withFreshStart in app.config.ts).
-shows() {  # pattern: waits up to about half a minute for it
-  for _ in $(seq 1 10); do texts | grep -qE "$1" && return 0; sleep 1; done
-  return 1
-}
-icon() {  # opens Wayfare the way its icon does
-  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $PKG/.MainActivity > /dev/null 2>&1
-}
-journeys_and_not() {  # pattern: Journeys is open, and a few seconds later still
-  shows "Device test trip" || return 1
-  sleep 4; local now; now=$(texts)
-  echo "$now" | grep -q "Device test trip" && ! echo "$now" | grep -qE "$1"
-}
-mark() { adb shell dumpsys shortcut 2>/dev/null | tr -d '\r' | grep -oE '/quick/moment\?k=[0-9a-f]+' | head -1 | sed 's/.*k=//'; }
-link() { adb shell am force-stop $PKG; adb shell am start -W -a android.intent.action.VIEW -d "$1" $PKG > /dev/null 2>&1; }
-old_tap() {  # what, pattern of the page it opened: closed by Android and opened from the icon
-  if ! shows "$2"; then say "- $1: FAIL (a fresh tap did not open its page) · on screen: $(texts)"; crashlog old-tap; return; fi
-  if ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $1"; return; fi
-  icon
-  if journeys_and_not "$2"; then say "- $1: PASS"; else say "- $1: FAIL · on screen: $(texts)"; crashlog old-tap; fi
-}
-DIARY="My diary|rename your diary"
-link "wayfare://quick/moment"
-old_tap "A used link is a normal start later" "$DIARY"
-adb shell am force-stop $PKG; sleep 1; send_photo "$(gallery_id wf-screenshot.png)" image/png > /dev/null
-old_tap "A share from before is a normal start later" "Save moment"
-# The list of recent apps starts an app that was left with Back again with its old link, and says so with this flag.
-adb shell am force-stop $PKG; adb shell am start -W -f 0x10100000 -a android.intent.action.VIEW -d "wayfare://quick/moment" $PKG > /dev/null 2>&1
-if journeys_and_not "$DIARY"; then say "- From the list of recent apps, a used link is a normal start: PASS"; else say "- From the list of recent apps, a used link is a normal start: FAIL · on screen: $(texts)"; crashlog recents; fi
-arrives() {  # what, pattern of the page it opens, command: Android has just closed the app when this comes in
-  local what="$1" page="$2"; shift 2
-  adb shell am force-stop $PKG; icon
-  if ! shows "Device test trip" || ! closed_by_android; then say "- Note: Android would not close the app, so this wasn't checked: $what"; return; fi
-  "$@" > /dev/null 2>&1
-  if shows "$page"; then say "- $what: PASS"; else say "- $what: FAIL · on screen: $(texts)"; crashlog arrives; fi
-}
-arrives "A photo shared right after Android closed the app arrives" "Save moment" send_photo "$(gallery_id wf-screenshot.png)" image/png
-arrives "A shortcut tapped right after Android closed the app works" "$DIARY" adb shell am start -a android.intent.action.VIEW -d "wayfare://quick/moment?k=$(mark)" $PKG
-arrives "A notification tapped right after Android closed the app opens its page" "Appearance" \
-  adb shell "am start -n $PKG/.MainActivity --es google.message_id device-check-0 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'"
-# Shortcuts, widgets and notifications also carry marks that work once: builds up to 11 have no such start screen.
-used=$(mark)
-if [ -z "$used" ]; then
-  say "- Shortcuts carry a mark that works once: FAIL (no mark on them)"
-else
-  link "wayfare://quick/moment?k=$used"
-  old_tap "A used shortcut or widget tap is a normal start later" "$DIARY"
-  next=$(mark)
-  if [ -n "$next" ] && [ "$next" != "$used" ]; then say "- The next tap gets a new mark: PASS"; else say "- The next tap gets a new mark: FAIL (still ${next:-none})"; fi
-  # Tapped twice with Wayfare open in the background: what the first tap opened stays open.
-  icon; shows "Device test trip"; next=$(mark)
-  adb shell input keyevent KEYCODE_HOME; sleep 2
-  tap="am start -a android.intent.action.VIEW -d 'wayfare://quick/moment?k=$next' $PKG"
-  adb shell "$tap; $tap" > /dev/null 2>&1
-  if shows "$DIARY" && sleep 4 && texts | grep -qE "$DIARY"; then say "- A double tap on a widget button counts as one: PASS"; else say "- A double tap on a widget button counts as one: FAIL · on screen: $(texts)"; crashlog double-tap; fi
-fi
-adb shell am force-stop $PKG
-adb shell "am start -W -n $PKG/.MainActivity --es google.message_id device-check-1 --es title Reminder --es message Hello --es body '{\"url\":\"/settings\"}'" > /dev/null 2>&1
-old_tap "An old notification doesn't open its page again" "Appearance"
+taps_from_outside
 
 # Fixes without a store review (expo-updates): it must be switched on and start the app's own code
 # on both launches above. A silent failure here would leave the app working but unable to receive

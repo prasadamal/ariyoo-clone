@@ -60,6 +60,8 @@ if (engineName) {
       p.on('pageerror', e => {
         // Safari's word for a question that was under way when the page was left.
         if (engineName === 'webkit' && /due to access control checks\./.test(e.message)) return;
+        // The same for the phone's storage and the offline helper: the page that asked is already gone ("stopped").
+        if (engineName === 'webkit' && e.message === 'Context is stopped') return;
         problems.push(`error in the page: ${(e.stack || e.message).slice(0, 700)}`);
       });
       p.on('console', m => {
