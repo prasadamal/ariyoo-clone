@@ -92,7 +92,8 @@ const tests = [
     check('is not used', await sees('Private. Sign in') && !calls.some(one => one.path.startsWith('/auth/')));
   }],
   ['in another site’s frame', async ({ open, check }) => {
-    const { page, ctx } = await open();
+    const { page, ctx, sees } = await open();
+    await sees('Waiting for you'); await page.waitForLoadState('networkidle');
     await ctx.route(`${SITE}/framed`, route => route.fulfill({ contentType: 'text/html', body: '<title>x</title><iframe src="/control/" width="380" height="700"></iframe>' }));
     await page.goto(`${SITE}/framed`);
     const inside = page.frameLocator('iframe');
@@ -250,8 +251,10 @@ const tests = [
     await done.evaluate(one => { one.click(); one.click(); }); await page.waitForTimeout(900);
     check('do it once', asked('/feedback/', 'PATCH').length + asked('/rpc/admin_feedback_mark').length === 1);
   }],
-  ...[['phone', PHONE, 'light'], ['dark', PHONE, 'dark'], ['small', { width: 320, height: 640 }, 'light'], ['desk', DESK, 'light']].map(([label, viewport, scheme]) => [`every screen, ${label}`, async ({ open, check }) => {
+  ...[['phone', PHONE, 'light'], ['dark', PHONE, 'dark'], ['small', { width: 320, height: 640 }, 'light'], ['desk', DESK, 'light'], ['small, wide letters', { width: 320, height: 640 }, 'light']].map(([label, viewport, scheme]) => [`every screen, ${label}`, async ({ open, check }) => {
     const { page } = await open({ viewport, scheme });
+    // Another phone's letters can be wider than this computer's.
+    if (/wide/.test(label)) await page.evaluate(() => { document.documentElement.style.setProperty('font-family', "'DejaVu Sans', Verdana, sans-serif", 'important'); document.body.style.setProperty('font-family', 'inherit', 'important'); });
     for (const [name, hash] of Object.entries({ home: '', people: 'people', tt: `person/tt/${TOM}`, wf: `person/wf/${NIA}`, films: 'films', film: 'film/1000011', add: 'films/add', day: 'day', reports: 'reports', messages: 'messages', banner: 'messages?app=wf', feedback: 'feedback', numbers: 'numbers', wfnumbers: 'numbers?app=wf', errors: 'errors', log: 'log', settings: 'settings', more: 'more' })) {
       await page.evaluate(one => { location.hash = `#/${one}`; }, hash);
       await page.waitForFunction(() => document.querySelector('.screen h1') && !/Loading…/.test(document.querySelector('.screen').textContent));
@@ -259,7 +262,7 @@ const tests = [
       check(`${name} fits${wide.length ? ` (${wide})` : ''}`, !wide.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
       const unnamed = await page.evaluate(() => [...document.querySelectorAll('button, a, input, select, textarea')].filter(one => one.offsetParent && !(one.textContent.trim() || one.getAttribute('aria-label') || one.labels?.length || one.placeholder || one.querySelector('img[alt]:not([alt=""])'))).length);
       check(`${name}: every control has a name`, unnamed === 0);
-      if (shots) await page.screenshot({ path: `${shots}/control-${label}-${name}.png`, fullPage: label !== 'desk' });
+      if (shots) await page.screenshot({ path: `${shots}/control-${label.replace(/\W+/g, '-')}-${name}.png`, fullPage: label !== 'desk', caret: 'initial' }); // or Playwright adds a style, which the page's rules refuse
     }
   }])
 ];

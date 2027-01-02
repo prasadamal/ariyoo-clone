@@ -122,7 +122,9 @@ export const card = (...children) => el('section', { class: 'card' }, ...childre
 export const section = (title, ...children) => el('section', { class: 'card' }, title && el('h2', { text: title }), ...children);
 export const note = text => el('p', { class: 'muted', text });
 export const facts = rows => el('dl', { class: 'facts' }, rows.filter(([, value]) => value !== null && value !== undefined && value !== '').map(([name, value]) => [el('dt', { text: name }), el('dd', {}, value)]));
-export const tiles = rows => el('div', { class: 'tiles' }, rows.map(([value, label]) => el('div', { class: 'tile' }, el('b', { text: typeof value === 'number' ? num(value) : value }), el('span', { text: label }))));
+// "1 journey", not "1 journeys".
+const SINGLE = { people: 'person', journeys: 'journey', moments: 'moment', photos: 'photo', notes: 'note', links: 'link', places: 'place', phones: 'phone', films: 'film', friends: 'friend', matches: 'match', challenges: 'challenge', days: 'day', errors: 'error' };
+export const tiles = rows => el('div', { class: 'tiles' }, rows.map(([value, label]) => el('div', { class: 'tile' }, el('b', { text: typeof value === 'number' ? num(value) : value }), el('span', { text: value === 1 ? label.replace(/^(film |shared |voice )?(\w+)/, (all, kind = '', word) => kind + (Object.hasOwn(SINGLE, word) ? SINGLE[word] : word)) : label }))));
 export const field = (label, control, hint) => el('label', { class: 'field' }, el('span', { text: label }), control, hint && el('small', { text: hint }));
 export const pair = (...children) => el('div', { class: 'row' }, ...children);
 

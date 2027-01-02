@@ -101,10 +101,11 @@ select { width: auto; max-width: 100%; padding-right: 34px; background: var(--ca
 .field { display: grid; gap: 5px; } .field > span, legend { font-size: 14px; font-weight: 600; } legend { padding: 0 0 7px; }
 .tick { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; } .tick span { display: grid; } .tick input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); flex: none; }
 .search { position: relative; } .search .icon { position: absolute; left: 13px; top: 13px; color: var(--soft); } .search input { padding-left: 44px; min-height: 48px; } input[type=search]::-webkit-search-decoration { display: none; }
-.segments { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--wash); max-width: 100%; justify-self: start; }
+.segments { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--wash); max-width: 100%; justify-self: start; overflow-x: auto; scrollbar-width: none; } .segments::-webkit-scrollbar { display: none; }
+@media (max-width: 360px) { .segments button { padding: 0 9px; } }
 .segments button { min-height: 38px; padding: 0 13px; border: 0; border-radius: 9px; background: none; font-size: 14px; font-weight: 600; color: var(--soft); white-space: nowrap; }
 .segments button[aria-checked=true] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(20, 10, 40, .16); }
-.scroller { overflow-x: auto; margin: 0 -16px; padding: 3px 16px; scrollbar-width: none; } .scroller::-webkit-scrollbar { display: none; } .scroller .segments { max-width: none; }
+.scroller { overflow-x: auto; margin: 0 -16px; padding: 3px 16px; scrollbar-width: none; } .scroller::-webkit-scrollbar { display: none; } .scroller .segments { max-width: none; overflow: visible; }
 .sheet .scroller { margin: 0 -18px; padding: 3px 18px; }
 
 /* ---- Lists ---- */
