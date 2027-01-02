@@ -279,7 +279,7 @@ repository). And, less urgent now, a second copy of the database outside Supabas
     without a date, Wayfare's its Google Play banner, TwoTickets' its own. (Facebook and WhatsApp may keep the old one for
     some days; Facebook's Sharing Debugger fetches it anew.) The screens on the home page and on Wayfare's page are of
     today's app, no longer those of 2 December.
-  - Two more repairs of Wayfare come with the next store build by themselves (further down).
+  - Two more repairs of Wayfare came with build 16 by themselves (further down).
 - **Google Cloud for the new sign-in: done.** Checked from outside on 24 December: Google opens its sign-in page for
   `https://ariyoo.app/wayfare/google/`, and refuses an address nobody registered (`redirect_uri_mismatch`). How to
   check it again: `apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6.
@@ -332,38 +332,22 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   policies promise an answer to a complaint within 24 hours, and that intimate or impersonating content comes down
   within 2 hours.
 
-### The next store build
+### The next store build (1.1.0)
 
-- **Decided by the owner on 2 January 2027:** the next store build also gets Google's optimising step (R8, below).
-- **In build 16 already** (`app.config.ts`; builds before it get it with 16):
-  - *Reopening after Android closed the app* (`withFreshStart`). Android closes apps in the background to free memory. A
-    photo shared, a link or shortcut tapped, or Google's answer from the browser could get lost when it came right after
-    that, and the last "Save to Wayfare" page could show again. Both are repaired in the app's start screen.
-  - *Lines that lose their last word on Android 15 and newer* (`withWholeLines`): a line that starts with a small "j"
-    ("jaipur trip") could, and so could other alphabets and handwriting. React Native's coming versions do the same, so
-    this step can go once Wayfare uses one.
-- **Also with it:** a tapped reminder opens its page on a phone that is slow at the start too, where Journeys could replace
-  it (`useNotificationRouting`; in `main` since 25 December, and it can go over the air as well).
-- **Still open:** a photo from an app that gives no type for it isn't received (`expo-share-intent` 8.0.1). Adukku's
-  `patches/expo-share-intent+6.1.1.patch` in `prasadamal/Forward` repairs that for its version of the library. Add it only
-  right before a store build: a patch counts as native code, and fixes over the air would stop fitting the builds on phones.
-- **Still open, found on 27 December:** when the phone's clock is set back by hand during a route, no more positions reach
-  Wayfare until the clock has caught up. `expo-location` (57.0.24, and 58.0.24 too) leaves out a position whose time isn't
-  later than the last one's. The repair is one comparison in its `LocationTaskConsumer.kt`, by `elapsedRealtimeNanos`
-  instead of `time`, as a patch, so it waits for a store build too. Until then a restart of the phone helps: the route goes
-  on once Wayfare is opened (`CHECKS=clock-route`, on Android 14 and 16). Phones that set their time by themselves never
-  have this, also not in another time zone. An emulator gives its positions the phone's time; one from satellites has
-  [the satellites' time](https://developer.android.com/reference/android/location/Location), so a real phone may never
-  show it outdoors.
-- **Play Console's "2 actions recommended"** (release 16, seen on 2 January 2027): advice, nothing is blocked.
-  - *Edge-to-edge: outdated calls.* They are in React Native and Google's own design library, not in Wayfare's code. Expo 58 (React Native 0.88.2)
-    has fewer of them, not none, so Google's point may stay for a while.
-  - *Let R8 optimise the app.* The app is shrunk already, but Expo's template asks for `proguard-android.txt`, which leaves the optimising out. A small config
-    plugin can ask for `proguard-android-optimize.txt` (Expo 58's template does by itself). It changes the build, so it waits for a store build and
-    needs the phone test afterwards. Don't merge it before that: updates over the air would stop reaching build 16. The same goes for TwoTickets.
-    **The owner said yes on 2 January 2027:** it goes into the next store build of both apps, whenever they ask for one.
-- **The camera on Android 7 to 9** can come back with it (`docs/state-machines/WAYFARE.md`, "The camera on Android 7 to 9"). **Smaller clips on
-  Android** need it too, if the owner wants them.
+Written and tested on the branch `claude/sweet-thompson-9h9enz`; what each part does and how it is checked: `docs/state-machines/WAYFARE.md`, "Version 1.1.0". It changes
+the native part: **merge it only right before the build**. From then on updates over the air reach 1.1.0 only, and whoever has build 16 or older gets the next
+fixes by updating from Google Play.
+
+- **Google's optimising step (R8)**, decided by the owner on 2 January 2027 for both apps.
+- **A photo from an app that gives no type for it arrives.**
+- **A route goes on when the phone's clock is set back by hand.**
+- **The camera works on Android 7 to 9.**
+- **Smaller clips on Android,** made on the phone after the moment is saved, and clips up to a minute in 4K are taken in.
+- **Videos can be shared into Wayfare** from the gallery or another app.
+- **In build 16 already:** reopening after Android closed the app, and lines that lost their last word on Android 15 and newer (`withWholeLines`; it can go once
+  Wayfare uses a React Native that does the same).
+- **Play Console's other advice, "edge-to-edge: outdated calls"** (release 16), stays for a while: the calls are in React Native and Google's own design library, not in
+  Wayfare's code. Expo 58 (React Native 0.88.2) has fewer of them, not none.
 - **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
   `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
 
