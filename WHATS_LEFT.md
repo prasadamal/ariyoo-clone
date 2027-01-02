@@ -4,16 +4,22 @@ TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-ap
 
 ## Control: one page for the owner, for both apps (2 January 2027)
 
-Built and tested, **not live**. https://ariyoo.app/control/ will show a sign-in and nothing else to anybody but the owner.
+**Live** with the merge of 2 January 2027. https://ariyoo.app/control/ shows a sign-in and nothing else to anybody but the owner. It opens with Google only.
 
 - **On it:** search for a person or a film in both apps at once; everything about a person that the privacy pages allow; change a profile, take a picture off,
   suspend, sign out everywhere, delete; reports of both apps in one list, the most urgent first; add, correct, hide or join films; choose a poster from
   TMDB or OMDb; change the day's ten, today and six days ahead; notifications, feedback, numbers, and a log of all that was done.
 - **What stays closed, also to the owner:** journeys, photos and places in Wayfare, and chats in TwoTickets except the one of a reported pair.
-- **To go live, in this order, each with the owner's yes:** the database scripts `20270103090000_admin_app.sql` (one in each repository), TwoTickets' server,
-  Wayfare's function `remove-account` (`--no-verify-jwt`: it checks the caller itself), then this page.
-- **Afterwards:** the two older pages (`/wayfare/admin/`, `/twotickets-admin/`) stay until this one has proved itself. A code from an authenticator app as a
+- **How it went live:** the database scripts `20270103090000_admin_app.sql` (one in each repository), TwoTickets' server, Wayfare's function
+  `remove-account`, then this page with new copies of both web versions.
+- **Still to do:** the two older pages (`/wayfare/admin/`, `/twotickets-admin/`) stay until this one has proved itself. A code from an authenticator app as a
   second step at the sign-in is worth adding.
+
+## Wayfare: dates by themselves, and the order of moments (2 January 2027)
+
+A journey needs no dates: the first photos and moments set them, and more of them move them. A journey that is over opens with its first day, one that
+goes on with the newest, and an order somebody chose stays. In the browser with the merge of 2 January 2027, on Android phones over the air after it;
+nothing native changed.
 
 ## Your own notifications, Wayfare and TwoTickets (31 December 2026)
 
