@@ -334,7 +334,8 @@ repository). And, less urgent now, a second copy of the database outside Supabas
 
 ### The next store build
 
-- **Comes with it, nothing to add** (`app.config.ts`; fixes over the air go on reaching the builds that are on phones now):
+- **Decided by the owner on 2 January 2027:** the next store build also gets Google's optimising step (R8, below).
+- **In build 16 already** (`app.config.ts`; builds before it get it with 16):
   - *Reopening after Android closed the app* (`withFreshStart`). Android closes apps in the background to free memory. A
     photo shared, a link or shortcut tapped, or Google's answer from the browser could get lost when it came right after
     that, and the last "Save to Wayfare" page could show again. Both are repaired in the app's start screen.
@@ -360,6 +361,9 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   - *Let R8 optimise the app.* The app is shrunk already, but Expo's template asks for `proguard-android.txt`, which leaves the optimising out. A small config
     plugin can ask for `proguard-android-optimize.txt` (Expo 58's template does by itself). It changes the build, so it waits for a store build and
     needs the phone test afterwards. Don't merge it before that: updates over the air would stop reaching build 16. The same goes for TwoTickets.
+    **The owner said yes on 2 January 2027:** it goes into the next store build of both apps, whenever they ask for one.
+- **The camera on Android 7 to 9** can come back with it (`docs/state-machines/WAYFARE.md`, "The camera on Android 7 to 9"). **Smaller clips on
+  Android** need it too, if the owner wants them.
 - **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
   `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
 
