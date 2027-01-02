@@ -844,6 +844,8 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
   local at; at=$(row at '^Save moment$' '^Save moment$'); [ -n "$at" ] && { adb shell input tap $at; say "    tapped once more: $(texts | cut -c1-900)"; }
   sleep 60; say "    a minute later: $(texts | cut -c1-120)"
   crashlog "share-$1"
+  # A clip's still picture comes from the phone's own video part: does that one answer?
+  grep -iE "MetadataRetriever|FrameDecoder|CCodec|VideoThumbnails|MediaCodec.*(rror|ailed)|codec.*time" "$OUT/logcat-share-$1.txt" | tail -12 | cut -c1-220 | sed 's/^/    phone: /' | tee -a "$SUM"
   return 1
 }
 # A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
