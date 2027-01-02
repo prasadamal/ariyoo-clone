@@ -19,6 +19,10 @@ on:
         description: 'Sign-in checks: also update from the older APK of this run, over the journal made with it'
         type: string
         default: ''
+      only_build:
+        description: 'Only build the app, without the checks that follow by themselves (they need places for test accounts on the server)'
+        type: boolean
+        default: false
       test_updates:
         description: 'Only a test app that asks the phone check''s own stand-in for Expo''s update server, with the updates it is offered (device checks: checks = new-version-wait, apk_name = wayfare-test-updates)'
         type: boolean
@@ -149,6 +153,7 @@ jobs:
   # Release checks on the APK just built: an audit and a run on an Android phone emulator.
   device-checks:
     needs: apk
+    if: ${{ !inputs.only_build }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -204,7 +209,7 @@ jobs:
   # Signing in: what a new person sees, Google's page in the browser, the way back, no signal.
   sign-in-checks:
     needs: apk
-    if: ${{ !cancelled() && !inputs.test_updates && (needs.apk.result == 'success' || inputs.apk_run) }}
+    if: ${{ !cancelled() && !inputs.test_updates && !inputs.only_build && (needs.apk.result == 'success' || inputs.apk_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

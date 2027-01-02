@@ -25,6 +25,8 @@ test('R8 leaves alone what Expo finds by its name, as long as Expo doesn’t say
   const own = fs.readFileSync(path.join(root, 'node_modules/expo-modules-core/android/proguard-rules.pro'), 'utf8');
   for (const rule of ['-keep interface expo.modules.kotlin.records.Record', '-keep @interface expo.modules.kotlin.records.Field { *; }', '-keep @interface expo.modules.kotlin.records.Required { *; }']) assert.ok(settings.android.extraProguardRules.split('\n').includes(rule), rule);
   assert.ok(!own.includes('@interface expo.modules.kotlin.records.Field'), 'Expo brings the rule along now: R8_RULES in app.config.ts can go');
+  // Merged by R8, the classes that make clips smaller asked Android 9 for a class of Android 12, and Wayfare closed.
+  assert.ok(settings.android.extraProguardRules.split('\n').includes('-keep,allowshrinking,allowobfuscation class androidx.media3.transformer.** { *; }'));
 });
 
 test('the phone’s storage: only up to Android 9, where the camera needs it', async () => {

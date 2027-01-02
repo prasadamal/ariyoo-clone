@@ -59,12 +59,13 @@ class WayfareClipModule : Module() {
   private var running: Running? = null
 
   /**
-   * Transformer gets a thread of its own. It lets whoever asks it something wait for its inner thread, and that one hangs when the
-   * phone's video part does (seen on a virtual phone with Android 9): on the main thread the whole app would stand still.
+   * Transformer gets a thread of its own. It lets whoever asks it something wait for its inner thread, and that one could hang with
+   * the phone's video part: on the main thread the whole app would stand still. Whatever goes wrong on this thread ends the copy, never
+   * the app: a clip that stays large is no reason to close Wayfare.
    */
   private class Running(val target: File, val waiting: CancellableContinuation<Long>) {
-    val thread = HandlerThread("WayfareClip").apply { start() }
-    val work = Handler(thread.looper)
+    val thread = HandlerThread("WayfareClip")
+    val work: Handler by lazy { Handler(thread.looper) }
 
     /** Only touched on its thread. */
     var transformer: Transformer? = null
@@ -129,11 +130,18 @@ class WayfareClipModule : Module() {
     return suspendCancellableCoroutine { waiting ->
       val mine = Running(target, waiting)
       running = mine
+      val broke = { e: Throwable ->
+        Log.e("WayfareClip", "This clip can't be made smaller", e)
+        end(mine, Result.failure(ClipException("This clip can't be made smaller", e)))
+      }
+      // For what happens later, in Transformer's own messages to this thread.
+      mine.thread.setUncaughtExceptionHandler { _, e -> broke(e) }
+      mine.thread.start()
       mine.work.post {
         try {
           begin(mine, context, from, shortSide, bitrate)
-        } catch (e: RuntimeException) {
-          end(mine, Result.failure(ClipException("This clip can't be made smaller", e)))
+        } catch (e: Throwable) {
+          broke(e)
         }
       }
       giveUpWhenStuck(mine)
@@ -228,7 +236,7 @@ class WayfareClipModule : Module() {
     current.work.post {
       try {
         current.transformer?.cancel()
-      } catch (e: RuntimeException) {
+      } catch (e: Throwable) {
         Log.w("WayfareClip", "Could not be stopped", e)
       }
       current.target.delete()

@@ -18,7 +18,7 @@
 #   CHECKS=typing-busy only in a panel on a phone that has other work to do, a hundred times (about 40 minutes);
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
-# CHECKS=photos only photos chosen in Android's own picker, the camera on Android 7 to 9, a photo shared without its type, a big clip made smaller;
+# CHECKS=photos only photos chosen in Android's own picker, the camera on Android 7 to 9, a photo shared without its type, a big clip made smaller and played;
 # CHECKS=shortcuts only what opens Wayfare from outside: shortcuts, widget buttons, shares and notifications, fresh ones and used ones (about 10 minutes);
 # CHECKS=moment-box only a journey without an end date, a moment with a photo, a clip, money, a place and a voice note, and a cover that is moved
 #   (DEAD_WAIT: size of the text and the screen, as for large-text);
@@ -927,6 +927,20 @@ big_clip() {  # a clip with as many bits as phones record comes in by the share 
   expect "... and is still the whole clip, just as large" "$(clip_is "$OUT/clip-now.mp4")" "h264 1080x1920, 6 s"
   [ "$(alive)" = yes ] || { say "- Wayfare closed while it made the clip smaller: FAIL"; crashlog big-clip; }
 }
+clip_plays() {  # after big_clip: a tap opens the clip full screen, and it moves (its picture, not the buttons over it)
+  local i seen="" part
+  flow clip-in-sight 110-clip-in-sight.yaml
+  adb logcat -c; press '^Video clip 1 of 1' '^Video clip 1 of 1'
+  for i in 1 2 3 4 5; do
+    picture "110-clip-plays-$i"
+    part=$(ffmpeg -v error -i "$OUT/screens/110-clip-plays-$i.png" -vf "crop=iw:ih*0.15:0:ih*0.18" -f md5 - 2>/dev/null); seen="$seen$part"$'\n'; sleep 1
+  done
+  expect "A clip opens full screen" "$(texts | grep -q "Close photo" && echo yes || echo "no: $(texts | cut -c1-200)")" yes
+  expect "... and plays" "$([ "$(echo "$seen" | grep . | sort -u | wc -l)" -ge 3 ] && echo "it moves" || echo "it stands still")" "it moves"
+  [ "$(alive)" = yes ] || { say "- Wayfare closed while it played a clip: FAIL"; crashlog clip-plays; }
+  adb logcat -d 2>/dev/null | grep -E "ExoPlaybackException|NoClassDefFound|ExoPlayerImplInternal.*rror" | head -4 | cut -c1-200 | sed 's/^/    /' | tee -a "$SUM"
+  adb shell input keyevent 4; sleep 1
+}
 moment_box() {  # an open-ended journey, a moment with everything in it, clips, and a cover that is moved
   local today day zone
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -1086,7 +1100,7 @@ if [ "$CHECKS" = keyboard-stays ]; then keyboard_stays 10; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
   # The camera last: an Android 9 virtual phone can switch itself off while its camera is open.
-  from_the_gallery; nameless_photo; big_clip; camera_old_android; short_run_ends
+  from_the_gallery; nameless_photo; big_clip; clip_plays; camera_old_android; short_run_ends
 fi
 # When Android reopens an app it closed, it first repeats what the app was opened with the last time: a
 # used link, share, shortcut, widget tap or notification must then be a normal start. What was tapped just
@@ -1992,7 +2006,7 @@ closes_soon "A deleted journey's trip link no longer opens" "$STORY_ID"
 flow shared-photos-check 28-shared-photos-check.yaml
 got=$(texts | grep -oE '[0-9]+ photos' | head -1)
 if [ "$got" = "$shared photos" ]; then say "- Journey shows the $shared shared photos: PASS"; else say "- Journey shows the $shared shared photos: FAIL (shows: ${got:-none})"; fi
-from_the_gallery; camera_old_android; big_clip
+from_the_gallery; camera_old_android; big_clip; clip_plays
 adb shell am force-stop $PKG
 
 # Robustness checks the big app stores run: the app killed in the background (Android does this
