@@ -164,7 +164,7 @@ last_touches() {  # what the phone sent the app last: action, place and time, th
       -e 's/.*action=([A-Z_0-9]+),.*pointers=\[[0-9]+: \(([0-9.]+), ([0-9.]+)\).*age=([0-9.]+)ms.*/\1 \2 \4 ago/' | paste -sd'|' - | cut -c1-900
 }
 if [ "$CHECKS" = introduction ]; then
-  [ -d old-results ] && { bash "$E2E/look-at-clip.sh" old-results "$OUT"; how_it_went; } # for a while only
+  [ -d old-results ] && { bash "$E2E/look-at-clip.sh" run old-results "$OUT"; how_it_went; } # for a while only
   # Which finger turns the introduction's first page? Each one twice, on the picture and on the words, from a fresh start.
   turned=0; tried=0
   for how in steps slow-steps swipe-300 swipe-700 steps slow-steps swipe-300 swipe-700; do
