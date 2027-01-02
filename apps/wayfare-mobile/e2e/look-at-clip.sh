@@ -13,9 +13,9 @@ X
   cat > app/build.gradle <<'X'
 plugins { id 'com.android.application' version '8.12.0' }
 android {
-  namespace 'mini'
+  namespace 'mini.player'
   compileSdk 36
-  defaultConfig { applicationId 'mini'; minSdk 24; targetSdk 28; versionCode 1; versionName '1' }
+  defaultConfig { applicationId 'mini.player'; minSdk 24; targetSdk 28; versionCode 1; versionName '1' }
   compileOptions { sourceCompatibility 17; targetCompatibility 17 }
   lint { checkReleaseBuilds false }
 }
@@ -25,7 +25,7 @@ X
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
   <application android:label="mini" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-    <activity android:name=".Main" android:exported="true"/>
+    <activity android:name="mini.Main" android:exported="true"/>
   </application>
 </manifest>
 X
@@ -64,7 +64,7 @@ adb install -r -g mini/app/build/outputs/apk/debug/app-debug.apk
 n=0
 for how in "now false false" "now true false" "kept false false" "turned false false" "turned true false" "now false true"; do
   set -- $how; n=$((n + 1)); adb logcat -c; adb shell am force-stop mini
-  adb shell am start -W -n mini/.Main --es file /sdcard/Movies/$1.mp4 --ez texture $2 --ez mute $3 > /dev/null; sleep 1
+  adb shell am start -W -n mini.player/mini.Main --es file /sdcard/Movies/$1.mp4 --ez texture $2 --ez mute $3 > /dev/null; sleep 1
   for i in 1 2 3; do adb exec-out screencap -p > "$OUT/screens/5$n-$1-texture-$2-mute-$3-$i.png"; sleep 1; done
   echo "## $1, texture $2, mute $3"; adb logcat -d -s mini:* ExoPlayerImplInternal:* MediaCodecVideoRenderer:* AudioTrack:W | cut -c1-200 | tr -d '\r' | tail -16
   adb logcat -d | grep -iE "goldfish.h264|OMX.google.h264|c2.android.avc|rotation" | cut -c1-200 | head -4
