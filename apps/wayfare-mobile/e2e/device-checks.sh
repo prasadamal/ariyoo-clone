@@ -845,7 +845,7 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
   sleep 60; say "    a minute later: $(texts | cut -c1-120)"
   crashlog "share-$1"
   # How far it came: the newest files of the diary, and what lies in the cache.
-  adb shell "su 0 sh -c 'cd /data/data/$PKG; ls -lat files/journal | head -5; ls -la cache cache/VideoThumbnails cache/Clips 2>/dev/null | grep -v ^total'" 2>/dev/null | tr -d '\r' | head -40 | sed 's/^/    files: /' | tee -a "$SUM"
+  adb shell "su 0 sh -c 'cd /data/data/$PKG; ls -lat files/video files/journal 2>/dev/null | head -12; ls -la cache cache/VideoThumbnails cache/Clips 2>/dev/null | grep -v ^total'" 2>/dev/null | tr -d '\r' | head -40 | sed 's/^/    files: /' | tee -a "$SUM"
   # A clip's still picture comes from the phone's own video part: does that one answer?
   grep -iE "MetadataRetriever|FrameDecoder|CCodec|VideoThumbnails|MediaCodec.*(rror|ailed)|codec.*time" "$OUT/logcat-share-$1.txt" | tail -12 | cut -c1-220 | sed 's/^/    phone: /' | tee -a "$SUM"
   return 1
