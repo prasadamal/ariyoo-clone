@@ -745,6 +745,11 @@ camera_takes() {  # the phone's own camera app: its first questions, the shutter
       grep -E "FATAL EXCEPTION|Fatal signal|ANR in|MediaRecorder.*(rror|ailed)|CAM_.*(rror|ailed)" "$OUT/logcat-camera.txt" | tail -8 | cut -c1-220 | sed 's/^/    camera log: /' | tee -a "$SUM"
       return
     fi
+    # Android 9's virtual phone now and then has no camera for its own camera app. Closed, and Wayfare gets nothing back.
+    if grep -qi "can.\{1,6\}t connect to the camera" "$OUT/cam.xml"; then
+      say "    camera: the virtual phone's own camera app can't connect to its camera"; CAMERA_BROKE=yes; picture 71-no-camera
+      adb shell am force-stop com.android.camera2; sleep 2; open_wayfare; return
+    fi
     at=$(python3 "$E2E/camera_check.py" "$OUT/cam.xml")
     say "    camera: ${at:-nothing to tap}"
     [ $i = 1 ] && picture 70-camera
@@ -802,6 +807,7 @@ two_chosen() {  # two photos (or $1) in Android's own picker, then the button th
 from_the_gallery() {  # "Choose from library", the way most photos come in: two at once, each its own file in the diary
   local new
   say "    in the phone's gallery: $(into_gallery camera-portrait.jpg wf-gallery-1.jpg), $(into_gallery screenshot.png wf-gallery-2.png)"
+  places_afresh
   kept_photos > "$OUT/kept-before.txt"
   flow photos-from-the-gallery 82-photos-from-the-gallery.yaml
   two_chosen
@@ -882,10 +888,11 @@ big_clip() {  # a clip with as many bits as phones record comes in by the share 
   if [ ! -s "$OUT/clip-kept.mp4" ]; then say "- A big clip is made smaller: FAIL (the test couldn't read the saved clip from the phone)"; return 1; fi
   adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
   # Without a video chip a virtual phone makes a few pictures a second. The copy that is being written says whether it still works.
-  local copy before=-1 still=0
+  local copy before=-1 still=0 gave=""
   for i in $(seq 1 60); do
     sleep 10; newest_clip "$OUT/clip-now.mp4"; now=$(stat -c %s "$OUT/clip-now.mp4" 2>/dev/null || echo 0)
     [ "$now" -gt 0 ] && [ $((now * 10)) -lt $((was * 8)) ] && break
+    gave=$(adb logcat -d 2>/dev/null | grep "WayfareClip" | grep -o "Given up.*" | tail -1); [ -n "$gave" ] && break
     copy=$(adb shell "su 0 sh -c 'cat /data/data/$PKG/cache/Clips/*.mp4 2>/dev/null | wc -c'" | tr -d '\r ')
     if [ "$copy" = "$before" ]; then still=$((still + 1)); else still=0; fi
     before=$copy; [ $((i % 6)) = 0 ] && say "    after $((i * 10)) seconds the copy has $copy bytes; in front: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE '(mResumedActivity|topResumedActivity).*' | cut -c1-120 | tr -d '\r')"
@@ -893,6 +900,13 @@ big_clip() {  # a clip with as many bits as phones record comes in by the share 
   done
   say "    after $((i * 10)) seconds: $now bytes instead of $was"
   adb logcat -d 2>/dev/null | grep -iE "WayfareClip|Transformer|ExportException" | grep -v " V " | tail -6 | cut -c1-200 | sed 's/^/    /' | tee -a "$SUM"
+  # A virtual phone's video part may give nothing at all. Then Wayfare has to give up, and the clip has to be as it was.
+  if [ -n "$gave" ]; then
+    say "- A big clip is made smaller by the phone after it is saved: NOT CHECKED (this virtual phone's video part gives nothing back)"
+    expect "Wayfare gives up by itself, and the clip is as it was" "$(cmp -s "$OUT/clip-kept.mp4" "$OUT/clip-now.mp4" && echo "the same file" || echo "another file")" "the same file"
+    [ "$(alive)" = yes ] || { say "- Wayfare closed while it tried to make the clip smaller: FAIL"; crashlog big-clip; }
+    return
+  fi
   expect "A big clip is made smaller by the phone after it is saved" "$([ "$now" -gt 0 ] && [ $((now * 10)) -lt $((was * 8)) ] && echo smaller || echo "as big as before")" smaller
   expect "... and is still the whole clip, just as large" "$(clip_is "$OUT/clip-now.mp4")" "h264 1080x1920, 6 s"
   [ "$(alive)" = yes ] || { say "- Wayfare closed while it made the clip smaller: FAIL"; crashlog big-clip; }
@@ -1008,6 +1022,7 @@ camera_old_android() {  # Android 7 to 9: "Take photo" opens the camera there to
   kept_photos > "$OUT/kept-before.txt"
   flow camera-old-android 84-camera-old-android.yaml
   camera_takes
+  if [ $CAMERA_BROKE = yes ]; then say "- Android 7 to 9: a photo taken with the camera is in the journal: NOT CHECKED (Wayfare opened the camera; this virtual phone's own camera app broke)"; return; fi
   flow camera-old-android-kept 71-photo-kept.yaml
   kept_photos > "$OUT/kept-after.txt"
   expect "Android 7 to 9: a photo taken with the camera is in the journal" "$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt" | grep -c .) file" "1 file"

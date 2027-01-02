@@ -963,7 +963,7 @@ All of this is in the native part, so no update over the air brings it to build 
   came → a little later, with Wayfare in sight, one clip at a time: looked at → already small: left alone / too many bits: a copy in the cache
   (at most 1080 lines, about 45 MB a minute, H.264) → checked (much smaller, as long, as large in shape, the clip still there, journals not being removed) →
   put in the clip's place under the same name, in one step. Anything else: the copy is thrown away and the clip stays as it is. Off the screen: it waits for the next time
-  Wayfare is opened. Each try is noted before it begins and ends after three, so a clip that closes the app can't do so for ever. "Remove journals from
+  Wayfare is opened. A phone whose video part gives nothing back for three quarters of a minute is not waited for (`giveUpWhenStuck`): a failed try. Each try is noted before it begins and ends after three, so a clip that closes the app can't do so for ever. "Remove journals from
   this phone" stops it first and waits for it (at most 5 seconds). Where this exists a clip may have 500 MB instead of 150 (a minute in 4K); `.mov` from an
   iPhone, browsers and older builds keep 150. Only how many tries each clip had is kept (`wayfare_clip_shrink_v1`), and it goes with the journals.
 - **Shared clips**: videos are in Android's share menu for Wayfare again (`features.ts`), with the rules of the moment box.

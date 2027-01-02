@@ -2,6 +2,8 @@ package app.wayfare.clip
 
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
@@ -15,6 +17,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import expo.modules.kotlin.exception.CodedException
@@ -29,6 +32,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/** How often it is looked at whether the copy still grows, and after how many looks without any change it is given up. */
+private const val LOOK_EVERY_MS = 5_000L
+private const val STILL_LOOKS = 9
 
 private class ClipException(message: String, cause: Throwable? = null) : CodedException(message, cause)
 
@@ -58,7 +65,7 @@ class WayfareClipModule : Module() {
     }
 
     OnDestroy {
-      android.os.Handler(android.os.Looper.getMainLooper()).post { stop() }
+      Handler(Looper.getMainLooper()).post { stop() }
     }
   }
 
@@ -115,7 +122,8 @@ class WayfareClipModule : Module() {
           }
         })
         .build()
-      running = Running(transformer, waiting)
+      val mine = Running(transformer, waiting)
+      running = mine
 
       try {
         val smaller = if (shortSide > 0) listOf(Presentation.createForShortSide(shortSide)) else emptyList()
@@ -127,6 +135,7 @@ class WayfareClipModule : Module() {
           .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
           .build()
         transformer.start(composition, target.path)
+        giveUpWhenStuck(mine, target)
       } catch (e: RuntimeException) {
         running = null
         target.delete()
@@ -135,10 +144,38 @@ class WayfareClipModule : Module() {
     }
   }
 
-  private fun stop() {
+  /**
+   * The video part of some phones takes a clip and never gives anything back, and Transformer then waits for ever. Looks are
+   * counted, not seconds: a phone that stops Wayfare in the background for an hour has not been stuck for an hour.
+   */
+  private fun giveUpWhenStuck(mine: Running, target: File) {
+    val main = Handler(Looper.getMainLooper())
+    val holder = ProgressHolder()
+    var before = ""
+    var still = 0
+    val look = object : Runnable {
+      override fun run() {
+        if (running !== mine) return
+        val percent = if (mine.transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) holder.progress else 0
+        val now = "$percent% and ${target.length()} bytes"
+        still = if (now == before) still + 1 else 0
+        before = now
+        if (still < STILL_LOOKS) {
+          main.postDelayed(this, LOOK_EVERY_MS)
+          return
+        }
+        Log.w("WayfareClip", "Given up: nothing more came after $now")
+        stop("The phone's video part is stuck")
+        target.delete()
+      }
+    }
+    main.postDelayed(look, LOOK_EVERY_MS)
+  }
+
+  private fun stop(why: String = "Stopped") {
     val current = running ?: return
     running = null
     current.transformer.cancel()
-    if (current.waiting.isActive) current.waiting.resumeWithException(ClipException("Stopped"))
+    if (current.waiting.isActive) current.waiting.resumeWithException(ClipException(why))
   }
 }
