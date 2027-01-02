@@ -298,8 +298,8 @@ export const flows = {
       await other.sees('Spiti by road');
       await other.text('Spiti by road');
       await other.sees('First snow of the year.');
-      await pause(other, 1500);
-      const shown = await pictures(other);
+      let shown = [];
+      for (let i = 0; i < 40 && !(shown.length && shown.every(Boolean)); i++) { await pause(other, 250); shown = await pictures(other); } // up to ten seconds: a busy computer needs them
       expect(shown.length >= 1 && shown.every(Boolean), `the photo came along: ${shown}`);
       await other.picture('other-phone');
       await other.go('/journal/');
