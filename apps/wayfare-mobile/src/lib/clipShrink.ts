@@ -27,6 +27,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let listening: { remove: () => void } | null = null;
 /** Counts the times it was stopped: a run that began before the last one ends at its next step. */
 let stops = 0;
+/** The phone's video part never answered. Every further try would leave one more hanging, so no other until Wayfare starts again. */
+let stuck = false;
 
 /** A little later, so that the screen that just saved a moment has its rest. Asked again while it works, it looks once more after. */
 export function shrinkClipsSoon(delayMs = 4000) {
@@ -53,6 +55,7 @@ export async function stopShrinkingClips() {
 
 /** Never throws. */
 async function shrinkClips() {
+  if (stuck) return;
   const run = stops;
   const stopped = () => stops !== run;
   try {
@@ -67,8 +70,11 @@ async function shrinkClips() {
       // Noted before it begins: a phone that closes Wayfare over it must not do so at every start.
       tries[clip.id] = (tries[clip.id] ?? 0) + 1;
       await AsyncStorage.setItem(TRIES_KEY, JSON.stringify(tries));
-      const answer = await shrinkOne(clip.id, clip.local_uri, stopped).catch(() => 'failed' as const);
-      if (stopped()) return;
+      const answer = await shrinkOne(clip.id, clip.local_uri, stopped).catch(e => {
+        stuck = (e as { code?: string } | null)?.code === 'ERR_CLIP_STUCK';
+        return 'failed' as const;
+      });
+      if (stopped() || stuck) return;
       if (answer === 'failed') continue;
       // No room now: another time, and it doesn't count as a try.
       tries[clip.id] = answer === 'later' ? tries[clip.id] - 1 : DONE;

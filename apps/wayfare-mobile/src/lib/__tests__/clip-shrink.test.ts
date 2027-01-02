@@ -92,6 +92,17 @@ test('a clip the phone can’t do is tried three times, at three starts, and nev
   assert.deepEqual(clips.map(c => phone.files[c].mb), [130, 45]);
 });
 
+test('a video part that never answers is asked once: no other clip is tried until Wayfare starts again', async () => {
+  const uris = ['file:///video/a.mp4', 'file:///video/b.mp4'];
+  const { phone, app } = phoneWith(uris, Object.fromEntries(uris.map(uri => [uri, { mb: 130, look: look() }])));
+  phone.makes = async () => { throw Object.assign(new Error('The phone’s video part is stuck'), { code: 'ERR_CLIP_STUCK' }); };
+  app.shrinkClipsSoon(0); await rest();
+  app.shrinkClipsSoon(0); await rest();
+  assert.deepEqual(phone.shrunk.map(([uri]) => uri), ['file:///video/a.mp4']);
+  assert.deepEqual(JSON.parse(phone.kept.get(TRIES)!), { a: 1 }, 'the other clip lost no try');
+  assert.deepEqual(uris.map(uri => phone.files[uri].mb), [130, 130]);
+});
+
 test('closed halfway counts as a try: it was noted before it began', async () => {
   const { phone, app } = phoneWith(['file:///video/a.mp4'], { 'file:///video/a.mp4': { mb: 130, look: look() } });
   let noted = '';
