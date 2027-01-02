@@ -61,7 +61,11 @@ else
   echo "  module in the app: FAIL (modules/wayfare-clip was not linked)"
 fi
 echo "-- The phone's storage: writing only up to Android 9 (its camera needs it), reading never"
-if grep -E "^uses-permission" badging.txt | grep -qE "READ_(EXTERNAL_STORAGE|MEDIA_)"; then echo "  FAIL: asks to read the gallery"
+# The list above also names what Android adds by itself: writing, where it is allowed, brings reading with it. What Wayfare asks for
+# is in the manifest.
+awk '/ E: /{asks = /E: uses-permission/} asks && /:name\(/' manifest.txt | grep -oE 'android\.permission\.[A-Z_]+' | sort -u > asked.txt
+if ! grep -q "WRITE_EXTERNAL_STORAGE" asked.txt; then echo "  FAIL: the manifest couldn't be read, or the camera's permission is missing"
+elif grep -qE "READ_(EXTERNAL_STORAGE|MEDIA_)" asked.txt; then echo "  FAIL: asks to read the gallery"
 elif grep -E "^uses-permission" badging.txt | grep "WRITE_EXTERNAL_STORAGE" | grep -qv "maxSdkVersion='28'"; then echo "  FAIL: writing isn't limited to Android 9"
 else echo "  PASS"; fi
 echo "-- Native UI module (expo-router loads @expo/ui on Android when it is installed)"
