@@ -833,7 +833,9 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
   grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
   say "    on screen: $(texts) · app running: $(alive)"
   adb exec-out screencap -p > "$OUT/screens/share-$1-failed.png" 2>/dev/null
-  # Only slow, or stuck? It looks once more after a minute.
+  # Refused, only slow, or stuck? The app says why for a few seconds after a tap, so it is tapped once more. Then a look after a minute.
+  say "    room on the phone: $(adb shell df -h /data | tail -1 | tr -s ' ')"
+  local at; at=$(row at '^Save moment$' '^Save moment$'); [ -n "$at" ] && { adb shell input tap $at; say "    tapped once more: $(texts | cut -c1-900)"; }
   sleep 60; say "    a minute later: $(texts | cut -c1-120)"
   crashlog "share-$1"
   return 1
