@@ -355,10 +355,11 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   [the satellites' time](https://developer.android.com/reference/android/location/Location), so a real phone may never
   show it outdoors.
 - **Play Console's "2 actions recommended"** (release 16, seen on 2 January 2027): advice, nothing is blocked.
-  - *Edge-to-edge: outdated calls.* They are in React Native and Google's own design library, not in Wayfare's code, and go with a newer Expo.
+  - *Edge-to-edge: outdated calls.* They are in React Native and Google's own design library, not in Wayfare's code. Expo 58 (React Native 0.88.2)
+    has fewer of them, not none, so Google's point may stay for a while.
   - *Let R8 optimise the app.* The app is shrunk already, but Expo's template asks for `proguard-android.txt`, which leaves the optimising out. A small config
-    plugin can ask for `proguard-android-optimize.txt`. It changes the build, so it waits for a store build and needs the phone test afterwards. The
-    same goes for TwoTickets.
+    plugin can ask for `proguard-android-optimize.txt` (Expo 58's template does by itself). It changes the build, so it waits for a store build and
+    needs the phone test afterwards. Don't merge it before that: updates over the air would stop reaching build 16. The same goes for TwoTickets.
 - **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
   `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
 
