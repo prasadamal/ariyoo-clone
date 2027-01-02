@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { datesAfterMoment, datesFollow, writtenNowIsNow, type DatesNews } from '../../lib/tripDates';
+import { datesAfterMoment, datesFollow, writtenNowIsNow, type Added, type DatesNews } from '../../lib/tripDates';
 import { chooseOrder, chosenOrder, orderRead } from '../../lib/momentOrder';
 import { ActivityIndicator, Alert, Animated, Keyboard, PanResponder, Pressable, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
@@ -66,7 +66,8 @@ const DAYS_PER_PAGE = 30;
 /** crewNames: user id → "@username" for moments written by other people in a shared journey. */
 type Props = {
   trip: LocalTrip;
-  onChanged: () => void;
+  /** Reads the journey again; what it returns is done when the page shows it. */
+  onChanged: () => void | Promise<unknown>;
   everyday?: boolean;
   crewNames?: Record<string, string>;
   /** The page calls this when you scroll near the bottom: the journal then loads its next moments. */
@@ -228,9 +229,15 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   const dayY = useRef<Record<string, number>>({});
   const [jumpTo, setJumpTo] = useState<string | null>(null);
 
+  // Only the list asked for last is shown: one still asked for with the dates or the number of moments from before comes too late.
+  const asked = useRef(0);
   const load = useCallback(async () => {
-    if (everyday) setEntries(await listEntries(trip.id));
-    else {
+    const mine = ++asked.current;
+    if (everyday) {
+      const all = await listEntries(trip.id);
+      if (mine !== asked.current) return;
+      setEntries(all);
+    } else {
       const [page, count, all] = await Promise.all([
         dayFilter === PRE_TRIP || dayFilter === AFTER_TRIP
           ? listEntries(trip.id).then(list => {
@@ -246,6 +253,7 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
         countEntries(trip.id),
         listEntryTimes(trip.id),
       ]);
+      if (mine !== asked.current) return;
       setEntries(page);
       setTotal(count);
       setTimes(all.map(r => r.recorded_at));
@@ -274,6 +282,20 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
   // (Only on coming back: the first focus is the load above.)
   const loadRef = useRef(load);
   loadRef.current = load;
+  /**
+   * New moments are in the journey. Its dates may move with them, and then the page gets those first: a new moment stands under
+   * its own day at once. Under "Pre-trip" for a blink, it would be drawn twice, and a menu just opened on it would be gone.
+   */
+  const showAdded = async (added: readonly Added[], count = 1, said = '') => {
+    const news = await datesFollow(trip.id, added);
+    const moved = news?.kind === 'set';
+    if (moved) await Promise.resolve(onChanged()).catch(() => undefined);
+    // A new moment is the latest, so it sits at the end: show everything down to it.
+    if (!everyday) setLimit(total + count);
+    await loadRef.current();
+    sayDates(news, said);
+    if (!moved) void onChanged();
+  };
   const focused = useRef(false);
   // Photos are being sorted into moments, on a page of their own (sortDesk).
   const sorting = useRef(false);
@@ -562,14 +584,11 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
       setText(now => wordsLeft(now, text));
       void track('moment_added');
       emptyBox();
+      // Its photos are in: the box takes the next ones while the page is brought up to date.
+      setSavedPhotos(null);
       // The keyboard steps aside so the moment just saved can be seen.
       Keyboard.dismiss();
-      // A new moment is the latest, so it sits at the end: show everything down to it.
-      if (!everyday) setLimit(total + 1);
-      await load();
-      // After the list: `load` still has the number of moments from before, and must not come in behind the new one.
-      sayDates(await datesFollow(trip.id, [{ id: entry.id, at: entry.recorded_at, known: !photos.length || useNow || Boolean(chosenWhen ?? photoTime ?? defaultWhen) || photos.some(p => p.fromCamera) }]));
-      onChanged();
+      await showAdded([{ id: entry.id, at: entry.recorded_at, known: !photos.length || useNow || Boolean(chosenWhen ?? photoTime ?? defaultWhen) || photos.some(p => p.fromCamera) }]);
     } catch (e) {
       toast(userMessage(e, 'Could not save entry'));
     } finally {
@@ -591,14 +610,8 @@ export function JournalTab({ trip, onChanged, everyday = false, crewNames = {}, 
     const outcome = leaveDesk(trip.id);
     if (outcome) {
       setMediaKey(k => k + 1);
-      if (!everyday) setLimit(total + outcome.saved);
-      const said = `${outcome.saved} moment${outcome.saved === 1 ? '' : 's'} added.`;
-      void datesFollow(trip.id, outcome.added).then(news => {
-        sayDates(news, said);
-        onChanged();
-      });
-    }
-    void loadRef.current();
+      void showAdded(outcome.added, outcome.saved, `${outcome.saved} moment${outcome.saved === 1 ? '' : 's'} added.`);
+    } else void loadRef.current();
   };
 
   const addPhotosToDraft = async () => {

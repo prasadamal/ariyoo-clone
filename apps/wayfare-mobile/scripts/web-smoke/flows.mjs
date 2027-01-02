@@ -1769,7 +1769,12 @@ export const flows = {
       };
       await add([shot('10:30', 9)], 'The first day.');
       await w.sees(/Dates set: /, 20_000);
+      // Its days are over now. That is said when it is opened again, not above the box while something is being added to it.
+      await pause(w, 600);
+      same(await w.page.getByText('This journey is over').filter({ visible: true }).count(), 0, 'nothing pushes the page down while photos are being added');
       await w.picture('set');
+      await w.go(`/trip/${id}`);
+      await w.sees(/This journey is over/);
       same(await dates(), [day(9)], 'the day of the photo');
       // Photos of two later days, sorted into two moments: the end moves along.
       await w.go(`/trip/${id}`);
