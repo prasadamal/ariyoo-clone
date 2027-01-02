@@ -72,3 +72,58 @@ export function partnerTripRow(card: {
     cover_layout: null,
   };
 }
+
+/** How far back the owner's "X added N moments" line looks. */
+export const PARTNER_NEWS_DAYS = 7;
+/** How many closed moment ids one journey keeps on this phone (the newest are kept). */
+export const PARTNER_NEWS_SEEN_MAX = 400;
+
+const DAY_MS = 86_400_000;
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "today", "yesterday" or "on Tue 29 Dec", by this phone's calendar day. */
+export function partnerNewsWhen(at: Date, now: Date): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(now) - day(at)) / DAY_MS);
+  if (diff <= 0) return 'today';
+  if (diff === 1) return 'yesterday';
+  return `on ${WEEKDAYS[at.getDay()]} ${at.getDate()} ${MONTHS[at.getMonth()]}`;
+}
+
+/**
+ * The owner's line about what Trip Partners added: only moments they haven't closed on this phone,
+ * from the last week, counted once each (an edit or a re-sync doesn't add one). The day word is true:
+ * "today", "yesterday", a date, or none when the moments span several days.
+ */
+export function partnerNewsLine(
+  entries: ReadonlyArray<{ id: string; author_id?: string | null; updated_at: string }>,
+  partnerIds: ReadonlyArray<string>,
+  names: Readonly<Record<string, string | undefined>>,
+  seen: ReadonlySet<string>,
+  now: Date = new Date()
+): { id: string; text: string; ids: string[] } | null {
+  if (!partnerIds.length) return null;
+  const since = now.getTime() - PARTNER_NEWS_DAYS * DAY_MS;
+  const counts = new Map<string, number>();
+  const ids: string[] = [];
+  const days = new Set<string>();
+  let newest = 0;
+  for (const e of entries) {
+    if (!e.author_id || !partnerIds.includes(e.author_id) || seen.has(e.id) || ids.includes(e.id)) continue;
+    const at = new Date(e.updated_at).getTime();
+    if (!(at > since)) continue;
+    ids.push(e.id);
+    counts.set(e.author_id, (counts.get(e.author_id) ?? 0) + 1);
+    days.add(partnerNewsWhen(new Date(at), now));
+    newest = Math.max(newest, at);
+  }
+  if (!ids.length) return null;
+  const who = [...counts.keys()];
+  const first = (id: string) => (names[id] || 'A partner').split(' ')[0];
+  const people = who.length === 1 ? first(who[0]) : who.length === 2 ? `${first(who[0])} and ${first(who[1])}` : `${first(who[0])} and ${who.length - 1} others`;
+  const n = ids.length;
+  const what = `${n} ${n === 1 ? 'moment' : 'moments'}`;
+  const when = days.size === 1 ? ` ${partnerNewsWhen(new Date(newest), now)}` : '';
+  return { id: who[0], text: `${people} added ${days.size === 1 ? what : `${what} this week`}${when}`, ids };
+}

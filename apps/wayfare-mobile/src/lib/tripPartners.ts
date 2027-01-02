@@ -3,7 +3,7 @@ import { withJournalLock } from './journalGate';
 import { forgetTrip, moveMyPendingMoments } from './localDb';
 import { ENTRY_MEDIA_BUCKET } from './media';
 import { supabase } from './supabase';
-import { partnerStatusLine, type PartnerStatus } from './tripPartnersRules';
+import { PARTNER_NEWS_SEEN_MAX, partnerStatusLine, type PartnerStatus } from './tripPartnersRules';
 
 /**
  * Trip Partners: the owner invites people from the trip by username; they accept in their own Wayfare and
@@ -186,3 +186,30 @@ export async function setPartnerLineOn(tripId: string, on: boolean) {
   await AsyncStorage.setItem(QUIET_KEY, JSON.stringify([...off])).catch(() => undefined);
 }
 
+
+const NEWS_SEEN_KEY = 'wayfare_partner_news_seen_v1';
+
+/** Partner moments the owner has closed the "added moments" line for, per journey, on this phone. */
+export async function partnerNewsSeen(tripId: string): Promise<Set<string>> {
+  const raw = await AsyncStorage.getItem(NEWS_SEEN_KEY).catch(() => null);
+  try {
+    const map = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    return new Set(map[tripId] ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Closes the line for these moments; it comes back only when a partner adds a newer one. */
+export async function closePartnerNews(tripId: string, ids: string[]) {
+  const raw = await AsyncStorage.getItem(NEWS_SEEN_KEY).catch(() => null);
+  let map: Record<string, string[]> = {};
+  try {
+    map = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+  } catch {
+    map = {};
+  }
+  const kept = [...(map[tripId] ?? []).filter(id => !ids.includes(id)), ...ids];
+  map[tripId] = kept.slice(-PARTNER_NEWS_SEEN_MAX);
+  await AsyncStorage.setItem(NEWS_SEEN_KEY, JSON.stringify(map)).catch(() => undefined);
+}

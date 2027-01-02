@@ -614,6 +614,12 @@ export const flows = {
       await w.sees('Pat found crabs.', 20_000); // it appears by itself when the backup ends
       await w.sees('Pat added 1 moment today');
       await w.picture('owner');
+      await w.button('Close this line');
+      await pause(w, 500);
+      same(await w.page.getByText('Pat added 1 moment today').filter({ visible: true }).count(), 0, 'the cross closes the partner line');
+      await w.go(`/trip/${id}`);
+      await w.sees('Pat found crabs.', 20_000);
+      same(await w.page.getByText(/Pat added/).filter({ visible: true }).count(), 0, 'a closed partner line stays closed after opening again');
       const menus = w.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true });
       const tile = menus.nth((await w.page.evaluate(() => document.body.innerText)).indexOf('Pat found crabs.') < (await w.page.evaluate(() => document.body.innerText)).indexOf('Olga saw the sea.') ? 0 : 1);
       await w.press(tile, 500);
