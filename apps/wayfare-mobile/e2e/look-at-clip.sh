@@ -53,7 +53,7 @@ public class Main extends Activity {
   @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); p.release(); super.onDestroy(); }
 }
 X
-  gradle --no-daemon -q :app:assembleDebug 2>&1 | tail -20; ls -la app/build/outputs/apk/debug/*.apk; exit
+  export JAVA_HOME="$JAVA_HOME_17_X64"; gradle --no-daemon -q :app:assembleDebug 2>&1 | tail -30; ls -la app/build/outputs/apk/debug/*.apk; exit
 fi
 IN=$2; OUT=$3; mkdir -p "$OUT/screens"
 command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; } > /dev/null 2>&1
