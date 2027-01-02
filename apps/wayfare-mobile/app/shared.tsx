@@ -13,6 +13,7 @@ import { goBackOrHome } from '../src/lib/goBack';
 import { listTrips, type LocalTrip } from '../src/lib/localDb';
 import { loadPins } from '../src/lib/pins';
 import { saveSharedMoment, saveSharedNote } from '../src/lib/shareIn';
+import { datesFollow } from '../src/lib/tripDates';
 import { separateSharedFiles } from '../src/lib/sharedFiles';
 import { heldClips, journeyForDay, MAX_PHOTOS_PER_MOMENT, sharedMedia, sharedText, shareTargets, type SharedIn } from '../src/lib/shareInRules';
 import { sharedPhotosTakenAt } from '../src/lib/sharedPhotoTime';
@@ -140,9 +141,13 @@ export default function SharedIntoWayfare() {
         done(false);
         router.replace({ pathname: '/trip/[id]', params: { id: trip.id, tab: 'pack' } });
       } else {
-        const { said } = await saveSharedMoment(trip.id, text, await separated, takenAt);
+        const parts = await separated;
+        const { entryId, said: left } = await saveSharedMoment(trip.id, text, parts, takenAt);
+        // Wayfare steps aside now, so the dates are only offered where someone can still answer.
+        const news = await datesFollow(trip.id, [{ id: entryId, at: takenAt ?? new Date().toISOString(), known: Boolean(takenAt) || !sharedMedia(parts).length }], { offers: false });
+        const said = [left, news?.kind === 'set' ? news.said : null].filter(Boolean).join(' ');
         toast(said ? `Saved to ${trip.title}. ${said}` : `Saved to ${trip.title}`);
-        // Something stayed out: it is said here, before Wayfare steps aside.
+        // Something stayed out, or the dates moved: it is said here, before Wayfare steps aside.
         if (said) await new Promise(resolve => setTimeout(resolve, 2500));
         done(true);
       }

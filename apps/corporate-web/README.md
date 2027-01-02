@@ -14,6 +14,7 @@ from `main`), with the domain on Cloudflare.
 | `/wayfare/privacy/` | `wayfare/privacy/index.html` | Wayfare privacy policy (the URL given to Google Play) |
 | `/wayfare/terms/` | `wayfare/terms/index.html` | Wayfare terms of use |
 | `/wayfare/app/` | `wayfare/app/` | Wayfare in the browser (iPhone, Add to Home Screen, computers): a build copied from `apps/wayfare-mobile` (`npm run build:web` → `dist-web`; `apps/wayfare-mobile/WEB.md`). Replace the folder whole, never edit it here |
+| `/control/` | `control/` | Control: the owner's one page for Wayfare and TwoTickets (an account on Wayfare's admin list; not linked, not in search). People, reports, films and posters, the day's ten, notifications, numbers, a log. Plain modules, no build; both servers check every request themselves. How it works: "Control" in `docs/state-machines/WAYFARE.md` |
 | `/wayfare/admin/` | `wayfare/admin/index.html` | Wayfare admin page, for its owner (an account on the admin list; not linked, not in search): numbers, feedback, reports, the banner and notifications. Plain HTML, no build |
 | `/wayfare/google/` | `wayfare/google/index.html` | Where Google sends people after signing in to Wayfare in the browser; hands the answer to the app. Its address is registered in Google Cloud: don't move it (`apps/wayfare-mobile/store/GOOGLE_SIGN_IN.md`, section 6) |
 | `/wayfare/delete-account/` | `wayfare/delete-account/index.html` | Account deletion (the URL given to Google Play) |
@@ -68,4 +69,5 @@ node tools/serve.mjs                 # http://localhost:4000
 node --test tests/unit.test.mjs      # every page's structure, contact address, no outside requests
 node tools/check-links.mjs           # every local link and image exists
 node tests/e2e.mjs                   # full browser test (needs Playwright and the preview server)
+node tests/control.mjs               # the owner's page /control, with made-up servers (needs the same)
 ```

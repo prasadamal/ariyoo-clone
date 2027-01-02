@@ -25,6 +25,7 @@ import { backupLine, backupState } from '../../src/lib/backupStatus';
 import { homeTiles, pinnedFirst, recentFirst } from '../../src/lib/tripList';
 import { refreshWidgets } from '../../src/widgets/widgetStore';
 import { loadPins, setPinned } from '../../src/lib/pins';
+import { datesUpToDate } from '../../src/lib/tripDates';
 import { useToast } from '../../src/context/ToastContext';
 import { useAppTheme } from '../../src/theme';
 import { EmptyState } from '../../src/ui/EmptyState';
@@ -97,7 +98,10 @@ export default function JourneysTab() {
   const load = useCallback(async () => {
     // Coming back, a finished sync and new rates can ask within a moment: an older look never replaces a newer one.
     const run = ++looks.current.begun;
-    const [list, pinned] = await Promise.all([listTrips().then(journeysOnly), loadPins(pinOwner)]);
+    const recording = await getActiveTrackingTripId();
+    // A journey that still goes on may have ended meanwhile, if its dates follow what is in it.
+    const upToDate = (t: LocalTrip) => (t.starts_on && !t.ends_on && t.status !== 'completed' ? datesUpToDate(t, t.id === recording) : t);
+    const [list, pinned] = await Promise.all([listTrips().then(all => Promise.all(journeysOnly(all).map(upToDate))), loadPins(pinOwner)]);
     // Tiles for 3 up to MAX_TILES slots: whichever the screen fits, its tiles are among these.
     const top = [...new Map(Array.from({ length: MAX_TILES - 2 }, (_, i) => homeTiles(list, i + 3, new Date(), pinned)).flat().map(x => [x.trip.id, x.trip])).values()];
     const sorted = pinnedFirst(recentFirst(list), pinned);
@@ -106,7 +110,6 @@ export default function JourneysTab() {
     // Most tiles are on the page as well: each journey is prepared once.
     const page = sorted.slice(0, count);
     const ready = new Map((await prepareTripRows([...new Map([...page, ...top].map(t => [t.id, t])).values()])).map(r => [r.id, r]));
-    const recording = await getActiveTrackingTripId();
     if (run < looks.current.shown) return;
     looks.current.shown = run;
     const rowsOf = (trips: LocalTrip[]) => trips.flatMap(t => ready.get(t.id) ?? []);

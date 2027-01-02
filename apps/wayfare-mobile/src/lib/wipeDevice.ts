@@ -12,6 +12,8 @@ import { forgetSeenPictures } from './seenPictures';
 import { clearAllUnsavedCopies } from './unsavedChangesStore';
 import { clearUpiIds } from './upiIds';
 import { clearStoryCardNotes } from './storyCard';
+import { clearMomentOrders } from './momentOrder';
+import { clearTripDates } from './tripDates';
 import { backupFinished, resetTrackCursor } from './sync';
 
 /** What someone wrote or chose beside their journals. If one can't be removed, that is said. */
@@ -20,6 +22,8 @@ const PERSONAL = [
   resetTrackCursor,
   clearPackingLists,
   clearPins,
+  clearTripDates,
+  clearMomentOrders,
   // Words, photos and voice notes of a moment that was never saved.
   clearMomentDrafts,
   clearSafetyData,

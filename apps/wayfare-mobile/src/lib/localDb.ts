@@ -491,6 +491,17 @@ export async function listEntryTimes(tripId: string) {
   return database.getAllAsync<{ recorded_at: string }>('SELECT recorded_at FROM entries WHERE trip_id = ? ORDER BY recorded_at ASC', [tripId]);
 }
 
+/** When the moments of a journey happened, and the first and last point of its recorded route: for its dates. */
+export async function daysInTrip(tripId: string): Promise<{ moments: { id: string; recorded_at: string }[]; route: string[] }> {
+  const database = await getDb();
+  const moments = await database.getAllAsync<{ id: string; recorded_at: string }>('SELECT id, recorded_at FROM entries WHERE trip_id = ?', [tripId]);
+  const route = await database.getFirstAsync<{ first: string | null; last: string | null }>(
+    'SELECT MIN(recorded_at) AS first, MAX(recorded_at) AS last FROM track_points WHERE trip_id = ?',
+    [tripId]
+  );
+  return { moments, route: [route?.first, route?.last].filter((at): at is string => Boolean(at)) };
+}
+
 export async function countEntries(tripId: string) {
   const database = await getDb();
   const row = await database.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM entries WHERE trip_id = ?', [tripId]);

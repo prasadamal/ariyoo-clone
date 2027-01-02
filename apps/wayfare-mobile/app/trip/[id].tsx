@@ -22,6 +22,7 @@ import { clearUnsavedCopy, getUnsavedCopy } from '../../src/lib/unsavedChangesSt
 import type { UnsavedCopy } from '../../src/lib/unsavedChanges';
 import { useToast } from '../../src/context/ToastContext';
 import { loadPins, setPinned } from '../../src/lib/pins';
+import { datesUpToDate } from '../../src/lib/tripDates';
 import { BudgetTab } from '../../src/features/trip/BudgetTab';
 import { CrewTab } from '../../src/features/trip/CrewTab';
 import { TripCrew } from '../../src/features/trip/TripCrew';
@@ -148,8 +149,18 @@ export default function TripDetailScreen() {
     loadMoreRef.current = fn;
   }, []);
 
+  // "This journey is over": said when the page is opened or come back to. What is added may make it so (its dates follow what
+  // is in it), and a card coming in above the moment box would push away what a finger is about to touch.
+  const [over, setOver] = useState(false);
+  const arriving = useRef(false);
+
   const load = useCallback(async () => {
-    const t = await getTrip(tripId);
+    const found = await getTrip(tripId);
+    // Its dates may have moved on by themselves (what a Trip Partner added, or two days without anything new).
+    const t = found && (await datesUpToDate(found, (await getActiveTrackingTripId().catch(() => null)) === tripId));
+    const past = Boolean(t && tripPhase(t.starts_on, t.ends_on) === 'past');
+    if (arriving.current || !past) setOver(past);
+    arriving.current = false;
     setTrip(t);
     if (t) {
       setStats(await computeTripStats(tripId, t));
@@ -198,6 +209,7 @@ export default function TripDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      arriving.current = true;
       load();
       if (PARTNERS_ENABLED) void partnerLineOn(tripId).then(setPartnerLine);
     }, [load, tripId])
@@ -557,7 +569,7 @@ export default function TripDetailScreen() {
             style={{ color: '#ffffffe6', marginTop: 2 }}
             onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
           >
-            {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+            {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination'}
             {social && trip.place_key ? '  ›' : ''}
           </Text>
         {stats ? (
@@ -621,7 +633,7 @@ export default function TripDetailScreen() {
       </TripCover>
 
       {/* The journey's dates are over: wrap it up, and share the recap. */}
-      {!everyday && canEdit && trip.status !== 'completed' && tripPhase(trip.starts_on, trip.ends_on) === 'past' ? (
+      {!everyday && canEdit && trip.status !== 'completed' && over ? (
         <View style={{ marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: colors.primaryContainer }}>
           <Text style={{ fontWeight: '800', fontSize: 16, color: colors.onPrimaryContainer }}>This journey is over 🎉</Text>
           <Text style={{ color: colors.onPrimaryContainer, marginTop: 2 }}>{tracked ? 'Mark it complete and see your journey wrapped.' : 'Mark it complete and share a recap of it.'}</Text>

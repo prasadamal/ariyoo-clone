@@ -1,0 +1,10 @@
+{
+  "name": "Control",
+  "short_name": "Control",
+  "start_url": "/control/",
+  "scope": "/control/",
+  "display": "standalone",
+  "background_color": "#f6f5f8",
+  "theme_color": "#f6f5f8",
+  "icons": [{ "src": "/assets/brand/logo-256.png", "sizes": "256x256", "type": "image/png" }]
+}

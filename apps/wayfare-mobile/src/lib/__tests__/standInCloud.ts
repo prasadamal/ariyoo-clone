@@ -190,6 +190,7 @@ export const { shareTripStory, stopTripStory, deleteTripAndLink } = require('../
 export const { uploadStoryCard } = require('../storyCard') as typeof import('../storyCard');
 export const { ensureEverydayTrip } = require('../everyday') as typeof import('../everyday');
 export const { saveSharedMoment } = require('../shareIn') as typeof import('../shareIn');
+export const tripDates = require('../tripDates') as typeof import('../tripDates');
 export const phone = require('../localDb') as typeof import('../localDb');
 loader._load = realLoad;
 

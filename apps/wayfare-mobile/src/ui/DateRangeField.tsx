@@ -18,6 +18,8 @@ type Props = {
   label?: string;
   /** Two boxes, From and To ("Open" with no end date), instead of one. */
   split?: boolean;
+  /** Shown while no dates are chosen. */
+  hint?: string;
 };
 
 /**
@@ -25,7 +27,7 @@ type Props = {
  * (tap it twice) is a one-day trip; only a first day means there is no end date yet (it used to be saved
  * as a one-day trip, and then every moment could only go on "Day 1"). Days are stored as YYYY-MM-DD.
  */
-export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', split = false }: Props) {
+export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', split = false, hint }: Props) {
   const { colors } = useAppTheme();
   const [open, setOpen] = useState(false);
   // Very large text: a date doesn't fit in half the width (it ran under its icon), so the boxes stand below each other.
@@ -74,6 +76,7 @@ export function DateRangeField({ startsOn, endsOn, onChange, label = 'Dates', sp
         </View>
       </Pressable>
       )}
+      {!text && hint ? <Text style={{ color: colors.muted, fontSize: 13, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 4 }}>{hint}</Text> : null}
       {/* The words toggle it too; the switch is its own control (no button inside a button). */}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 4 }}>
         <Pressable onPress={toggleOpenEnded} style={{ flex: 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

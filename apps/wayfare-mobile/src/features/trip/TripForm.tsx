@@ -146,6 +146,8 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
   };
 
   const datesInvalid = !!(v.startsOn && v.endsOn && v.endsOn < v.startsOn);
+  // A Collection is no stay from one day to another: its dates don't follow (lib/tripDates.ts).
+  const datesHint = v.tripType === 'collection' ? undefined : 'No dates yet? Leave them empty: they come from your photos and moments.';
   const budgetIssue = amountProblem(v.budget);
   const budgetInvalid = Boolean(budgetIssue);
   const titleMissing = v.title.trim().length === 0;
@@ -195,7 +197,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
         <View style={{ padding: 16, gap: 12 }}>
           {showTitleError ? <HelperText type="error" visible style={{ marginTop: -8 }}>Add a name for your journey above.</HelperText> : null}
           <PlaceField value={v.destination} onChange={onDestination} label="Going to" ideas />
-          <DateRangeField split startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} />
+          <DateRangeField split startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} hint={datesHint} />
           {datesInvalid ? <HelperText type="error">The end date is before the start date.</HelperText> : null}
           <Text style={{ fontWeight: '600', marginTop: 4 }}>Type of journey</Text>
           {/* The last chip is your own type of journey (Wedding, Work trip…). */}
@@ -400,7 +402,7 @@ export function TripForm({ initial, submitLabel, busy, onSubmit, layout = 'class
           autoFocus={!customType}
         />
       ) : null}
-      <DateRangeField startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} />
+      <DateRangeField startsOn={v.startsOn} endsOn={v.endsOn} onChange={r => set(r)} hint={datesHint} />
       {datesInvalid ? <HelperText type="error">The end date is before the start date.</HelperText> : null}
       {CREW_ENABLED ? (
         <>

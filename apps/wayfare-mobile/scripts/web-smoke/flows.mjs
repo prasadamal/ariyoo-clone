@@ -1642,7 +1642,7 @@ export const flows = {
   },
 
   days: {
-    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left',
+    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left; the newest first on the road, the first day once it is over, and a chosen order stays',
     run: async ({ device, engine }) => {
       const person = makePerson();
       const cloud = makeCloud(person);
@@ -1652,6 +1652,9 @@ export const flows = {
       const id = '6d0a7c1e-0000-4000-8000-000000000001';
       const row = { user_id: person.id, created_at: day(0).toISOString(), updated_at: day(0).toISOString() };
       cloud.rows('trips').push({ ...row, id, title: 'Six days in Spiti', trip_type: 'trek', destination: 'Spiti', starts_on: date(day(0)), ends_on: null, status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      const over = '6d0a7c1e-0000-4000-8000-000000000002';
+      cloud.rows('trips').push({ ...row, id: over, title: 'Two days in Hampi', trip_type: 'trek', destination: 'Hampi', starts_on: date(day(-20)), ends_on: date(day(-19)), status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      for (const [n, body] of ['The first evening', 'The last morning'].entries()) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000002${n}`, trip_id: over, recorded_at: day(n - 20).toISOString(), body, mood: null, place_name: null });
       for (let n = 0; n < 6; n++) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000001${n}`, trip_id: id, recorded_at: day(n).toISOString(), body: `Words of day ${n + 1}`, mood: null, place_name: null });
       const w = await device({ cloud });
       await w.go('/settings/');
@@ -1702,6 +1705,110 @@ export const flows = {
       }
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
+      // The order stays the way someone turned it in this journey; another one that goes on opens with the newest.
+      await w.go(`/trip/${id}`);
+      await w.sees('Words of day 1');
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      await newJourney(w, 'The next one');
+      await saveMoment(w, 'Somewhere else.');
+      await button('Order: newest first').waitFor({ timeout: 5000 });
+      // One that is over opens with its first day, until someone turns it: that stays too.
+      await w.go(`/trip/${over}`);
+      await w.sees('The first evening');
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      const above = async (one, other) => {
+        for (let i = 0; i < 25; i++) {
+          const [a, b] = await Promise.all([one, other].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
+          if (a && b && a.y < b.y) return true;
+          await pause(w, 200);
+        }
+        return false;
+      };
+      expect(await above('The first evening', 'The last morning'), 'a journey that is over starts with its first day');
+      await w.press(button('Order: oldest first'));
+      await pick(w, /Newest first/);
+      expect(await above('The last morning', 'The first evening'), 'turned around: the last day on top');
+      await w.go(`/trip/${over}`);
+      await w.sees('The last morning');
+      await button('Order: newest first').waitFor({ timeout: 5000 });
+      await w.go(`/trip/${id}`);
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+    },
+  },
+
+  dates: {
+    what: 'a journey without dates is a plan; its first photos set the dates, more move them, Undo puts them back, and with the last moment deleted it is a plan again',
+    run: async ({ device, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const shot = (clock, daysAgo) => photoTakenAt(jpeg, clock, daysAgo);
+      const day = daysAgo => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric' }).format(new Date(Date.now() - daysAgo * 86_400_000)));
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud });
+      await w.go('/trip/new/');
+      await w.sees(/they come from your photos and moments/);
+      await w.page.getByPlaceholder('Name your journey').fill('No dates at all');
+      await w.picture('form');
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      const id = w.page.url().split('/trip/')[1].replace(/\/$/, '');
+      await w.sees('Planning');
+      // The first and the last day, as its edit page shows what was saved: "24–27 Dec 2026", "30 Dec 2026 – 2 Jan 2027".
+      const dates = async () => {
+        await w.go(`/trip/edit/${id}`);
+        const field = w.page.getByRole('button', { name: /Opens a calendar/ }).filter({ visible: true }).first();
+        await field.waitFor({ timeout: 15_000 });
+        return ((await field.getAttribute('aria-label')).replace(/\b20\d\d\b/g, '').match(/\d+/g) ?? []).map(Number);
+      };
+      const add = async (files, text) => {
+        await w.go(`/trip/${id}`);
+        await w.press(words(w), 0);
+        await words(w).fill(text);
+        await addToMoment(w, files);
+        await w.page.getByRole('button', { name: `Remove photo ${files.length}` }).waitFor({ timeout: 15_000 });
+        await w.button('Save moment');
+      };
+      await add([shot('10:30', 9)], 'The first day.');
+      await w.sees(/Dates set: /, 20_000);
+      // Its days are over now. That is said when it is opened again, not above the box while something is being added to it.
+      await pause(w, 600);
+      same(await w.page.getByText('This journey is over').filter({ visible: true }).count(), 0, 'nothing pushes the page down while photos are being added');
+      await w.picture('set');
+      await w.go(`/trip/${id}`);
+      await w.sees(/This journey is over/);
+      same(await dates(), [day(9)], 'the day of the photo');
+      // Photos of two later days, sorted into two moments: the end moves along.
+      await w.go(`/trip/${id}`);
+      await addToMoment(w, [shot('10:30', 7), shot('15:30', 6)]);
+      await w.page.getByRole('button', { name: 'Save 2 moments' }).filter({ visible: true }).waitFor({ timeout: 20_000 });
+      await w.button('Save 2 moments');
+      await w.sees(/2 moments added\. Dates now /, 30_000);
+      await w.picture('moved');
+      same(await dates(), [day(9), day(6)], 'from the first day to the last');
+      // Undo: the dates as they were, and left alone from now on.
+      await add([shot('09:00', 4)], 'One more day.');
+      await w.sees(/Dates now /, 20_000);
+      await w.button('Undo');
+      await pause(w, 600);
+      same(await dates(), [day(9), day(6)], 'back');
+      await add([shot('09:00', 3)], 'And another.');
+      await w.sees('And another.');
+      await pause(w, 600);
+      same(await dates(), [day(9), day(6)], 'left alone');
+
+      // A moment of now in a journey without dates: it is on the road. Deleted again: a plan.
+      await w.go('/trip/new/');
+      await w.page.getByPlaceholder('Name your journey').fill('Just left');
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      await saveMoment(w, 'Off we go.');
+      await w.sees(new RegExp(`Dates set: from ${day(0)} `));
+      await w.sees('On the road');
+      await w.picture('on-the-road');
+      await w.press(w.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true }).first());
+      await w.text('Delete moment');
+      await w.press(w.dialog.getByRole('button', { name: 'Delete', exact: true }));
+      await w.gone('Off we go.');
+      await w.sees('Planning');
     },
   },
 
