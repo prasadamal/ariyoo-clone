@@ -22,10 +22,13 @@ async function open({ signedIn = true, viewport = PHONE, scheme = 'light', hash 
   const page = await ctx.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status of 4\d\d/.test(m.text())) errors.push(m.text()); });
+  let picturing = false;
+  page.on('console', m => { if (!picturing && m.type() === 'error' && !/Failed to load resource|status of 4\d\d/.test(m.text())) errors.push(m.text()); });
   await page.goto(`${URL_}${hash && `#/${hash}`}`);
   const press = (name, scope = page) => scope.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
-  return { ctx, page, errors, press, ...server, sheet: page.locator('dialog[open]').last(),
+  // In Safari's engine Playwright adds a style of its own for a picture, which the page's rules refuse.
+  const picture = async options => { picturing = true; await page.screenshot(options); await page.waitForTimeout(30); picturing = false; };
+  return { ctx, page, errors, press, picture, ...server, sheet: page.locator('dialog[open]').last(),
     go: async to => { await page.evaluate(one => { location.hash = `#/${one}`; }, to); await page.locator('.screen h1').first().waitFor(); },
     sees: text => page.getByText(text).first().waitFor().then(() => true, () => false),
     asked: (path, method = 'POST') => server.calls.filter(one => one.path.includes(path) && one.method === method) };
@@ -252,7 +255,7 @@ const tests = [
     check('do it once', asked('/feedback/', 'PATCH').length + asked('/rpc/admin_feedback_mark').length === 1);
   }],
   ...[['phone', PHONE, 'light'], ['dark', PHONE, 'dark'], ['small', { width: 320, height: 640 }, 'light'], ['desk', DESK, 'light'], ['small, wide letters', { width: 320, height: 640 }, 'light']].map(([label, viewport, scheme]) => [`every screen, ${label}`, async ({ open, check }) => {
-    const { page } = await open({ viewport, scheme });
+    const { page, picture } = await open({ viewport, scheme });
     // Another phone's letters can be wider than this computer's.
     if (/wide/.test(label)) await page.evaluate(() => { document.documentElement.style.setProperty('font-family', "'DejaVu Sans', Verdana, sans-serif", 'important'); document.body.style.setProperty('font-family', 'inherit', 'important'); });
     for (const [name, hash] of Object.entries({ home: '', people: 'people', tt: `person/tt/${TOM}`, wf: `person/wf/${NIA}`, films: 'films', film: 'film/1000011', add: 'films/add', day: 'day', reports: 'reports', messages: 'messages', banner: 'messages?app=wf', feedback: 'feedback', numbers: 'numbers', wfnumbers: 'numbers?app=wf', errors: 'errors', log: 'log', settings: 'settings', more: 'more' })) {
@@ -262,7 +265,7 @@ const tests = [
       check(`${name} fits${wide.length ? ` (${wide})` : ''}`, !wide.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
       const unnamed = await page.evaluate(() => [...document.querySelectorAll('button, a, input, select, textarea')].filter(one => one.offsetParent && !(one.textContent.trim() || one.getAttribute('aria-label') || one.labels?.length || one.placeholder || one.querySelector('img[alt]:not([alt=""])'))).length);
       check(`${name}: every control has a name`, unnamed === 0);
-      if (shots) await page.screenshot({ path: `${shots}/control-${label.replace(/\W+/g, '-')}-${name}.png`, fullPage: label !== 'desk', caret: 'initial' }); // or Playwright adds a style, which the page's rules refuse
+      if (shots) await picture({ path: `${shots}/control-${label.replace(/\W+/g, '-')}-${name}.png`, fullPage: label !== 'desk' });
     }
   }])
 ];
