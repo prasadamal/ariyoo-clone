@@ -29,6 +29,7 @@ import { ON_COMPUTER, ON_WEB } from '../../lib/onTheWeb';
 import { howFull, MOMENT_FULL, roomInMoment } from '../../lib/momentLimits';
 import { MAX_PHOTOS_PER_MOMENT } from '../../lib/shareInRules';
 import { track } from '../../lib/telemetry';
+import { datesFollow } from '../../lib/tripDates';
 import { userMessage } from '../../lib/userMessage';
 import { useAppTheme } from '../../theme';
 import { JourneyGone } from '../../ui/JourneyGone';
@@ -166,7 +167,8 @@ export function SortMoments({ tripId }: { tripId: string }) {
     if (router.canGoBack()) router.back();
     else {
       // Opened by itself (a reloaded page): there is no journal under it that would clear the desk.
-      leaveDesk(tripId);
+      const outcome = leaveDesk(tripId);
+      if (outcome) void datesFollow(tripId, outcome.added, { offers: false });
       router.replace({ pathname: '/trip/[id]', params: { id: tripId } });
     }
   }, [tripId]);
@@ -335,8 +337,9 @@ export function SortMoments({ tripId }: { tripId: string }) {
       for (const id of list) {
         // As it is now: words typed a moment ago belong to it.
         const m = shownMoments(latest.current!).find(x => x.id === id)!;
-        await storeMoment(trip, m, timeOf(m, all.fallback) ?? new Date().toISOString(), () => countStored.current(++stored));
-        await savedFromDesk(tripId, m);
+        const at = timeOf(m, all.fallback) ?? new Date().toISOString();
+        await storeMoment(trip, m, at, () => countStored.current(++stored));
+        await savedFromDesk(tripId, m, at, all.fallback);
         photosKept(m.photos);
         done += 1;
         latest.current = momentSaved(latest.current!, m.id);

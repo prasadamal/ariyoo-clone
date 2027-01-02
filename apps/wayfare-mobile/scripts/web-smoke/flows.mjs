@@ -807,6 +807,89 @@ export const flows = {
     },
   },
 
+  news: {
+    what: 'News from Wayfare: offered under a message, switched on and off in Settings, shown when Wayfare is closed',
+    only: ['chromium'], // the test plays the push service through Chrome's own tools
+    wholeBrowser: true, // the smaller Chrome that Playwright takes otherwise turns every notification down
+    run: async ({ device, ORIGIN }) => {
+      const cloud = makeCloud(makePerson());
+      cloud.rpc.current_announcement = () => [{ id: 1, message: 'Video clips are here.', tone: 'info' }];
+      const w = await device({ cloud });
+      // A test browser has no push service, so its address is made up.
+      await w.context.addInitScript(() => {
+        const bytes = text => Uint8Array.from(text, c => c.charCodeAt(0)).buffer;
+        const made = key => ({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: { applicationServerKey: Uint8Array.from(key).buffer },
+          getKey: which => bytes(which === 'auth' ? 'sixteen bytes ok' : 'p'.repeat(65)), unsubscribe: async () => (localStorage.removeItem('test-signed'), true),
+        });
+        const signed = () => JSON.parse(localStorage.getItem('test-signed') || 'null');
+        PushManager.prototype.getSubscription = async () => (signed() ? made(signed()) : null);
+        PushManager.prototype.subscribe = async o => (localStorage.setItem('test-signed', JSON.stringify([...o.applicationServerKey])), made(signed()));
+      });
+      const offer = () => w.visible(w.page.getByRole('button', { name: 'Send me news like this as a notification' }));
+      const news = () => w.visible(w.page.getByRole('switch', { name: 'News from Wayfare' }));
+      const tokens = () => cloud.rows('push_tokens').map(t => [t.platform, t.token.startsWith('webpush:') && JSON.parse(Buffer.from(t.token.slice(8), 'base64url')).e]);
+      await w.go('/');
+      await w.sees('Video clips are here.');
+      await w.picture('offered');
+      same(tokens(), [], 'nobody is signed up unasked');
+      await w.press(offer());
+      await w.sees('You’ll hear from Wayfare when it matters.');
+      same(tokens(), [['web', 'https://fcm.googleapis.com/fcm/send/test']], 'the server knows this browser');
+      same(await offer().count(), 0, 'nobody is asked twice');
+      await w.sees('Video clips are here.');
+
+      await w.go('/settings/');
+      await news().waitFor();
+      expect(await news().isChecked(), 'Settings shows that it is on');
+      await w.picture('settings');
+      await w.press(news(), 500);
+      expect(!(await news().isChecked()), 'and switches it off');
+      same(tokens(), [], 'the server forgets this browser');
+      await w.press(news(), 500);
+      expect(await news().isChecked() && tokens().length === 1, 'and on again');
+      // Switched off without a signal: the server hears of it the next time.
+      cloud.offline = true;
+      await w.press(news(), 500);
+      expect(!(await news().isChecked()) && tokens().length === 1, 'off here, and the server can’t know yet');
+      cloud.offline = false;
+      await w.go('/settings/');
+      await pause(w, 1500);
+      same([await news().isChecked(), tokens()], [false, []], 'now it knows');
+
+      // Safari on an iPhone has none until Wayfare is on the Home Screen: it says so, and offers nothing it can't do.
+      const other = makeCloud(makePerson());
+      other.rpc.current_announcement = cloud.rpc.current_announcement;
+      const iPhone = await device({ cloud: other, options: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' } });
+      await iPhone.go('/');
+      await iPhone.sees('Video clips are here.');
+      same(await iPhone.page.getByText('Send me news like this').count(), 0, 'no offer in Safari');
+      await iPhone.go('/settings/');
+      await iPhone.sees(/works once Wayfare is on your Home Screen/);
+      await iPhone.picture('iphone');
+
+      // A message from the owner, as the push service hands it over.
+      const tools = await w.context.newCDPSession(w.page);
+      let registrationId = null;
+      tools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => (registrationId = registrations.find(r => !r.isDeleted)?.registrationId ?? registrationId));
+      await tools.send('ServiceWorker.enable');
+      for (let i = 0; i < 50 && registrationId === null; i++) await pause(w, 100);
+      const shown = () => w.page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => [n.title, n.body, n.tag]));
+      const push = async data => {
+        await tools.send('ServiceWorker.deliverPushMessage', { origin: ORIGIN, registrationId, data });
+        await pause(w, 700);
+      };
+      await push(JSON.stringify({ title: 'Video clips are here', body: 'Add one to any moment.' }));
+      same(await shown(), [['Video clips are here', 'Add one to any moment.', 'wayfare-news']], 'it shows on the phone');
+      await push('not what we send');
+      same(await shown(), [['Wayfare', 'Something is new in Wayfare.', 'wayfare-news']], 'one that can’t be read still shows, in the last one’s place');
+      const before = w.page.url();
+      await w.context.serviceWorkers()[0].evaluate(async () => self.dispatchEvent(new NotificationEvent('notificationclick', { notification: (await self.registration.getNotifications())[0] })));
+      await pause(w, 700);
+      same([await shown(), w.page.url()], [[], before], 'a tap closes it and leaves the open page alone');
+    },
+  },
+
   lock: {
     what: 'App lock with the phone’s own fingerprint or face',
     only: ['chromium'], // the only engine with a made-up fingerprint reader
@@ -1167,9 +1250,120 @@ export const flows = {
     },
   },
 
+  safety: {
+    what: 'Safety: the SOS text, calls, a live link whose share window never answers, and stopping it, also without an answer from the server',
+    run: async ({ device, engine }) => {
+      const w = await device();
+      await w.page.addInitScript(() => {
+        // An iPhone's share window that is put away without a word. Like there, no second one opens then.
+        window.sheets = [];
+        window.answers = 'never';
+        window.leftFor = [];
+        const define = (key, value) => Object.defineProperty(Navigator.prototype, key, { configurable: true, value });
+        let waiting = false;
+        define('canShare', () => true);
+        define('share', what => {
+          if (waiting) return Promise.reject(new DOMException('share() is already in progress', 'InvalidStateError'));
+          window.sheets.push(what.text);
+          if (window.answers === 'away') return Promise.reject(new DOMException('Abort due to cancellation of share.', 'AbortError'));
+          waiting = true;
+          return new Promise(() => undefined);
+        });
+        define('clipboard', { writeText: async text => void (window.copied = text) });
+        // The address of a text message or a call: the made-up phone has no app for it.
+        window.navigation?.addEventListener('navigate', event => {
+          if (/^(sms|tel):/.test(event.destination.url)) window.leftFor.push(event.destination.url);
+        });
+      });
+      const links = () => w.cloud.rows('live_shares');
+      const over = link => link.expires_at === 'now';
+      const live = w.visible(w.page.getByRole('button', { name: /^\W*Share live for 4 h$/ }));
+      const stop = w.visible(w.page.getByRole('button', { name: /^\W*Stop sharing$/ }));
+
+      await w.go('/safety/');
+      await w.sees('Emergency contacts');
+      await w.button(/SOS\. Text your emergency contacts/);
+      await w.dialog.getByText('Send SOS?').waitFor({ timeout: 5000 });
+      await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
+      await w.dialog.getByText('Add an emergency contact').waitFor({ timeout: 5000 });
+      await w.press(w.dialog.getByRole('button', { name: 'OK' }));
+      for (const [name, phone] of [['Amma', '+91 99999 00000'], ['Achan', '+91 99999 00001']]) {
+        await w.page.getByLabel('Name', { exact: true }).fill(name);
+        await w.page.getByLabel('Phone', { exact: true }).fill(phone);
+        await w.button(/Add contact/);
+        await w.sees(name);
+      }
+
+      // Started: the share window never says that it is gone, and "Stop sharing" works all the same.
+      await live.click();
+      await stop.waitFor({ timeout: 15_000 });
+      await w.page.waitForFunction(() => window.sheets.length === 1, null, { timeout: 5000 });
+      expect(/Follow my live location on Wayfare for the next 4 hours:\nhttps:\S+\/live\/\?id=\S+$/.test(await w.page.evaluate(() => window.sheets[0])), 'the link is what is sent');
+      await pause(w, 400);
+      expect(await stop.isEnabled(), '"Stop sharing" can be pressed while the share window hasn’t answered');
+      await w.picture('live');
+      // The link once more: this iPhone opens no second window, so the words can be copied.
+      await w.button(/^\W*Link$/);
+      await w.dialog.getByText('Copy and send it').waitFor({ timeout: 5000 });
+      await w.press(w.dialog.getByRole('button', { name: 'Copy' }));
+      await w.press(w.dialog.getByRole('button', { name: 'OK' }));
+      same((await w.page.evaluate(() => window.copied)).split('id=')[1], links()[0].id, 'the copied link');
+      await stop.click();
+      await w.sees('Live location stopped');
+      await live.waitFor({ timeout: 5000 });
+      expect(over(links()[0]), 'the server knows that it is over');
+
+      // Put away the usual way: no message about an error.
+      await w.go('/safety/');
+      await w.page.evaluate(() => void (window.answers = 'away'));
+      await live.click();
+      await stop.waitFor({ timeout: 15_000 });
+      await pause(w, 600);
+      const words = await w.page.evaluate(() => document.body.innerText);
+      expect(!/cancellation|couldn’t be sent|Could not update/i.test(words), `closing the window is no error: ${words.slice(0, 300)}`);
+      // The SOS text has the place and the live link.
+      if (engine === 'chromium') {
+        await w.button(/SOS\. Text your emergency contacts/);
+        await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
+        await w.page.waitForFunction(() => window.leftFor.length > 0, null, { timeout: 12_000 });
+        const text = decodeURIComponent(await w.page.evaluate(() => window.leftFor[0]));
+        for (const part of [/^sms:\+919999900000,\+919999900001\?body=SOS from /, /Map: https:\/\/maps\.google\.com\/\?q=\d/, new RegExp(`id=${links()[1].id}`)]) expect(part.test(text), `the SOS text has ${part}: ${text}`);
+        await w.button(/^Call 112/);
+        await w.page.waitForFunction(() => window.leftFor.includes('tel:112'), null, { timeout: 5000 });
+        await w.button('Call Achan');
+        await w.page.waitForFunction(() => window.leftFor.includes('tel:+919999900001'), null, { timeout: 5000 });
+      }
+      // No signal: it stops here at once, says what is still to come, and the server hears of it later.
+      w.cloud.offline = true;
+      await stop.click();
+      await w.sees(/Live location stopped on this phone/, 9000);
+      await live.waitFor({ timeout: 5000 });
+      expect(!over(links()[1]), 'not known to the server yet');
+      w.cloud.offline = false;
+      for (let i = 0; i < 40 && !over(links()[1]); i++) await pause(w, 500);
+      expect(over(links()[1]), 'the server hears of it once it is there again');
+
+      // Nowhere to be found: a second tap writes the SOS text without waiting.
+      await w.page.evaluate(() => {
+        window.leftFor.length = 0;
+        navigator.geolocation.getCurrentPosition = () => undefined;
+      });
+      await w.button(/SOS\. Text your emergency contacts/);
+      await w.press(w.dialog.getByRole('button', { name: 'Send SOS text' }));
+      await w.sees(/Finding where you are/);
+      await w.picture('finding');
+      await w.button(/Finding where you are/);
+      await w.sees(/Texts 2 contacts your GPS location/, 3000);
+      if (engine === 'chromium') expect(/body=SOS from /.test(decodeURIComponent(await w.page.evaluate(() => window.leftFor[0] ?? ''))), 'the text is written');
+      await w.button('Remove Amma');
+      await w.press(w.dialog.getByRole('button', { name: 'Remove' }));
+      await w.gone('Amma');
+    },
+  },
+
   sharing: {
-    what: 'the recap picture, and a trip added to the calendar',
-    run: async ({ device, file, read }) => {
+    what: 'the recap picture, the journey and the year as pictures with solid corners, and a trip added to the calendar',
+    run: async ({ device, file, read, bytes }) => {
       const w = await device();
       const id = await newJourney(w);
       await words(w).fill('For the picture.');
@@ -1187,10 +1381,57 @@ export const flows = {
       expect(/\.(png|jpe?g)$/.test(sent.suggestedFilename()), `a picture: ${sent.suggestedFilename()}`);
       expect(read(picture).length > 20_000, 'with something in it');
       await sent.saveAs(new URL(`../../web-smoke/recap-${sent.suggestedFilename()}`, import.meta.url).pathname);
-      await w.go(`/trip/wrapped/${id}`);
-      await w.sees('Share my journey');
-      await w.go('/wrapped');
+      // The two wrapped cards are rounded on the screen only: a see-through corner turns black or white in other apps.
+      for (const [screen, button] of [[`/trip/wrapped/${id}`, 'Share my journey'], ['/wrapped', 'Share my year']]) {
+        await w.go(screen);
+        await w.sees(button);
+        await pause(w, 1000);
+        const [card] = await Promise.all([w.page.waitForEvent('download', { timeout: 20_000 }), w.button(new RegExp(`${button}$`))]);
+        const corners = await w.page.evaluate(async data => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${data}`;
+          await image.decode();
+          const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+          const draw = canvas.getContext('2d');
+          draw.drawImage(image, 0, 0);
+          const [right, bottom] = [canvas.width - 2, canvas.height - 2];
+          return [[1, 1], [right, 1], [1, bottom], [right, bottom]].map(([x, y]) => [...draw.getImageData(x, y, 1, 1).data]);
+        }, bytes(await card.path()).toString('base64'));
+        await card.saveAs(new URL(`../../web-smoke/${button === 'Share my year' ? 'year' : 'journey'}-${card.suggestedFilename()}`, import.meta.url).pathname);
+        expect(corners.every(([red, green, blue, solid]) => solid === 255 && green < 60 && blue > red), `${button}: purple to the corners: ${JSON.stringify(corners)}`);
+      }
+    },
+  },
+
+  year: {
+    what: 'the year in travel of someone who never recorded a route: kilometres from place to place, days away, and nothing that reads as zero; the You page says the same',
+    run: async ({ device }) => {
+      const person = makePerson();
+      person.profile.home_region = 'Kochi';
+      person.profile.home_country = 'India';
+      const cloud = makeCloud(person);
+      // Last year, where the phone is, so that it has happened whenever this runs.
+      const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(new Date())) - 1;
+      const row = { user_id: person.id, created_at: `${year}-01-01T06:00:00Z`, updated_at: `${year}-12-31T06:00:00Z` };
+      const id = n => `6d0a7c1e-0000-4000-8000-0000000005${n}`;
+      const journeys = [['Dubai', '02-01', '02-04', 'AE'], ['Toronto', '06-01', '06-03', 'CA'], ['Munnar', '09-10', '09-12', 'IN']];
+      journeys.forEach(([place, from, to, country], i) => {
+        cloud.rows('trips').push({ ...row, id: id(10 + i), title: `${place} at last`, trip_type: 'city', destination: place, place_key: place.toLowerCase(), starts_on: `${year}-${from}`, ends_on: `${year}-${to}`, status: 'completed', visibility: 'private', share_id: null, currency: 'INR' });
+        for (const n of [0, 1]) cloud.rows('entries').push({ ...row, id: id(20 + i * 2 + n), trip_id: id(10 + i), recorded_at: `${year}-${from}T0${6 + n}:00:00Z`, body: 'A day out.', mood: null, place_name: place, country_code: country });
+      });
+      const w = await device({ cloud });
+      await w.go('/settings/');
+      await w.press(w.page.getByRole('switch', { name: 'Cloud backup' }));
+      await w.press(w.dialog.getByRole('button', { name: /Back up|Turn on/ }), 500).catch(() => undefined);
+      await w.sees(/Backed up/, 30_000);
+      await w.go(`/wrapped/?year=${year}`);
       await w.sees('Share my year');
+      const card = await w.page.evaluate(() => document.body.innerText);
+      for (const words of [/\n3\njourneys/, /\n2\d,\d{3} km\ntravelled/, /\n10\ndays away/, /\n6\nmoments written/, /3 countries/, /LONGEST HOP\n1\d,\d{3} km\n.+ → /, /AROUND THE EARTH\n\d+% of the way/]) expect(words.test(card), `the card says ${words}: ${card}`);
+      expect(!/\n0 |\n—|recorded routes|highest point/.test(card), `nothing on it is nothing: ${card}`);
+      await w.go('/profile/');
+      await w.sees(/^2\d,\d{3} km$/);
+      await w.sees('Travelled');
     },
   },
 
@@ -1407,7 +1648,7 @@ export const flows = {
   },
 
   days: {
-    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left',
+    what: 'a journey of six days: the grid and order buttons and the days in one line, from the left; the newest first on the road, the first day once it is over, and a chosen order stays',
     run: async ({ device, engine }) => {
       const person = makePerson();
       const cloud = makeCloud(person);
@@ -1417,6 +1658,9 @@ export const flows = {
       const id = '6d0a7c1e-0000-4000-8000-000000000001';
       const row = { user_id: person.id, created_at: day(0).toISOString(), updated_at: day(0).toISOString() };
       cloud.rows('trips').push({ ...row, id, title: 'Six days in Spiti', trip_type: 'trek', destination: 'Spiti', starts_on: date(day(0)), ends_on: null, status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      const over = '6d0a7c1e-0000-4000-8000-000000000002';
+      cloud.rows('trips').push({ ...row, id: over, title: 'Two days in Hampi', trip_type: 'trek', destination: 'Hampi', starts_on: date(day(-20)), ends_on: date(day(-19)), status: 'active', visibility: 'private', share_id: null, currency: 'INR', open_to_meet: false });
+      for (const [n, body] of ['The first evening', 'The last morning'].entries()) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000002${n}`, trip_id: over, recorded_at: day(n - 20).toISOString(), body, mood: null, place_name: null });
       for (let n = 0; n < 6; n++) cloud.rows('entries').push({ ...row, id: `6d0a7c1e-0000-4000-8000-00000000001${n}`, trip_id: id, recorded_at: day(n).toISOString(), body: `Words of day ${n + 1}`, mood: null, place_name: null });
       const w = await device({ cloud });
       await w.go('/settings/');
@@ -1467,11 +1711,115 @@ export const flows = {
       }
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
+      // The order stays the way someone turned it in this journey; another one that goes on opens with the newest.
+      await w.go(`/trip/${id}`);
+      await w.sees('Words of day 1');
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      await newJourney(w, 'The next one');
+      await saveMoment(w, 'Somewhere else.');
+      await button('Order: newest first').waitFor({ timeout: 5000 });
+      // One that is over opens with its first day, until someone turns it: that stays too.
+      await w.go(`/trip/${over}`);
+      await w.sees('The first evening');
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      const above = async (one, other) => {
+        for (let i = 0; i < 25; i++) {
+          const [a, b] = await Promise.all([one, other].map(t => w.page.getByText(t).filter({ visible: true }).first().boundingBox()));
+          if (a && b && a.y < b.y) return true;
+          await pause(w, 200);
+        }
+        return false;
+      };
+      expect(await above('The first evening', 'The last morning'), 'a journey that is over starts with its first day');
+      await w.press(button('Order: oldest first'));
+      await pick(w, /Newest first/);
+      expect(await above('The last morning', 'The first evening'), 'turned around: the last day on top');
+      await w.go(`/trip/${over}`);
+      await w.sees('The last morning');
+      await button('Order: newest first').waitFor({ timeout: 5000 });
+      await w.go(`/trip/${id}`);
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+    },
+  },
+
+  dates: {
+    what: 'a journey without dates is a plan; its first photos set the dates, more move them, Undo puts them back, and with the last moment deleted it is a plan again',
+    run: async ({ device, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const shot = (clock, daysAgo) => photoTakenAt(jpeg, clock, daysAgo);
+      const day = daysAgo => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric' }).format(new Date(Date.now() - daysAgo * 86_400_000)));
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud });
+      await w.go('/trip/new/');
+      await w.sees(/they come from your photos and moments/);
+      await w.page.getByPlaceholder('Name your journey').fill('No dates at all');
+      await w.picture('form');
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      const id = w.page.url().split('/trip/')[1].replace(/\/$/, '');
+      await w.sees('Planning');
+      // The first and the last day, as its edit page shows what was saved: "24–27 Dec 2026", "30 Dec 2026 – 2 Jan 2027".
+      const dates = async () => {
+        await w.go(`/trip/edit/${id}`);
+        const field = w.page.getByRole('button', { name: /Opens a calendar/ }).filter({ visible: true }).first();
+        await field.waitFor({ timeout: 15_000 });
+        return ((await field.getAttribute('aria-label')).replace(/\b20\d\d\b/g, '').match(/\d+/g) ?? []).map(Number);
+      };
+      const add = async (files, text) => {
+        await w.go(`/trip/${id}`);
+        await w.press(words(w), 0);
+        await words(w).fill(text);
+        await addToMoment(w, files);
+        await w.page.getByRole('button', { name: `Remove photo ${files.length}` }).waitFor({ timeout: 15_000 });
+        await w.button('Save moment');
+      };
+      await add([shot('10:30', 9)], 'The first day.');
+      await w.sees(/Dates set: /, 20_000);
+      // Its days are over now. That is said when it is opened again, not above the box while something is being added to it.
+      await pause(w, 600);
+      same(await w.page.getByText('This journey is over').filter({ visible: true }).count(), 0, 'nothing pushes the page down while photos are being added');
+      await w.picture('set');
+      await w.go(`/trip/${id}`);
+      await w.sees(/This journey is over/);
+      same(await dates(), [day(9)], 'the day of the photo');
+      // Photos of two later days, sorted into two moments: the end moves along.
+      await w.go(`/trip/${id}`);
+      await addToMoment(w, [shot('10:30', 7), shot('15:30', 6)]);
+      await w.page.getByRole('button', { name: 'Save 2 moments' }).filter({ visible: true }).waitFor({ timeout: 20_000 });
+      await w.button('Save 2 moments');
+      await w.sees(/2 moments added\. Dates now /, 30_000);
+      await w.picture('moved');
+      same(await dates(), [day(9), day(6)], 'from the first day to the last');
+      // Undo: the dates as they were, and left alone from now on.
+      await add([shot('09:00', 4)], 'One more day.');
+      await w.sees(/Dates now /, 20_000);
+      await w.button('Undo');
+      await pause(w, 600);
+      same(await dates(), [day(9), day(6)], 'back');
+      await add([shot('09:00', 3)], 'And another.');
+      await w.sees('And another.');
+      await pause(w, 600);
+      same(await dates(), [day(9), day(6)], 'left alone');
+
+      // A moment of now in a journey without dates: it is on the road. Deleted again: a plan.
+      await w.go('/trip/new/');
+      await w.page.getByPlaceholder('Name your journey').fill('Just left');
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      await saveMoment(w, 'Off we go.');
+      await w.sees(new RegExp(`Dates set: from ${day(0)} `));
+      await w.sees('On the road');
+      await w.picture('on-the-road');
+      await w.press(w.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true }).first());
+      await w.text('Delete moment');
+      await w.press(w.dialog.getByRole('button', { name: 'Delete', exact: true }));
+      await w.gone('Off we go.');
+      await w.sees('Planning');
     },
   },
 
   'trip-page': {
-    what: 'the top of a journey: words clear of the round buttons, one arrow in sight all the way down, the newest day first, and how many moments each day has',
+    what: 'the top of a journey: the arrow close above a cover that is not tall, words clear of the round button, one arrow and one name in sight all the way down, the newest day first, and how many moments each day has',
     run: async ({ device, file, bytes }) => {
       const person = makePerson();
       const cloud = makeCloud(person);
@@ -1498,12 +1846,18 @@ export const flows = {
       await w.sees('Day 8, late. The road goes on.');
       const button = name => w.page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) }).filter({ visible: true });
       const box = async (l, what) => (await l.first().boundingBox()) ?? expect(false, `${what} is not there`);
-      const below = async what => {
-        const [back, more, status, name] = await Promise.all([box(button('Back'), 'the arrow'), box(button('Journey options'), 'the menu button'), box(w.page.getByText('On the road', { exact: true }).filter({ visible: true }), 'where it stands'), box(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }), 'the name')]);
-        expect(status.y >= Math.max(back.y + back.height, more.y + more.height), `${what}: the words stay clear of the round buttons: ${JSON.stringify([back, more, status])}`);
-        expect(name.y > status.y && back.x < 60 && more.x > back.x + 200, `${what}: arrow left, menu right`);
+      // The arrow stands close above the cover, the cover is as low as it can be, and the name begins under its round button.
+      const below = async (what, tallest) => {
+        const [back, more, status, name, last] = await Promise.all([box(button('Back'), 'the arrow'), box(button('Journey options'), 'the menu button'), box(w.page.getByText('On the road', { exact: true }).filter({ visible: true }), 'where it stands'), box(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }), 'the name'), box(button('Add a budget'), 'the last line')]);
+        const top = more.y - 14;
+        expect(back.x < 60 && back.y + back.height <= top && top - back.y - back.height <= 8, `${what}: the arrow is close above the cover, not on it: ${JSON.stringify([back, top])}`);
+        expect(name.y >= more.y + more.height && name.y > status.y && status.x + status.width < more.x, `${what}: the words stay clear of the round button: ${JSON.stringify([more, status, name])}`);
+        // The name takes two lines here.
+        const height = last.y + last.height + 16 - top;
+        expect(height <= tallest, `${what}: the cover is not tall: ${height}`);
+        return name;
       };
-      await below('no photo');
+      await below('no photo', 250);
       // Without a budget: one line, no empty bar.
       await w.sees('Add a budget');
       await w.sees('₹7,310');
@@ -1518,7 +1872,8 @@ export const flows = {
       // Not with a mouse wheel: a phone's Safari has none.
       await w.page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0; });
       await pause(w, 300);
-      await below('with a photo');
+      const name = await below('with a photo', 250);
+      expect(name.height > 40, `the name takes two lines here: ${name.height}`);
       await w.picture('top');
 
       // The words start close to the edge of the box, level with the buttons, and nothing empty stands between.
@@ -1556,19 +1911,28 @@ export const flows = {
         await w.page.evaluate(top => { document.querySelector('[data-page]').scrollTop = top; }, y);
         await pause(w, 260);
         expect((await inSight(button('Back'))) === 1, `one arrow in sight at ${y}: ${await inSight(button('Back'))}`);
-        const names = await inSight(w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }));
-        expect(names >= 1 && names <= 1, `the name is there once at ${y}: ${names}`);
+        // The name on the cover counts as long as some of it stands under the bar; what is behind the bar is not seen.
+        const bar = (await box(button('Back'), 'the arrow')).y + 48;
+        const inBar = await w.page.getByRole('heading', { name: /^Jaipur with Maya/ }).filter({ visible: true }).count();
+        let onCover = 0;
+        for (const one of await w.page.getByText(/^Jaipur with Maya/).filter({ visible: true }).all()) { const b = await one.boundingBox(); if (b && b.y + b.height > bar + 1) onCover++; }
+        expect(inBar + onCover === 1, `the name is there once at ${y}: ${inBar} in the bar, ${onCover} on the cover`);
         if (y === 60 || y === 500) await w.picture(`down-${y}`);
       }
-      // A day further down is not hidden behind the bar, and the bar's arrow leads back.
+      // The moments pill leads to the moments: their box is not hidden behind the bar.
+      await w.press(button(/^\d+ moments$/));
+      await pause(w, 900);
+      const [journal, arrow] = [await box(words(w), 'the box'), await box(button('Back'), 'the arrow')];
+      expect(journal.y >= arrow.y + 48 && journal.y < arrow.y + 140, `the box stands right under the bar: ${JSON.stringify([journal, arrow])}`);
+      // Further down the arrow leads back too.
       await w.page.evaluate(() => { document.querySelector('[data-page]').scrollTop = 700; });
       await pause(w, 300);
-      await w.press(button('Back').last());
+      await w.press(button('Back'));
       await w.page.waitForFunction(() => !/\/trip\//.test(location.pathname), null, { timeout: 8000 });
       // Opened by its address there is nothing behind it: the arrow leads to Journeys.
       await w.go(`/trip/${id}`);
       await w.sees('Day 8, late. The road goes on.');
-      await w.press(button('Back').first());
+      await w.press(button('Back'));
       await w.page.waitForFunction(() => !/\/trip\//.test(location.pathname), null, { timeout: 8000 });
       await w.sees('Jaipur with Maya and the whole big family');
     },

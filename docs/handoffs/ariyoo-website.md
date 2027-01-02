@@ -25,7 +25,7 @@ State on 28 December 2026.
 
 ## Tests
 
-In `apps/corporate-web`: `node --test tests/unit.test.mjs`, `node tools/check-links.mjs`, and `node tests/e2e.mjs` with `node tools/serve.mjs` running. `.github/workflows/corporate-site.yml` runs them in Chromium, Firefox and WebKit on every pull request. The last site change was merged on 27 December, with all checks passing.
+In `apps/corporate-web`: `node --test tests/unit.test.mjs`, `node tools/check-links.mjs`, and `node tests/e2e.mjs` and `node tests/control.mjs` (the owner's page) with `node tools/serve.mjs` running. `.github/workflows/corporate-site.yml` runs them in Chromium, Firefox and WebKit on every pull request. The last site change was merged on 27 December, with all checks passing.
 
 ## Known issues
 

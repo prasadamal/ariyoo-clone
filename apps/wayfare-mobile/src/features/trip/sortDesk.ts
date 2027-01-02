@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { clearMomentDraft, clearMomentSort, loadMomentSort, saveMomentSort } from '../../lib/momentDraftStore';
-import type { MomentSort } from '../../lib/momentSort';
+import { timeOf, type MomentSort, type SortMoment } from '../../lib/momentSort';
+import type { Added } from '../../lib/tripDates';
 
 /**
  * Between the journal and the page that sorts photos into moments. The journal lays the photos down here and opens the page;
@@ -16,6 +17,8 @@ export type SortOutcome = {
   /** Moments that are in the journal now. */
   saved: number;
   photos: number;
+  /** When each of them was, for the journey's dates. */
+  added: Added[];
 };
 
 const openPage = (tripId: string) => router.push({ pathname: '/trip/sort/[id]', params: { id: tripId } } as never);
@@ -42,9 +45,10 @@ export function keepOnDesk(tripId: string, sort: MomentSort) {
   return saveMomentSort(tripId, sort).catch(() => undefined);
 }
 
-export async function savedFromDesk(tripId: string, moment: { photos: readonly unknown[]; fromBox: boolean }) {
-  const so = outcomes.get(tripId) ?? { saved: 0, photos: 0 };
-  outcomes.set(tripId, { saved: so.saved + 1, photos: so.photos + moment.photos.length });
+export async function savedFromDesk(tripId: string, moment: SortMoment, at: string, fallback: string | null) {
+  const so = outcomes.get(tripId) ?? { saved: 0, photos: 0, added: [] };
+  const known = !moment.photos.length || timeOf(moment, fallback) != null || moment.photos.some(p => p.fromCamera);
+  outcomes.set(tripId, { saved: so.saved + 1, photos: so.photos + moment.photos.length, added: [...so.added, { id: moment.id, at, known }] });
   if (!moment.fromBox) return;
   // At once, not on the way back: left with another moment still unsaved, the journal would write its box down again.
   boxes.get(tripId)?.();

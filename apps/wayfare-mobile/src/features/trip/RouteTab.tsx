@@ -24,6 +24,7 @@ import { ON_COMPUTER, ON_WEB, ONLY_WHILE_OPEN, USE_YOUR_PHONE } from '../../lib/
 import { Notice } from '../../ui/Notice';
 import { userMessage } from '../../lib/userMessage';
 import { routeRecordingState } from '../../lib/routeRules';
+import { datesFollow } from '../../lib/tripDates';
 import { momentTrail } from '../../lib/momentTrail';
 import type { LatLng } from '../../lib/geo';
 import { FitText } from '../../ui/FitText';
@@ -135,7 +136,9 @@ export function RouteTab({ trip, onChanged }: Props) {
         toast('Route recording stopped');
       } else {
         await startTripTracking(trip.id); // with the accuracy that was chosen last
-        toast('Recording your route');
+        const news = await datesFollow(trip.id, [{ at: new Date().toISOString() }]);
+        if (news) toast(`Recording your route. ${news.said}`, { label: news.label, onPress: () => void news.act().then(onChanged, () => toast('Could not change the dates. Try again.')) });
+        else toast('Recording your route');
       }
       await load();
       onChanged();

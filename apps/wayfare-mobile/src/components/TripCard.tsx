@@ -96,7 +96,7 @@ export function TripCard({ trip, synopsis, tracking, coverUri, coverUris, showUp
   const chip: ChipKind = kind === 'upcoming' && !trip.starts_on && (groupCount ?? 0) <= 1 ? 'planning' : kind;
   // Every tile: days to go, the day you're on, or how many days it was.
   const big = tileCount(trip);
-  const details = synopsis || [tripPlaceName(trip), formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ') || 'Add a destination and dates';
+  const details = synopsis || [tripPlaceName(trip), formatDateRange(trip.starts_on, trip.ends_on)].filter(Boolean).join(' · ') || 'Add a destination';
   const stacked = (groupCount ?? 0) > 1;
   // On short phones the three home tiles get less room: a compact tile keeps the title and the count.
   const compact = height != null && height < 110;

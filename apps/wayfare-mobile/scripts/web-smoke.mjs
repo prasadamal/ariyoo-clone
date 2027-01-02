@@ -36,7 +36,7 @@ const [only, engineName] = process.argv.slice(2);
 if (engineName) {
   const flow = flows[only];
   const browser = await playwright[engineName].launch({
-    chromium: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(flow.args ?? [])] },
+    chromium: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(flow.args ?? [])], ...(flow.wholeBrowser ? { channel: 'chromium' } : {}) },
     // A finger, not a mouse.
     firefox: { firefoxUserPrefs: { 'ui.primaryPointerCapabilities': 1, 'ui.allPointerCapabilities': 1 } },
   }[engineName] ?? {});

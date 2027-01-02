@@ -2,6 +2,40 @@
 
 TwoTickets has its own list: `WHATS_LEFT.md` in `prasadamal/letterboxd-dating-app`.
 
+## Control: one page for the owner, for both apps (2 January 2027)
+
+**Live** with the merge of 2 January 2027. https://ariyoo.app/control/ shows a sign-in and nothing else to anybody but the owner. It opens with Google only.
+
+- **On it:** search for a person or a film in both apps at once; everything about a person that the privacy pages allow; change a profile, take a picture off,
+  suspend, sign out everywhere, delete; reports of both apps in one list, the most urgent first; add, correct, hide or join films; choose a poster from
+  TMDB or OMDb; change the day's ten, today and six days ahead; notifications, feedback, numbers, and a log of all that was done.
+- **What stays closed, also to the owner:** journeys, photos and places in Wayfare, and chats in TwoTickets except the one of a reported pair.
+- **How it went live:** the database scripts `20270103090000_admin_app.sql` (one in each repository), TwoTickets' server, Wayfare's function
+  `remove-account`, then this page with new copies of both web versions.
+- **Still to do:** the two older pages (`/wayfare/admin/`, `/twotickets-admin/`) stay until this one has proved itself. A code from an authenticator app as a
+  second step at the sign-in is worth adding.
+
+## Wayfare: dates by themselves, and the order of moments (2 January 2027)
+
+A journey needs no dates: the first photos and moments set them, and more of them move them. A journey that is over opens with its first day, one that
+goes on with the newest, and an order somebody chose stays. In the browser with the merge of 2 January 2027, on Android phones over the air after it;
+nothing native changed.
+
+## Your own notifications, Wayfare and TwoTickets (31 December 2026)
+
+Write a title and a message in the admin page, send it to your own phone, look once more, then send it to everyone. The server insists on that
+order, and the same words never go to everyone twice. How it works: "The owner's own notifications" in `docs/state-machines/WAYFARE.md`.
+
+- **Who gets it:** people who switch on "News from Wayfare" in Settings. It is offered once, under a message from you inside the app. Nobody has it on yet.
+  iPhones get it with Wayfare on the Home Screen.
+- **Admin page:** now https://ariyoo.app/wayfare/admin/, also with Google. The old address forwards there.
+- **Live** with the merge of 31 December 2026: the databases and the function `announce` were updated first, then this merge with a new copy of
+  the web version, then the quick update for Android phones. Nothing native changed.
+- **For the owner:** tick **Developer communications** at "Device or other IDs" in Play's Data
+  safety, for both apps, before the first message to everyone; if the page says that Google refused it, add the Firebase key on expo.dev
+  (`apps/wayfare-mobile/store/EAS_SECRETS.md`, part 3).
+- **Not tried yet:** a notification on a real phone.
+
 ## Wayfare: a tidier journey page (31 December 2026)
 
 The founder's choice from the mockup: the cover reaches to the top with round buttons on it, the days stand from the newest on and say how
@@ -320,6 +354,11 @@ repository). And, less urgent now, a second copy of the database outside Supabas
   have this, also not in another time zone. An emulator gives its positions the phone's time; one from satellites has
   [the satellites' time](https://developer.android.com/reference/android/location/Location), so a real phone may never
   show it outdoors.
+- **Play Console's "2 actions recommended"** (release 16, seen on 2 January 2027): advice, nothing is blocked.
+  - *Edge-to-edge: outdated calls.* They are in React Native and Google's own design library, not in Wayfare's code, and go with a newer Expo.
+  - *Let R8 optimise the app.* The app is shrunk already, but Expo's template asks for `proguard-android.txt`, which leaves the optimising out. A small config
+    plugin can ask for `proguard-android-optimize.txt`. It changes the build, so it waits for a store build and needs the phone test afterwards. The
+    same goes for TwoTickets.
 - **Once Wayfare uses Expo 58.2 or later,** Android no longer refuses calls to the diary by mistake, and
   `src/lib/refusedCall.ts` can go (Expo repaired it there, not for Expo 57).
 

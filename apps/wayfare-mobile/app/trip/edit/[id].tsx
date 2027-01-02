@@ -7,6 +7,7 @@ import { useToast } from '../../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../../src/features/trip/TripForm';
 import { goBackOrJourney } from '../../../src/lib/goBack';
 import { getTrip, listExpenses, updateTrip } from '../../../src/lib/localDb';
+import { datesByHand } from '../../../src/lib/tripDates';
 import { galleryPhotoName, parseCoverLayout } from '../../../src/lib/coverLayout';
 import { getRates, ratesNow } from '../../../src/lib/currency';
 import { msSince } from '../../../src/lib/phoneClock';
@@ -131,6 +132,8 @@ export default function EditTripScreen() {
         dest_lat: d?.lat ?? null,
         dest_lng: d?.lng ?? null,
       });
+      // Dates changed here are yours now and stay. Taken away, they follow what is in the journey.
+      const news = v.startsOn !== initial?.startsOn || v.endsOn !== initial?.endsOn ? await datesByHand(tripId, { starts_on: v.startsOn, ends_on: v.endsOn }) : null;
       // Only when you changed or moved it: a cover made of the journey's own photos stays as it is.
       if (v.coverUri !== initial?.coverUri || v.coverPoint !== initial?.coverPoint) await saveGalleryCover(tripId, v.coverUri, v.coverPoint);
       if (!v.coverUri && v.ownPoints) await saveCoverPoints(tripId, v.ownPoints);
@@ -138,6 +141,7 @@ export default function EditTripScreen() {
       // is saved here already, so nobody waits for the connection.
       if (user && cloudOn) void pushTripNow(user.id, tripId).catch(() => undefined);
       leave(() => goBackOrJourney(tripId));
+      if (news) toast(news.said, { label: news.label, onPress: () => void news.act().catch(() => toast('Could not change the dates. Try again.')) });
     } catch (e) {
       toast(userMessage(e, 'Could not save'));
     } finally {

@@ -1,6 +1,8 @@
 /** Place keys: the shared identity that lets travellers heading to the same place find each other. */
 import { DESTINATIONS, getDestination, type Destination, type DestinationKind } from '../content/destinations';
 import { worldPlaces, type Place } from '../content/worldPlaces';
+import type { LatLng } from './geo';
+import { destinationState } from './stateNames';
 
 export type { Place } from '../content/worldPlaces';
 
@@ -58,6 +60,32 @@ function places(): Known {
 export function getPlace(key: string | null | undefined): Place | undefined {
   if (!key) return undefined;
   return getDestination(key) ?? places().byKey.get(key);
+}
+
+/** Enough places to stand for a country: more only makes the sums longer. */
+const MOST_PLACES = 80;
+const byArea = new Map<string, LatLng[]>();
+/**
+ * The positions of the places known in a country, or in one of its states; the same list each time it is asked for.
+ * A large country gives the best known places of each of its states.
+ */
+export function placesIn(countryCode: string, state = ''): LatLng[] {
+  const key = `${countryCode}|${state.toLowerCase()}`;
+  const had = byArea.get(key);
+  if (had) return had;
+  const states = new Map<string, LatLng[]>();
+  for (const p of places().all) {
+    if (p.countryCode !== countryCode || p.lat == null || p.lng == null) continue;
+    const its = destinationState(p);
+    if (state && its.toLowerCase() !== state.toLowerCase()) continue;
+    if (!states.has(its)) states.set(its, []);
+    states.get(its)!.push({ latitude: p.lat, longitude: p.lng });
+  }
+  const spots: LatLng[] = [];
+  const groups = [...states.values()];
+  for (let i = 0; spots.length < MOST_PLACES && groups.some(g => i < g.length); i++) spots.push(...groups.flatMap(g => g.slice(i, i + 1)));
+  byArea.set(key, spots);
+  return spots;
 }
 
 const lookUp = (text: string) => places().byText.get(slugify(text)) ?? places().byText.get(core(text));

@@ -6,6 +6,7 @@ import { NEW_JOURNEY_SIGNUP, useAuth, useCanStartJourney } from '../../src/conte
 import { useToast } from '../../src/context/ToastContext';
 import { TripForm, emptyTripForm, type TripFormValues } from '../../src/features/trip/TripForm';
 import { upsertTrip } from '../../src/lib/localDb';
+import { datesByHand } from '../../src/lib/tripDates';
 import { getPlace, placeKeyFor, placeText } from '../../src/lib/places';
 import { pushTripNow } from '../../src/lib/sync';
 import { saveGalleryCover } from '../../src/lib/tripCover';
@@ -69,6 +70,7 @@ export default function NewTripScreen() {
         sync_status: 'pending',
         updated_at: new Date().toISOString(),
       });
+      if (v.startsOn || v.endsOn) await datesByHand(id, { starts_on: v.startsOn, ends_on: v.endsOn });
       if (v.coverUri) await saveGalleryCover(id, v.coverUri, v.coverPoint);
       // Packing comes from your personal lists (short / long / custom) in the Pack tab.
       if (v.openToMeet && user) {

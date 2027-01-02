@@ -170,7 +170,8 @@ export async function startLocationUpdatesAsync(task: string, options: Update = 
 export async function stopLocationUpdatesAsync(_task: string): Promise<void> {
   if (watching) here()?.clearWatch(watching.id);
   watching = null;
-  await awake?.release().catch(() => undefined);
+  // Not waited for: nothing may keep "Stop sharing" from stopping.
+  void awake?.release().catch(() => undefined);
   awake = null;
 }
 

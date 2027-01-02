@@ -7,6 +7,7 @@ import { MoodChips } from '../../src/components/MoodChips';
 import { useSafeAction, useToast } from '../../src/context/ToastContext';
 import { goBackOrJourney } from '../../src/lib/goBack';
 import { deleteEntry, deleteExpense, getEntry, getTrip, listEntryMedia, listExpenses, upsertEntry, upsertExpense, type LocalEntry, type LocalExpense, type LocalTrip } from '../../src/lib/localDb';
+import { datesAfterMoment } from '../../src/lib/tripDates';
 import { MoneySheet, type MomentMoney } from '../../src/features/trip/MoneySheet';
 import { moneyIcon } from '../../src/features/trip/MomentComposer';
 import { categoryLabel } from '../../src/lib/expenseCategories';
@@ -136,7 +137,9 @@ export default function EditEntryScreen() {
           await deleteExpense(linked.id);
         }
       }
+      const news = when !== entry.recorded_at ? await datesAfterMoment(entry.trip_id, entry.id, when) : null;
       leave(() => goBackOrJourney(entry.trip_id));
+      if (news) toast(news.said, { label: news.label, onPress: () => void news.act().catch(() => toast('Could not change the dates. Try again.')) });
     } catch (e) {
       toast(userMessage(e, 'Could not save'));
     } finally {
@@ -153,6 +156,7 @@ export default function EditEntryScreen() {
         onPress: () =>
           tryTo(async () => {
             await deleteEntry(entry.id);
+            await datesAfterMoment(entry.trip_id, entry.id, null);
             leave(() => goBackOrJourney(entry.trip_id));
           }, undefined, 'Could not delete the moment. Try again.'),
       },

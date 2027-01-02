@@ -2,8 +2,9 @@ import { canonicalState, destinationState, stateKey } from './stateNames';
 import { travelEvidence } from './evidence';
 /** Aggregates the on-device journal into traveller stats (pure: feed it rows, get numbers). */
 import { getPlace, tripPlaceName } from './places';
-import { elevationStats, haversineM, trackDistanceKm, type TrackPoint } from './geo';
+import { elevationStats, haversineM, saneAltitude, trackDistanceKm, type TrackPoint } from './geo';
 import { dayCount, parseDay, toDayString } from './format';
+import { placeToPlace, type Home, type Hop } from './placeToPlace';
 
 export type StatsTrip = {
   id: string;
@@ -13,6 +14,9 @@ export type StatsTrip = {
   starts_on: string | null;
   ends_on: string | null;
   status: string;
+  trip_type?: string | null;
+  dest_lat?: number | null;
+  dest_lng?: number | null;
 };
 
 export type StatsEntry = {
@@ -25,6 +29,7 @@ export type StatsEntry = {
   country_code?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  altitude_m?: number | null;
 };
 
 export type StatsExpense = { trip_id: string; amount: number; currency: string; spent_on: string | null };
@@ -36,6 +41,8 @@ export type StatsInput = {
   trackPointsByTrip: Record<string, TrackPoint[]>;
   photos: number;
   voiceNotes: number;
+  /** From the profile, when signed in: the way to the first place and back starts there. */
+  home?: Home;
 };
 
 export type TravelStats = {
@@ -45,9 +52,14 @@ export type TravelStats = {
   photos: number;
   voiceNotes: number;
   km: number;
-  /** Distance travelled: per journey, the longer of its recorded route and the path between located moments. */
+  /** Distance travelled, also with no route recorded: from place to place, as the crow flies (see placeToPlace.ts). */
   kmTravelled: number;
+  /** The longest stretch between two places, one after the other. */
+  longestHop: Hop | null;
+  /** The highest point of the recorded routes. */
   maxAltitudeM: number;
+  /** The highest point of the routes or, without one, the highest moment pinned; 0 when neither knows. */
+  highestPointM: number;
   elevationGainM: number;
   destinations: number;
   countries: number;
@@ -60,6 +72,8 @@ export type TravelStats = {
   /** Named places you went (a moment's place, a journey's destination), per "COUNTRY|State" key, sorted ("COUNTRY|" without a state). */
   placesByRegion: Record<string, string[]>;
   longestTripDays: number;
+  /** Days spent on journeys, each day once. */
+  daysAway: number;
   longestStreakDays: number;
   /** Journeys with GPS proof (see evidence.ts). */
   verifiedTrips: number;
@@ -102,6 +116,34 @@ export function tripDays(trip: StatsTrip, entries: StatsEntry[]) {
   return daysSoFar(trip.starts_on, trip.ends_on, written[written.length - 1]) || new Set(written.map(d => toDayString(d))).size;
 }
 
+/** The days spent on these journeys, up to `today` and from `since` on; a day on two journeys counts once. */
+export function daysAway(trips: StatsTrip[], entries: StatsEntry[], today: string, since = '') {
+  const days = new Set<string>();
+  const byTrip = new Map<string, string[]>();
+  for (const e of entries) {
+    const day = toDayString(new Date(e.recorded_at));
+    const its = byTrip.get(e.trip_id);
+    if (its) its.push(day);
+    else byTrip.set(e.trip_id, [day]);
+  }
+  for (const t of trips) {
+    // A collection ("beaches I love") has no days of its own.
+    if (t.trip_type === 'collection') continue;
+    const written = (byTrip.get(t.id) ?? []).sort();
+    const start = parseDay(t.starts_on);
+    if (!start) {
+      for (const day of written) if (day >= since && day <= today) days.add(day);
+      continue;
+    }
+    const end = (t.ends_on ?? written[written.length - 1] ?? t.starts_on!).slice(0, 10);
+    const day = new Date(Math.max(start.getTime(), parseDay(since)?.getTime() ?? 0));
+    for (; toDayString(day) <= end && toDayString(day) <= today; day.setDate(day.getDate() + 1)) days.add(toDayString(day));
+    // No end yet, or a wrong one: the day it began was one.
+    if (end < t.starts_on!.slice(0, 10) && t.starts_on!.slice(0, 10) >= since) days.add(t.starts_on!.slice(0, 10));
+  }
+  return days.size;
+}
+
 /**
  * A journey you've actually set off on: a route recorded on it, its start date has come, or it has no
  * dates but you wrote in it. A planned journey doesn't put its destination (or the places of
@@ -119,7 +161,7 @@ export function journeyTaken(
   return entries.some(e => e.trip_id === t.id);
 }
 
-export function computeTravelStats(input: StatsInput, today = toDayString(new Date())): TravelStats {
+export function computeTravelStats(input: StatsInput, today = toDayString(new Date()), since = ''): TravelStats {
   const trips = input.trips.filter(t => journeyTaken(t, input.entries, today, input.trackPointsByTrip));
   const takenIds = new Set(trips.map(t => t.id));
   const listedIds = new Set(input.trips.map(t => t.id));
@@ -130,10 +172,12 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
   let maxAlt = 0;
   let gain = 0;
   const routeKmByTrip: Record<string, number> = {};
+  const takenTracks: Record<string, TrackPoint[]> = {};
   for (const [tripId, points] of Object.entries(input.trackPointsByTrip)) {
     if (points.length < 2 || (listedIds.has(tripId) && !takenIds.has(tripId))) continue;
     const tripKm = trackDistanceKm(points);
     routeKmByTrip[tripId] = tripKm;
+    takenTracks[tripId] = points;
     km += tripKm;
     const elev = elevationStats(points);
     gain += elev.gainM;
@@ -205,6 +249,9 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
     kmTravelled += Math.max(routeKmByTrip[tripId] ?? 0, momentKmByTrip[tripId] ?? 0);
   }
 
+  // What that leaves out: journeys with nothing pinned, and the way from one journey's place to the next.
+  const wholeWay = placeToPlace({ trips, entries: takenEntries, trackPointsByTrip: takenTracks, routeKmByTrip, home: input.home, today });
+
   const evidence = travelEvidence({ trips, entries: takenEntries, trackPointsByTrip: input.trackPointsByTrip });
 
   let early = 0;
@@ -226,8 +273,10 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
     photos: input.photos,
     voiceNotes: input.voiceNotes,
     km: Math.round(km * 10) / 10,
-    kmTravelled: Math.round(kmTravelled * 10) / 10,
+    kmTravelled: Math.round(Math.max(kmTravelled, wholeWay.km) * 10) / 10,
+    longestHop: wholeWay.longestHop,
     maxAltitudeM: Math.round(maxAlt),
+    highestPointM: Math.round(maxAlt || takenEntries.reduce((m, e) => (e.altitude_m != null && saneAltitude(e.altitude_m) ? Math.max(m, e.altitude_m) : m), 0)),
     elevationGainM: Math.round(gain),
     destinations: placeKeys.size,
     countries: countries.size,
@@ -240,6 +289,7 @@ export function computeTravelStats(input: StatsInput, today = toDayString(new Da
       [...places].map(([k, m]) => [k, [...m.values()].sort((a, b) => a.localeCompare(b))])
     ),
     longestTripDays: trips.reduce((m, t) => Math.max(m, tripDays(t, input.entries)), 0),
+    daysAway: daysAway(trips, input.entries, today, since),
     longestStreakDays: longestStreak(input.entries.map(e => e.recorded_at)),
     verifiedTrips: evidence.trips.size,
     verifiedCountryCodes: [...countries].filter(c => evidence.countries.has(c)).sort(),

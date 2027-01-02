@@ -1,17 +1,20 @@
 /**
  * What the browser needs before the first screen (index.js loads this only there).
  *  - The phone's questions: React Native's Alert does nothing in a browser, so dialog.ts takes its place.
+ *  - The share window: one that never answers, or isn't there, must not leave a button loading or dead (shareSheet.ts).
  *  - One window at a time has the diary (openWindows.ts).
  *  - Photos and sounds before the offline helper (public/sw.js) is there to answer their addresses.
  *  - "Keep this": the browser is asked not to clear the journal when it runs low on space.
  */
-import { Alert } from 'react-native';
+import { Alert, Share } from 'react-native';
 import { alert } from './dialog';
 import { readFile } from './fileSystem';
 import { oneWindowAtATime } from './openWindows';
+import { shareText } from './shareSheet';
 
 export function startInBrowser() {
   Alert.alert = alert;
+  Share.share = shareText as typeof Share.share;
   oneWindowAtATime();
   showFilesWithoutHelper();
   void navigator.storage?.persist?.().catch(() => undefined);

@@ -47,6 +47,16 @@ export function tripStatus(t: TripLike, today = new Date()): TripStatus {
   return 'upcoming';
 }
 
+export type MomentOrder = 'newest' | 'oldest';
+
+/**
+ * Which moments stand on top when a journey is opened: on the road the newest, and once it is over the story from its first day.
+ * The order someone chose in this journey (momentOrder.ts) goes before both.
+ */
+export function opensNewestFirst(t: TripLike, chosen: MomentOrder | null, today = new Date()): boolean {
+  return chosen ? chosen === 'newest' : tripStatus(t, today) !== 'completed';
+}
+
 /**
  * The three tiles on top of Journeys: the journey you're on, the next one coming up (dated ones
  * before undated plans) and the one that ended most recently. Any of them may be missing.

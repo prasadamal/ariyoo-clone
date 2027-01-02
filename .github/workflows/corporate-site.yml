@@ -48,6 +48,12 @@ jobs:
           node tools/serve.mjs &
           sleep 1
           BROWSER=${{ matrix.browser }} node tests/e2e.mjs screenshots
+      # The owner's page for both apps, with made-up servers and people (tests/control-servers.mjs).
+      - name: Check the owner's page
+        run: |
+          node tools/serve.mjs 4001 &
+          sleep 1
+          SITE_URL=http://localhost:4001 BROWSER=${{ matrix.browser }} node tests/control.mjs screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -22,7 +22,7 @@ import { wipeDevice } from '../src/lib/wipeDevice';
 import { backupLine, backupState, phoneOnlyWarning, signOutMessage } from '../src/lib/backupStatus';
 import { deleteAccountAlert } from '../src/lib/accountDeletion';
 import { listPhoneOnlyMediaUris } from '../src/lib/localDb';
-import { disablePush, enablePush, forgetPushToken, getPushPreference, type PushPreference } from '../src/lib/notifications';
+import { disablePush, enablePush, forgetPushToken, getPushPreference, pushPossible, type PushPreference } from '../src/lib/notifications';
 import { setLocalOwner, withBackupStopped } from '../src/lib/sync';
 import { clearDeletedAccountSession, deleteMyAccount, updateMyProfile } from '../src/social/profiles';
 import { revokeAppleBeforeDelete } from '../src/lib/appleSignIn';
@@ -219,6 +219,28 @@ export default function SettingsScreen() {
       }
     }
   };
+
+  // Reminders and check-in alerts are scheduled on the phone and need no push. Push carries the owner's rare messages
+  // (admin page, "Send a notification") and, once they are on, crew and social updates. It needs an account.
+  const canPush = pushPossible();
+  const newsRow = canConnect && canPush !== 'no' ? (
+    <ToggleRow
+      icon="bell-outline"
+      title={CREW_ENABLED || SOCIAL_ENABLED ? 'Push notifications' : 'News from Wayfare'}
+      body={
+        canPush === 'home-screen-first'
+          ? 'On an iPhone this works once Wayfare is on your Home Screen. Open it from there and switch it on.'
+          : canPush === 'blocked'
+            ? 'Notifications from Wayfare are blocked. Allow them in the settings of this browser or phone.'
+            : CREW_ENABLED || SOCIAL_ENABLED
+              ? 'Crew and travel-friend updates, and rarely news from Wayfare.'
+              : 'A rare notification when something important is new.'
+      }
+      value={push === 'on' && canPush === 'yes'}
+      onChange={togglePush}
+      disabled={canPush !== 'yes'}
+    />
+  ) : null;
 
   /** Browser only: a reminder for the calendar. */
   const remind = async (add: () => Promise<void>) => {
@@ -461,6 +483,7 @@ export default function SettingsScreen() {
               if ((await addPackingRemindersToCalendar(journeysOnly(await listTrips()))) === 'none') toast('No journey with a start date is coming up.');
             })}
           />
+          {newsRow}
         </Group>
       ) : (
       <Group title="Journal">
@@ -494,6 +517,7 @@ export default function SettingsScreen() {
             }
           }}
         />
+        {newsRow}
         {/* Android 10 and older would need storage access for this, which Wayfare doesn't ask for. */}
         {canCopyToGallery() ? (
           <ToggleRow
@@ -537,11 +561,6 @@ export default function SettingsScreen() {
           value={autoPin}
           onChange={toggleAutoPin}
         />
-        {/* Reminders and check-in alerts are scheduled on the phone and need no push. Push only carries
-            crew and social updates, so the switch shows only when one of them is on. */}
-        {CREW_ENABLED || SOCIAL_ENABLED ? (
-          <ToggleRow icon="bell-outline" title="Push notifications" body="Crew and travel-friend updates." value={push === 'on'} onChange={togglePush} disabled={!canConnect} />
-        ) : null}
         <ToggleRow
           icon="chart-box-outline"
           title="Usage counts"

@@ -28,6 +28,10 @@ const VIEWERS = ['wayfare/story/index.html', 'wayfare/live/index.html', 'wayfare
   // Wayfare in the browser at /wayfare/app: an Expo web build (source in apps/wayfare-mobile, npm run build:web), one
   // copy of its page per screen, plus the page that draws the maps.
   ...htmlPages('wayfare/app'),
+  // Control: the owner's one page for both apps.
+  'control/index.html',
+  // Wayfare's admin page, for its owner.
+  'wayfare/admin/index.html',
   // TwoTickets' admin page (source in the letterboxd-dating-app repo: npm run build:admin).
   'twotickets-admin/index.html'];
 const pages = htmlPages().filter(p => !MOVED.includes(p) && !VIEWERS.includes(p));
@@ -179,7 +183,7 @@ test('the pages the app shares load everything from ariyoo.app', () => {
   for (const p of VIEWERS) {
     const h = read(p);
     assert.match(h, /<title>[^<]{5,}<\/title>/, p);
-    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : p.startsWith('adukku/') ? '/adukku/' : p.startsWith('twotickets/') ? '/twotickets/' : p.startsWith('wayfare/app/') ? '/wayfare/app/' : p.startsWith('twotickets-admin/') ? '/twotickets-admin/assets/' : '/wayfare/web/'), `${p}: script ${src}`);
+    for (const [, src] of h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.ok(src.startsWith(p.startsWith('anyrate/') ? '/anyrate/_expo/' : p.startsWith('adukku/') ? '/adukku/' : p.startsWith('twotickets/') ? '/twotickets/' : p.startsWith('wayfare/app/') ? '/wayfare/app/' : p.startsWith('control/') && src.startsWith('/control/') ? '/control/js/' : p.startsWith('twotickets-admin/') ? '/twotickets-admin/assets/' : '/wayfare/web/'), `${p}: script ${src}`);
     for (const [, href] of h.matchAll(/<link[^>]*\shref="([^"]+)"/g)) assert.ok(href.startsWith('/'), `${p}: loads ${href}`);
     for (const [, src] of h.matchAll(/\ssrc="(https?:[^"]+)"/g)) assert.fail(`${p}: loads ${src}`);
   }
@@ -191,6 +195,25 @@ test('the TwoTickets admin page stays out of search and talks only to the TwoTic
   assert.match(h, /default-src 'none'; script-src 'self'[^"]*connect-src https:\/\/kounpkxjjkuoabbofgay\.supabase\.co;/);
   assert.doesNotMatch(read('sitemap.xml'), /twotickets-admin/);
   for (const p of pages) assert.doesNotMatch(read(p), /twotickets-admin/, p);
+});
+
+test('Control stays out of search, runs only its own code, and talks only to the two apps’ servers', () => {
+  const h = read('control/index.html'), rules = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(h)[1];
+  assert.match(h, /<meta name="robots" content="noindex, nofollow, noarchive">/);
+  assert.match(h, /<meta name="referrer" content="no-referrer">/);
+  for (const rule of ["default-src 'none'", "script-src 'self'", "base-uri 'none'", 'connect-src https://ujtylwimukufmbungnju.supabase.co https://kounpkxjjkuoabbofgay.supabase.co']) assert.ok(rules.split(';').some(one => one.trim() === rule), `${rule}: ${rules}`);
+  assert.doesNotMatch(read('sitemap.xml'), /control/);
+  for (const p of pages) assert.doesNotMatch(read(p), /["'(]\/control\//, p);
+  // Words people wrote are put in as words, never as a page's code.
+  for (const file of readdirSync(join(root, 'control/js'))) assert.doesNotMatch(read(`control/js/${file}`), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/, file);
+});
+
+test('the Wayfare admin page stays out of search and talks only to the Wayfare server', () => {
+  const h = read('wayfare/admin/index.html');
+  assert.match(h, /<meta name="robots" content="noindex, nofollow" \/>/);
+  assert.match(h, /default-src 'none';[^"]*connect-src https:\/\/ujtylwimukufmbungnju\.supabase\.co;/);
+  assert.doesNotMatch(read('sitemap.xml'), /wayfare\/admin/);
+  for (const p of pages) assert.doesNotMatch(read(p), /wayfare\/admin/, p);
 });
 
 for (const [name, app, icons] of [['TwoTickets', 'twotickets', 'Ionicons'], ['Wayfare', 'wayfare/app', 'MaterialCommunityIcons']]) {
