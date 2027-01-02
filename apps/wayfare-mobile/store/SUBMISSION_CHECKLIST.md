@@ -1,6 +1,6 @@
 # Wayfare 1.0 — Google Play submission (closed test first)
 
-Package **`app.ariyoo.wayfare`** · version **1.0.0** · developer name **Ariyoo** · contact
+Package **`app.ariyoo.wayfare`** · version **1.1.0** · developer name **Ariyoo** · contact
 **support@ariyoo.app** · website **https://ariyoo.app/wayfare/**
 
 A personal Play developer account must run a **closed test with at least 12 testers for 14 days in a

@@ -1,0 +1,32 @@
+diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+index a0c7bf9..67865d7 100644
+--- a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -294,7 +294,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     val data: MutableList<PersistableBundle> = ArrayList()
+     var lastReported: Location? = null
+     for (location in locations) {
+-      val timestamp = location.time
++      // Counted from the phone's start, not by its clock: a clock that is set back must not hold up what comes after.
++      val timestamp = location.elapsedRealtimeNanos
+       // Some devices may broadcast the same location multiple times (mostly twice)
+       // so we're filtering out these locations.
+       if (timestamp > sLastTimestamp) {
+@@ -329,7 +330,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     val context = context.applicationContext
+     val data: MutableList<PersistableBundle> = ArrayList()
+     for (location in mDeferredLocations) {
+-      val timestamp = location.time
++      val timestamp = location.elapsedRealtimeNanos
+ 
+       // Some devices may broadcast the same location multiple times (mostly twice) so we're filtering out these locations,
+       // so only one location at the specific timestamp can schedule a job.
+@@ -363,7 +364,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     val newestLocation = mDeferredLocations[mDeferredLocations.size - 1]
+     val distance = (task.options["deferredUpdatesDistance"] as? Number)?.toDouble() ?: 0.0
+     val interval = (task.options["deferredUpdatesInterval"] as? Number)?.toLong() ?: 0L
+-    return newestLocation.time - oldestLocation.time >= interval && mDeferredDistance >= distance
++    return (newestLocation.elapsedRealtimeNanos - oldestLocation.elapsedRealtimeNanos) / 1_000_000 >= interval && mDeferredDistance >= distance
+   }
+ 
+   private fun preparePendingIntent(): PendingIntent {

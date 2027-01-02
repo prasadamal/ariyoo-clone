@@ -43,7 +43,8 @@ are still asked for first (crash reports are on unless turned off); say so in th
 ## Permissions declarations (Play Console → App content)
 
 - **Photo and video permissions:** not needed. Photos come from the system photo picker, and
-  every `READ_MEDIA_*` and storage permission is removed from the build.
+  every `READ_MEDIA_*` and storage permission is removed from the build. One exception from 1.1.0 on:
+  `WRITE_EXTERNAL_STORAGE` for Android 7 to 9 only (`maxSdkVersion` 28), which the camera needs there.
 - **Location permissions (background):** not needed. `ACCESS_BACKGROUND_LOCATION` is removed.
 - **Location permissions (precise): fill in before 27 January 2027.** From that day
   [Google Play acts against apps](https://support.google.com/googleplay/android-developer/answer/17033915)

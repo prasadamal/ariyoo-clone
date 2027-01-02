@@ -1,0 +1,199 @@
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+index ff5b100..17fe85f 100644
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+@@ -7,7 +7,6 @@
+  */
+ package expo.modules.shareintent
+ 
+-import android.annotation.SuppressLint
+ import android.app.Activity
+ import android.content.ContentResolver
+ import android.content.ContentUris
+@@ -31,7 +30,6 @@ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import java.io.File
+ import java.io.FileOutputStream
+-import java.util.Date
+ 
+ 
+ class ExpoShareIntentModule : Module() {
+@@ -55,8 +53,8 @@ class ExpoShareIntentModule : Module() {
+             instance!!.sendEvent("onError", mapOf("value" to message))
+         }
+ 
+-        @SuppressLint("Range")
+-        private fun getFileInfo(uri: Uri): Map<String, String?> {
++        /** `declared`: what the sending app says the share is ("image/jpeg", or only "image/" and a star). */
++        private fun getFileInfo(uri: Uri, declared: String?): Map<String, String?> {
+             val resolver: ContentResolver? = instance?.currentActivity?.contentResolver
+                     ?: instance?.context?.contentResolver
+             if (resolver == null) {
+@@ -64,46 +62,61 @@ class ExpoShareIntentModule : Module() {
+                 return mapOf(
+                     "contentUri" to uri.toString(),
+                     "filePath" to instance?.getAbsolutePath(uri),
++                    "mimeType" to (declared ?: UNKNOWN_TYPE),
+                 )
+             }
+-            val queryResult: Cursor = resolver.query(uri, null, null, null, null)!!
+-            queryResult.moveToFirst()
+-            val fileName = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.DISPLAY_NAME))
+-            val fileSize = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.SIZE))
+-            queryResult.close()
+-
+-            val mimeType = resolver.getType(uri)!!
+-
+-            var mediaWidth: String? = null;
+-            var mediaHeight: String? = null;
+-            var mediaDuration: String? = null;
+-            if (mimeType.startsWith("image/")) {
+-                val options = BitmapFactory.Options().apply {
+-                    inJustDecodeBounds = true
++            // Some apps answer none of these questions, or not all of them: what they don't say stays empty.
++            var fileName: String? = null
++            var fileSize: String? = null
++            try {
++                resolver.query(uri, null, null, null, null)?.use { answer ->
++                    if (answer.moveToFirst()) {
++                        val name = answer.getColumnIndex(OpenableColumns.DISPLAY_NAME)
++                        val size = answer.getColumnIndex(OpenableColumns.SIZE)
++                        if (name >= 0) fileName = answer.getString(name)
++                        if (size >= 0) fileSize = answer.getString(size)
++                    }
++                }
++            } catch (e: Exception) {
++                Log.w("ExpoShareIntent", "no name and size for a shared file", e)
++            }
++            val filePath = instance?.getAbsolutePath(uri)
++            val mimeType = typeOf(resolver, uri, fileName, filePath, declared)
++
++            var mediaWidth: String? = null
++            var mediaHeight: String? = null
++            var mediaDuration: String? = null
++            if (mimeType.startsWith("image/") && filePath != null) {
++                val options = boundsOf(filePath)
++                if (options.outWidth > 0 && options.outHeight > 0) {
++                    mediaHeight = options.outHeight.toString()
++                    mediaWidth = options.outWidth.toString()
+                 }
+-                BitmapFactory.decodeStream(resolver.openInputStream(uri), null, options)
+-                mediaHeight = options.outHeight.toString()
+-                mediaWidth = options.outWidth.toString()
+             }
+-            if (mimeType.startsWith("video/")) {
++            if (mimeType.startsWith("video/") && filePath != null) {
+                 val retriever = MediaMetadataRetriever()
+-                retriever.setDataSource(instance?.getAbsolutePath(uri))
+-                mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt().toString() ?: null
+-                mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt().toString() ?: null
+-                // Check orientation and flip size if required
+-                val metaRotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0;
+-                if (metaRotation == 90 || metaRotation == 270) {
+-                    mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt().toString() ?: null
+-                    mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt().toString() ?: null
++                try {
++                    retriever.setDataSource(filePath)
++                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
++                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
++                    // Check orientation and flip size if required
++                    val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
++                    val onItsSide = rotation == "90" || rotation == "270"
++                    mediaWidth = if (onItsSide) height else width
++                    mediaHeight = if (onItsSide) width else height
++                    mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
++                } catch (e: Exception) {
++                    Log.w("ExpoShareIntent", "no size and length for a shared video", e)
++                } finally {
++                    retriever.release()
+                 }
+-                mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt().toString() ?: null
+             }
+ 
+             return mapOf(
+                     "contentUri" to uri.toString(),
+-                    "filePath" to instance?.getAbsolutePath(uri),
+-                    "fileName" to fileName,
+-                    "fileSize" to fileSize,
++                    "filePath" to filePath,
++                    "fileName" to (fileName ?: filePath?.let { File(it).name }),
++                    "fileSize" to (fileSize ?: filePath?.let { File(it).length() }?.takeIf { it > 0 }?.toString()),
+                     "mimeType" to mimeType,
+                     "width" to mediaWidth,
+                     "height" to mediaHeight,
+@@ -111,6 +124,37 @@ class ExpoShareIntentModule : Module() {
+             )
+         }
+ 
++        private const val UNKNOWN_TYPE = "application/octet-stream"
++
++        private fun boundsOf(path: String) = BitmapFactory.Options().apply {
++            inJustDecodeBounds = true
++            BitmapFactory.decodeFile(path, this)
++        }
++
++        /**
++         * What a shared file is. Apps may hand one over without a type: then its name tells, else the file itself, else what
++         * the app said about the whole share.
++         */
++        private fun typeOf(resolver: ContentResolver, uri: Uri, fileName: String?, filePath: String?, declared: String?): String {
++            val said = try { resolver.getType(uri) } catch (e: Exception) { null }
++            if (!said.isNullOrBlank() && said != UNKNOWN_TYPE && said != "*/*") return said
++            val extension = (fileName ?: uri.lastPathSegment ?: "").substringAfterLast('.', "").lowercase()
++            MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)?.let { return it }
++            if (filePath != null) {
++                boundsOf(filePath).outMimeType?.let { return it }
++                val retriever = MediaMetadataRetriever()
++                try {
++                    retriever.setDataSource(filePath)
++                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.let { return it }
++                } catch (e: Exception) {
++                    // neither a picture nor a video
++                } finally {
++                    retriever.release()
++                }
++            }
++            return if (declared != null && !declared.contains('*')) declared else UNKNOWN_TYPE
++        }
++
+         fun handleShareIntent(intent: Intent) {
+             val activity = instance?.currentActivity
+             if (activity != null && !activity.isTaskRoot) {
+@@ -142,14 +186,14 @@ class ExpoShareIntentModule : Module() {
+                 if (intent.action == Intent.ACTION_SEND) {
+                     val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
+                     if (uri != null) {
+-                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri), "type" to "file")))
++                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri, intent.type), "type" to "file")))
+                     } else {
+                         notifyError("empty uri for file sharing: " + intent.action)
+                     }
+                 } else if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+                     val uris = intent.parcelableArrayList<Uri>(Intent.EXTRA_STREAM)
+                     if (uris != null) {
+-                        notifyShareIntent(mapOf( "files" to uris.map { getFileInfo(it) }, "type" to "file"))
++                        notifyShareIntent(mapOf( "files" to uris.map { getFileInfo(it, intent.type) }, "type" to "file"))
+                     } else {
+                         notifyError("empty uris array for file sharing: " + intent.action)
+                     }
+@@ -309,6 +353,9 @@ class ExpoShareIntentModule : Module() {
+                             targetFile = candidate
+                         }
+                     }                }
++            } catch (e: Exception) {
++                // No name from this app: the file is copied under one of our own.
++                Log.w("ExpoShareIntent", "no name for a shared file", e)
+             } finally {
+                 cursor?.close()
+             }
+@@ -322,8 +369,8 @@ class ExpoShareIntentModule : Module() {
+                         else -> "FILE"
+                     }
+                 }
+-                val type = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+-                targetFile = File(context.cacheDir, "${prefix}_${Date().time}.$type")
++                val type = mimeType?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
++                targetFile = File(context.cacheDir, "${prefix}_${System.nanoTime()}${if (type == null) "" else ".$type"}")
+             }
+ 
+             resolver.openInputStream(uri)?.use { input ->

@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert, Platform } from 'react-native';
+import { clipLimitMb } from '../../lib/clipShrink';
 import { holdLock } from '../../lib/lockHold';
 import { dropPickedCopies } from '../../lib/localFiles';
 import { cameraPhotoLeft, type LeftFile } from '../../lib/momentDraft';
@@ -29,14 +30,8 @@ export type PickedPhoto = {
 
 export type PhotoSource = 'camera' | 'library';
 
-/**
- * Whether this phone lets Wayfare open its camera. On Android 7 to 9 the picker library also wants the storage permission,
- * which Wayfare doesn't have, so it refuses every time: there, take the photo with the phone's own camera and choose it.
- */
-export const canOpenCamera = () => Platform.OS !== 'android' || Number(Platform.Version) >= 29;
-
-/** Whether Wayfare asks "camera or library?" itself: not where the camera can't open, nor where the browser asks anyway. */
-export const asksWhereFrom = () => canOpenCamera() && !BROWSER_ASKS_FOR_PHOTOS;
+/** Whether Wayfare asks "camera or library?" itself: not where the browser asks anyway. */
+export const asksWhereFrom = () => !BROWSER_ASKS_FOR_PHOTOS;
 
 /** An iPhone's web page: its photo menu closes at once, and only then the phone gets the photos ready, which can take a while. */
 export const IPHONE_HANDS_OVER = BROWSER_ASKS_FOR_PHOTOS && DEVICE === 'phone';
@@ -120,7 +115,6 @@ export function pickPhotos(multiple = true, onPicking?: (source: PhotoSource) =>
   return new Promise((resolve, reject) => {
     const go = (fn: () => Promise<PickedPhoto[]>, source: PhotoSource = 'camera') => () => { onPicking?.(source); fn().then(resolve, reject); };
     const library = go(() => fromLibrary(limit, opts), 'library');
-    if (!canOpenCamera()) return library();
     if (!asksWhereFrom()) return void fromLibrary(limit, opts, () => onPicking?.('library')).then(resolve, reject);
     const cancel = { text: 'Cancel', style: 'cancel' as const, onPress: () => resolve([]) };
     // Android shows at most three buttons (a fourth is silently dropped), so with clips on the camera
@@ -148,7 +142,7 @@ export async function goodClips(picked: PickedPhoto[], say: (problem: string) =>
   for (const p of picked) {
     if (p.video) {
       const size = p.video.fileSize ?? (await sizeOf(p.uri));
-      const problem = videoProblem({ ...p.video, fileSize: size }) ?? roomProblem(size, free);
+      const problem = videoProblem({ ...p.video, fileSize: size }, clipLimitMb(p.uri)) ?? roomProblem(size, free);
       if (problem) {
         const saved = p.fromCamera && (await copyFilesToGallery([p.uri]));
         problems.push(saved ? `${problem} It is in your gallery.` : problem);

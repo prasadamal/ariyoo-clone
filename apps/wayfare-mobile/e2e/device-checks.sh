@@ -18,7 +18,7 @@
 #   CHECKS=typing-busy only in a panel on a phone that has other work to do, a hundred times (about 40 minutes);
 # CHECKS=permission only Android's question for the location, answered with "Approximate" and "Only this time", and taken back;
 # CHECKS=first-time only Android's questions at somebody's first voice note, first photo and first reminder, with a no and a yes.
-# CHECKS=photos only photos chosen in Android's own picker and, on Android 7 to 9, where Wayfare's "Take photo" leads;
+# CHECKS=photos only photos chosen in Android's own picker, the camera on Android 7 to 9, a photo shared without its type, a big clip made smaller;
 # CHECKS=moment-box only a journey without an end date, a moment with a photo, a clip, money, a place and a voice note, and a cover that is moved
 #   (DEAD_WAIT: size of the text and the screen, as for large-text);
 # CHECKS=sorting only photos of several times that become several moments: moved by a tap and with a finger, added to, kept after a restart;
@@ -824,6 +824,67 @@ too_long_said() {  # the message goes away by itself after some seconds: Android
   picture 104-clip-too-long; echo "not a word"
 }
 differ() { if cmp -s "$OUT/screens/$1.png" "$OUT/screens/$2.png"; then echo "the same picture"; else echo "another picture"; fi; }
+save_shared() {  # name for the pictures and logs, what to call it: saves what was just shared as a moment
+  unstick
+  if maestro test -e PHOTO="$1" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
+    say "- Shared $2 saved as a moment: PASS"; return 0
+  fi
+  say "- Shared $2 saved as a moment: FAIL"
+  grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
+  say "    on screen: $(texts) · app running: $(alive)"
+  crashlog "share-$1"
+  return 1
+}
+# A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
+# start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
+send_photo() {  # its number there, its type: shares it to Wayfare
+  local kind=images; case "$2" in video/*) kind=video ;; esac
+  local uri="content://media/external/$kind/media/$1"
+  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
+    --grant-read-uri-permission -n $PKG/.MainActivity 2>&1
+}
+test_gallery() {  # a small gallery app made for these checks: "two" photos of one name, or a "nameless" one. Says whether it is there
+  [ -f "$OUT/test-gallery.apk" ] && return 0
+  bash "$E2E/test-gallery/build.sh" "$OUT/test-gallery.apk" > "$OUT/test-gallery.txt" 2>&1 && adb install -r "$OUT/test-gallery.apk" >> "$OUT/test-gallery.txt" 2>&1
+}
+test_gallery_shares() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n app.wayfare.testgallery/.Gallery --es what "$1" >> "$OUT/test-gallery.txt" 2>&1; }
+nameless_photo() {  # some apps hand a photo over without its type, name or size. Before 1.1.0 the share then led nowhere
+  if ! test_gallery; then say "- A photo without a type: FAIL (the test's own gallery app couldn't be made: $(tail -1 "$OUT/test-gallery.txt"))"; return 1; fi
+  kept_photos > "$OUT/kept-before.txt"
+  test_gallery_shares nameless; save_shared nameless "photo that comes without its type, name or size," || return 1
+  kept_photos > "$OUT/kept-after.txt"
+  expect "It is in the journal" "$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt" | grep -c .) file" "1 file"
+}
+newest_clip() {  # copies the newest clip of the diary to $1
+  local at uri; at=$(mktemp -d); rm -f "$1"
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  uri=$(python3 -c "import sqlite3, sys
+for r in sqlite3.connect(sys.argv[1]).execute(\"SELECT local_uri FROM entry_media WHERE mime_type LIKE 'video%' ORDER BY updated_at DESC LIMIT 1\"): print(r[0])" "$at/wayfare.db" 2>/dev/null)
+  uri="${uri#file://}"; case "$uri" in /*) ;; *) uri="/data/data/$PKG/files/$uri" ;; esac
+  adb pull "$uri" "$1" > /dev/null 2>&1; rm -rf "$at"
+}
+clip_is() { ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height:format=duration -of csv=p=0 "$1" 2>&1 | tr '\n' ' ' | awk -F'[, ]' '{printf "%s %sx%s, %.0f s", $1, $2, $3, $4}'; }
+big_clip() {  # a clip with as many bits as phones record comes in by the share menu, and is made smaller once it is saved
+  local id was now i
+  command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; } > "$OUT/ffmpeg.txt" 2>&1
+  ffmpeg -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=30,noise=alls=30:allf=t" -f lavfi -i "sine=frequency=440" -t 6 -c:v libx264 -preset veryfast \
+    -b:v 18M -maxrate 20M -bufsize 20M -pix_fmt yuv420p -c:a aac "$OUT/wf-big-clip.mp4" >> "$OUT/ffmpeg.txt" 2>&1
+  was=$(stat -c %s "$OUT/wf-big-clip.mp4" 2>/dev/null || echo 0); id=$(into_gallery "$OUT/wf-big-clip.mp4" wf-big-clip.mp4)
+  if [ -z "$id" ] || [ "$was" -lt 5000000 ]; then say "- A big clip is made smaller: FAIL (the test's own clip couldn't be made: $was bytes, number ${id:-none})"; return 1; fi
+  adb shell am force-stop $PKG; sleep 1
+  send_photo "$id" video/mp4 > "$OUT/share-big-clip-start.txt"; save_shared big-clip "a video clip" || return 1
+  newest_clip "$OUT/clip-kept.mp4"; say "    kept: $(stat -c %s "$OUT/clip-kept.mp4" 2>/dev/null) bytes ($(clip_is "$OUT/clip-kept.mp4"))"
+  adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
+  for i in $(seq 1 24); do
+    sleep 10; newest_clip "$OUT/clip-now.mp4"; now=$(stat -c %s "$OUT/clip-now.mp4" 2>/dev/null || echo 0)
+    [ "$now" -gt 0 ] && [ $((now * 10)) -lt $((was * 8)) ] && break
+  done
+  say "    after $((i * 10)) seconds: $now bytes instead of $was"
+  adb logcat -d 2>/dev/null | grep -iE "WayfareClip|Transformer|ExportException" | grep -v " V " | tail -6 | cut -c1-200 | sed 's/^/    /' | tee -a "$SUM"
+  expect "A big clip is made smaller by the phone after it is saved" "$([ $((now * 10)) -lt $((was * 8)) ] && echo smaller || echo "as big as before")" smaller
+  expect "... and is still the whole clip, just as large" "$(clip_is "$OUT/clip-now.mp4")" "h264 1080x1920, 6 s"
+  [ "$(alive)" = yes ] || { say "- Wayfare closed while it made the clip smaller: FAIL"; crashlog big-clip; }
+}
 moment_box() {  # an open-ended journey, a moment with everything in it, clips, and a cover that is moved
   local today day zone
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -844,11 +905,9 @@ moment_box() {  # an open-ended journey, a moment with everything in it, clips, 
   say "    in the phone's gallery: $(into_gallery "$OUT/wf-clip-0.mp4" wf-clip-0.mp4)"
   flow a-long-clip 94-photo-and-clip.yaml; two_chosen 1
   expect "A clip of 75 seconds isn't taken, and the app says why" "$(too_long_said)" "it says so"
-  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]; then
-    flow record-a-clip 97-record-a-clip.yaml; camera_takes
-    if [ $CAMERA_BROKE = yes ]; then say "- A recorded clip in the moment box: NOT CHECKED (this virtual phone's own camera app crashed while it saved the clip)"
-    else flow recorded-clip-kept 98-recorded-clip-kept.yaml; fi
-  fi
+  flow record-a-clip 97-record-a-clip.yaml; camera_takes
+  if [ $CAMERA_BROKE = yes ]; then say "- A recorded clip in the moment box: NOT CHECKED (this virtual phone's own camera app crashed while it saved the clip)"
+  else flow recorded-clip-kept 98-recorded-clip-kept.yaml; fi
   flow cover-page 100-cover-page.yaml; picture 100-cover-page
   adb shell input swipe 540 420 540 1000 800; sleep 1; picture 100-cover-pulled-down
   expect "A finger moves the cover's photo" "$(differ 100-cover-page 100-cover-pulled-down)" "another picture"
@@ -931,15 +990,15 @@ sorting() {  # photos of three times become three moments: by a tap, dragged wit
   expect "The diary has the four moments, each with its photo, the last one with everything added" "$(moments_kept)" \
     "10:30 1 \| 10:32 1 \| 11:30 1 \| 12:00 1 1 240 .*Wow Bengaluru"
 }
-camera_old_android() {  # Android 7 to 9: whatever adding a photo offers there has to lead somewhere
-  local top
+camera_old_android() {  # Android 7 to 9: "Take photo" opens the camera there too (before 1.1.0 it couldn't), and the photo is kept
   [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 29 ] || return
-  adb shell pm revoke $PKG android.permission.CAMERA > /dev/null 2>&1
-  flow camera-old-android 84-camera-old-android.yaml; sleep 3; picture 84-adding-a-photo
-  top=$(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 "ResumedActivity" | grep -oE "[a-zA-Z0-9_.]+/[a-zA-Z0-9_.]+" | head -1)
-  case "$top" in $PKG/*) top="nothing: still in Wayfare" ;; esac
-  expect "Android 7 to 9: adding a photo opens the camera or the gallery" "$top" ".+/.+"
-  adb shell input keyevent KEYCODE_BACK; sleep 2
+  adb shell pm revoke $PKG android.permission.CAMERA > /dev/null 2>&1; adb shell pm revoke $PKG android.permission.WRITE_EXTERNAL_STORAGE > /dev/null 2>&1
+  kept_photos > "$OUT/kept-before.txt"
+  flow camera-old-android 84-camera-old-android.yaml
+  camera_takes
+  flow camera-old-android-kept 71-photo-kept.yaml
+  kept_photos > "$OUT/kept-after.txt"
+  expect "Android 7 to 9: a photo taken with the camera is in the journal" "$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt" | grep -c .) file" "1 file"
 }
 first_time() {
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
@@ -981,7 +1040,10 @@ if [ "$CHECKS" = first-time ]; then first_time; short_run_ends; fi
 if [ "$CHECKS" = moment-box ]; then moment_box; short_run_ends; fi
 if [ "$CHECKS" = sorting ]; then sorting; short_run_ends; fi
 if [ "$CHECKS" = keyboard-stays ]; then keyboard_stays 10; short_run_ends; fi
-if [ "$CHECKS" = photos ]; then from_the_gallery; camera_old_android; short_run_ends; fi
+if [ "$CHECKS" = photos ]; then
+  adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+  from_the_gallery; camera_old_android; nameless_photo; big_clip; short_run_ends
+fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
   adb shell pm grant $PKG android.permission.RECORD_AUDIO; long_voice; short_run_ends
@@ -1744,24 +1806,6 @@ flow settings 26-settings.yaml
 # ---- Photos of every kind shared in from another app (Gallery, Files, WhatsApp...): a camera JPEG
 # held upright (EXIF-rotated), a screenshot PNG, WebP, an animated GIF, an iPhone HEIC, AVIF and a
 # 12000 px panorama. Each goes into the phone's gallery, is shared to Wayfare and saved as a moment.
-save_shared() {  # name for the pictures and logs, what to call it: saves what was just shared as a moment
-  unstick
-  if maestro test -e PHOTO="$1" --format junit --output "$OUT/share-$1.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/27-shared-photo.yaml" > "$OUT/share-$1.log" 2>&1; then
-    say "- Shared $2 saved as a moment: PASS"; return 0
-  fi
-  say "- Shared $2 saved as a moment: FAIL"
-  grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
-  say "    on screen: $(texts) · app running: $(alive)"
-  crashlog "share-$1"
-  return 1
-}
-# A gallery app's share puts the photo in the intent's clip data with read access for Wayfare; `am
-# start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
-send_photo() {  # its number there, its type: shares it to Wayfare
-  local uri="content://media/external/images/media/$1"
-  adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
-    --grant-read-uri-permission -n $PKG/.MainActivity 2>&1
-}
 share_photo() {  # file in e2e/fixtures/photos, its type, its name in the phone's gallery when it isn't the file's
   local name="${3:-wf-$1}" shot="${1%%.*}${3:+-odd-name}" id
   id=$(into_gallery "$1" "$name")
@@ -1782,20 +1826,20 @@ done
 # A name that an address can't carry as it is.
 share_photo camera-portrait.jpg image/jpeg 'wf-50%-#1.jpg' && shared=$((shared + 1))
 # Two different photos at once, both called image.jpg. `am start` shares only one, so a small gallery app made for this does.
-if bash "$E2E/test-gallery/build.sh" "$OUT/test-gallery.apk" > "$OUT/test-gallery.txt" 2>&1 && adb install -r "$OUT/test-gallery.apk" >> "$OUT/test-gallery.txt" 2>&1; then
+if test_gallery; then
   kept_photos > "$OUT/kept-before.txt"
-  adb shell am force-stop $PKG; sleep 1
-  adb shell am start -W -n app.wayfare.testgallery/.Gallery >> "$OUT/test-gallery.txt" 2>&1
+  test_gallery_shares two
   if save_shared two-with-one-name "two photos, both called image.jpg,"; then
     shared=$((shared + 2))
     kept_photos > "$OUT/kept-after.txt"
     new=$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt")
     expect "Both are in the journal, each its own picture" "$(echo "$new" | grep -c .) files, $(echo "$new" | awk 'NF {print $1}' | sort -u | grep -c .) different" "2 files, 2 different"
   fi
-  adb uninstall app.wayfare.testgallery > /dev/null 2>&1
 else
   say "- Two photos with the same file name: FAIL (the test's own gallery app couldn't be made: $(tail -1 "$OUT/test-gallery.txt"))"
 fi
+nameless_photo && shared=$((shared + 1))
+adb uninstall app.wayfare.testgallery > /dev/null 2>&1
 # ---- Trip link: made while those photos are still going up, it opens for anyone who has it, and
 # closes at once when it is turned off or its journey is deleted.
 story() { python3 "$E2E/live_check.py" story "$1" 2>&1; }
@@ -1831,7 +1875,7 @@ closes_soon "A deleted journey's trip link no longer opens" "$STORY_ID"
 flow shared-photos-check 28-shared-photos-check.yaml
 got=$(texts | grep -oE '[0-9]+ photos' | head -1)
 if [ "$got" = "$shared photos" ]; then say "- Journey shows the $shared shared photos: PASS"; else say "- Journey shows the $shared shared photos: FAIL (shows: ${got:-none})"; fi
-from_the_gallery; camera_old_android
+from_the_gallery; camera_old_android; big_clip
 adb shell am force-stop $PKG
 
 # Robustness checks the big app stores run: the app killed in the background (Android does this

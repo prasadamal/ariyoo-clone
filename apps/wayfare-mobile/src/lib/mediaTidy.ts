@@ -58,8 +58,8 @@ export function unusedFiles(files: TidyFile[], inUse: Set<string>, nowMs: number
   });
 }
 
-/** Where copies are kept for a while: photos and clips just picked, pictures made smaller, pictures made to share. */
-export const COPY_FOLDERS = ['ImagePicker', 'ImageManipulator', 'Pictures'] as const;
+/** Where copies are kept for a while: photos and clips just picked, both made smaller, pictures made to share. */
+export const COPY_FOLDERS = ['ImagePicker', 'Clips', 'ImageManipulator', 'Pictures'] as const;
 /** Older copies are finished with, unless a moment that isn't saved yet still needs them. */
 export const COPY_AGE_MS = 24 * 60 * 60 * 1000;
 

@@ -14,7 +14,10 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
-/** The two photos of the test gallery: one all red, one all blue, both under the name image.jpg. */
+/**
+ * The photos of the test gallery: one all red, one all blue, both under the name image.jpg; and a green one it says
+ * nothing about, not even its type.
+ */
 public class Photos extends ContentProvider {
     @Override
     public boolean onCreate() {
@@ -23,11 +26,14 @@ public class Photos extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return "image/jpeg";
+        return nameless(uri) ? null : "image/jpeg";
     }
 
     @Override
     public Cursor query(Uri uri, String[] columns, String where, String[] args, String order) {
+        if (nameless(uri)) {
+            return null;
+        }
         MatrixCursor answer = new MatrixCursor(new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
         try {
             answer.addRow(new Object[] {"image.jpg", photo(uri).length()});
@@ -46,12 +52,16 @@ public class Photos extends ContentProvider {
         }
     }
 
+    private static boolean nameless(Uri uri) {
+        return "nameless".equals(uri.getLastPathSegment());
+    }
+
     private synchronized File photo(Uri uri) throws IOException {
         String colour = uri.getLastPathSegment();
         File file = new File(getContext().getCacheDir(), colour + ".jpg");
         if (!file.exists()) {
             Bitmap picture = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888);
-            picture.eraseColor("red".equals(colour) ? Color.RED : Color.BLUE);
+            picture.eraseColor(nameless(uri) ? Color.GREEN : "red".equals(colour) ? Color.RED : Color.BLUE);
             try (FileOutputStream out = new FileOutputStream(file)) {
                 picture.compress(Bitmap.CompressFormat.JPEG, 90, out);
             }

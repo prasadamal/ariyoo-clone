@@ -12,6 +12,7 @@ const standIns: Record<string, unknown> = {
     getFreeDiskStorageAsync: async () => { if (phone.free == null) throw new Error('unknown'); return phone.free; },
     getInfoAsync: async (uri: string) => ({ exists: true, size: Number(/(\d+)mb/.exec(uri)?.[1] ?? 1) * MB }),
   },
+  '../../lib/clipShrink': { clipLimitMb: (uri: string) => (/smaller/.test(uri) ? 500 : 150) },
   '../../lib/device': { DEVICE: 'phone', BROWSER_ASKS_FOR_PHOTOS: false },
   '../../lib/lockHold': { holdLock: (f: () => unknown) => f() },
   '../../lib/localFiles': { dropPickedCopies: async (list: { uri: string }[]) => void phone.dropped.push(...list.map(p => p.uri)) },

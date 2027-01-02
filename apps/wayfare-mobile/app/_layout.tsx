@@ -30,6 +30,7 @@ import { canEditTrip } from '../src/lib/crew';
 import { countNotBackedUp, getTrip, tidyMediaFilesSoon } from '../src/lib/localDb';
 import { cameBackFromPicking } from '../src/lib/momentDraft';
 import { listMomentDrafts, listMomentSorts } from '../src/lib/momentDraftStore';
+import { shrinkClipsSoon } from '../src/lib/clipShrink';
 import { clearShareLeftovers } from '../src/lib/mediaWipe';
 import { noteSharedOriginals } from '../src/lib/sharedFiles';
 import { startFreshWarning } from '../src/lib/startFreshWarning';
@@ -97,6 +98,8 @@ function MediaTidy() {
     if (started.current || loading || !journalReady || ownerConflict) return;
     started.current = true;
     tidyMediaFilesSoon();
+    // Clips saved before this, or left half done when the app was closed.
+    shrinkClipsSoon(30_000);
     void clearShareLeftovers(FileSystem, FileSystem.cacheDirectory);
   }, [loading, journalReady, ownerConflict]);
   return null;

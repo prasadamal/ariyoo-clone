@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { stopShrinkingClips } from './clipShrink';
 import { wipeLocalData, wipeLocalRows } from './localDb';
 import { PARTIAL_WIPE_MESSAGE, removeMediaFolders, runEach } from './mediaWipe';
 import { clearDiaryReminder } from './diaryReminder';
@@ -41,6 +42,7 @@ const MADE_FROM_IT: (() => Promise<unknown>)[] = [
 
 /** Every step runs, whatever happens to the others: one that failed used to leave the contacts after it. */
 async function clearBeside() {
+  await stopShrinkingClips();
   const failed = await runEach(PERSONAL);
   await runEach(MADE_FROM_IT);
   const folders = await removeMediaFolders(FileSystem, FileSystem.documentDirectory, FileSystem.cacheDirectory);

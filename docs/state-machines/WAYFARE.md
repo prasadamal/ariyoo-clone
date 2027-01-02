@@ -704,9 +704,7 @@ search result still stood there as before.
 - **The camera on Android 7 to 9.** `expo-image-picker` asks for the storage permission before it opens the camera there, and
   Wayfare leaves that permission out on purpose (`blockedPermissions` in `app.config.ts`), so the camera was refused every time
   ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52146111847)). Those phones now go straight to the gallery
-  ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52160677724); `canOpenCamera` in `photoPicker.ts`), which needs no permission. To give them the camera back, the next store build can name
-  the permission with `maxSdkVersion` 28. It changes the native part, so everything that goes over the air to builds 8 to 11 has
-  to be sent first.
+  ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52160677724); `canOpenCamera` in `photoPicker.ts`, until build 1.1.0), which needs no permission. **From 1.1.0 on they have the camera**: see "Version 1.1.0".
 - **Photos from the gallery** were never tried on a phone before: `CHECKS=photos` chooses two in Android's own picker (on Android 7
   to 11 its file browser) and looks for two different pictures in the journal ([Android 9](https://github.com/prasadamal/ariyoo-clone/actions/runs/52160677724),
   [11](https://github.com/prasadamal/ariyoo-clone/actions/runs/52201895833), [14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52164968887), [16](https://github.com/prasadamal/ariyoo-clone/actions/runs/52165571648)). Android 11's
@@ -816,7 +814,7 @@ From the owner's own phone, five faults of one evening. All of it is JavaScript;
 - **Tried, 28 and 29 December,** on simulated phones only: the whole check on Android 14 (158 of 158), somebody's first photo and
   voice note there, and `moment-box` on Android 9 (in Indian time), 11 and 15, all with the final app; on Android 16, and on 14 with a
   small screen and with large text, with the app a few small corrections earlier. **Recording a clip** worked on Android 11, 15 and 16
-  (Android 7 to 9 go straight to the gallery). On the simulated Android 14 the phone's own camera app ends when a clip is taken over, so it is not proven there; the check says
+  (Android 7 to 9 went straight to the gallery until 1.1.0). On the simulated Android 14 the phone's own camera app ends when a clip is taken over, so it is not proven there; the check says
   "NOT CHECKED" for it. Still to do: one short clip recorded in the moment box on a real phone.
 - **Once more with the typing repair in it,** 29 December: `moment-box` on [Android 10](https://github.com/prasadamal/ariyoo-clone/actions/runs/52447817069)
   passed, without recording (that phone's camera app crashes too). The [whole check on Android 14](https://github.com/prasadamal/ariyoo-clone/actions/runs/52424665770)
@@ -956,6 +954,29 @@ rules are the phone's; only what stands under them differs. The native fingerpri
   0 saved, and nothing is removed.
 - **Checks:** `scripts/web-smoke.mjs`, its flows against a made-up server, in the engines of Safari, Chrome and Firefox
   (`.github/workflows/wayfare-web.yml`), and the unit tests in `src/web/__tests__`. **Not tried on a real iPhone.**
+
+## Version 1.1.0: what needed a store build (January 2027)
+
+All of this is in the native part, so no update over the air brings it to build 16 and older; those keep working as they are.
+
+- **Smaller clips** (`modules/wayfare-clip` with Google's Media3 Transformer, `clipShrink.ts`, `videoRules.ts`): a moment is saved with the clip as it
+  came → a little later, with Wayfare in sight, one clip at a time: looked at → already small: left alone / too many bits: a copy in the cache
+  (at most 1080 lines, about 45 MB a minute, H.264) → checked (much smaller, as long, as large in shape, the clip still there, journals not being removed) →
+  put in the clip's place under the same name, in one step. Anything else: the copy is thrown away and the clip stays as it is. Off the screen: it waits for the next time
+  Wayfare is opened. Each try is noted before it begins and ends after three, so a clip that closes the app can't do so for ever. "Remove journals from
+  this phone" stops it first and waits for it (at most 5 seconds). Where this exists a clip may have 500 MB instead of 150 (a minute in 4K); `.mov` from an
+  iPhone, browsers and older builds keep 150. Only how many tries each clip had is kept (`wayfare_clip_shrink_v1`), and it goes with the journals.
+- **Shared clips**: videos are in Android's share menu for Wayfare again (`features.ts`), with the rules of the moment box.
+- **A photo that comes without its type, name or size** (`patches/expo-share-intent+8.0.1.patch`): its type is worked out from its name, then from its first bytes, then from
+  what the share says. Before, such a share led nowhere.
+- **The clock set back during a route** (`patches/expo-location+57.0.24.patch`): positions are put in order by the time since the phone started,
+  which nobody can set. `expo-location` comes ready-made, so `expo.autolinking.android.buildFromSource` in `package.json` has it compiled with the repair.
+- **The camera on Android 7 to 9** (`withCameraOnOldPhones`): the storage permission its library wants is named for those versions only (`maxSdkVersion` 28). Newer phones are
+  never asked, and reading the gallery stays out for all.
+- **R8 may make the code faster** (`withOptimizedCode`): Google's list of rules that allows it, in place of the one in Expo's template.
+- **Patches are applied by `npm ci`** (`postinstall`, `--error-on-fail`): a new version of one of those libraries stops the build until its patch is looked at again.
+- **Checks:** `clip-shrink`, `video-rules`, `native-build` and `camera-old-phones` tests; on the emulator `CHECKS=photos` (the camera on Android 8 and 9, a photo without a type, a big clip
+  made smaller), `clock-route`, `moment-box`, and all of them after R8.
 
 ## Control: the owner's page for both apps (January 2027)
 

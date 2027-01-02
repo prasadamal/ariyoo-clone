@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ExpoConfig, ConfigContext } from 'expo/config';
-import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withExpoPlist, withInfoPlist, withMainActivity } from 'expo/config-plugins';
+import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withExpoPlist, withAppBuildGradle, withInfoPlist, withMainActivity } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'app.ariyoo.wayfare';
 const BG = '#ffffff';
@@ -108,14 +108,43 @@ const withLatestFixOnOpen: ConfigPlugin = c =>
     }
   );
 
+/**
+ * Lets Android's own shrinker (R8) make the code faster too, not only smaller, as Google Play asks for. Expo's template still
+ * names the older list of rules, which switches that off.
+ */
+const withOptimizedCode: ConfigPlugin = c =>
+  withAppBuildGradle(c, cfg => {
+    const before = 'getDefaultProguardFile("proguard-android.txt")';
+    const after = 'getDefaultProguardFile("proguard-android-optimize.txt")';
+    if (cfg.modResults.contents.includes(after)) return cfg; // Expo does it itself, or it is written already
+    if (!cfg.modResults.contents.includes(before)) throw new Error(`Expo's build.gradle changed, there is no ${before} in it: see withOptimizedCode in app.config.ts`);
+    cfg.modResults.contents = cfg.modResults.contents.replace(before, after);
+    return cfg;
+  });
+
+/**
+ * Up to Android 9 a camera app can only hand its photo over if Wayfare may write to the phone's storage (the picker library
+ * asks for it together with the camera). Newer phones need no such permission and don't get it: the libraries ask for it up to
+ * Android 12, this holds them to 9.
+ */
+const withCameraOnOldPhones: ConfigPlugin = c =>
+  withAndroidManifest(c, cfg => {
+    const name = 'android.permission.WRITE_EXTERNAL_STORAGE';
+    const { manifest } = cfg.modResults;
+    AndroidConfig.Manifest.ensureToolsAvailable(cfg.modResults);
+    manifest['uses-permission'] = (manifest['uses-permission'] ?? []).filter(p => p.$['android:name'] !== name);
+    manifest['uses-permission'].push({ $: { 'android:name': name, 'android:maxSdkVersion': '28', 'tools:replace': 'android:maxSdkVersion' } as never });
+    return cfg;
+  });
+
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withLatestFixOnOpen(withWholeLines(withFreshStart(withoutGwpAsan(withOnlyLocationBackgroundMode({
+  withCameraOnOldPhones(withOptimizedCode(withLatestFixOnOpen(withWholeLines(withFreshStart(withoutGwpAsan(withOnlyLocationBackgroundMode({
     ...config,
     name: 'Wayfare',
     slug: 'wayfare',
     owner: 'prasadaamals-team',
     // Shown on Google Play as the version name. The build number (versionCode) is counted by EAS.
-    version: '1.0.0',
+    version: '1.1.0',
     // Fixes without a store review (EAS Update; `npm run update:publish`, README "Shipping a fix").
     // The runtime version is a fingerprint of everything native: an update only reaches store builds
     // with exactly the same native code, so a fix can never call native code a phone doesn't have.
@@ -191,12 +220,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ],
       // Route recording runs as a foreground service started from the app, which needs no
       // background-location permission. Photos are chosen with the system photo picker, which needs
-      // no storage or media permission, so Play's photo-permission declaration doesn't apply.
+      // no storage or media permission, so Play's photo-permission declaration doesn't apply. (WRITE_EXTERNAL_STORAGE is for
+      // the camera on Android 9 and older only: withCameraOnOldPhones.)
       // ("Add photos from these dates" read the gallery by date; it is off for the first release.)
       blockedPermissions: [
         'android.permission.ACCESS_BACKGROUND_LOCATION',
         'android.permission.READ_EXTERNAL_STORAGE',
-        'android.permission.WRITE_EXTERNAL_STORAGE',
         'android.permission.READ_MEDIA_IMAGES',
         'android.permission.READ_MEDIA_VIDEO',
         'android.permission.READ_MEDIA_AUDIO',
@@ -292,10 +321,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'expo-share-intent',
         {
           disableIOS: true,
-          // Video clips are on hold (EXPO_PUBLIC_WAYFARE_VIDEO=1 brings them back): Wayfare isn't
-          // offered in the share menu for videos.
-          androidIntentFilters: ['text/*', 'image/*', ...(process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1' ? ['video/*'] : [])],
-          androidMultiIntentFilters: ['image/*', ...(process.env.EXPO_PUBLIC_WAYFARE_VIDEO === '1' ? ['video/*'] : [])],
+          // Videos too, unless clips are switched off (EXPO_PUBLIC_WAYFARE_VIDEO=0, src/lib/features.ts).
+          androidIntentFilters: ['text/*', 'image/*', ...(process.env.EXPO_PUBLIC_WAYFARE_VIDEO !== '0' ? ['video/*'] : [])],
+          androidMultiIntentFilters: ['image/*', ...(process.env.EXPO_PUBLIC_WAYFARE_VIDEO !== '0' ? ['video/*'] : [])],
         },
       ],
       // Long-press the app icon: New moment, Start a journey, Voice note, Trip notes.
@@ -370,4 +398,4 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
-  })))));
+  })))))));

@@ -12,8 +12,8 @@ export const CREW_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_CREW === '1';
 export const PARTNERS_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_PARTNERS !== '0';
 
 // Video clips in moments: recorded or picked from the gallery, kept on this phone only (never uploaded).
-// EXPO_PUBLIC_WAYFARE_VIDEO=0 switches adding them off; clips added before stay and play. Android's share
-// menu offers Wayfare for videos only in an app built with EXPO_PUBLIC_WAYFARE_VIDEO=1 (app.config.ts).
+// EXPO_PUBLIC_WAYFARE_VIDEO=0 switches adding them off; clips added before stay and play. Since 1.1.0 Android's
+// share menu offers Wayfare for videos too (app.config.ts).
 export const VIDEO_ENABLED = process.env.EXPO_PUBLIC_WAYFARE_VIDEO !== '0';
 
 /** Screens that only exist for crew (invite links). */

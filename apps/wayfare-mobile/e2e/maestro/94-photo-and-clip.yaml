@@ -3,7 +3,7 @@ name: A photo and a video clip from the phone's gallery
 ---
 - runFlow: sub/open-open-trip.yaml
 - tapOn: "Add photos"
-# Android 7 to 9 go straight to the gallery.
+# Builds before 1.1.0 go straight to the gallery on Android 7 to 9.
 - runFlow:
     when:
       visible: "Choose from library"

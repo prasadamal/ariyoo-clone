@@ -54,6 +54,16 @@ if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "WayfarePrivacy"; then
 else
   echo "  module in the app: FAIL (modules/wayfare-privacy was not linked)"
 fi
+echo "-- Clips made smaller on the phone"
+if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "WayfareClip"; then
+  echo "  module in the app: PASS"
+else
+  echo "  module in the app: FAIL (modules/wayfare-clip was not linked)"
+fi
+echo "-- The phone's storage: writing only up to Android 9 (its camera needs it), reading never"
+if grep -E "^uses-permission" badging.txt | grep -qE "READ_(EXTERNAL_STORAGE|MEDIA_)"; then echo "  FAIL: asks to read the gallery"
+elif grep -E "^uses-permission" badging.txt | grep "WRITE_EXTERNAL_STORAGE" | grep -qv "maxSdkVersion='28'"; then echo "  FAIL: writing isn't limited to Android 9"
+else echo "  PASS"; fi
 echo "-- Native UI module (expo-router loads @expo/ui on Android when it is installed)"
 if unzip -p "$APK" 'classes*.dex' 2>/dev/null | grep -aq "ExpoUI"; then
   echo "  module in the app: PASS"

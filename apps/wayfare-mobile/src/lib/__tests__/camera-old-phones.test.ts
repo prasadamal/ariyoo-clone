@@ -1,6 +1,6 @@
 /**
- * Android 7 to 9 and Wayfare's camera (photoPicker.ts). The picker library wants the storage permission there, which Wayfare
- * doesn't have, so its camera refused every time. Those phones go straight to the gallery; all others are asked as ever.
+ * Camera or gallery (photoPicker.ts), also on Android 7 to 9: the picker library wants the storage permission there, which
+ * store builds from 1.1.0 on have for those phones alone (app.config.ts, withCameraOnOldPhones; ota-config.test.ts).
  */
 import assert from 'node:assert/strict';
 import Module from 'node:module';
@@ -15,6 +15,7 @@ const standIns: Record<string, unknown> = {
   'react-native': { Platform: phone, Alert: { alert: (_t: string, _b: unknown, buttons: Button[]) => phone.asked.push(buttons) } },
   'expo-image-picker': { UIImagePickerControllerQualityType: { High: 0 }, requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: opens('camera'), launchImageLibraryAsync: opens('gallery') },
   'expo-file-system/legacy': {},
+  '../../lib/clipShrink': { clipLimitMb: () => 150 },
   '../../lib/device': browser,
   '../../lib/lockHold': { holdLock: (f: () => unknown) => f() },
 };
@@ -36,21 +37,10 @@ function on(OS: string, Version: number | string, asksItself = false) {
   }
 }
 
-for (const version of [24, 26, 28]) {
-  test(`Android API ${version}: adding a photo opens the gallery at once, without a camera that can't work`, async () => {
-    const { pickPhotos, canOpenCamera } = on('android', version);
-    const told: string[] = [];
-    const [photo] = await pickPhotos(true, source => told.push(source));
-    assert.equal(canOpenCamera(), false);
-    assert.deepEqual([phone.asked.length, phone.opened, told, photo.uri, photo.fromCamera], [0, ['gallery'], ['library'], 'file:///gallery.jpg', undefined]);
-  });
-}
-
-for (const [OS, version] of [['android', 29], ['android', 36], ['ios', '18.2']] as const) {
-  test(`${OS} ${version}: camera or gallery is still asked`, async () => {
-    const { pickPhotos, canOpenCamera } = on(OS, version);
+for (const [OS, version] of [['android', 24], ['android', 28], ['android', 29], ['android', 36], ['ios', '18.2']] as const) {
+  test(`${OS} ${version}: camera or gallery is asked`, async () => {
+    const { pickPhotos } = on(OS, version);
     const photos = pickPhotos();
-    assert.equal(canOpenCamera(), true);
     assert.deepEqual(phone.asked[0].map(b => b.text), ['Take photo', 'Choose from library', 'Cancel']);
     phone.asked[0][0].onPress!();
     assert.deepEqual([(await photos)[0].fromCamera, phone.opened], [true, ['camera']]);

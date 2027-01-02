@@ -1,0 +1,24 @@
+// Makes video clips smaller on the phone itself. See src/lib/clipShrink.ts.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.wayfare'
+version = '1.0.0'
+
+android {
+  namespace "app.wayfare.clip"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // The version expo-video brings along (its android/build.gradle): the parts of Media3 must all have the same one.
+  def media3 = "1.9.0"
+  implementation "androidx.media3:media3-transformer:$media3"
+  implementation "androidx.media3:media3-effect:$media3"
+  implementation "androidx.media3:media3-common:$media3"
+}

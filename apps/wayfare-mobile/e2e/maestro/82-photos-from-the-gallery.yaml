@@ -3,7 +3,7 @@ name: Photos from the phone's gallery
 ---
 - runFlow: sub/open-test-trip.yaml
 - tapOn: "Add photos"
-# Android 7 to 9 go straight to the gallery (until 27 December 2026 they offered "Take photo" as well, which never worked).
+# Builds before 1.1.0 go straight to the gallery on Android 7 to 9.
 - runFlow:
     when:
       visible: "Choose from library"

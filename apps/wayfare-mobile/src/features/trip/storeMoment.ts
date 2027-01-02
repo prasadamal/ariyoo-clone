@@ -1,3 +1,4 @@
+import { shrinkClipsSoon } from '../../lib/clipShrink';
 import type { HerePlace } from '../../lib/herePlace';
 import { toDayString } from '../../lib/format';
 import { pinFitsMoment } from '../../lib/fixTrust';
@@ -33,8 +34,14 @@ export async function keepPhoto(p: PickedPhoto, id: string): Promise<Kept> {
 export const keepPhotos = <P extends PickedPhoto>(photos: readonly P[], idFor: (p: P) => string, kept: (file: Kept) => Promise<void> | void) =>
   inOrder(photos, p => keepPhoto(p, idFor(p)), kept, ON_WEB ? 1 : 2);
 
-/** The moment has them now: those just taken go to the gallery too (Settings), and the picker's copies are thrown away. */
-export const photosKept = (photos: readonly PickedPhoto[]) => void saveCameraPhotos([...photos]).then(() => dropPickedCopies([...photos]));
+/**
+ * The moment has them now: those just taken go to the gallery too (Settings), and the picker's copies are thrown away.
+ * Only then are its clips made smaller, so that the gallery gets them as they were recorded.
+ */
+export const photosKept = (photos: readonly PickedPhoto[]) =>
+  void saveCameraPhotos([...photos])
+    .then(() => dropPickedCopies([...photos]))
+    .finally(() => photos.some(p => p.video) && shrinkClipsSoon());
 
 export const voiceFile = (v: VoiceDraft): Kept => ({ id: v.id, local_uri: v.uri, mime_type: v.mime ?? 'audio/m4a', sync_status: 'pending' });
 

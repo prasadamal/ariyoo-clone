@@ -1,3 +1,4 @@
+import { clipLimitMb, shrinkClipsSoon } from './clipShrink';
 import { uuid } from './id';
 import { deleteEntry, getTrip, updateTrip, upsertEntry, upsertEntryMedia } from './localDb';
 import { persistJournalPhoto } from './media';
@@ -55,6 +56,7 @@ export async function saveSharedMoment(tripId: string, body: string, shared: Sha
   // The copies the phone made for Wayfare while sharing; never the other app's own file.
   const copies = FileSystem.cacheDirectory;
   for (const f of media) if (copies && f.path.startsWith(copies)) await FileSystem.deleteAsync(f.path, { idempotent: true }).catch(() => undefined);
+  if (media.some(isClip)) shrinkClipsSoon();
   return { entryId, said };
 }
 
@@ -67,7 +69,7 @@ async function whatFits(files: SharedFile[]): Promise<{ media: SharedFile[]; sai
   const good = files.filter(f => {
     if (!isClip(f)) return true;
     const size = Number(f.size) || null;
-    const no = videoProblem({ durationMs: f.duration ?? null, fileSize: size }) ?? roomProblem(size, free);
+    const no = videoProblem({ durationMs: f.duration ?? null, fileSize: size }, clipLimitMb(f.path)) ?? roomProblem(size, free);
     if (no) problem = no;
     else if (free != null) free -= size ?? 0;
     return !no;

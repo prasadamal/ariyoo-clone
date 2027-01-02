@@ -179,6 +179,7 @@ const standIns: Record<string, unknown> = {
     },
   },
   './video': {},
+  './clipShrink': { clipLimitMb: () => 150, shrinkClipsSoon() {} },
 };
 
 // Only while these load: every other test sees the real modules.

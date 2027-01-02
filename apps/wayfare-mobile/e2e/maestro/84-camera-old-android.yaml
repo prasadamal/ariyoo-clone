@@ -1,15 +1,20 @@
 appId: app.ariyoo.wayfare
-name: Android 7 to 9 - what adding a photo leads to
+name: Android 7 to 9 - "Take photo" opens the camera
 ---
 - runFlow: sub/open-test-trip.yaml
 - tapOn: "Add photos"
-- runFlow:
-    when:
-      visible: "Take photo"
+- tapOn: "Camera"
+- tapOn: "Take photo"
+# There Android asks twice: for the camera, and for the storage the picker library wants on these versions.
+- repeat:
+    times: 2
     commands:
-      - tapOn: "Take photo"
       - extendedWaitUntil:
           visible: "ALLOW|Allow"
           timeout: 20000
       - tapOn: "ALLOW|Allow"
-      - takeScreenshot: 84-after-a-yes-to-the-camera
+      - waitForAnimationToEnd:
+          timeout: 2000
+- extendedWaitUntil:
+    notVisible: "Add photos"
+    timeout: 20000

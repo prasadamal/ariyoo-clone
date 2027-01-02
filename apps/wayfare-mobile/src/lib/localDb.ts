@@ -909,6 +909,14 @@ export async function listTripMedia(tripId: string) {
   ]);
 }
 
+/** The video clips this phone keeps (they are never uploaded), the newest first. */
+export async function listClipsOnPhone() {
+  const database = await getDb();
+  return database.getAllAsync<{ id: string; local_uri: string }>(
+    "SELECT id, local_uri FROM entry_media WHERE sync_status = 'local' AND mime_type LIKE 'video%' AND local_uri IS NOT NULL AND local_uri <> '' ORDER BY updated_at DESC"
+  );
+}
+
 export async function countAllMedia() {
   const database = await getDb();
   const row = await database.getFirstAsync<{ photos: number; voice: number }>(
