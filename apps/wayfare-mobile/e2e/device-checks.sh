@@ -832,6 +832,9 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
   say "- Shared $2 saved as a moment: FAIL"
   grep -E '\[Failed\]|Assertion|not found' "$OUT/share-$1.log" | head -3 | sed 's/^/    /' | tee -a "$SUM" > /dev/null
   say "    on screen: $(texts) · app running: $(alive)"
+  adb exec-out screencap -p > "$OUT/screens/share-$1-failed.png" 2>/dev/null
+  # Only slow, or stuck? It looks once more after a minute.
+  sleep 60; say "    a minute later: $(texts | cut -c1-120)"
   crashlog "share-$1"
   return 1
 }
@@ -875,9 +878,15 @@ big_clip() {  # a clip with as many bits as phones record comes in by the share 
   send_photo "$id" video/mp4 > "$OUT/share-big-clip-start.txt"; save_shared big-clip "a video clip" || return 1
   newest_clip "$OUT/clip-kept.mp4"; say "    kept: $(stat -c %s "$OUT/clip-kept.mp4" 2>/dev/null) bytes ($(clip_is "$OUT/clip-kept.mp4"))"
   adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
-  for i in $(seq 1 24); do
+  # Without a video chip a virtual phone makes a few pictures a second. The copy that is being written says whether it still works.
+  local copy before=-1 still=0
+  for i in $(seq 1 60); do
     sleep 10; newest_clip "$OUT/clip-now.mp4"; now=$(stat -c %s "$OUT/clip-now.mp4" 2>/dev/null || echo 0)
     [ "$now" -gt 0 ] && [ $((now * 10)) -lt $((was * 8)) ] && break
+    copy=$(adb shell "cat /data/data/$PKG/cache/Clips/*.mp4 2>/dev/null | wc -c" | tr -d '\r ')
+    if [ "$copy" = "$before" ]; then still=$((still + 1)); else still=0; fi
+    before=$copy; [ $((i % 6)) = 0 ] && say "    after $((i * 10)) seconds the copy has $copy bytes; in front: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE '(mResumedActivity|topResumedActivity).*' | cut -c1-120 | tr -d '\r')"
+    [ $still -ge 12 ] && break
   done
   say "    after $((i * 10)) seconds: $now bytes instead of $was"
   adb logcat -d 2>/dev/null | grep -iE "WayfareClip|Transformer|ExportException" | grep -v " V " | tail -6 | cut -c1-200 | sed 's/^/    /' | tee -a "$SUM"

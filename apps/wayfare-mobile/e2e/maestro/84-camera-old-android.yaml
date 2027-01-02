@@ -5,16 +5,20 @@ name: Android 7 to 9 - "Take photo" opens the camera
 - tapOn: "Add photos"
 - tapOn: "Camera"
 - tapOn: "Take photo"
-# There Android asks twice: for the camera, and for the storage the picker library wants on these versions.
+# Android asks for the camera, and on some of these versions also for the storage the picker library wants there.
+- extendedWaitUntil:
+    visible: "ALLOW|Allow"
+    timeout: 20000
 - repeat:
     times: 2
     commands:
-      - extendedWaitUntil:
-          visible: "ALLOW|Allow"
-          timeout: 20000
-      - tapOn: "ALLOW|Allow"
-      - waitForAnimationToEnd:
-          timeout: 2000
+      - runFlow:
+          when:
+            visible: "ALLOW|Allow"
+          commands:
+            - tapOn: "ALLOW|Allow"
+            - waitForAnimationToEnd:
+                timeout: 3000
 - extendedWaitUntil:
     notVisible: "Add photos"
     timeout: 20000

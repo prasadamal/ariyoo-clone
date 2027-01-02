@@ -8,7 +8,7 @@ import appConfig from '../../../app.config';
 
 const root = path.resolve(__dirname, '../../..');
 type Mod = (c: unknown) => Promise<{ modResults: unknown }>;
-const config = appConfig({ config: {}, projectRoot: root, staticConfigPath: null, packageJsonPath: null } as never) as unknown as { mods: { android: Record<string, Mod> }; android: { blockedPermissions: string[] } };
+const config = appConfig({ config: {}, projectRoot: root, staticConfigPath: null, packageJsonPath: null } as never) as unknown as { plugins: unknown[][]; mods: { android: Record<string, Mod> }; android: { blockedPermissions: string[] } };
 const run = async (name: string, modResults: unknown) => (await config.mods.android[name]({ ...config, modResults, modRequest: {} })).modResults;
 const STORAGE = 'android.permission.WRITE_EXTERNAL_STORAGE';
 
@@ -18,6 +18,13 @@ test('R8 may make the code faster: Expo’s template names the list of rules tha
   assert.match(contents, /proguardFiles getDefaultProguardFile\("proguard-android-optimize\.txt"\), "proguard-rules\.pro"/);
   assert.ok(!contents.includes('"proguard-android.txt"'));
   await assert.rejects(run('appBuildGradle', { path: 'build.gradle', language: 'groovy', contents: packed.replace('proguard-android.txt', 'other.txt') }), /Expo's build\.gradle changed/);
+});
+
+test('R8 leaves alone what Expo finds by its name, as long as Expo doesn’t say so itself', () => {
+  const [, settings] = config.plugins.find(p => p[0] === 'expo-build-properties') as [string, { android: { extraProguardRules: string } }];
+  const own = fs.readFileSync(path.join(root, 'node_modules/expo-modules-core/android/proguard-rules.pro'), 'utf8');
+  for (const rule of ['-keep interface expo.modules.kotlin.records.Record', '-keep @interface expo.modules.kotlin.records.Field { *; }', '-keep @interface expo.modules.kotlin.records.Required { *; }']) assert.ok(settings.android.extraProguardRules.split('\n').includes(rule), rule);
+  assert.ok(!own.includes('@interface expo.modules.kotlin.records.Field'), 'Expo brings the rule along now: R8_RULES in app.config.ts can go');
 });
 
 test('the phone’s storage: only up to Android 9, where the camera needs it', async () => {

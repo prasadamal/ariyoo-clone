@@ -140,7 +140,7 @@ jobs:
           # The emulator with Android 10 gives an app only 16 MB, and Wayfare ran out of memory there. The other ones let it use more.
           heap-size: ${{ inputs.api_level == '29' && '96M' || '' }}
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ (inputs.checks == 'first-time' || inputs.checks == 'moment-box') && 'emulated' || 'none' }} -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ (inputs.checks == 'first-time' || inputs.checks == 'moment-box' || inputs.checks == 'photos') && 'emulated' || 'none' }} -camera-front none
           script: bash apps/wayfare-mobile/e2e/device-checks.sh "$(ls apk/*.apk)" device-results "$(ls -d apk/updates 2>/dev/null)"
       - name: Report
         if: always()

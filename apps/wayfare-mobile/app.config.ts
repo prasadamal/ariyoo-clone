@@ -4,6 +4,17 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
 import { AndroidConfig, ConfigPlugin, withAndroidManifest, withAndroidStyles, withExpoPlist, withAppBuildGradle, withInfoPlist, withMainActivity } from 'expo/config-plugins';
 
 const BUNDLE_ID = 'app.ariyoo.wayfare';
+/**
+ * What R8 must leave alone so that settings still reach Expo's phone parts (recording a route, the shortcuts on the app icon,
+ * restarting into a new version): these parts are found by their name. Expo 58 brings the same rules along; take them out then.
+ */
+const R8_RULES = [
+  '-keep interface expo.modules.kotlin.records.Record',
+  '-keep @interface expo.modules.kotlin.records.Field { *; }',
+  '-keep @interface expo.modules.kotlin.records.Required { *; }',
+  '# The code of an error is made from the name of its class.',
+  '-keepnames class * extends expo.modules.kotlin.exception.CodedException',
+].join('\n');
 const BG = '#ffffff';
 const BRAND = '#6a01a3';
 // Android push (FCM): google-services.json from the Firebase console, saved next to this file or
@@ -248,7 +259,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     plugins: [
       'expo-router',
       // Store builds drop unused code and images (smaller download).
-      ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true } }],
+      ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, extraProguardRules: R8_RULES } }],
       [
         'expo-splash-screen',
         {
