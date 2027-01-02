@@ -105,6 +105,9 @@ jobs:
         run: ls apk/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit the APK (permissions, 16 KB pages, signing, exported parts)
         run: bash apps/wayfare-mobile/e2e/apk-audit.sh "$(ls apk/*.apk)" 2>&1 | tee audit.txt
+      - name: Read the code (for a while only)
+        if: ${{ inputs.checks == 'introduction' }}
+        run: bash apps/wayfare-mobile/e2e/read-code.sh "$(ls apk/*.apk)"
       - name: Stop if one of Wayfare's own native modules is missing from the APK
         run: |
           if grep -q "module in the app: FAIL" audit.txt; then grep "module in the app: FAIL" audit.txt; exit 1; fi
