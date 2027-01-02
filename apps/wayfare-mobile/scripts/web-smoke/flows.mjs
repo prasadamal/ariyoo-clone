@@ -1702,6 +1702,89 @@ export const flows = {
       }
       await w.press(button('Show photos as a grid'));
       await button('Show moments as a list').waitFor({ timeout: 5000 });
+      // The order stays the way someone turned it, also in the next journey; until then the newest is first.
+      await w.go(`/trip/${id}`);
+      await w.sees('Words of day 1');
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      await newJourney(w, 'The next one');
+      await saveMoment(w, 'Somewhere else.');
+      await button('Order: oldest first').waitFor({ timeout: 5000 });
+      await w.press(button('Order: oldest first'));
+      await pick(w, /Newest first/);
+      await w.go(`/trip/${id}`);
+      await w.sees('Words of day 6');
+      await button('Order: newest first').waitFor({ timeout: 5000 });
+    },
+  },
+
+  dates: {
+    what: 'a journey without dates is a plan; its first photos set the dates, more move them, Undo puts them back, and with the last moment deleted it is a plan again',
+    run: async ({ device, file, bytes }) => {
+      const jpeg = bytes(file('photo.jpg'));
+      const shot = (clock, daysAgo) => photoTakenAt(jpeg, clock, daysAgo);
+      const day = daysAgo => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric' }).format(new Date(Date.now() - daysAgo * 86_400_000)));
+      const cloud = makeCloud(makePerson());
+      const w = await device({ cloud });
+      await w.go('/trip/new/');
+      await w.sees(/they come from your photos and moments/);
+      await w.page.getByPlaceholder('Name your journey').fill('No dates at all');
+      await w.picture('form');
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      const id = w.page.url().split('/trip/')[1].replace(/\/$/, '');
+      await w.sees('Planning');
+      // The first and the last day, as its edit page shows what was saved: "24–27 Dec 2026", "30 Dec 2026 – 2 Jan 2027".
+      const dates = async () => {
+        await w.go(`/trip/edit/${id}`);
+        const field = w.page.getByRole('button', { name: /Opens a calendar/ }).filter({ visible: true }).first();
+        await field.waitFor({ timeout: 15_000 });
+        return ((await field.getAttribute('aria-label')).replace(/\b20\d\d\b/g, '').match(/\d+/g) ?? []).map(Number);
+      };
+      const add = async (files, text) => {
+        await w.go(`/trip/${id}`);
+        await w.press(words(w), 0);
+        await words(w).fill(text);
+        await addToMoment(w, files);
+        await w.page.getByRole('button', { name: `Remove photo ${files.length}` }).waitFor({ timeout: 15_000 });
+        await w.button('Save moment');
+      };
+      await add([shot('10:30', 9)], 'The first day.');
+      await w.sees(/Dates set: /, 20_000);
+      await w.picture('set');
+      same(await dates(), [day(9)], 'the day of the photo');
+      // Photos of two later days, sorted into two moments: the end moves along.
+      await w.go(`/trip/${id}`);
+      await addToMoment(w, [shot('10:30', 7), shot('15:30', 6)]);
+      await w.page.getByRole('button', { name: 'Save 2 moments' }).filter({ visible: true }).waitFor({ timeout: 20_000 });
+      await w.button('Save 2 moments');
+      await w.sees(/2 moments added\. Dates now /, 30_000);
+      await w.picture('moved');
+      same(await dates(), [day(9), day(6)], 'from the first day to the last');
+      // Undo: the dates as they were, and left alone from now on.
+      await add([shot('09:00', 4)], 'One more day.');
+      await w.sees(/Dates now /, 20_000);
+      await w.button('Undo');
+      await pause(w, 600);
+      same(await dates(), [day(9), day(6)], 'back');
+      await add([shot('09:00', 3)], 'And another.');
+      await w.sees('And another.');
+      await pause(w, 600);
+      same(await dates(), [day(9), day(6)], 'left alone');
+
+      // A moment of now in a journey without dates: it is on the road. Deleted again: a plan.
+      await w.go('/trip/new/');
+      await w.page.getByPlaceholder('Name your journey').fill('Just left');
+      await w.text('Create journey');
+      await w.sees('Your first moment');
+      await saveMoment(w, 'Off we go.');
+      await w.sees(new RegExp(`Dates set: from ${day(0)} `));
+      await w.sees('On the road');
+      await w.picture('on-the-road');
+      await w.press(w.page.getByRole('button', { name: 'Moment options' }).filter({ visible: true }).first());
+      await w.text('Delete moment');
+      await w.press(w.dialog.getByRole('button', { name: 'Delete', exact: true }));
+      await w.gone('Off we go.');
+      await w.sees('Planning');
     },
   },
 

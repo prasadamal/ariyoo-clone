@@ -22,6 +22,7 @@ import { clearUnsavedCopy, getUnsavedCopy } from '../../src/lib/unsavedChangesSt
 import type { UnsavedCopy } from '../../src/lib/unsavedChanges';
 import { useToast } from '../../src/context/ToastContext';
 import { loadPins, setPinned } from '../../src/lib/pins';
+import { datesUpToDate } from '../../src/lib/tripDates';
 import { BudgetTab } from '../../src/features/trip/BudgetTab';
 import { CrewTab } from '../../src/features/trip/CrewTab';
 import { TripCrew } from '../../src/features/trip/TripCrew';
@@ -149,7 +150,9 @@ export default function TripDetailScreen() {
   }, []);
 
   const load = useCallback(async () => {
-    const t = await getTrip(tripId);
+    const found = await getTrip(tripId);
+    // Its dates may have moved on by themselves (what a Trip Partner added, or two days without anything new).
+    const t = found && (await datesUpToDate(found, (await getActiveTrackingTripId().catch(() => null)) === tripId));
     setTrip(t);
     if (t) {
       setStats(await computeTripStats(tripId, t));
@@ -557,7 +560,7 @@ export default function TripDetailScreen() {
             style={{ color: '#ffffffe6', marginTop: 2 }}
             onPress={social && trip.place_key ? () => router.push(`/place/${trip.place_key}`) : undefined}
           >
-            {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination and dates'}
+            {[tripPlaceName(trip), unbrokenDates(formatDateRange(trip.starts_on, trip.ends_on))].filter(Boolean).join(' · ') || 'Add a destination'}
             {social && trip.place_key ? '  ›' : ''}
           </Text>
         {stats ? (
