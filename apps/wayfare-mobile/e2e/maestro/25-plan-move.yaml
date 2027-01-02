@@ -36,8 +36,9 @@ name: Plan - add a plan, then move it to another day
 - extendedWaitUntil:
     visible: "Edit plan"
     timeout: 10000
+# A journey with dates, which its first moment gives it, writes the date beside the day.
 - tapOn:
-    text: "Day 2"
+    text: "Day 2( · .*)?"
     below:
       text: "Day"
 - tapOn: "Save"

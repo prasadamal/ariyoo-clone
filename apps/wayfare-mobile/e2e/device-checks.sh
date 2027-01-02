@@ -861,12 +861,12 @@ nameless_photo() {  # some apps hand a photo over without its type, name or size
   expect "It is in the journal" "$(comm -13 "$OUT/kept-before.txt" "$OUT/kept-after.txt" | grep -c .) file" "1 file"
 }
 newest_clip() {  # copies the newest clip of the diary to $1
-  local at uri; at=$(mktemp -d); rm -f "$1"
-  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb pull "/data/data/$PKG/files/SQLite/$f" "$at/" > /dev/null 2>&1; done
+  local at uri; at=$(mktemp -d); rm -f "$1"  # "su 0", because most of the full run talks to the phone without root, where "adb pull" gets nothing
+  for f in wayfare.db wayfare.db-wal wayfare.db-shm; do adb exec-out "su 0 cat /data/data/$PKG/files/SQLite/$f 2>/dev/null" > "$at/$f"; [ -s "$at/$f" ] || rm -f "$at/$f"; done
   uri=$(python3 -c "import sqlite3, sys
 for r in sqlite3.connect(sys.argv[1]).execute(\"SELECT local_uri FROM entry_media WHERE mime_type LIKE 'video%' ORDER BY updated_at DESC LIMIT 1\"): print(r[0])" "$at/wayfare.db" 2>/dev/null)
   uri="${uri#file://}"; case "$uri" in /*) ;; *) uri="/data/data/$PKG/files/$uri" ;; esac
-  adb pull "$uri" "$1" > /dev/null 2>&1; rm -rf "$at"
+  adb exec-out "su 0 cat '$uri' 2>/dev/null" > "$1"; [ -s "$1" ] || rm -f "$1"; rm -rf "$at"
 }
 clip_is() { ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height:format=duration -of csv=p=0 "$1" 2>&1 | tr '\n' ' ' | awk -F'[, ]' '{printf "%s %sx%s, %.0f s", $1, $2, $3, $4}'; }
 big_clip() {  # a clip with as many bits as phones record comes in by the share menu, and is made smaller once it is saved
@@ -879,20 +879,21 @@ big_clip() {  # a clip with as many bits as phones record comes in by the share 
   adb shell am force-stop $PKG; sleep 1
   send_photo "$id" video/mp4 > "$OUT/share-big-clip-start.txt"; save_shared big-clip "a video clip" || return 1
   newest_clip "$OUT/clip-kept.mp4"; say "    kept: $(stat -c %s "$OUT/clip-kept.mp4" 2>/dev/null) bytes ($(clip_is "$OUT/clip-kept.mp4"))"
+  if [ ! -s "$OUT/clip-kept.mp4" ]; then say "- A big clip is made smaller: FAIL (the test couldn't read the saved clip from the phone)"; return 1; fi
   adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
   # Without a video chip a virtual phone makes a few pictures a second. The copy that is being written says whether it still works.
   local copy before=-1 still=0
   for i in $(seq 1 60); do
     sleep 10; newest_clip "$OUT/clip-now.mp4"; now=$(stat -c %s "$OUT/clip-now.mp4" 2>/dev/null || echo 0)
     [ "$now" -gt 0 ] && [ $((now * 10)) -lt $((was * 8)) ] && break
-    copy=$(adb shell "cat /data/data/$PKG/cache/Clips/*.mp4 2>/dev/null | wc -c" | tr -d '\r ')
+    copy=$(adb shell "su 0 sh -c 'cat /data/data/$PKG/cache/Clips/*.mp4 2>/dev/null | wc -c'" | tr -d '\r ')
     if [ "$copy" = "$before" ]; then still=$((still + 1)); else still=0; fi
     before=$copy; [ $((i % 6)) = 0 ] && say "    after $((i * 10)) seconds the copy has $copy bytes; in front: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE '(mResumedActivity|topResumedActivity).*' | cut -c1-120 | tr -d '\r')"
     [ $still -ge 12 ] && break
   done
   say "    after $((i * 10)) seconds: $now bytes instead of $was"
   adb logcat -d 2>/dev/null | grep -iE "WayfareClip|Transformer|ExportException" | grep -v " V " | tail -6 | cut -c1-200 | sed 's/^/    /' | tee -a "$SUM"
-  expect "A big clip is made smaller by the phone after it is saved" "$([ $((now * 10)) -lt $((was * 8)) ] && echo smaller || echo "as big as before")" smaller
+  expect "A big clip is made smaller by the phone after it is saved" "$([ "$now" -gt 0 ] && [ $((now * 10)) -lt $((was * 8)) ] && echo smaller || echo "as big as before")" smaller
   expect "... and is still the whole clip, just as large" "$(clip_is "$OUT/clip-now.mp4")" "h264 1080x1920, 6 s"
   [ "$(alive)" = yes ] || { say "- Wayfare closed while it made the clip smaller: FAIL"; crashlog big-clip; }
 }
