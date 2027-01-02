@@ -881,7 +881,15 @@ for r in sqlite3.connect(sys.argv[1]).execute(\"SELECT local_uri FROM entry_medi
   uri="${uri#file://}"; case "$uri" in /*) ;; *) uri="/data/data/$PKG/files/$uri" ;; esac
   adb exec-out "su 0 cat '$uri' 2>/dev/null" > "$1"; [ -s "$1" ] || rm -f "$1"; rm -rf "$at"
 }
-clip_is() { ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height:format=duration -of csv=p=0 "$1" 2>&1 | tr '\n' ' ' | awk -F'[, ]' '{printf "%s %sx%s, %.0f s", $1, $2, $3, $4}'; }
+clip_is() {  # as it is shown: phones, and the smaller copies too, often keep an upright clip lying on its side, with a note to turn it
+  ffprobe -v error -select_streams v -show_streams -show_format -of json "$1" 2>/dev/null | python3 -c "import json, sys
+try: clip = json.load(sys.stdin); v = clip['streams'][0]
+except (ValueError, KeyError, IndexError): print('no clip'); sys.exit()
+turned = [d['rotation'] for d in v.get('side_data_list', []) if 'rotation' in d] + [v.get('tags', {}).get('rotate', 0)]
+sides = (v['width'], v['height'])
+if int(float(turned[0])) % 180: sides = sides[::-1]
+print('%s %dx%d, %.0f s' % (v['codec_name'], *sides, float(clip['format']['duration'])))"
+}
 big_clip() {  # a clip with as many bits as phones record comes in by the share menu, and is made smaller once it is saved
   local id was now i
   command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; } > "$OUT/ffmpeg.txt" 2>&1
