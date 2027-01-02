@@ -1084,7 +1084,8 @@ if [ "$CHECKS" = sorting ]; then sorting; short_run_ends; fi
 if [ "$CHECKS" = keyboard-stays ]; then keyboard_stays 10; short_run_ends; fi
 if [ "$CHECKS" = photos ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
-  from_the_gallery; camera_old_android; nameless_photo; big_clip; short_run_ends
+  # The camera last: an Android 9 virtual phone can switch itself off while its camera is open.
+  from_the_gallery; nameless_photo; big_clip; camera_old_android; short_run_ends
 fi
 if [ "$CHECKS" = long-voice ]; then
   adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
