@@ -854,6 +854,9 @@ save_shared() {  # name for the pictures and logs, what to call it: saves what w
 # start` can't, so the photo also goes in as the intent's data, which the read grant then covers.
 send_photo() {  # its number there, its type: shares it to Wayfare
   local kind=images; case "$2" in video/*) kind=video ;; esac
+  # Android lets root hand over no right to read a file ("the system cannot issue a Uri permission grant"): Wayfare would be shown a file
+  # that it may not open. An ordinary shell may.
+  [ "$(adb shell id -u | tr -d '\r')" = 0 ] && { adb unroot > /dev/null 2>&1; sleep 3; adb wait-for-device; }
   local uri="content://media/external/$kind/media/$1"
   adb shell am start -a android.intent.action.SEND -d "$uri" -t "$2" --eu android.intent.extra.STREAM "$uri" \
     --grant-read-uri-permission -n $PKG/.MainActivity 2>&1
