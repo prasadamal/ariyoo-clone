@@ -46,25 +46,27 @@ async function test(name, run) {
 const tests = [
   ['without a sign-in', async ({ open, check }) => {
     const { page, calls, sees, press } = await open({ signedIn: false, hash: 'people' });
-    check('only the sign-in is there', await sees('Private. Sign in with the owner’s Wayfare account.') && await page.locator('nav, .screen').count() === 0);
+    check('only the sign-in is there', await sees('Private. Sign in with the owner’s Google account.') && await page.locator('nav, .screen').count() === 0);
+    check('with Google and nothing else', await page.getByRole('button').count() === 1 && await page.locator('input:not([type=checkbox])').count() === 0);
     check('nothing was asked of a server', calls.length === 0);
-    await page.getByText('With email and password').click();
-    await page.getByLabel('Email').fill('owner@example.com');
-    await page.getByLabel('Password').fill('wrong');
-    await press('Sign in');
-    check('a wrong password is told', await sees('Invalid login credentials'));
-    await page.getByLabel('Password').fill('right');
-    await press('Sign in');
-    check('the right one opens the page that was asked for', await page.getByRole('heading', { name: 'People', level: 1 }).waitFor().then(() => true));
+    let asked = null;
+    await page.route(/^https:\/\/accounts\.google\.com\//, route => { asked = new URL(route.request().url()).searchParams; return route.fulfill({ contentType: 'text/html', body: 'Google' }); });
+    await press('Continue with Google');
+    await page.getByText('Google', { exact: true }).waitFor();
+    check('Google is asked for this page’s sign-in', asked?.get('redirect_uri') === `${new URL(SITE).origin}/wayfare/google/` && asked.get('response_type') === 'id_token' && /^[0-9a-f]{64}$/.test(asked.get('nonce')));
+    await page.goto(`${SITE}/wayfare/google/#state=${asked.get('state')}&id_token=made.up.token`);
+    check('back from Google it opens', await page.getByRole('heading', { name: 'Home', level: 1 }).waitFor().then(() => true));
     const kept = await page.evaluate(() => [sessionStorage.getItem('ariyoo-control'), localStorage.getItem('ariyoo-control')]);
     check('the sign-in goes with the tab unless kept', Boolean(kept[0]) && kept[1] === null);
   }],
   ['kept on this device', async ({ open, check }) => {
     const { page, press, calls } = await open({ signedIn: false });
     await page.getByText('Keep me signed in here').click();
-    await page.getByText('With email and password').click();
-    await page.getByLabel('Email').fill('owner@example.com'); await page.getByLabel('Password').fill('right');
-    await press('Sign in');
+    let state = '';
+    await page.route(/^https:\/\/accounts\.google\.com\//, route => { state = new URL(route.request().url()).searchParams.get('state'); return route.fulfill({ contentType: 'text/html', body: 'Google' }); });
+    await press('Continue with Google');
+    await page.getByText('Google', { exact: true }).waitFor();
+    await page.goto(`${SITE}/wayfare/google/#state=${state}&id_token=made.up.token`);
     await page.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
     check('kept', await page.evaluate(() => Boolean(localStorage.getItem('ariyoo-control')) && !sessionStorage.getItem('ariyoo-control')));
     await page.goto(`${URL_}#/settings`); await page.reload();

@@ -1,6 +1,6 @@
 // Everything this page asks of the two servers, and who is signed in.
 //
-// There is one sign-in: the owner's account in Wayfare. Wayfare's database has the list of admins (admin_users), and each of
+// There is one sign-in: the owner's Google account in Wayfare. Wayfare's database has the list of admins (admin_users), and each of
 // its functions looks there. TwoTickets' server is given the same pass and asks Wayfare's database whether it is an admin's
 // (server/services/ownerSignIn.js there). So nothing on this page decides who may do what: without an admin's pass both
 // servers refuse, whatever somebody changes here.
@@ -50,7 +50,6 @@ const auth = async (path, body) => {
   if (!ok) throw new Problem(json?.error_description || json?.msg || json?.message || 'Sign-in failed', { status });
   return { access_token: json.access_token, refresh_token: json.refresh_token, user: { id: json.user?.id, email: json.user?.email } };
 };
-export const signInWithPassword = async (email, password, keep) => save({ ...await auth('token?grant_type=password', { email, password }), keep });
 
 let renewing = null;
 /** A new pass when the old one has run out (after an hour). One at a time, and another tab's new one is used too. */

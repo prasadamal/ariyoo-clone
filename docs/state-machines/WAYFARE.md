@@ -962,9 +962,9 @@ rules are the phone's; only what stands under them differs. The native fingerpri
 `apps/corporate-web/control` (ariyoo.app/control/, plain modules, no build), `supabase/migrations/20270103090000_admin_app.sql`,
 `supabase/functions/remove-account`; TwoTickets' half is `server/routes/adminApp.js` in `prasadamal/letterboxd-dating-app`.
 
-- **Who gets in** (`js/cloud.js`, `js/app.js`): nobody → signed in with a Wayfare account (Google or password) → `is_admin()` says yes → the page / says no →
+- **Who gets in** (`js/cloud.js`, `js/app.js`): nobody → signed in with Google, as in Wayfare → `is_admin()` says yes → the page / says no →
   "Not for this account". The page decides nothing: every function here and every route there asks `admin_users` itself. TwoTickets' server gets the
-  same pass and asks Wayfare's database. The pass goes with the tab, or stays on the device if that was ticked.
+  same pass and asks Wayfare's database; an account with a password instead of Google gets in nowhere there. The pass goes with the tab, or stays on the device if that was ticked.
 - **The pass runs out** (after an hour): one renewal for all that wait, then each request once more / refused → the sign-in. A server that doesn't know the
   page yet says so in its own part; the other app's part works.
 - **Every button** (`once` in `js/ui.js`): idle → working (a second tap does nothing) → done, or idle again with the server's words. A form keeps what was typed

@@ -130,7 +130,6 @@ export function servers() {
   }
   function wayfare(method, url, body, pass) {
     if (url.pathname === '/auth/v1/token') {
-      if (url.searchParams.get('grant_type') === 'password' && body.password !== 'right') return json({ msg: 'Invalid login credentials' }, 400);
       if (url.searchParams.get('grant_type') === 'refresh_token' && body.refresh_token !== `again-${state.passes}`) return json({ msg: 'Invalid Refresh Token' }, 400);
       state.passes += 1; state.expired = false;
       return json({ access_token: `pass-${state.passes}`, refresh_token: `again-${state.passes}`, expires_in: 3600, user: { id: ME, email: 'owner@example.com' } });

@@ -1,6 +1,6 @@
 // Control: one page for the owner, for TwoTickets and Wayfare. This file signs in, draws the menu and opens the screens.
-import { appTag, button, chip, dayChart, el, field, icon, into, many, note, num, poster, searchBox, section, tiles, toast } from './ui.js';
-import { Problem, backFromGoogle, goToGoogle, isSignedIn, myEmail, signInWithPassword, signOut, tt, wf, whenSignedOut } from './cloud.js';
+import { appTag, button, chip, dayChart, el, icon, into, many, note, num, poster, searchBox, section, tiles, toast } from './ui.js';
+import { Problem, backFromGoogle, goToGoogle, isSignedIn, myEmail, signOut, tt, wf, whenSignedOut } from './cloud.js';
 import { findIn, peopleScreen, personRow, personScreen } from './people.js';
 import { addFilmScreen, dayScreen, filmRow, filmScreen, filmsScreen } from './films.js';
 import { partly, reportsScreen } from './reports.js';
@@ -104,19 +104,9 @@ function shell() {
 function showSignIn(message = '') {
   window.onhashchange = null;
   const keep = el('input', { type: 'checkbox' }), says = el('p', { class: 'bad', role: 'alert', text: message });
-  const email = el('input', { type: 'email', autocomplete: 'username', autocapitalize: 'none' }), password = el('input', { type: 'password', autocomplete: 'current-password' });
   const google = button('Continue with Google', async () => { says.textContent = ''; try { await goToGoogle(keep.checked); } catch (problem) { says.textContent = problem.message; } }, { kind: 'primary full', glyph: 'key' });
-  const go = el('button', { type: 'submit', class: 'btn full', text: 'Sign in' });
-  const byPassword = el('form', { class: 'stack', on: { submit: async event => {
-    event.preventDefault();
-    if (go.disabled) return;
-    go.disabled = true; says.textContent = '';
-    try { await signInWithPassword(email.value.trim(), password.value, keep.checked); await start(); }
-    catch (problem) { says.textContent = problem.message; }
-    finally { go.disabled = false; }
-  } } }, field('Email', email), field('Password', password), go);
   document.title = 'Control';
-  app.replaceChildren(el('main', { class: 'gate' }, el('h1', { text: 'Control' }), note('Private. Sign in with the owner’s Wayfare account.'), google, el('label', { class: 'tick' }, keep, el('span', {}, el('b', { text: 'Keep me signed in here' }), el('small', { text: 'Only on your own phone or computer.' }))), says, el('details', {}, el('summary', { text: 'With email and password' }), byPassword)));
+  app.replaceChildren(el('main', { class: 'gate' }, el('h1', { text: 'Control' }), note('Private. Sign in with the owner’s Google account.'), google, el('label', { class: 'tick' }, keep, el('span', {}, el('b', { text: 'Keep me signed in here' }), el('small', { text: 'Only on your own phone or computer.' }))), says));
 }
 const showNotAllowed = () => app.replaceChildren(el('main', { class: 'gate' }, el('h1', { text: 'Not for this account' }), note(`${myEmail()} isn’t on the list of admins, so nothing is shown.`), button('Sign in with another account', async () => { await signOut(); showSignIn(); }, { kind: 'primary full' })));
 
