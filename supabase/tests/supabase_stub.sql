@@ -25,6 +25,18 @@ create table if not exists auth.users (
 -- Two more real Supabase columns (the admin console reads them).
 alter table auth.users add column if not exists last_sign_in_at timestamptz;
 alter table auth.users add column if not exists banned_until timestamptz;
+-- And for one person's page in the admin app.
+alter table auth.users add column if not exists email_confirmed_at timestamptz;
+create table if not exists auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  provider text not null
+);
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz default now()
+);
 
 -- Same definitions as Supabase: identity comes from the request's JWT claims, either the
 -- legacy per-claim setting or the JSON form PostgREST 10+ sets.
