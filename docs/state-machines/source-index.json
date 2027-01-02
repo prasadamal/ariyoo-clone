@@ -1697,11 +1697,11 @@
           "text": "const [sendNow, setSendNow] = useState<(() => void) | null>(null);"
         },
         {
-          "line": 104,
+          "line": 112,
           "text": "const timer = setTimeout(load, Math.max(0, new Date(liveUntil).getTime() - Date.now()) + 1000);"
         },
         {
-          "line": 190,
+          "line": 198,
           "text": "const state = await startLiveSharing(liveHours, tripTitle);"
         }
       ]

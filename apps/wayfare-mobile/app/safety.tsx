@@ -77,8 +77,16 @@ export default function SafetyScreen() {
   /** While SOS looks for where you are: what sends it without waiting any longer. */
   const [sendNow, setSendNow] = useState<(() => void) | null>(null);
 
+  // Counts every contact added or removed here: what was read before one must not take it off the screen again.
+  const changes = useRef(0);
   const load = useCallback(async () => {
-    setContacts(await getContacts());
+    let before: number;
+    let kept: EmergencyContact[];
+    do {
+      before = changes.current;
+      kept = await getContacts();
+    } while (before !== changes.current);
+    setContacts(kept);
     setName((await getSosName()) ?? profile?.display_name ?? '');
     setLive(await getLiveShareState());
     setCheckInState(await getCheckIn());
@@ -251,7 +259,9 @@ export default function SafetyScreen() {
     }
     adding.current = true;
     try {
-      setContacts(await addContact(newName, newPhone));
+      const next = await addContact(newName, newPhone);
+      changes.current += 1;
+      setContacts(next);
       setNewName('');
       setNewPhone('');
     } catch (e) {
@@ -259,6 +269,12 @@ export default function SafetyScreen() {
     } finally {
       adding.current = false;
     }
+  };
+
+  const remove = async (id: string) => {
+    const next = await removeContact(id);
+    changes.current += 1;
+    setContacts(next);
   };
 
   return (
@@ -415,7 +431,7 @@ export default function SafetyScreen() {
             onPress={() =>
               Alert.alert('Remove this contact?', `${c.name} won\u2019t get your SOS messages any more.`, [
                 { text: 'Cancel', style: 'cancel' },
-                { text: 'Remove', style: 'destructive', onPress: async () => setContacts(await removeContact(c.id)) },
+                { text: 'Remove', style: 'destructive', onPress: () => remove(c.id) },
               ])
             }
             accessibilityLabel={`Remove ${c.name}`}

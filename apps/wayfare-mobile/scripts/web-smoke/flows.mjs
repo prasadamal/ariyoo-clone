@@ -1284,8 +1284,11 @@ export const flows = {
       for (const [name, phone] of [['Amma', '+91 99999 00000'], ['Achan', '+91 99999 00001']]) {
         await w.page.getByLabel('Name', { exact: true }).fill(name);
         await w.page.getByLabel('Phone', { exact: true }).fill(phone);
+        same(await w.page.getByLabel('Phone', { exact: true }).inputValue(), phone, 'the number is in its box');
         await w.button(/Add contact/);
         await w.sees(name);
+        // Safari's engine ends a tap a little later, and that takes the cursor out of a box that is typed in at once. Nobody is that quick.
+        await pause(w, 400);
       }
 
       // Started: the share window never says that it is gone, and "Stop sharing" works all the same.

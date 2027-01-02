@@ -286,7 +286,7 @@
       "flow": "Safety contacts / SOS",
       "sources": "`src/lib/safety.ts`, `app/safety.tsx`",
       "transitions": "contacts edited → saved; location acquired → SMS composer → sent/cancelled/unknown",
-      "decision": "Composer launch is not proof SOS was sent; no background automatic messaging. Keep.",
+      "decision": "Composer launch is not proof SOS was sent; no background automatic messaging. Keep. **Changed (2 Jan 2027):** the page reads the contacts again when the profile arrives; a reading that began before a contact was added or removed is thrown away and done anew (`changes` in `safety.tsx`), so a new contact can't vanish from the screen.",
       "inventory": "WAYFARE.md"
     },
     {
