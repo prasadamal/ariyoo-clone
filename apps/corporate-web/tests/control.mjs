@@ -195,6 +195,20 @@ const tests = [
     await go('film/1000011'); await press('It’s here twice'); await sheet.getByRole('searchbox').fill('night'); await sheet.getByText('Night Ferry').click(); await press(/Put|Merge|Make|one/, page.locator('dialog[open]').last());
     await page.getByRole('heading', { name: 'Night Ferry' }).waitFor(); check('two of the same become one', !state.films.some(one => one.id === 1000011));
   }],
+  ['a film tapped while its search is still waiting', async ({ open, check }) => {
+    const { page } = await open({ hash: 'films' });
+    await page.getByText('Salt Road').first().waitFor();
+    // The search runs a blink after the last letter. By then the tap has gone to the film, whose page isn't drawn yet.
+    await page.evaluate(() => {
+      const input = document.querySelector('.screen input'); input.value = 'salt'; input.dispatchEvent(new Event('input', { bubbles: true }));
+      const until = performance.now() + 500; while (performance.now() < until) { /* a slow phone */ }
+      [...document.querySelectorAll('a[href="#/film/1000011"]')].at(0).click();
+    });
+    await page.getByRole('heading', { name: 'Salt Road' }).waitFor().catch(() => undefined);
+    check('the film opens, and the search does not take its place', await page.getByRole('heading', { name: 'Salt Road' }).count() === 1 && new URL(page.url()).hash === '#/film/1000011');
+    await page.waitForTimeout(500);
+    check('and its address stays', new URL(page.url()).hash === '#/film/1000011');
+  }],
   ['adding a film', async ({ open, check }) => {
     const { page, sees, press, sheet, state, asked } = await open({ hash: 'films/add' });
     await page.getByRole('searchbox').fill('lantern'); await press('Add'); await page.getByRole('heading', { name: 'Lantern Street' }).waitFor();
