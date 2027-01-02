@@ -1288,6 +1288,10 @@ export const flows = {
         await w.page.getByLabel('Phone', { exact: true }).fill(phone);
         const at = await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName);
         same([await w.page.getByLabel('Name', { exact: true }).inputValue(), await w.page.getByLabel('Phone', { exact: true }).inputValue()], [name, phone], `name and number are in their boxes (the cursor is on ${at})`);
+        // A browser scrolls the box that is typed in into view by itself. That closed the keyboard once.
+        await w.page.evaluate(() => { for (let e = document.activeElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 60 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += e.scrollTop > 40 ? -30 : 30; break; } });
+        await pause(w, 250);
+        same(await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName), 'Phone', 'the cursor stays in the box when the page scrolls');
         await w.button(/Add contact/);
         await w.sees(name);
         await pause(w, 400);

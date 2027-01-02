@@ -2,6 +2,7 @@ import type React from 'react';
 import { useRef, type ReactNode } from 'react';
 import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { ON_WEB } from '../lib/onTheWeb';
 import { useAppTheme } from '../theme';
 import { RefreshControl } from './PullToRefresh';
 
@@ -54,7 +55,8 @@ export function Screen({ children, scroll = true, padded = true, refreshing, onR
         contentContainerStyle={[pad, contentStyle]}
         bottomOffset={KEYBOARD_GAP}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        // Dragging the page closes the keyboard. In a browser every scroll would, also the browser's own that brings the box into view.
+        keyboardDismissMode={ON_WEB ? 'none' : 'on-drag'}
         scrollEventThrottle={onScrollY ? 32 : undefined}
         onScroll={e => {
           onScrollY?.(e.nativeEvent.contentOffset.y);
