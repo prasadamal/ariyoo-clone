@@ -1571,6 +1571,8 @@ export const flows = {
       });
       await open(1);
       same(await list(), 0, 'the first photo');
+      // The focus moves once the window has faded in, which takes longer on a busy machine.
+      await w.page.waitForFunction(() => !!document.activeElement?.closest('[role=dialog], [aria-modal]'), null, { timeout: 5000 }).catch(() => undefined);
       same(await w.page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Close photo', 'the focus is on what closes it, not on a clip further on');
       // Only Chromium lets a test move a finger; elsewhere at least the page lets the browser take a sideways one.
       if (engine === 'chromium') {
